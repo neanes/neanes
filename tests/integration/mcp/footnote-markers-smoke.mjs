@@ -10,6 +10,8 @@ import {
   checkFootnoteSettlement,
   checkLiveFootnoteSettlement,
   checkMarkerWidthThreshold,
+  checkPrintOverflowMeasurement,
+  checkTemplateRichTextVariants,
   checkTextBoxMeasurementReuse,
 } from './footnoteSettlementChecks.mjs';
 import { createSmokeApp } from './smokeApp.mjs';
@@ -43,7 +45,7 @@ try {
     });
   const initial = await call('get_elements', args);
   await edit([
-    { action: 'remove_range', start: 0, end: initial.collectionSize - 1 },
+    { action: 'remove_range', start: 0, end: initial.collectionSize },
     {
       action: 'insert',
       elements: [
@@ -427,7 +429,7 @@ try {
     {
       action: 'remove_range',
       start: 0,
-      end: placementInitial.collectionSize - 1,
+      end: placementInitial.collectionSize,
     },
     {
       action: 'insert',
@@ -950,6 +952,8 @@ try {
   } finally {
     await socket.send('Emulation.setFocusEmulationEnabled', { enabled: false });
   }
+  await checkPrintOverflowMeasurement(call, evaluate);
+  await checkTemplateRichTextVariants(call, evaluate);
   await checkFootnoteSettlement(call, evaluate, app.directory);
   console.log(
     `PASS: marker properties, context menus, numbering, previews, Undo/Redo, save/reopen, rendering. Artifacts: ${app.directory}`,

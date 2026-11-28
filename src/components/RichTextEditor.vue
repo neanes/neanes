@@ -54,6 +54,7 @@ defineOptions({
 const props = defineProps<{
   config: EditorConfig;
   modelValue: string;
+  measurementOnly?: boolean;
   owner: object;
   contentKey?: RichTextBoxContentKey;
   footnotesEditable?: boolean;
@@ -93,7 +94,7 @@ watch(
   () => props.footnoteMarkers,
   (markers) => {
     const editor = instance.value;
-    if (editor !== undefined) {
+    if (editor !== undefined && !props.measurementOnly) {
       editor.plugins.get(Footnotes).setMarkers(markers ?? {});
     }
   },
@@ -106,7 +107,7 @@ function canFlush(modelValue: string) {
 }
 
 watch([() => props.modelValue, instance], ([next, editor]) => {
-  if (editor != null) {
+  if (editor != null && !props.measurementOnly) {
     if (next !== editor.getData()) {
       applyingModel = true;
       try {
@@ -162,6 +163,11 @@ function refreshBaseDirection(editor: InlineEditor) {
 }
 
 function onReady(editor: InlineEditor) {
+  if (props.measurementOnly) {
+    emit('ready', editor);
+    return;
+  }
+
   const plugin = editor.plugins.get(Footnotes);
   plugin.setMarkers(props.footnoteMarkers ?? {});
   if (footnotes !== null) {
@@ -487,6 +493,15 @@ defineExpose({
 </style>
 
 <style>
+.neanes-footnote-nowrap {
+  text-wrap-mode: nowrap;
+}
+
+.neanes-footnote-nowrap * {
+  /* Preserve whitespace handling from inline styles and disable wrapping. */
+  text-wrap-mode: nowrap !important;
+}
+
 .neanes-footnote {
   font: normal var(--footnote-reference-size) / 1
     var(--footnote-reference-family);

@@ -53,6 +53,19 @@ const scenarios = [
     edits: footnoteEdits(),
   },
   {
+    name: 'footnote-marker-page-numbering',
+    score: () => footnoteScore(false, 'page'),
+    edits: pageNumberingFootnoteEdits(),
+    // Observe settlement started on idle instead of starting it.
+    idle: true,
+  },
+  {
+    name: 'undone-rich-text-draft',
+    score: () => draftScore(),
+    edits: draftEdits(),
+    idle: true,
+  },
+  {
     name: 'header-tokens-plain',
     score: () => headerScore(false),
     edits: headerEdits(),
@@ -133,8 +146,9 @@ function scrollableScore(rtl) {
   return score;
 }
 
-function footnoteScore(rtl) {
+function footnoteScore(rtl, numbering = 'continuous') {
   const score = clone(fixture);
+  score.pageSetup.footnoteNumbering = numbering;
   // The fourth standard symbol is narrower than the fifth. Repeating them
   // leaves enough room for the first label and forces the second to wrap.
   score.pageSetup.footnoteFormat = 'symbols';
@@ -192,6 +206,60 @@ function footnoteEdits() {
       boxLabel: narrowMarker,
     },
     { label: 'note in the box footnote body', kind: 'footnoteBody' },
+  ];
+}
+
+// Page-restarted labels settle on idle after an incremental layout.
+function pageNumberingFootnoteEdits() {
+  const [addReference, ...rest] = footnoteEdits();
+  return [
+    addReference,
+    {
+      label: 'page break between the references (label restarts)',
+      kind: 'pageBreak',
+      at: 15,
+      boxLabel: narrowMarker,
+    },
+    {
+      label: 'remove the page break',
+      kind: 'pageBreak',
+      at: 15,
+      boxLabel: wideMarker,
+    },
+    ...rest,
+  ];
+}
+
+// An inline box on a centered line, which layout measures for its x and
+// width, in a score that settles page-restarted footnotes.
+function draftScore() {
+  const score = footnoteScore(false, 'page');
+  score.staff.elements.splice(8, 0, {
+    elementType: 'RichTextBox',
+    content: '<p>Draft</p>',
+    inline: true,
+    lineBreak: true,
+    lineBreakType: 'Center',
+  });
+  return score;
+}
+
+// Settlement lays out the typed draft. Undoing it and editing elsewhere before
+// settlement runs again must not reuse the draft geometry.
+function draftEdits() {
+  return [
+    {
+      label: 'type in the centered box',
+      kind: 'type',
+      text: ' more words',
+      expectDraftMove: true,
+    },
+    {
+      label: 'undo the typing, then a line break elsewhere',
+      kind: 'undoThenLineBreak',
+      at: 20,
+    },
+    { label: 'line break back (reuses again)', kind: 'lineBreak', at: 20 },
   ];
 }
 
@@ -270,14 +338,16 @@ function headerEdits() {
   ];
 }
 
+// Renderer helpers. inEditor defines them beside each function it runs.
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const frame = () =>
+  new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)));
+
 // Runs in the renderer. Visits every page so each mounts and reports its
 // measured heights, then waits until no layout or height write happens.
-async function settle(editor) {
+async function settle(editor, idle) {
   const workspace = editor.selectedWorkspace.value;
   const layouts = editor.layoutDiagnostics.results;
-  const frame = () =>
-    new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)));
-  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const quiet = async () => {
     let seen = -1;
     let heights = '';
@@ -299,6 +369,21 @@ async function settle(editor) {
   };
   for (let sweep = 0; sweep < 4; sweep++) {
     const before = layouts.length;
+    // A custom marker on the only rich-text footnote turns settlement off.
+    if (idle && editor.layoutTest.settlementEnabled()) {
+      for (let i = 0; !editor.layoutTest.isSettled(); i++) {
+        if (i === 200) {
+          throw new Error(
+            `Idle settlement did not finish (waiting for blur: ${editor.layoutTest.waitingForBlur()})`,
+          );
+        }
+        await wait(100);
+      }
+    } else {
+      // Settlement publishes without a reported pass. Resolves at once for
+      // scores that do not settle.
+      await editor.layoutTest.awaitSettledLayout();
+    }
     await quiet();
     const pages = document.querySelectorAll('.page');
     for (const page of pages) {
@@ -318,14 +403,14 @@ async function settle(editor) {
 
 // Runs in the renderer: geometry after settling, per page.
 async function snapshot(editor) {
-  const frame = () =>
-    new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)));
-  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const round = (value) =>
     typeof value === 'number' ? Math.round(value * 1000) / 1000 : value;
   const elements = editor.elements.value.map((element) => ({
     id: element.id,
     type: element.elementType,
+    inline: element.inline || undefined,
+    // Committed content, so a draft can be shown to stay uncommitted.
+    content: element.inline ? element.content : undefined,
     page: element.page,
     line: element.line,
     x: round(element.x),
@@ -396,8 +481,34 @@ async function snapshot(editor) {
 }
 
 // Runs in the renderer.
-async function edit(editor, { kind, at, value, expectBoxReuse }, boxFootnote) {
+async function edit(
+  editor,
+  { kind, at, value, text, expectBoxReuse },
+  boxFootnote,
+  idle,
+) {
   const test = editor.layoutTest;
+  // Input during the idle delay keeps postponing settlement, which then
+  // starts once input stops. Runs in the same evaluation as the edit, so the
+  // first key press lands well within the delay.
+  const postponed = async () => {
+    if (!idle || !test.settlementEnabled()) {
+      return null;
+    }
+    for (let i = 0; i < 6; i++) {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'F13' }));
+      await wait(300);
+      if (test.isSettled()) {
+        return false;
+      }
+    }
+    return true;
+  };
+  // The editor reads drafts through the selected rich-text box.
+  const draftEditor = () =>
+    document.querySelector(
+      '.rich-text-box-container.selected .ck-editor__editable',
+    )?.ckeditorInstance;
   const layouts = editor.layoutDiagnostics.results;
   layouts.length = 0;
   const note = editor.elements.value.filter(
@@ -409,8 +520,35 @@ async function edit(editor, { kind, at, value, expectBoxReuse }, boxFootnote) {
       )
     : undefined;
   const previousBoxLine = box && test.lineForElement(box);
+  if (kind === 'type') {
+    // An uncommitted draft: the box stays selected and focused.
+    editor.selectedElement.value = editor.elements.value.find(
+      (element) => element.elementType === 'RichTextBox' && element.inline,
+    );
+    await test.flushRender();
+    const ckeditor = draftEditor();
+    ckeditor.editing.view.focus();
+    await wait(100);
+    if (!ckeditor.editing.view.document.isFocused) {
+      throw new Error('The inline box editor did not take focus');
+    }
+    ckeditor.model.change((writer) =>
+      writer.insertText(
+        text,
+        writer.createPositionAt(
+          ckeditor.model.document.getRoot().getChild(0),
+          'end',
+        ),
+      ),
+    );
+    await test.flushRender();
+    return { draft: true, postponedByInput: await postponed() };
+  }
+  if (kind === 'undoThenLineBreak') {
+    draftEditor().execute('undo');
+  }
   editor.selectedElement.value = note ?? null;
-  if (kind === 'lineBreak') {
+  if (kind === 'lineBreak' || kind === 'undoThenLineBreak') {
     test.toggleLineBreak(null);
   } else if (kind === 'pageBreak') {
     test.togglePageBreak();
@@ -432,6 +570,7 @@ async function edit(editor, { kind, at, value, expectBoxReuse }, boxFootnote) {
     total: result?.totalParagraphs,
     shiftedLines: result?.shiftedLines,
     boxLineReused,
+    postponedByInput: await postponed(),
   };
 }
 
@@ -463,11 +602,14 @@ async function run(scenario, forceFull) {
     const file = path.join(app.directory, `${scenario.name}.byzx`);
     await writeFile(file, JSON.stringify(scenario.score()));
     app.start({ appArgs: [process.cwd(), file] });
-    const { evaluate } = await app.debugger('renderer');
+    const { evaluate, send } = await app.debugger('renderer');
+    // Focus events fire in a background window, so drafts reach the editor.
+    await send('Emulation.setFocusEmulationEnabled', { enabled: true });
     await app.ready();
     const inEditor = (fn, ...args) =>
       evaluate(
-        `(${fn})(window._editor, ${args.map((arg) => JSON.stringify(arg)).join(', ')})`,
+        `(() => { const wait = ${wait}; const frame = ${frame}; ` +
+          `return (${fn})(window._editor, ${args.map((arg) => JSON.stringify(arg)).join(', ')}); })()`,
         { timeoutMs: 120_000 },
       );
     await eventually(
@@ -485,20 +627,26 @@ async function run(scenario, forceFull) {
       (editor, value) => editor.layoutTest.setForceFullLayout(value),
       forceFull,
     );
-    const opened = await inEditor(settle);
+    // Opening does not wait for idle, so start its settlement.
+    const opened = await inEditor(settle, false);
     const steps = [
       { label: 'open', settled: opened, geometry: await inEditor(snapshot) },
     ];
     for (const step of scenario.edits) {
-      const layout = await inEditor(edit, step, boxFootnote);
-      if (forceFull) {
+      const layout = await inEditor(
+        edit,
+        step,
+        boxFootnote,
+        scenario.idle ?? false,
+      );
+      if (forceFull && !layout.draft) {
         assert.equal(
           layout?.status,
           'forced full',
           `${scenario.name}, ${step.label}: expected a forced full layout`,
         );
       }
-      const settled = await inEditor(settle);
+      const settled = await inEditor(settle, scenario.idle);
       steps.push({
         label: step.label,
         layout,
@@ -542,7 +690,11 @@ for (const scenario of selectedScenarios) {
     const unsettled = [step, reference].some(
       ({ settled }) => settled.sweeps === 'unsettled',
     );
-    const layout = step.layout
+    if (step.layout?.postponedByInput === false) {
+      failed = true;
+      console.log(`  SETTLED DURING INPUT: ${step.label}`);
+    }
+    const layout = step.layout?.status
       ? ` [${step.layout.status}, ${step.layout.prepared}/${step.layout.total} prepared, ` +
         `${step.layout.shiftedLines} re-placed; full: ${reference.layout.status}; ` +
         `settled in ${step.settled.sweeps}/${reference.settled.sweeps} sweeps]`
@@ -576,6 +728,21 @@ for (const scenario of selectedScenarios) {
       if (!text?.endsWith(expected.boxLabel)) {
         failed = true;
         console.log(`    BOX LABEL: expected ${expected.boxLabel} in ${text}`);
+      }
+    }
+    if (expected?.expectDraftMove) {
+      // Otherwise undoing the draft cannot expose stale draft geometry.
+      const inlineBox = (geometry) =>
+        geometry.elements.find(({ inline }) => inline);
+      const before = inlineBox(reused.steps[index - 1].geometry);
+      const after = inlineBox(step.geometry);
+      if (before.x === after.x && before.width === after.width) {
+        failed = true;
+        console.log(`    DRAFT DID NOT MOVE THE BOX: x ${after.x}`);
+      }
+      if (after.content !== before.content) {
+        failed = true;
+        console.log(`    DRAFT WAS COMMITTED: ${after.content}`);
       }
     }
     if (expected?.expectBoxReuse) {

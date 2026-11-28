@@ -41,9 +41,20 @@ The measurement and rendering lifecycles handle cancellation. Overflow remains
 editable and visual export validation rejects it.
 
 The live editor always publishes a synchronous layout first, using the
-current heights and ordinary page breaking. For eligible page-restarted
-layouts it then settles a detached copy offscreen and publishes the result
-as a refinement. Interactions use whichever layout is
-displayed; only output (print, export, and MCP) waits for the settled result.
-A failed settlement leaves the synchronous layout displayed. Other live
-layouts retain their debounced DOM height callbacks.
+current heights. For eligible page-restarted layouts this pass reuses
+unchanged paragraphs like any other edit and keeps the page breaks the last
+settlement of committed content retained (breaks measured with an
+uncommitted rich-text draft are not carried), until the next settlement
+replaces them. Once the user
+has paused input for 750 ms, the editor settles a detached copy offscreen and
+publishes the result as a refinement; a key press (other than a modifier
+alone or a key repeat) or pointer press cancels settlement that is still
+running and restarts the wait. The published
+settled pass is recorded, so the next edit reuses it. Publishing keeps a
+focused lyric's caret and a focused rich-text box that stays on its line.
+Settlement that would move a focused rich-text box, or that finishes while a
+plain text box or drop cap is focused, waits for blur. Interactions use
+whichever layout is displayed; output (print, export, and MCP) starts
+settlement at once and waits for the settled result. A failed settlement
+leaves the synchronous layout displayed. Other live layouts retain their
+debounced DOM height callbacks.

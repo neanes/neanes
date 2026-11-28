@@ -125,7 +125,6 @@ import {
   positionFootnoteMarker,
   resolveFootnoteSpacing,
 } from '@/services/FootnoteLayout';
-import { needsFootnoteSettlement } from '@/services/FootnoteReferences';
 import {
   elementFootnoteIds,
   orderedFootnotes,
@@ -513,7 +512,6 @@ type LayoutStatus =
   | 'reused'
   | 'initial'
   | 'forced full'
-  | 'footnote settlement'
   | 'locked lyrics'
   | 'diagnostics'
   | 'range unavailable'
@@ -876,7 +874,6 @@ export class LayoutService {
         : options?.collectDiagnostics
           ? 'diagnostics'
           : incremental === undefined ||
-              options?.breaksBefore?.size ||
               options?.onOverflowBreak !== undefined ||
               options?.provisionalFootnoteWidths
             ? 'range unavailable'
@@ -910,9 +907,7 @@ export class LayoutService {
     const footnoteObjects = trackReuse
       ? this.getFootnoteObjects(score)
       : new Map<object, Footnote>();
-    if (status === null && needsFootnoteSettlement(score)) {
-      status = 'footnote settlement';
-    } else if (status === null && previous === undefined) {
+    if (status === null && previous === undefined) {
       status = 'initial';
     }
     // Only a pass that can still reuse the previous layout maps its changes.

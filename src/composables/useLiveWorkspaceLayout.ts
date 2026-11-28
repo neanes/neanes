@@ -22,6 +22,8 @@ export type LiveLayoutTrial = {
   measure: (
     options: LayoutDiagnosticsOptions,
     prepare: (copies: ReturnType<typeof detachLayout>['copies']) => void,
+    // The trial lays out uncommitted draft content.
+    draft: boolean,
   ) => Promise<
     Pick<ReturnType<typeof detachLayout>, 'copies' | 'applyHeights'> &
       Awaited<ReturnType<typeof settleWorkspace>>
@@ -33,7 +35,15 @@ type LayoutRequest = {
   outcome?: LiveLayoutOutcome;
   promise: Promise<LiveLayoutOutcome>;
   cancel: () => void;
+  // Started on idle, so user input cancels it. Waiters clear this.
+  background: boolean;
 };
+
+// Settlement starts after a pause in user input and stops when input resumes.
+const IDLE_DELAY_MS = 750;
+const USER_INPUT_EVENTS = ['keydown', 'pointerdown'] as const;
+// Pressing a modifier alone cannot change the layout.
+const MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'AltGraph', 'Meta']);
 
 export function useLiveWorkspaceLayout(options: {
   selectedWorkspace: () => Workspace;
@@ -54,8 +64,18 @@ export function useLiveWorkspaceLayout(options: {
   let current: LayoutRequest | undefined;
   let disposed = false;
   let waitingForBlur = false;
+  let idleTimer: ReturnType<typeof setTimeout> | undefined;
+  // Page breaks the last published settlement added for page-restarted
+  // footnotes.
+  const settledBreaks = new WeakMap<Workspace, ReadonlySet<ScoreElement>>();
+
+  function cancelIdle() {
+    clearTimeout(idleTimer);
+    idleTimer = undefined;
+  }
 
   function invalidate() {
+    cancelIdle();
     const request = current;
     current = undefined;
     waitingForBlur = false;
@@ -63,8 +83,35 @@ export function useLiveWorkspaceLayout(options: {
     options.cancelMeasurement();
   }
 
+  function onUserInput(event: KeyboardEvent | PointerEvent) {
+    // A held key that edits the score reschedules through its layout, so its
+    // repeats need not cancel settlement here.
+    if (
+      event instanceof KeyboardEvent &&
+      (event.repeat || MODIFIER_KEYS.has(event.key))
+    ) {
+      return;
+    }
+    if (
+      idleTimer !== undefined ||
+      (current?.background && current.outcome === undefined)
+    ) {
+      schedule();
+    }
+  }
+
+  for (const type of USER_INPUT_EVENTS) {
+    window.addEventListener(type, onUserInput, {
+      capture: true,
+      passive: true,
+    });
+  }
+
   onBeforeUnmount(() => {
     disposed = true;
+    for (const type of USER_INPUT_EVENTS) {
+      window.removeEventListener(type, onUserInput, { capture: true });
+    }
     invalidate();
   });
 
@@ -77,13 +124,18 @@ export function useLiveWorkspaceLayout(options: {
     );
   }
 
-  function start(workspace: Workspace): Promise<LiveLayoutOutcome> {
+  function start(
+    workspace: Workspace,
+    background = false,
+  ): Promise<LiveLayoutOutcome> {
+    cancelIdle();
     const source = toRaw(workspace);
     const { score, contentRevision } = source;
     if (!isSelected(source, score)) {
       return Promise.resolve('superseded');
     }
     if (current?.isCurrent()) {
+      current.background &&= background;
       return current.promise;
     }
     if (current !== undefined) {
@@ -118,9 +170,10 @@ export function useLiveWorkspaceLayout(options: {
       if (!isCurrent()) {
         return 'superseded';
       }
-      return options.settle(workspace, {
+      let measuredBreaks: ReadonlySet<ScoreElement> | undefined;
+      const outcome = await options.settle(workspace, {
         isCurrent,
-        async measure(layoutOptions, prepare) {
+        async measure(layoutOptions, prepare, draft) {
           const detached = profile('settlement.detachLayout', () =>
             detachLayout(source),
           );
@@ -160,6 +213,9 @@ export function useLiveWorkspaceLayout(options: {
               breaksBefore.add(original);
             }
           }
+          // Breaks measured with a draft must not outlive an undo of it, so
+          // later synchronous layouts keep the last committed settlement's.
+          measuredBreaks = draft ? undefined : breaksBefore;
           return {
             copies: detached.copies,
             applyHeights: detached.applyHeights,
@@ -168,6 +224,10 @@ export function useLiveWorkspaceLayout(options: {
           };
         },
       });
+      if (outcome === 'settled' && measuredBreaks !== undefined) {
+        settledBreaks.set(source, measuredBreaks);
+      }
+      return outcome;
     }
 
     const promise: Promise<LiveLayoutOutcome> = Promise.race([
@@ -200,6 +260,7 @@ export function useLiveWorkspaceLayout(options: {
       isCurrent,
       promise,
       cancel: () => cancellation.resolve('superseded'),
+      background,
     };
     current = request;
     return promise;
@@ -243,18 +304,35 @@ export function useLiveWorkspaceLayout(options: {
     }
   }
 
-  // Restart settlement even when the content revision is unchanged, so that
-  // uncommitted rich-text drafts are measured.
-  function refresh(workspace: Workspace) {
+  // Restart settlement once the user is idle, even when the content revision
+  // is unchanged, so that uncommitted rich-text drafts are measured.
+  function schedule() {
     invalidate();
-    void start(workspace).catch(console.error);
+    if (!options.enabled()) {
+      return;
+    }
+    idleTimer = setTimeout(
+      () => void start(options.selectedWorkspace(), true).catch(console.error),
+      IDLE_DELAY_MS,
+    );
+  }
+
+  // The page breaks to keep until the next settlement replaces them.
+  function carriedBreaks(workspace: Workspace) {
+    const source = toRaw(workspace);
+    if (!options.enabled()) {
+      // Stale breaks must not return if settlement is enabled again.
+      settledBreaks.delete(source);
+      return undefined;
+    }
+    return settledBreaks.get(source);
   }
 
   return {
-    start,
     wait,
+    carriedBreaks,
     invalidate,
-    refresh,
+    schedule,
     clearMeasurements: () => measurements.clear(),
     get isSettled() {
       return current?.outcome === 'settled' && current.isCurrent();

@@ -133,7 +133,14 @@ checks for asynchronously measured rich text.
 that depend on placement: a scrollable rich-text box's height cap (its page
 bottom minus its y), header and footer templates whose chapter and page
 tokens change by page, and a block rich-text box that wraps when an earlier
-footnote advances its label to a wider automatic symbol. The synchronous
+footnote advances its label to a wider automatic symbol, also with
+page-restarted numbering, where labels settle on idle after an incremental
+layout and a page break restarts them. A further scenario types an
+uncommitted draft into an inline box on a centered line, lets idle
+settlement measure it, then undoes it and edits elsewhere; the next
+incremental layout must not reuse the draft geometry. The page-restarted
+scenarios observe settlement that starts on idle instead of starting it, and
+fail if key presses during the idle delay do not postpone it. The synchronous
 oracle cannot see these. Each scenario runs twice in a disposable editor,
 with paragraph reuse and with full layout forced at runtime. After every edit
 it visits each page, waits until no layout or height write happens, and

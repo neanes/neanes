@@ -125,7 +125,6 @@ import {
   positionFootnoteMarker,
   resolveFootnoteSpacing,
 } from '@/services/FootnoteLayout';
-import { needsFootnoteSettlement } from '@/services/FootnoteReferences';
 import {
   elementFootnoteIds,
   orderedFootnotes,
@@ -502,7 +501,14 @@ interface PreviousLayout {
   // Each footnote's own objects and body elements, so a change to a body
   // element removed since is still recognized.
   footnoteObjects: Map<object, Footnote>;
+  // What preparation returned. Its per-setup constants serve a pass that
+  // prepares nothing.
+  content: PreparedContent;
 }
+
+type PreparedContent = ReturnType<
+  (typeof LayoutService)['prepareContentLines']
+>;
 
 type PreparationRange = Pick<PreparedParagraph, 'entry' | 'leadingHyphen'> & {
   start: number;
@@ -513,7 +519,6 @@ type LayoutStatus =
   | 'reused'
   | 'initial'
   | 'forced full'
-  | 'footnote settlement'
   | 'locked lyrics'
   | 'diagnostics'
   | 'range unavailable'
@@ -539,6 +544,11 @@ export interface LayoutReuseResult {
 type LayoutOptions = LayoutDiagnosticsOptions & {
   incremental?: {
     changes: ReadonlySet<object> | null;
+    // Since this workspace's previous layout, nothing that preparation reads
+    // has changed apart from the heights of measured text boxes: the pass
+    // reuses every prepared paragraph and recomputes only their line heights.
+    // Page break options may differ, since pagination runs in full.
+    heightsOnly?: boolean;
     forceFull?: boolean;
     report?: (result: LayoutReuseResult) => void;
   };
@@ -580,6 +590,50 @@ export class LayoutService {
       entry: paragraph.entry,
       leadingHyphen: paragraph.leadingHyphen,
     };
+  }
+
+  private static hasSameElements(
+    previous: ScoreElement[],
+    elements: ScoreElement[],
+  ) {
+    return (
+      previous.length === elements.length &&
+      previous.every((element, index) => elements[index] === element)
+    );
+  }
+
+  // A block text box is a paragraph of its own, with one line whose height
+  // comes from the box alone (see getLineHeight). A measured height reaches
+  // only that line height and pagination. A drop cap's position also depends
+  // on its paragraph's line heights, but a drop cap never shares a paragraph
+  // with a block box.
+  private static updateTextBoxLineHeights(
+    paragraphs: PreparedParagraph[],
+    elements: ScoreElement[],
+    defaultLineHeight: number,
+    neumeLineHeight: number,
+    neumeHeight: number,
+  ) {
+    for (const { startIndex, endIndex, completed } of paragraphs) {
+      const element = elements[startIndex];
+      if (
+        startIndex !== endIndex ||
+        !isBlockElement(element) ||
+        (element.elementType !== ElementType.TextBox &&
+          element.elementType !== ElementType.RichTextBox)
+      ) {
+        continue;
+      }
+      const height = this.getLineHeight(
+        [element],
+        defaultLineHeight,
+        neumeLineHeight,
+        neumeHeight,
+      );
+      if (completed.lineHeights[0] !== height) {
+        completed.lineHeights = [height];
+      }
+    }
   }
 
   private static getLeadingHyphen(element: ScoreElement | undefined) {
@@ -843,6 +897,40 @@ export class LayoutService {
     return { first, last, boundaryParagraphs };
   }
 
+  // Why a pass with these options is a full layout, or null while reuse is
+  // still possible.
+  private static getFullLayoutReason(
+    score: Score,
+    options: LayoutOptions | undefined,
+  ): LayoutStatus | null {
+    return options?.incremental?.forceFull
+      ? 'forced full'
+      : score.staff.lyrics.locked
+        ? 'locked lyrics'
+        : options?.collectDiagnostics
+          ? 'diagnostics'
+          : // Pagination and footnote marker widths are computed in full on
+            // every pass, so their options do not prevent reuse.
+            options?.incremental === undefined
+            ? 'range unavailable'
+            : null;
+  }
+
+  // Whether a pass with these options would reuse every prepared paragraph
+  // of the workspace's previous layout (see heightsOnly).
+  public static canReuseAllParagraphs(
+    workspace: LayoutInput,
+    options?: LayoutOptions,
+  ) {
+    const previous = this.previousLayouts.get(workspace);
+    return (
+      options?.incremental?.heightsOnly === true &&
+      previous !== undefined &&
+      this.getFullLayoutReason(workspace.score, options) === null &&
+      this.hasSameElements(previous.elements, workspace.score.staff.elements)
+    );
+  }
+
   public static processPages(
     workspace: LayoutInput,
     options?: LayoutOptions,
@@ -863,24 +951,15 @@ export class LayoutService {
     const report = incremental?.report;
     const start = report === undefined ? 0 : performance.now();
     const previous = this.previousLayouts.get(workspace);
+    const reusesAllParagraphs =
+      previous !== undefined && this.canReuseAllParagraphs(workspace, options);
     // Any pass mutates layout fields in place. An interrupted or detached pass
     // must never leave an earlier record eligible for reuse.
     this.previousLayouts.delete(workspace);
     const musicalEntries = new Map<ScoreElement, MusicalContext>();
     const changedAmbitus: ModeKeyElement[] = [];
     // Why this pass is a full layout, or null while reuse is still possible.
-    let status: LayoutStatus | null = incremental?.forceFull
-      ? 'forced full'
-      : score.staff.lyrics.locked
-        ? 'locked lyrics'
-        : options?.collectDiagnostics
-          ? 'diagnostics'
-          : incremental === undefined ||
-              options?.breaksBefore?.size ||
-              options?.onOverflowBreak !== undefined ||
-              options?.provisionalFootnoteWidths
-            ? 'range unavailable'
-            : null;
+    let status = this.getFullLayoutReason(score, options);
     const trackReuse = status === null;
 
     let endPhase = startSpan('processPages.saveElementState');
@@ -910,14 +989,15 @@ export class LayoutService {
     const footnoteObjects = trackReuse
       ? this.getFootnoteObjects(score)
       : new Map<object, Footnote>();
-    if (status === null && needsFootnoteSettlement(score)) {
-      status = 'footnote settlement';
-    } else if (status === null && previous === undefined) {
+    if (status === null && previous === undefined) {
       status = 'initial';
     }
     // Only a pass that can still reuse the previous layout maps its changes.
     const changes =
-      status === null && previous !== undefined && incremental?.changes
+      status === null &&
+      !reusesAllParagraphs &&
+      previous !== undefined &&
+      incremental?.changes
         ? this.getMainStaffChanges(
             incremental.changes,
             score,
@@ -992,7 +1072,10 @@ export class LayoutService {
     let content: ReturnType<typeof prepare> | undefined;
     let prepared = 0;
     const delta = elements.length - (previous?.elements.length ?? 0);
-    if (edit !== null && previous !== undefined) {
+    if (reusesAllParagraphs) {
+      content = { ...previous.content, paragraphs: previous.paragraphs };
+      status = 'reused';
+    } else if (edit !== null && previous !== undefined) {
       const range =
         edit.last - edit.first + 1 > preparationLimit
           ? undefined
@@ -1049,9 +1132,36 @@ export class LayoutService {
           `Paragraph at element ${unchecked.startIndex} has no musical checkpoint`,
         );
       }
+      // updateTextBoxLineHeights relies on a block text box being a
+      // paragraph of its own.
+      const shared = content.paragraphs.find(
+        ({ startIndex, endIndex }) =>
+          startIndex !== endIndex &&
+          elements
+            .slice(startIndex, endIndex + 1)
+            .some(
+              (element) =>
+                isBlockElement(element) &&
+                (element.elementType === ElementType.TextBox ||
+                  element.elementType === ElementType.RichTextBox),
+            ),
+      );
+      if (shared !== undefined) {
+        throw new Error(
+          `Paragraph at element ${shared.startIndex} shares a block text box with other elements`,
+        );
+      }
     }
     let paragraphs = content.paragraphs;
-    if (reuse !== null && edit !== null && previous !== undefined) {
+    if (reusesAllParagraphs) {
+      this.updateTextBoxLineHeights(
+        paragraphs,
+        elements,
+        pageSetup.lineHeight,
+        content.neumeLineHeight,
+        content.neumeHeight,
+      );
+    } else if (reuse !== null && edit !== null && previous !== undefined) {
       const suffix = previous.paragraphs.slice(edit.last + 1);
       paragraphs = [
         ...previous.paragraphs.slice(0, edit.first),
@@ -1193,6 +1303,7 @@ export class LayoutService {
           : undefined,
       },
     );
+    const reusesPlacements = status === 'reused';
     const findPlacement = (candidate: ContentLine) =>
       previous?.placements.get(candidate.paragraph)?.[
         candidate.paragraphLineIndex
@@ -1217,7 +1328,7 @@ export class LayoutService {
       const margins = resolvePageMargins(pageSetup, page.physicalPageNumber);
       for (const placement of decision.lines) {
         const candidate = contentLines[placement.index];
-        const cached = reuse === null ? undefined : findPlacement(candidate);
+        const cached = reusesPlacements ? findPlacement(candidate) : undefined;
         const top = page.contentTop + placement.top;
         const lineNumber = page.lines.length + 1;
         let line: Line;
@@ -1259,7 +1370,7 @@ export class LayoutService {
           ));
         }
         this.transferLineStartBar(previousLine, line);
-        if (cached === undefined && reuse !== null) {
+        if (cached === undefined && reusesPlacements) {
           if (phasePage?.physicalPageNumber !== page.physicalPageNumber) {
             phasePage = new Page();
             phasePage.physicalPageNumber = page.physicalPageNumber;
@@ -1342,7 +1453,7 @@ export class LayoutService {
 
     endPhase();
     endPhase = startSpan('processPages.centerMeasureBars');
-    const postprocessPages = reuse === null ? pages : phasePages;
+    const postprocessPages = reusesPlacements ? phasePages : pages;
     this.centerMeasureBars(postprocessPages, pageSetup, measureBarWidthMap);
     endPhase();
     endPhase = startSpan('processPages.addMelismas');
@@ -1533,6 +1644,7 @@ export class LayoutService {
         musicalEntries,
         footnoteContexts: musicalContexts,
         footnoteObjects,
+        content,
       });
     }
     report?.({

@@ -496,25 +496,33 @@ async function edit(
     if (!idle || !test.settlementEnabled()) {
       return null;
     }
+    let lastPress = 0;
     for (let i = 0; i < 24; i++) {
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'F13' }));
+      lastPress = performance.now();
       await wait(75);
       if (test.isSettled()) {
         return { postponed: false };
       }
     }
     // A fixture this small settles quickly, so its settlement starts after
-    // the quick delay. Settlement that waits for blur is not timed here.
+    // the quick delay. Time the start, not the finish, so that slow
+    // measurement cannot fail the check. Settlement that waits for blur is
+    // not timed here.
     const stopped = performance.now();
     while (!test.isSettled()) {
-      if (performance.now() - stopped > 2000) {
-        return { postponed: true, settledAfterInputMs: null };
+      if (performance.now() - stopped > 5000) {
+        return { postponed: true, startedAfterInputMs: null };
       }
       await wait(10);
     }
+    const started = test.idleStartedAt();
     return {
       postponed: true,
-      settledAfterInputMs: performance.now() - stopped,
+      startedAfterInputMs:
+        started === undefined || started < lastPress
+          ? null
+          : started - lastPress,
     };
   };
   // The editor reads drafts through the selected rich-text box.
@@ -696,7 +704,7 @@ for (const scenario of selectedScenarios) {
   if (
     reused.steps.some(({ layout }) => layout?.postponedByInput) &&
     !reused.steps.some(
-      ({ layout }) => layout?.postponedByInput?.settledAfterInputMs != null,
+      ({ layout }) => layout?.postponedByInput?.startedAfterInputMs != null,
     )
   ) {
     failed = true;
@@ -717,11 +725,11 @@ for (const scenario of selectedScenarios) {
       failed = true;
       console.log(`  SETTLED DURING INPUT: ${step.label}`);
     }
-    // The full delay alone is 750 ms.
-    if (input?.settledAfterInputMs >= 700) {
+    // Halfway between the quick delay (150 ms) and the full one (750 ms).
+    if (input?.startedAfterInputMs >= 450) {
       failed = true;
       console.log(
-        `  SLOW START: ${step.label} settled ${input.settledAfterInputMs.toFixed(0)} ms after input`,
+        `  SLOW START: ${step.label} started ${input.startedAfterInputMs.toFixed(0)} ms after input`,
       );
     }
     const layout = step.layout?.status

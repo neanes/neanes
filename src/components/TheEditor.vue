@@ -2283,6 +2283,7 @@ async function initialize() {
         // Observes idle settlement without starting it.
         isSettled: () => liveLayout.isSettled,
         waitingForBlur: () => liveLayout.waitingForBlur,
+        idleStartedAt: () => liveLayout.idleStartedAt,
         settlementEnabled: () => settleFootnoteReferences.value,
         // Compares a live editor's settled geometry with full layout.
         setForceFullLayout(value: boolean) {

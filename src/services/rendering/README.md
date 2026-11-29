@@ -54,9 +54,8 @@ uncommitted rich-text draft are not carried), until the next settlement
 replaces them. Once the user
 has paused input for 750 ms, or 150 ms when no step of the workspace's last
 settlement took 100 ms or more, the editor settles a detached copy offscreen
-and publishes the result as a refinement. A key press (other than a modifier
-alone or a key repeat), pointer press, or wheel scroll during the wait restarts
-it. Settlement
+and publishes the result as a refinement. A key press or repeat (other than a
+modifier alone), pointer press, or wheel scroll during the wait restarts it. Settlement
 yields to the event loop between its passes, so input runs while it works;
 an edit supersedes it, and other input does not. Publishing replays the
 settled pass on the originals, reusing their last layout's paragraphs when no
@@ -65,9 +64,12 @@ When the comparable detached pass took 100 ms or more, it publishes only once
 input has paused for 750 ms: the last pass when the originals' last layout
 lets the replay reuse every paragraph, and otherwise the first, which
 prepares every paragraph (as after a draft was published, which records no
-layout). Background settlement does no work while a pointer is pressed: if
-the start delay ends during a press, release restarts it, and a press during
-settlement pauses it at its next yield until release. An explicit request
+layout). Background settlement does no work while any pointer is pressed: if
+the start delay ends during a press, release of the last pointer restarts it,
+and a press during settlement pauses it at its next yield until release. A
+detached pass expected to take 100 ms or more (the last pass, or before the
+first, the longest step of the last settlement) also waits at its yield until
+other input, such as a key press or wheel scroll, has paused for 750 ms. An explicit request
 still starts and proceeds at once. The 20-second settlement limit counts only
 settlement work, not these pauses or the wait to publish, so settlement is
 not abandoned while input continues. The published settled pass is recorded,
@@ -77,5 +79,5 @@ Settlement that would move a focused rich-text box, or that finishes while a
 plain text box or drop cap is focused, waits for blur. Interactions use
 whichever layout is displayed; output (print, export, and MCP) starts
 settlement at once and waits for the settled result. A failed settlement
-leaves the synchronous layout displayed. Other live layouts retain their
+leaves the synchronous layout displayed and drops the carried page breaks. Other live layouts retain their
 debounced DOM height callbacks.

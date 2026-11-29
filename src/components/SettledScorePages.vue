@@ -3,21 +3,22 @@
     v-if="request"
     :key="request.id"
     :workspace="workspace"
-    :template-pages="request.pages"
-    :measurement-boxes="request.boxes"
-    :measurement-variants="request.variants"
+    :template-pages="request.templatePages"
+    :measurement-boxes="request.measurementBoxes"
+    :measurement-variants="request.measurementVariants"
     :fonts="fonts"
     :editor-language="editorLanguage"
     :background="background"
-    @complete="request.resolve"
-    @failed="request.reject"
+    @complete="measurement.complete"
+    @failed="measurement.fail"
     @progress="emit('progress')"
   />
 </template>
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, shallowRef } from 'vue';
+import { onBeforeUnmount, onMounted } from 'vue';
 
 import WorkspaceTextBoxMeasurement from '@/automation/components/WorkspaceTextBoxMeasurement.vue';
+import { useTextBoxMeasurement } from '@/automation/renderer/useWorkspaceMeasurements';
 import type { ScoreOverlaySettings } from '@/models/EditorPreferences';
 import type { Page } from '@/models/Page';
 import type { Workspace } from '@/models/Workspace';
@@ -26,12 +27,7 @@ import {
   getScoreFontLoadDescriptors,
 } from '@/services/rendering/fontReadiness';
 import { settleWorkspace } from '@/services/rendering/settleWorkspace';
-import {
-  getResizableTextBoxes,
-  type MeasuredTextBox,
-  type TextBoxHeightMeasurement,
-  type TextBoxMeasurementVariants,
-} from '@/services/rendering/textBoxMeasurement';
+import { getResizableTextBoxes } from '@/services/rendering/textBoxMeasurement';
 import { TextBoxMeasurementCache } from '@/services/rendering/textBoxMeasurementCache';
 import { assertVisualExportFits } from '@/services/rendering/visualExportValidation';
 import { SaveService } from '@/services/SaveService';
@@ -53,47 +49,18 @@ const emit = defineEmits<{
   // Measurement is still advancing; used to restart stall deadlines.
   progress: [];
 }>();
-const request = shallowRef<{
-  id: number;
-  pages: Page[];
-  boxes: ReadonlySet<MeasuredTextBox>;
-  variants: TextBoxMeasurementVariants;
-  resolve(heights: TextBoxHeightMeasurement[]): void;
-  reject(error: Error): void;
-}>();
-let sequence = 0;
 let stopped = false;
 onBeforeUnmount(() => {
   stopped = true;
-  request.value?.reject(new Error('EXPORT_RENDER_FAILED'));
 });
+// Rejects a pending measurement on unmount.
+const measurement = useTextBoxMeasurement();
+const request = measurement.pending;
 function failed(error: Error) {
   if (!stopped) {
     stopped = true;
     emit('failed', error);
   }
-}
-function measureBoxes(
-  pages: Page[],
-  boxes: ReadonlySet<MeasuredTextBox>,
-  variants: TextBoxMeasurementVariants,
-) {
-  return new Promise<TextBoxHeightMeasurement[]>((resolve, reject) => {
-    request.value = {
-      id: ++sequence,
-      pages,
-      boxes,
-      variants,
-      resolve(heights) {
-        request.value = undefined;
-        resolve(heights);
-      },
-      reject(error) {
-        request.value = undefined;
-        reject(error);
-      },
-    };
-  });
 }
 onMounted(async () => {
   try {
@@ -125,7 +92,8 @@ onMounted(async () => {
           pages,
           originals,
           { fonts: props.fonts, language: props.editorLanguage },
-          (boxes, variants) => measureBoxes(pages, boxes, variants),
+          (boxes, variants) =>
+            measurement.start(workspace, pages, boxes, variants),
           () =>
             !stopped &&
             workspace.score === score &&

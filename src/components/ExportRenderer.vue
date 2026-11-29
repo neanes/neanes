@@ -28,6 +28,7 @@
 </template>
 <script setup lang="ts">
 import { getFontEmbedCSS, toPng } from 'html-to-image';
+import { throttle } from 'throttle-debounce';
 import { provide, shallowRef, useTemplateRef } from 'vue';
 
 import ScorePrintPages from '@/components/ScorePrintPages.vue';
@@ -93,19 +94,16 @@ const printBatch = shallowRef<{
   pages: Page[];
   metadata: ReturnType<typeof getPrintPageMetadata>;
 }>();
-let lastProgress = 0;
 
 // Main restarts its stall deadline on progress; a few reports suffice.
-function reportProgress() {
-  const now = performance.now();
-  if (now - lastProgress >= 1000) {
-    lastProgress = now;
-    window.ipcRenderer.send(IpcRendererChannels.ExportRendererProgress);
-  }
-}
+const reportProgress = throttle(
+  1000,
+  () => window.ipcRenderer.send(IpcRendererChannels.ExportRendererProgress),
+  { noTrailing: true },
+);
 
-function showPrintBatch(offset: number, size: number) {
-  const end = offset + size;
+function showPrintBatch(offset: number) {
+  const end = offset + (props.pdf?.batchSize ?? settledPages.length);
   printBatch.value = {
     offset,
     pages: settledPages.slice(offset, end),
@@ -134,7 +132,7 @@ async function printPdfBatch() {
     await window.ipcRenderer.invoke(IpcRendererChannels.ExportRendererPdfBatch);
     const nextOffset = batch.offset + batch.pages.length;
     if (nextOffset < settledPages.length) {
-      showPrintBatch(nextOffset, props.pdf!.batchSize);
+      showPrintBatch(nextOffset);
     } else {
       ready(settledPages.length);
     }
@@ -146,7 +144,7 @@ async function printPdfBatch() {
 function complete(pages: Page[]) {
   settledPages = pages;
   pageMetadata = getPrintPageMetadata(workspace, pages);
-  showPrintBatch(0, props.pdf ? props.pdf.batchSize : pages.length);
+  showPrintBatch(0);
 }
 
 async function exportPng() {

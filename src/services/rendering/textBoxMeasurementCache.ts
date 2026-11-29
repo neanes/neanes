@@ -87,15 +87,17 @@ export class TextBoxMeasurementCache {
       score.footnotes.flatMap((footnote) => footnote.staff.elements),
     );
     const cached: TextBoxHeightMeasurement[] = [];
-    // A box is missing either some rich-text variants, keyed one by one, or
-    // its whole set of heights under one key.
+    // keyOf gives the cache key for a measured height: one per rich-text
+    // variant, or one for the whole set of plain-text heights.
     const missing = new Map<
       MeasuredTextBox,
-      { entry: CachedBox; limit: number } & (
-        | { geometry: unknown[]; variants: Set<string | undefined> }
-        | { key: string; variants?: undefined }
-      )
+      {
+        entry: CachedBox;
+        limit: number;
+        keyOf: (variant: string | undefined) => string;
+      }
     >();
+    const missingVariants = new Map<MeasuredTextBox, Set<string | undefined>>();
 
     for (const [box, variants] of getMeasurementVariants(workspace, pages)) {
       const original = originals.get(box)!;
@@ -106,7 +108,7 @@ export class TextBoxMeasurementCache {
         this.boxes.set(original, entry);
       }
       const footnoteBody = footnoteBoxes.has(box);
-      const geometry = [
+      const geometry = JSON.stringify([
         pages !== undefined,
         box.width,
         box instanceof RichTextBoxElement
@@ -118,27 +120,24 @@ export class TextBoxMeasurementCache {
                 .map((id) => [id, box.footnoteMarkers[id].width]),
             ]
           : null,
-      ];
+      ]);
       if (pages !== undefined && box instanceof RichTextBoxElement) {
         // Rich-text template variants are measured one at a time, so a new
         // page (such as one more page number) measures only its own variant.
-        const missingVariants = new Set<string | undefined>();
+        const keyOf = (variant: string | undefined) =>
+          variant === undefined ? geometry : `${geometry}\0${variant}`;
+        const boxMissing = new Set<string | undefined>();
         for (const variant of variants) {
-          const key = JSON.stringify([geometry, variant ?? null]);
-          const height = entry.heights.get(key);
+          const height = entry.heights.get(keyOf(variant));
           if (height === undefined) {
-            missingVariants.add(variant);
+            boxMissing.add(variant);
           } else {
             cached.push({ element: box, width: box.width, height, variant });
           }
         }
-        if (missingVariants.size > 0) {
-          missing.set(box, {
-            entry,
-            limit: 16 + variants.size,
-            geometry,
-            variants: missingVariants,
-          });
+        if (boxMissing.size > 0) {
+          missing.set(box, { entry, limit: 16 + variants.size, keyOf });
+          missingVariants.set(box, boxMissing);
         }
         continue;
       }
@@ -150,7 +149,7 @@ export class TextBoxMeasurementCache {
       ]);
       const height = entry.heights.get(key);
       if (height === undefined) {
-        missing.set(box, { entry, limit: 16, key });
+        missing.set(box, { entry, limit: 16, keyOf: () => key });
       } else {
         cached.push({ element: box, width: box.width, height });
       }
@@ -161,11 +160,7 @@ export class TextBoxMeasurementCache {
     }
     const fresh = await measureMissing(
       new Set(missing.keys()),
-      new Map(
-        [...missing]
-          .filter(([, { variants }]) => variants !== undefined)
-          .map(([box, { variants }]) => [box, variants!]),
-      ),
+      missingVariants,
     );
     if (!isCurrent()) {
       throw new Error('LAYOUT_MEASUREMENT_STALE');
@@ -177,11 +172,7 @@ export class TextBoxMeasurementCache {
       if (element.width !== width) {
         continue;
       }
-      const box = missing.get(element)!;
-      const key =
-        box.variants === undefined
-          ? box.key
-          : JSON.stringify([box.geometry, variant ?? null]);
+      const key = missing.get(element)!.keyOf(variant);
       const boxHeights = heights.get(element) ?? new Map<string, number>();
       heights.set(element, boxHeights);
       boxHeights.set(key, Math.max(boxHeights.get(key) ?? 0, height));

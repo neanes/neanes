@@ -32,11 +32,19 @@ export function beginLayoutVerification(
   // share. Assign them once here so both layouts see the same ids.
   assignMissingElementIds(workspace);
   const detached = detachLayout(workspace);
-  return (actualPages: Page[]) => {
-    const expectedPages = LayoutService.processPages(
-      detached.workspace,
-      options,
+  // A carried break can name an element that was deleted since.
+  const breaksBefore =
+    options?.breaksBefore &&
+    new Set(
+      [...options.breaksBefore].flatMap(
+        (element) => detached.copies.get(element) ?? [],
+      ),
     );
+  return (actualPages: Page[]) => {
+    const expectedPages = LayoutService.processPages(detached.workspace, {
+      ...options,
+      breaksBefore,
+    });
     const score = workspace.score;
     const result = compareLayouts(
       actualPages,

@@ -29,6 +29,19 @@ footnote label changes at the same width and its cached height is reused. It
 requires the box to print its final label, from an editor rather than the
 stale capture.
 
+A drift check prints a five-page fixture twice: once from the captured
+renderings, and once from editors (`printRichTextFromEditors`). The fixture covers
+paragraph styles, inline styles, fonts and sizes, colors, alignment, indents,
+lists, a table, a rule, sized, unsized, block and resized images, inline neumes
+and a martyria, an embedded mode key, footnotes, Arabic RTL text, a narrow box,
+a multipanel box, a scrollable box, and tokenized rich headers and footers. Every
+box must match the editor rendering in geometry, in the position of each element
+and text line, and in its images. The two PDFs must have identical drawing
+commands. Editors print CKEditor's zero-width inline filler, which captures leave
+out, so the filler is removed from the reference before it is compared and
+printed. `drift-captured.pdf`, `drift-editors.pdf` and `drift-layout.json` are
+retained.
+
 The same run exports PNGs from real hidden renderers, checking page selection,
 empty ranges, 96/192 DPI dimensions, transparent and opaque backgrounds, visible
 rich-text/RTL content, partial cancellation, file-write failure and recovery, and

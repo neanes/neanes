@@ -16,6 +16,7 @@ import {
 import { checkBackgroundPng } from './backgroundPngChecks';
 import { checkPrintPreparation } from './backgroundPrintChecks';
 import { checkClassicModeKeys } from './classicModeKeyChecks';
+import { checkRichTextDrift } from './richTextDriftChecks';
 
 const root = process.env.NEANES_PDF_SMOKE_ROOT!;
 const output = process.env.NEANES_PDF_SMOKE_OUTPUT!;
@@ -102,6 +103,9 @@ async function run() {
   assert.equal(BrowserWindow.getAllWindows().length, startCount);
 
   await checkStaleFootnoteLabelFallback({ snapshot: english, root, owner });
+  assert.equal(BrowserWindow.getAllWindows().length, startCount);
+
+  await checkRichTextDrift({ snapshot: english, root, output, owner });
   assert.equal(BrowserWindow.getAllWindows().length, startCount);
 
   await checkPdfBatches(english, render, output);

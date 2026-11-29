@@ -57,6 +57,7 @@ const props = defineProps<{
   snapshot: ScoreRenderSnapshot;
   png?: PngRenderOptions;
   pdf?: PdfRenderOptions;
+  printRichTextFromEditors?: boolean;
 }>();
 const workspace = new Workspace();
 fontCatalog.restoreSystemFonts(props.snapshot.systemFonts);
@@ -69,7 +70,9 @@ const fonts = [
   ...fontCatalog.systemFamilies(),
 ];
 // Measurement captures rich text renderings that printing reuses.
-provide(staticRichTextKey, new StaticRichTextStore());
+if (!props.printRichTextFromEditors) {
+  provide(staticRichTextKey, new StaticRichTextStore());
+}
 let finished = false;
 function failed(error: Error) {
   if (!finished) {

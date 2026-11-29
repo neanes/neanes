@@ -15,6 +15,7 @@ import type {
 export async function renderSnapshot<T>(options: {
   snapshot: ScoreRenderSnapshot;
   png?: PngRenderOptions;
+  printRichTextFromEditors?: boolean;
   pdf?: PdfRenderOptions & {
     printBatch: (window: BrowserWindow, signal: AbortSignal) => Promise<void>;
   };
@@ -67,6 +68,7 @@ export async function renderSnapshot<T>(options: {
       event.sender.send(IpcMainChannels.ExportRendererSnapshot, {
         snapshot: options.snapshot,
         png: options.png,
+        printRichTextFromEditors: options.printRichTextFromEditors,
         pdf: options.pdf && {
           batchSize: options.pdf.batchSize,
           elementLinkBaseUrl: options.pdf.elementLinkBaseUrl,

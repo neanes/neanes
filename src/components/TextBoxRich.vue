@@ -23,7 +23,7 @@
       "
     >
       <template v-if="staticRendering">
-        <!-- eslint-disable-next-line vue/no-v-html -->
+        <!-- eslint-disable vue/no-v-html -- Captured from a measurement editor. -->
         <div
           v-for="side in multipanelSides"
           :key="side"
@@ -31,6 +31,7 @@
           :class="['rich-text-editor', 'multipanel', side]"
           v-html="staticRendering.panels[side]!.html"
         />
+        <!-- eslint-enable vue/no-v-html -->
       </template>
       <template v-else>
         <RichTextEditor
@@ -135,7 +136,7 @@
         />
       </div>
     </div>
-    <!-- eslint-disable-next-line vue/no-v-html -->
+    <!-- eslint-disable vue/no-v-html -- Captured from a measurement editor. -->
     <div
       v-else-if="staticRendering"
       v-bind="staticRendering.panels.center.attributes"
@@ -144,6 +145,7 @@
       :style="textBoxStyle"
       v-html="staticRendering.panels.center.html"
     />
+    <!-- eslint-enable vue/no-v-html -->
     <RichTextEditor
       v-else-if="element.scrollable && !footnoteBody"
       :key="`scrollable-${editorLanguage}-${contentLanguage}-${paragraphStyleDefinitionKey}`"

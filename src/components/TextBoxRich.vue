@@ -747,11 +747,24 @@ async function measureTextBox() {
   await document.fonts.ready;
   refreshCkContentFontSize();
   await nextTick();
+  await loadImages();
   const height = getHeight();
   if (height == null || !Number.isFinite(height)) {
     throw new Error('TEXT_BOX_MEASUREMENT_FAILED');
   }
   return { element: props.element, width: props.element.width, height };
+}
+
+// An image without explicit dimensions has no height until it loads.
+async function loadImages() {
+  const images = [...container.value!.querySelectorAll('img')];
+  // CKEditor marks sized images as lazy. A hidden measurement never scrolls
+  // them into view, so they would not load.
+  for (const image of images) {
+    image.loading = 'eager';
+  }
+  // A broken image keeps its fallback size; printing reports it.
+  await Promise.all(images.map((image) => image.decode().catch(() => {})));
 }
 
 function loadMeasurementContent(editor: InlineEditor, html: string) {

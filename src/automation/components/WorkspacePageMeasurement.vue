@@ -7,6 +7,7 @@
       :overlays="overlays"
       @ready="ready"
       @failed="failed"
+      @progress="restartTimeout"
     />
   </div>
 </template>
@@ -27,10 +28,20 @@ defineProps<{
 const emit = defineEmits<{ ready: [pages: Page[]]; failed: [error: Error] }>();
 const overlays = new EditorPreferences();
 let finished = false;
-const timer = setTimeout(
-  () => failed(new Error('Layout measurement timed out.')),
-  45_000,
-);
+function startTimeout() {
+  return setTimeout(
+    () => failed(new Error('Layout measurement timed out.')),
+    45_000,
+  );
+}
+let timer = startTimeout();
+// The timeout detects stalled measurement, so progress restarts it.
+function restartTimeout() {
+  if (!finished) {
+    clearTimeout(timer);
+    timer = startTimeout();
+  }
+}
 function failed(error: Error) {
   if (!finished) {
     finished = true;

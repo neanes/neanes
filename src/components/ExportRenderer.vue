@@ -1,29 +1,29 @@
 <template>
   <ScorePrintPages
-    v-if="pdfBatch"
-    :key="pdfBatch.offset"
-    ref="pdfPrintPages"
+    v-if="printBatch"
+    :key="printBatch.offset"
+    ref="printPages"
     :workspace="workspace"
-    :pages="pdfBatch.pages"
+    :pages="printBatch.pages"
     :fonts="fonts"
     :editor-language="snapshot.editorLanguage"
     :overlays="snapshot.overlays"
-    :page-offset="pdfBatch.offset"
-    :metadata="pdfBatch.metadata"
+    :page-offset="printBatch.offset"
+    :metadata="printBatch.metadata"
     render-only
-    @ready="printPdfBatch"
+    @ready="printBatchReady"
     @failed="failed"
   />
   <SettledScorePages
     v-else
-    ref="settledPages"
     :workspace="workspace"
     :fonts="fonts"
     :editor-language="snapshot.editorLanguage"
     :overlays="snapshot.overlays"
-    :measurement-boxes="pdfMeasurementBoxes"
+    background
     @ready="complete"
     @failed="failed"
+    @progress="reportProgress"
   />
 </template>
 <script setup lang="ts">
@@ -46,7 +46,6 @@ import type {
   PngRenderOptions,
   ScoreRenderSnapshot,
 } from '@/services/rendering/scoreRenderSnapshot';
-import { getResizableTextBoxes } from '@/services/rendering/textBoxMeasurement';
 import { SaveService } from '@/services/SaveService';
 
 const props = defineProps<{
@@ -74,113 +73,126 @@ function failed(error: Error) {
     });
   }
 }
-const settledPages =
-  useTemplateRef<InstanceType<typeof SettledScorePages>>('settledPages');
-const pdfPrintPages =
-  useTemplateRef<InstanceType<typeof ScorePrintPages>>('pdfPrintPages');
+const printPages =
+  useTemplateRef<InstanceType<typeof ScorePrintPages>>('printPages');
 const pdfLinkTargets = props.pdf
   ? collectPdfElementLinkTargets(props.snapshot.score)
   : [];
-// PDF settlement mounts only the text boxes it measures; pages render in batches.
-const pdfMeasurementBoxes = props.pdf
-  ? new Set(getResizableTextBoxes(workspace.score))
-  : undefined;
-let pdfPages: Page[] = [];
-let pdfPageMetadata: ReturnType<typeof getPrintPageMetadata> = [];
-const pdfBatch = shallowRef<{
+// Settlement renders no pages. PDF pages then render in batches, and PNG
+// pages all at once.
+let settledPages: Page[] = [];
+let pageMetadata: ReturnType<typeof getPrintPageMetadata> = [];
+const printBatch = shallowRef<{
   offset: number;
   pages: Page[];
   metadata: ReturnType<typeof getPrintPageMetadata>;
 }>();
+let lastProgress = 0;
 
-function showPdfBatch(offset: number) {
-  const end = offset + props.pdf!.batchSize;
-  pdfBatch.value = {
+// Main restarts its stall deadline on progress; a few reports suffice.
+function reportProgress() {
+  const now = performance.now();
+  if (now - lastProgress >= 1000) {
+    lastProgress = now;
+    window.ipcRenderer.send(IpcRendererChannels.ExportRendererProgress);
+  }
+}
+
+function showPrintBatch(offset: number, size: number) {
+  const end = offset + size;
+  printBatch.value = {
     offset,
-    pages: pdfPages.slice(offset, end),
-    metadata: pdfPageMetadata.slice(offset, end),
+    pages: settledPages.slice(offset, end),
+    metadata: pageMetadata.slice(offset, end),
   };
+}
+
+function printBatchReady() {
+  if (props.pdf) {
+    void printPdfBatch();
+  } else if (props.png) {
+    void exportPng();
+  } else {
+    ready(settledPages.length);
+  }
 }
 
 async function printPdfBatch() {
   try {
-    const batch = pdfBatch.value!;
+    const batch = printBatch.value!;
     preparePdfElementLinks(
-      pdfPrintPages.value!.getPages(),
+      printPages.value!.getPages(),
       pdfLinkTargets,
       props.pdf!.elementLinkBaseUrl,
     );
     await window.ipcRenderer.invoke(IpcRendererChannels.ExportRendererPdfBatch);
     const nextOffset = batch.offset + batch.pages.length;
-    if (nextOffset < pdfPages.length) {
-      showPdfBatch(nextOffset);
+    if (nextOffset < settledPages.length) {
+      showPrintBatch(nextOffset, props.pdf!.batchSize);
     } else {
-      ready(pdfPages.length);
+      ready(settledPages.length);
     }
   } catch (error) {
     failed(error instanceof Error ? error : new Error(String(error)));
   }
 }
 
-async function complete(pages: Page[]) {
-  if (props.pdf) {
-    pdfPages = pages;
-    pdfPageMetadata = getPrintPageMetadata(workspace, pages);
-    showPdfBatch(0);
-    return;
-  }
-  if (props.png) {
-    try {
-      const selected = settledPages
-        .value!.getPages()
-        .map((page, index) => ({ page, pageNumber: index + 1 }))
-        .filter(
-          ({ pageNumber }) =>
-            props.png!.pageNumbers == null ||
-            props.png!.pageNumbers.includes(pageNumber),
-        );
-      if (selected.length) {
-        const fontEmbedCSS =
-          (await getFontEmbedCSS(selected[0].page)) +
-          fontCatalog.getExportFontFeatureValuesCss();
-        for (const { page, pageNumber } of selected) {
-          const data = (
-            await toPng(page, {
-              fontEmbedCSS,
-              pixelRatio:
-                props.png.maxEdge === undefined
-                  ? props.png.dpi / 96
-                  : Math.min(
-                      props.png.dpi / 96,
-                      props.png.maxEdge /
-                        Math.max(page.scrollWidth, page.scrollHeight),
-                    ),
-              skipAutoScale: props.png.maxEdge !== undefined,
-              style: {
-                margin: '0',
-                ...(props.png.transparentBackground
-                  ? { backgroundColor: 'transparent' }
-                  : {}),
-              },
-            })
-          ).replace(/^data:image\/png;base64,/, '');
-          if (
-            !(await window.ipcRenderer.invoke(
-              IpcRendererChannels.ExportRendererImage,
-              pageNumber,
-              data,
-            ))
-          ) {
-            break;
-          }
+function complete(pages: Page[]) {
+  settledPages = pages;
+  pageMetadata = getPrintPageMetadata(workspace, pages);
+  showPrintBatch(0, props.pdf ? props.pdf.batchSize : pages.length);
+}
+
+async function exportPng() {
+  const png = props.png!;
+  try {
+    const selected = printPages
+      .value!.getPages()
+      .map((page, index) => ({ page, pageNumber: index + 1 }))
+      .filter(
+        ({ pageNumber }) =>
+          png.pageNumbers == null || png.pageNumbers.includes(pageNumber),
+      );
+    if (selected.length) {
+      const fontEmbedCSS =
+        (await getFontEmbedCSS(selected[0].page)) +
+        fontCatalog.getExportFontFeatureValuesCss();
+      for (const { page, pageNumber } of selected) {
+        const data = (
+          await toPng(page, {
+            fontEmbedCSS,
+            pixelRatio:
+              png.maxEdge === undefined
+                ? png.dpi / 96
+                : Math.min(
+                    png.dpi / 96,
+                    png.maxEdge / Math.max(page.scrollWidth, page.scrollHeight),
+                  ),
+            skipAutoScale: png.maxEdge !== undefined,
+            style: {
+              margin: '0',
+              ...(png.transparentBackground
+                ? { backgroundColor: 'transparent' }
+                : {}),
+            },
+          })
+        ).replace(/^data:image\/png;base64,/, '');
+        if (
+          !(await window.ipcRenderer.invoke(
+            IpcRendererChannels.ExportRendererImage,
+            pageNumber,
+            data,
+          ))
+        ) {
+          break;
         }
       }
-    } catch (error) {
-      failed(error instanceof Error ? error : new Error(String(error)));
-      return;
     }
+  } catch (error) {
+    failed(error instanceof Error ? error : new Error(String(error)));
+    return;
   }
-  ready(pages.length);
+  ready(settledPages.length);
 }
 
 function ready(pageCount: number) {

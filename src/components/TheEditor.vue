@@ -11632,6 +11632,7 @@ function renderTabLabel(tab: Tab) {
       :workspace="liveTextBoxMeasurement.workspace"
       :template-pages="liveTextBoxMeasurement.templatePages"
       :measurement-boxes="liveTextBoxMeasurement.measurementBoxes"
+      :measurement-variants="liveTextBoxMeasurement.measurementVariants"
       :fonts="fonts"
       :editor-language="ckeditorLanguage"
       @complete="liveLayoutMeasurement.complete"

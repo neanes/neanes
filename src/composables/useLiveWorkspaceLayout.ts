@@ -13,6 +13,7 @@ import {
 import type {
   MeasuredTextBox,
   TextBoxHeightMeasurement,
+  TextBoxMeasurementVariants,
 } from '@/services/rendering/textBoxMeasurement';
 import { TextBoxMeasurementCache } from '@/services/rendering/textBoxMeasurementCache';
 import { now, profile, recordAsyncSpan } from '@/utils/layoutProfiler';
@@ -46,6 +47,7 @@ export function useLiveWorkspaceLayout(options: {
     workspace: Workspace,
     templatePages: Page[] | undefined,
     boxes: ReadonlySet<MeasuredTextBox>,
+    variants: TextBoxMeasurementVariants,
   ) => Promise<TextBoxHeightMeasurement[]>;
   textBoxEditor: () => { fonts: string[]; language: string };
   cancelMeasurement: () => void;
@@ -138,11 +140,12 @@ export function useLiveWorkspaceLayout(options: {
                 templatePages,
                 detached.originals,
                 options.textBoxEditor(),
-                (boxes) =>
+                (boxes, variants) =>
                   options.measureTextBoxes(
                     detached.workspace,
                     templatePages,
                     boxes,
+                    variants,
                   ),
                 isCurrent,
               );

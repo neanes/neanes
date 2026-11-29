@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { type AddressInfo } from 'node:net';
 import path from 'node:path';
 
 import type { BrowserWindow } from 'electron';
@@ -215,4 +217,54 @@ export async function checkPdfSettling(options: {
   console.log(
     'PASS: stale heights, two-page reflow, multipanel token footers, identical PDF geometry',
   );
+}
+
+// A 10 x 300 px PNG. Without width and height attributes, its box has no
+// height until it loads.
+const tallPng = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAoAAAEsCAIAAAB10rV1AAAAMUlEQVR42u3JMQEAAAwCIKMb3QYrMHhJT9Faa6211lprrbXWWmuttdZaa6211lr/6gEix5UAiXVHFgAAAABJRU5ErkJggg==',
+  'base64',
+);
+
+export async function checkUnsizedImageSettling(options: {
+  snapshot: ScoreRenderSnapshot;
+  root: string;
+  owner: BrowserWindow;
+}) {
+  // Serve the image slowly, so measurement must wait for it to load.
+  const server = createServer((_request, response) => {
+    setTimeout(() => {
+      response.writeHead(200, { 'Content-Type': 'image/png' });
+      response.end(tallPng);
+    }, 1000);
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  try {
+    const { port } = server.address() as AddressInfo;
+    const snapshot = structuredClone(options.snapshot);
+    const rich = new RichTextBoxElement();
+    rich.content = `<p>Image box</p><p><img src="http://127.0.0.1:${port}/tall.png"></p>`;
+    rich.height = 1;
+    snapshot.score.staff.elements = [rich];
+    const height: number = await renderSnapshot({
+      parent: options.owner,
+      preload: path.join(options.root, 'dist-electron/preload/index.js'),
+      entry: path.join(options.root, 'dist/export.html'),
+      signal: new AbortController().signal,
+      snapshot,
+      complete: (window) =>
+        window.webContents.executeJavaScript(`
+          [...document.querySelectorAll('.page .rich-text-box-container')]
+            .find(box => box.textContent.startsWith('Image box'))
+            .getBoundingClientRect().height
+        `),
+    });
+    assert(
+      height >= 300,
+      `Settled height ${height} must include the loaded unsized image.`,
+    );
+  } finally {
+    server.close();
+  }
+  console.log('PASS: unsized rich-text image settles at its loaded height');
 }

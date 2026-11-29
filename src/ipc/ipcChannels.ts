@@ -97,6 +97,7 @@ export enum IpcRendererChannels {
   ExportSnapshotAsPng = 'ExportSnapshotAsPng',
   ExportRendererImage = 'ExportRendererImage',
   ExportRendererPdfBatch = 'ExportRendererPdfBatch',
+  ExportRendererProgress = 'ExportRendererProgress',
   ExportRendererReady = 'ExportRendererReady',
   ExportRendererResult = 'ExportRendererResult',
   // Automation-only bridge; implemented under src/automation/ and main/automation/.

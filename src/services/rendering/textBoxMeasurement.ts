@@ -19,7 +19,17 @@ export interface TextBoxHeightMeasurement {
   // Assigned layout width used to render this measurement.
   width: number;
   height: number;
+  // The tokenized content measured on template pages (see getTextBoxVariants),
+  // when this is the measurement of one rich-text variant.
+  variant?: string;
 }
+
+// The template variants to measure for each rich-text box, by their
+// getTextBoxVariants keys. Boxes that are absent measure every variant.
+export type TextBoxMeasurementVariants = ReadonlyMap<
+  MeasuredTextBox,
+  ReadonlySet<string | undefined>
+>;
 
 export function getResizableTextBoxes(score: Score): MeasuredTextBox[] {
   const headers = score.pageSetup.showHeader

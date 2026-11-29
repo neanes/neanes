@@ -83,6 +83,7 @@ import {
   getTextBoxVariants,
   type MeasuredTextBox,
   type TextBoxHeightMeasurement,
+  type TextBoxMeasurementVariants,
 } from '@/services/rendering/textBoxMeasurement';
 import type { TokenMetadata } from '@/utils/replaceTokens';
 import {
@@ -95,15 +96,20 @@ const props = defineProps<{
   workspace: Workspace;
   templatePages?: Page[];
   measurementBoxes?: ReadonlySet<MeasuredTextBox>;
+  measurementVariants?: TextBoxMeasurementVariants;
   fonts: string[];
   editorLanguage: string;
+  // Set in a hidden renderer with no UI to keep responsive.
+  background?: boolean;
 }>();
 const emit = defineEmits<{
   complete: [heights: TextBoxHeightMeasurement[]];
   failed: [error: Error];
+  progress: [];
 }>();
 interface RichTextMeasurement {
   box: RichTextBoxElement;
+  variant?: string;
   metadata?: TokenMetadata;
 }
 interface TextBoxMeasurer {
@@ -125,8 +131,15 @@ const plainBoxes = new Set<TextBoxElement>();
 const richTextMeasurements: RichTextMeasurement[] = [];
 for (const [box, contexts] of variants) {
   if (box.elementType === ElementType.RichTextBox) {
-    for (const metadata of contexts.values()) {
-      richTextMeasurements.push({ box: box as RichTextBoxElement, metadata });
+    const selected = props.measurementVariants?.get(box);
+    for (const [variant, metadata] of contexts) {
+      if (selected === undefined || selected.has(variant)) {
+        richTextMeasurements.push({
+          box: box as RichTextBoxElement,
+          variant,
+          metadata,
+        });
+      }
     }
   } else {
     plainBoxes.add(box as TextBoxElement);
@@ -210,6 +223,10 @@ async function measurePlainTextBoxes() {
   );
 }
 
+// Short slices keep the editor responsive. A background renderer yields less
+// often, but still regularly, so progress is reported and garbage collected.
+const sliceDuration = props.background ? 100 : 8;
+
 async function measureRichTextBoxes() {
   const { score, contentRevision } = props.workspace;
   const heights: TextBoxHeightMeasurement[] = [];
@@ -233,10 +250,14 @@ async function measureRichTextBoxes() {
       if (richTextMeasurer.value === null) {
         throw new Error('TEXT_BOX_MEASUREMENT_FAILED');
       }
-      heights.push(await richTextMeasurer.value.measureTextBox());
-      if (performance.now() - sliceStarted >= 8) {
+      heights.push({
+        ...(await richTextMeasurer.value.measureTextBox()),
+        variant: measurement.variant,
+      });
+      if (performance.now() - sliceStarted >= sliceDuration) {
         clearTimeout(timer);
         timer = startTimeout();
+        emit('progress');
         // Give the browser time to paint and handle input between measurements.
         await new Promise<void>((resolve) => setTimeout(resolve, 0));
         sliceStarted = performance.now();

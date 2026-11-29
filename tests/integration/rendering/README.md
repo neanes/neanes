@@ -21,6 +21,8 @@ non-overlap. It then exports snapshots with measured and excessively large saved
 heights through the PDF exporter and compares their native PDF drawing commands.
 The three `settling-*.pdf` files and `settling-geometry.json` are retained. This
 check uses readiness signals rather than fixed delays and needs no PDF utilities.
+A separate check settles a rich-text box holding an image without width and
+height attributes, and requires the box to include the image's loaded height.
 
 The same run exports PNGs from real hidden renderers, checking page selection,
 empty ranges, 96/192 DPI dimensions, transparent and opaque backgrounds, visible

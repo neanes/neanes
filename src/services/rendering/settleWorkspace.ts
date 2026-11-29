@@ -14,7 +14,10 @@ export type LiveLayoutOutcome = 'settled' | 'deferred' | 'superseded';
 
 export async function settleWorkspace(
   workspace: Workspace,
-  measure: (templatePages?: Page[]) => Promise<TextBoxHeightMeasurement[]>,
+  measure: (
+    templatePages: Page[] | undefined,
+    pages: Page[],
+  ) => Promise<TextBoxHeightMeasurement[]>,
   options?: SettlementLayoutOptions,
 ) {
   const { score, contentRevision } = workspace;
@@ -28,7 +31,7 @@ export async function settleWorkspace(
       (score.pageSetup.showHeader || score.pageSetup.showFooter)
         ? pages
         : undefined;
-    const heights = needsMeasurement ? await measure(templatePages) : [];
+    const heights = needsMeasurement ? await measure(templatePages, pages) : [];
     if (
       workspace.score !== score ||
       workspace.contentRevision !== contentRevision

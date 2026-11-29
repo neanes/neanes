@@ -32,4 +32,7 @@ export interface SnapshotRenderRequest {
   snapshot: ScoreRenderSnapshot;
   png?: PngRenderOptions;
   pdf?: PdfRenderOptions;
+  // Print rich text from editors rather than from the renderings captured
+  // during measurement. A reference for checking those renderings.
+  printRichTextFromEditors?: boolean;
 }

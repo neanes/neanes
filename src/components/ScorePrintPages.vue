@@ -44,6 +44,7 @@ import ScorePageContent from '@/components/ScorePageContent.vue';
 import type { ScoreOverlaySettings } from '@/models/EditorPreferences';
 import type { Page } from '@/models/Page';
 import type { Workspace } from '@/models/Workspace';
+import { loadImages } from '@/services/rendering/imageLoading';
 import { getPrintPageMetadata } from '@/services/rendering/printPageMetadata';
 import {
   getResizableTextBoxes,
@@ -107,13 +108,7 @@ onMounted(async () => {
     await document.fonts.ready;
     await nextTick();
     if (!props.measureTextOnly) {
-      const images = [...root.value!.querySelectorAll('img')];
-      // CKEditor marks sized images as lazy. A hidden window never scrolls
-      // them into view, so they would not load and decode() would not settle.
-      for (const image of images) {
-        image.loading = 'eager';
-      }
-      await Promise.all(images.map((image) => image.decode()));
+      await loadImages(root.value!);
     }
     if (props.renderOnly) {
       if (!disposed) {

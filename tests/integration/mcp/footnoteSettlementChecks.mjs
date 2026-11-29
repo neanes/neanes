@@ -797,9 +797,11 @@ export async function checkTextBoxMeasurementReuse(call, evaluate) {
   await evaluate(`(() => {
     window.measurementPeak = 0;
     window.measurementObserver = new MutationObserver(() => {
-      const count = document.querySelectorAll(
+      // get_pages settles a fresh copy in its own page measurement; count
+      // only the editor's live layout measurement.
+      const count = [...document.querySelectorAll(
         '.workspace-text-box-measurement .rich-text-box-container',
-      ).length;
+      )].filter((box) => !box.closest('.workspace-page-measurement')).length;
       window.measurementPeak = Math.max(window.measurementPeak, count);
     });
     window.measurementObserver.observe(document.body, { childList: true, subtree: true });

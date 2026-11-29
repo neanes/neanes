@@ -34,6 +34,8 @@ const props = defineProps<{
 const emit = defineEmits<{ ready: [pages: Page[]]; failed: [error: Error] }>();
 const overlays = new EditorPreferences();
 let finished = false;
+// Stops image decoding once the measurement fails or is disposed.
+const decoding = new AbortController();
 let timer: ReturnType<typeof setTimeout> | undefined;
 // The timeout detects stalled measurement, so progress restarts it.
 function restartTimeout() {
@@ -50,6 +52,7 @@ function failed(error: Error) {
   if (!finished) {
     finished = true;
     clearTimeout(timer);
+    decoding.abort(error);
     emit('failed', error);
   }
 }
@@ -64,7 +67,12 @@ const staffSources = getImageSources(
     .filter((element) => element.elementType !== ElementType.TextBox)
     .map((element) => [element, undefined]),
 );
-const staffImages = decodeImages(staffSources);
+// Each decoded image is progress, so slow images do not time out.
+const decodeOptions = {
+  signal: decoding.signal,
+  onDecoded: restartTimeout,
+};
+const staffImages = decodeImages(staffSources, decodeOptions);
 // A broken staff image fails without waiting for settlement.
 staffImages.catch((error: unknown) =>
   failed(error instanceof Error ? error : new Error(String(error))),
@@ -75,8 +83,10 @@ async function ready(pages: Page[]) {
     const pageSources = getImageSources(
       getPageElements(props.workspace, pages),
     );
+    restartTimeout();
     await decodeImages(
       [...pageSources].filter((source) => !staffSources.has(source)),
+      decodeOptions,
     );
   } catch (error) {
     failed(error instanceof Error ? error : new Error(String(error)));

@@ -137,8 +137,13 @@ const decodeConcurrency = 4;
 
 // Decodes images without rendering them, rejecting on the first malformed
 // one. For layouts that report rendering failures but print nothing. Kept out
-// of height measurement, which waits only for unsized images.
-export async function decodeImages(sources: Iterable<string>) {
+// of height measurement, which waits only for unsized images. Aborting stops
+// starting new decodes and rejects with the signal's reason. onDecoded is
+// called after each image, so callers can restart stall deadlines.
+export async function decodeImages(
+  sources: Iterable<string>,
+  options?: { signal?: AbortSignal; onDecoded?: () => void },
+) {
   const remaining = sources[Symbol.iterator]();
   let failed = false;
   async function decodeNext() {
@@ -147,6 +152,7 @@ export async function decodeImages(sources: Iterable<string>) {
       if (failed) {
         return;
       }
+      options?.signal?.throwIfAborted();
       const image = new Image();
       image.src = next.value;
       try {
@@ -155,6 +161,7 @@ export async function decodeImages(sources: Iterable<string>) {
         failed = true;
         throw error;
       }
+      options?.onDecoded?.();
     }
   }
   await Promise.all(Array.from({ length: decodeConcurrency }, decodeNext));

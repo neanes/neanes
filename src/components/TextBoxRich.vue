@@ -138,11 +138,11 @@
     <!-- eslint-disable-next-line vue/no-v-html -->
     <div
       v-else-if="staticRendering"
-      v-bind="staticRendering.panels.center!.attributes"
+      v-bind="staticRendering.panels.center.attributes"
       class="rich-text-editor single"
       :class="{ scrollable: element.scrollable && !footnoteBody }"
       :style="textBoxStyle"
-      v-html="staticRendering.panels.center!.html"
+      v-html="staticRendering.panels.center.html"
     />
     <RichTextEditor
       v-else-if="element.scrollable && !footnoteBody"
@@ -224,6 +224,7 @@ import {
   type ParagraphStyle,
   resolveParagraphStyle,
 } from '@/models/ParagraphStyle';
+import { loadUnsizedImages } from '@/services/rendering/imageLoading';
 import {
   staticRichTextKey,
   type StaticRichTextPanel,
@@ -778,24 +779,12 @@ async function measureTextBox() {
   await document.fonts.ready;
   refreshCkContentFontSize();
   await nextTick();
-  await loadImages();
+  await loadUnsizedImages(container.value!);
   const height = getHeight();
   if (height == null || !Number.isFinite(height)) {
     throw new Error('TEXT_BOX_MEASUREMENT_FAILED');
   }
   return { element: props.element, width: props.element.width, height };
-}
-
-// An image without explicit dimensions has no height until it loads.
-async function loadImages() {
-  const images = [...container.value!.querySelectorAll('img')];
-  // CKEditor marks sized images as lazy. A hidden measurement never scrolls
-  // them into view, so they would not load.
-  for (const image of images) {
-    image.loading = 'eager';
-  }
-  // A broken image keeps its fallback size; printing reports it.
-  await Promise.all(images.map((image) => image.decode().catch(() => {})));
 }
 
 function loadMeasurementContent(editor: InlineEditor, html: string) {

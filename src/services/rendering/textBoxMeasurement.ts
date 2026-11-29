@@ -66,7 +66,7 @@ export function richTextBoxHeightCap(
 // Visits every element on the pages, with the token metadata that print
 // rendering gives it. Headers, footers and main-staff plain text boxes are
 // rendered with page-specific tokens; other elements are not.
-function forEachPageElement(
+export function forEachPageElement(
   workspace: Workspace,
   pages: Page[],
   visit: (element: ScoreElement, metadata: TokenMetadata | undefined) => void,

@@ -16,7 +16,9 @@ export interface StaticRichTextPanel {
 // without starting an editor for it.
 export interface StaticRichTextRendering {
   fontSize: string;
-  panels: Partial<Record<StaticRichTextPanelName, StaticRichTextPanel>>;
+  panels: Partial<Record<StaticRichTextPanelName, StaticRichTextPanel>> & {
+    center: StaticRichTextPanel;
+  };
 }
 
 // Everything about the box that changes its rendering. Score-wide settings

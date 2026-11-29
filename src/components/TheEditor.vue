@@ -6084,7 +6084,7 @@ async function runLiveSettlement(
   );
   const options = layoutOptions();
   const result = await measure(
-    options,
+    { ...options, forceFull: forceFullLayout },
     (copies) => {
       const trialOwner = rawOwner == null ? undefined : copies.get(rawOwner);
       if (trialOwner instanceof RichTextBoxElement) {
@@ -6152,15 +6152,21 @@ async function runLiveSettlement(
         rawOwner[key] = trialOwner[key];
       }
     }
-    // Record this full pass so that the next edit can reuse it, unless it
-    // laid out draft content: the committed content is restored below, and a
+    // Record this pass so that the next edit can reuse it, unless it laid
+    // out draft content: the committed content is restored below, and a
     // record of the draft geometry would outlive an undo of the draft.
+    // Without pending changes, the last layout of the originals differs
+    // only in measured heights, so the replay reuses its paragraphs.
     processedPages = LayoutService.processPages(source, {
       ...options,
       breaksBefore: result.breaksBefore,
       incremental:
         contentKeys.length === 0
-          ? { changes: null, forceFull: forceFullLayout }
+          ? {
+              changes: null,
+              heightsOnly: layoutChanges?.size === 0,
+              forceFull: forceFullLayout,
+            }
           : undefined,
     });
   } finally {

@@ -17,6 +17,11 @@ import {
 
 export { needsFootnoteSettlement };
 
+export type SettlementLayoutOptions = LayoutDiagnosticsOptions & {
+  // Lay out every pass in full, as a reference for paragraph reuse.
+  forceFull?: boolean;
+};
+
 export class WorkspaceLayoutSettlement {
   private readonly heights = new LayoutReconciliation();
   private readonly breaksBefore = new Set<ScoreElement>();
@@ -25,6 +30,7 @@ export class WorkspaceLayoutSettlement {
   private readonly score: Score;
   private provisional: boolean;
   private changedPasses = 0;
+  private passes = 0;
   readonly usesFootnoteTrials: boolean;
 
   constructor(private readonly workspace: Workspace) {
@@ -40,7 +46,7 @@ export class WorkspaceLayoutSettlement {
     }
   }
 
-  paginate(options?: LayoutDiagnosticsOptions) {
+  paginate(options?: SettlementLayoutOptions) {
     const previousPages = this.heightChanges.size
       ? new Map(
           this.score.staff.elements.map((element) => [
@@ -50,8 +56,13 @@ export class WorkspaceLayoutSettlement {
         )
       : undefined;
     const endPaginate = startSpan('settlement.paginate');
+    const { forceFull, ...layoutOptions } = options ?? {};
     const pages = LayoutService.processPages(this.workspace, {
-      ...options,
+      ...layoutOptions,
+      // Between passes only measured box heights change, so each pass after
+      // the first reuses the previous pass's paragraphs. The first pass
+      // cannot know what changed since the workspace was last laid out.
+      incremental: { changes: null, heightsOnly: this.passes++ > 0, forceFull },
       provisionalFootnoteWidths: this.provisional,
       breaksBefore: this.breaksBefore,
       onOverflowBreak: previousPages

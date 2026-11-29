@@ -140,7 +140,9 @@ uncommitted draft into an inline box on a centered line, lets idle
 settlement measure it, then undoes it and edits elsewhere; the next
 incremental layout must not reuse the draft geometry. The page-restarted
 scenarios observe settlement that starts on idle instead of starting it, and
-fail if key presses during the idle delay do not postpone it. The synchronous
+fail if key presses during the start delay do not postpone it or if, once
+they stop, these small fixtures take 700 ms or more to settle (their
+settlement starts after the 150 ms quick delay, not 750 ms). The synchronous
 oracle cannot see these. Each scenario runs twice in a disposable editor,
 with paragraph reuse and with full layout forced at runtime. After every edit
 it visits each page, waits until no layout or height write happens, and

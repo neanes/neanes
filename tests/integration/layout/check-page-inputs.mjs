@@ -488,21 +488,34 @@ async function edit(
   idle,
 ) {
   const test = editor.layoutTest;
-  // Input during the idle delay keeps postponing settlement, which then
+  // Input during the start delay keeps postponing settlement, which then
   // starts once input stops. Runs in the same evaluation as the edit, so the
-  // first key press lands well within the delay.
+  // first key press lands well within the delay. Presses come faster than
+  // the quick start delay (150 ms) and last longer than the full one.
   const postponed = async () => {
     if (!idle || !test.settlementEnabled()) {
       return null;
     }
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 24; i++) {
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'F13' }));
-      await wait(300);
+      await wait(75);
       if (test.isSettled()) {
-        return false;
+        return { postponed: false };
       }
     }
-    return true;
+    // A fixture this small settles quickly, so its settlement starts after
+    // the quick delay. Settlement that waits for blur is not timed here.
+    const stopped = performance.now();
+    while (!test.isSettled()) {
+      if (performance.now() - stopped > 2000) {
+        return { postponed: true, settledAfterInputMs: null };
+      }
+      await wait(10);
+    }
+    return {
+      postponed: true,
+      settledAfterInputMs: performance.now() - stopped,
+    };
   };
   // The editor reads drafts through the selected rich-text box.
   const draftEditor = () =>
@@ -680,6 +693,15 @@ for (const scenario of selectedScenarios) {
       );
     }
   }
+  if (
+    reused.steps.some(({ layout }) => layout?.postponedByInput) &&
+    !reused.steps.some(
+      ({ layout }) => layout?.postponedByInput?.settledAfterInputMs != null,
+    )
+  ) {
+    failed = true;
+    console.log('  NO QUICK START: no idle settlement was timed');
+  }
   if (!reused.steps.some(({ layout }) => layout?.status === 'reused')) {
     failed = true;
     console.log('  NO REUSE: every edit ran a full layout');
@@ -690,9 +712,17 @@ for (const scenario of selectedScenarios) {
     const unsettled = [step, reference].some(
       ({ settled }) => settled.sweeps === 'unsettled',
     );
-    if (step.layout?.postponedByInput === false) {
+    const input = step.layout?.postponedByInput;
+    if (input?.postponed === false) {
       failed = true;
       console.log(`  SETTLED DURING INPUT: ${step.label}`);
+    }
+    // The full delay alone is 750 ms.
+    if (input?.settledAfterInputMs >= 700) {
+      failed = true;
+      console.log(
+        `  SLOW START: ${step.label} settled ${input.settledAfterInputMs?.toFixed(0)} ms after input`,
+      );
     }
     const layout = step.layout?.status
       ? ` [${step.layout.status}, ${step.layout.prepared}/${step.layout.total} prepared, ` +

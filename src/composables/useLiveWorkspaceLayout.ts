@@ -1,7 +1,6 @@
 import { nextTick, onBeforeUnmount, toRaw } from 'vue';
 
 import type { ScoreElement } from '@/models/Element';
-import type { LayoutDiagnosticsOptions } from '@/models/LayoutDiagnostics';
 import type { Page } from '@/models/Page';
 import type { Score } from '@/models/Score';
 import type { Workspace } from '@/models/Workspace';
@@ -15,13 +14,14 @@ import type {
   TextBoxHeightMeasurement,
 } from '@/services/rendering/textBoxMeasurement';
 import { TextBoxMeasurementCache } from '@/services/rendering/textBoxMeasurementCache';
+import type { SettlementLayoutOptions } from '@/services/rendering/workspaceLayoutSettlement';
 import { now, profile, recordAsyncSpan } from '@/utils/layoutProfiler';
 import { yieldToEventLoop } from '@/utils/yieldToEventLoop';
 
 export type LiveLayoutTrial = {
   isCurrent: () => boolean;
   measure: (
-    options: LayoutDiagnosticsOptions,
+    options: SettlementLayoutOptions,
     prepare: (copies: ReturnType<typeof detachLayout>['copies']) => void,
     // The trial lays out uncommitted draft content.
     draft: boolean,
@@ -48,9 +48,13 @@ type LayoutRequest = {
 // Settlement starts after a pause in user input. Input that edits the score
 // supersedes it; other input only postpones its start and its publication.
 const IDLE_DELAY_MS = 750;
-// Publishing replays a full layout and re-renders. Below this, a publication
-// interrupts input less than waiting for a pause delays the refinement.
-const UNNOTICEABLE_PUBLISH_MS = 100;
+// A main-thread step shorter than this delays input unnoticeably. When every
+// step of a workspace's last settlement was, its next one starts after this
+// shorter pause, which still collapses a burst of typing into one settlement.
+// Publishing replays a layout and re-renders, so it waits for a pause only
+// when the last detached pass reached this.
+const UNNOTICEABLE_STEP_MS = 100;
+const QUICK_START_DELAY_MS = 150;
 const USER_INPUT_EVENTS = ['keydown', 'pointerdown'] as const;
 // Pressing a modifier alone cannot change the layout.
 const MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'AltGraph', 'Meta']);
@@ -78,6 +82,9 @@ export function useLiveWorkspaceLayout(options: {
   // Page breaks the last published settlement added for page-restarted
   // footnotes.
   const settledBreaks = new WeakMap<Workspace, ReadonlySet<ScoreElement>>();
+  // The longest main-thread step of each workspace's last measured
+  // settlement: copying the score or a detached pass.
+  const longestSteps = new WeakMap<Workspace, number>();
 
   function cancelIdle() {
     clearTimeout(idleTimer);
@@ -207,11 +214,13 @@ export function useLiveWorkspaceLayout(options: {
         isCurrent,
         waitForIdleInput,
         async measure(layoutOptions, prepare, draft) {
+          const detachStart = performance.now();
           const detached = profile('settlement.detachLayout', () =>
             detachLayout(source),
           );
           prepare(detached.copies);
           let passStart = performance.now();
+          let longestStep = passStart - detachStart;
           // Each phase of a large score can take hundreds of milliseconds.
           // Let input run between them; an edit then supersedes this pass.
           await yieldToEventLoop();
@@ -223,6 +232,7 @@ export function useLiveWorkspaceLayout(options: {
             async (templatePages) => {
               // The replay costs about as much as a detached pass.
               publishEstimate = performance.now() - passStart;
+              longestStep = Math.max(longestStep, publishEstimate);
               await nextTick();
               await yieldToEventLoop();
               if (!isCurrent()) {
@@ -250,6 +260,7 @@ export function useLiveWorkspaceLayout(options: {
             },
             layoutOptions,
           );
+          longestSteps.set(source, longestStep);
           const breaksBefore = new Set<ScoreElement>();
           for (const copy of result.breaksBefore) {
             const original = detached.originals.get(copy);
@@ -277,8 +288,7 @@ export function useLiveWorkspaceLayout(options: {
     async function waitForIdleInput() {
       // A cheap publication need not wait for a pause, but still never
       // re-renders during a drag.
-      const pause =
-        publishEstimate < UNNOTICEABLE_PUBLISH_MS ? 0 : IDLE_DELAY_MS;
+      const pause = publishEstimate < UNNOTICEABLE_STEP_MS ? 0 : IDLE_DELAY_MS;
       const waitStart = now();
       while (request.background && isCurrent()) {
         const delay = pointerDown
@@ -380,9 +390,12 @@ export function useLiveWorkspaceLayout(options: {
     if (!options.enabled()) {
       return;
     }
+    // Unknown until a settlement of this workspace has been measured.
+    const longestStep =
+      longestSteps.get(toRaw(options.selectedWorkspace())) ?? Infinity;
     idleTimer = setTimeout(
       () => void start(options.selectedWorkspace(), true).catch(console.error),
-      IDLE_DELAY_MS,
+      longestStep < UNNOTICEABLE_STEP_MS ? QUICK_START_DELAY_MS : IDLE_DELAY_MS,
     );
   }
 

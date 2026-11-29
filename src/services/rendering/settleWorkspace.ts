@@ -1,4 +1,3 @@
-import type { LayoutDiagnosticsOptions } from '@/models/LayoutDiagnostics';
 import type { Page } from '@/models/Page';
 import type { Workspace } from '@/models/Workspace';
 
@@ -6,14 +5,17 @@ import {
   getResizableTextBoxes,
   type TextBoxHeightMeasurement,
 } from './textBoxMeasurement';
-import { WorkspaceLayoutSettlement } from './workspaceLayoutSettlement';
+import {
+  type SettlementLayoutOptions,
+  WorkspaceLayoutSettlement,
+} from './workspaceLayoutSettlement';
 
 export type LiveLayoutOutcome = 'settled' | 'deferred' | 'superseded';
 
 export async function settleWorkspace(
   workspace: Workspace,
   measure: (templatePages?: Page[]) => Promise<TextBoxHeightMeasurement[]>,
-  options?: LayoutDiagnosticsOptions,
+  options?: SettlementLayoutOptions,
 ) {
   const { score, contentRevision } = workspace;
   const settlement = new WorkspaceLayoutSettlement(workspace);

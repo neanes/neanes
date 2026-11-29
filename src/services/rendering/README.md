@@ -36,6 +36,12 @@ a page with a larger cap. In footnote-free scores, main-score boxes can shrink
 between passes. Footnote bodies use natural height, including rich-text boxes
 with a stored scrollable setting.
 
+Between passes only measured box heights change, and paragraph preparation
+reads them only as the line height of a block text box, which is a paragraph
+of its own. Each pass after the first therefore reuses every prepared
+paragraph and its placed lines (`heightsOnly` in `processPages`), refreshes
+those line heights, and paginates in full. Lines that move are re-placed.
+
 Settlement rejects stale measurements and fails on the twelfth changed pass.
 The measurement and rendering lifecycles handle cancellation. Overflow remains
 editable and visual export validation rejects it.
@@ -46,13 +52,15 @@ unchanged paragraphs like any other edit and keeps the page breaks the last
 settlement of committed content retained (breaks measured with an
 uncommitted rich-text draft are not carried), until the next settlement
 replaces them. Once the user
-has paused input for 750 ms, the editor settles a detached copy offscreen and
-publishes the result as a refinement. A key press (other than a modifier
+has paused input for 750 ms, or 150 ms when no step of the workspace's last
+settlement took 100 ms or more, the editor settles a detached copy offscreen
+and publishes the result as a refinement. A key press (other than a modifier
 alone or a key repeat) or pointer press during the wait restarts it. Settlement
 yields to the event loop between its passes, so input runs while it works;
-an edit supersedes it, and other input does not. Publishing replays a full
-layout and re-renders the pages, so when its last detached pass took 100 ms
-or more it publishes only once input has paused for 750 ms. It never
+an edit supersedes it, and other input does not. Publishing replays the
+settled pass on the originals, reusing their last layout's paragraphs when no
+change is pending, and re-renders the pages, so when its last detached pass
+took 100 ms or more it publishes only once input has paused for 750 ms. It never
 publishes while a pointer is pressed. The published settled pass is recorded,
 so the next edit reuses it. Publishing keeps a focused lyric's caret and a
 focused rich-text box that stays on its line.

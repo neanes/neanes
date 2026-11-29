@@ -6064,7 +6064,7 @@ function layoutOptions() {
 
 async function runLiveSettlement(
   workspace: Workspace,
-  { isCurrent, measure }: LiveLayoutTrial,
+  { isCurrent, measure, waitForIdleInput }: LiveLayoutTrial,
 ): Promise<LiveLayoutOutcome> {
   const source = toRaw(workspace);
   const { score } = source;
@@ -6095,6 +6095,8 @@ async function runLiveSettlement(
     },
     contentKeys.length > 0,
   );
+  // Publishing re-renders every page, so do not interrupt input with it.
+  await waitForIdleInput();
   if (!isCurrent()) {
     return 'superseded';
   }

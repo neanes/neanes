@@ -47,11 +47,15 @@ settlement of committed content retained (breaks measured with an
 uncommitted rich-text draft are not carried), until the next settlement
 replaces them. Once the user
 has paused input for 750 ms, the editor settles a detached copy offscreen and
-publishes the result as a refinement; a key press (other than a modifier
-alone or a key repeat) or pointer press cancels settlement that is still
-running and restarts the wait. The published
-settled pass is recorded, so the next edit reuses it. Publishing keeps a
-focused lyric's caret and a focused rich-text box that stays on its line.
+publishes the result as a refinement. A key press (other than a modifier
+alone or a key repeat) or pointer press during the wait restarts it. Settlement
+yields to the event loop between its passes, so input runs while it works;
+an edit supersedes it, and other input does not. Publishing replays a full
+layout and re-renders the pages, so when its last detached pass took 100 ms
+or more it publishes only once input has paused for 750 ms. It never
+publishes while a pointer is pressed. The published settled pass is recorded,
+so the next edit reuses it. Publishing keeps a focused lyric's caret and a
+focused rich-text box that stays on its line.
 Settlement that would move a focused rich-text box, or that finishes while a
 plain text box or drop cap is focused, waits for blur. Interactions use
 whichever layout is displayed; output (print, export, and MCP) starts

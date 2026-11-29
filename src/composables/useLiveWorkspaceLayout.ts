@@ -16,6 +16,7 @@ import type {
 } from '@/services/rendering/textBoxMeasurement';
 import { TextBoxMeasurementCache } from '@/services/rendering/textBoxMeasurementCache';
 import { now, profile, recordAsyncSpan } from '@/utils/layoutProfiler';
+import { yieldToEventLoop } from '@/utils/yieldToEventLoop';
 
 export type LiveLayoutTrial = {
   isCurrent: () => boolean;
@@ -28,6 +29,9 @@ export type LiveLayoutTrial = {
     Pick<ReturnType<typeof detachLayout>, 'copies' | 'applyHeights'> &
       Awaited<ReturnType<typeof settleWorkspace>>
   >;
+  // Resolves once user input has paused, or at once for a waited request.
+  // Call it before publishing so that a refinement cannot interrupt input.
+  waitForIdleInput: () => Promise<void>;
 };
 
 type LayoutRequest = {
@@ -35,12 +39,18 @@ type LayoutRequest = {
   outcome?: LiveLayoutOutcome;
   promise: Promise<LiveLayoutOutcome>;
   cancel: () => void;
-  // Started on idle, so user input cancels it. Waiters clear this.
+  // Started on idle, so it publishes only after input pauses. Waiters clear
+  // this and wake a publication that is waiting for input to pause.
   background: boolean;
+  wake?: () => void;
 };
 
-// Settlement starts after a pause in user input and stops when input resumes.
+// Settlement starts after a pause in user input. Input that edits the score
+// supersedes it; other input only postpones its start and its publication.
 const IDLE_DELAY_MS = 750;
+// Publishing replays a full layout and re-renders. Below this, a publication
+// interrupts input less than waiting for a pause delays the refinement.
+const UNNOTICEABLE_PUBLISH_MS = 100;
 const USER_INPUT_EVENTS = ['keydown', 'pointerdown'] as const;
 // Pressing a modifier alone cannot change the layout.
 const MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'AltGraph', 'Meta']);
@@ -83,35 +93,53 @@ export function useLiveWorkspaceLayout(options: {
     options.cancelMeasurement();
   }
 
-  function onUserInput(event: KeyboardEvent | PointerEvent) {
-    // A held key that edits the score reschedules through its layout, so its
-    // repeats need not cancel settlement here.
-    if (
-      event instanceof KeyboardEvent &&
-      (event.repeat || MODIFIER_KEYS.has(event.key))
-    ) {
+  let lastInputAt = -Infinity;
+  // A drag sends no further presses, so publication also waits for release.
+  let pointerDown = false;
+
+  function onUserInput(event: Event) {
+    if (event instanceof KeyboardEvent && MODIFIER_KEYS.has(event.key)) {
       return;
     }
+    lastInputAt = performance.now();
+    if (event instanceof PointerEvent) {
+      pointerDown = true;
+    }
+    // A held key that edits the score reschedules through its layout, so its
+    // repeats need not postpone the start here.
     if (
-      idleTimer !== undefined ||
-      (current?.background && current.outcome === undefined)
+      idleTimer !== undefined &&
+      !(event instanceof KeyboardEvent && event.repeat)
     ) {
       schedule();
     }
   }
 
-  for (const type of USER_INPUT_EVENTS) {
-    window.addEventListener(type, onUserInput, {
-      capture: true,
-      passive: true,
-    });
+  function onPointerRelease() {
+    pointerDown = false;
+    lastInputAt = performance.now();
+    current?.wake?.();
   }
+
+  const listeners = [
+    ...USER_INPUT_EVENTS.map((type) => [type, onUserInput] as const),
+    ...(['pointerup', 'pointercancel'] as const).map(
+      (type) => [type, onPointerRelease] as const,
+    ),
+  ];
+  for (const [type, listener] of listeners) {
+    window.addEventListener(type, listener, { capture: true, passive: true });
+  }
+  // A release outside the window may not arrive. Element blur does not
+  // bubble, so without capture this hears only the window losing focus.
+  window.addEventListener('blur', onPointerRelease);
 
   onBeforeUnmount(() => {
     disposed = true;
-    for (const type of USER_INPUT_EVENTS) {
-      window.removeEventListener(type, onUserInput, { capture: true });
+    for (const [type, listener] of listeners) {
+      window.removeEventListener(type, listener, { capture: true });
     }
+    window.removeEventListener('blur', onPointerRelease);
     invalidate();
   });
 
@@ -135,7 +163,10 @@ export function useLiveWorkspaceLayout(options: {
       return Promise.resolve('superseded');
     }
     if (current?.isCurrent()) {
-      current.background &&= background;
+      if (!background && current.background) {
+        current.background = false;
+        current.wake?.();
+      }
       return current.promise;
     }
     if (current !== undefined) {
@@ -151,6 +182,7 @@ export function useLiveWorkspaceLayout(options: {
         ),
       );
     }, 20_000);
+    let publishEstimate = Infinity;
     const isCurrent = () =>
       current?.promise === promise &&
       isSelected(source, score) &&
@@ -173,15 +205,26 @@ export function useLiveWorkspaceLayout(options: {
       let measuredBreaks: ReadonlySet<ScoreElement> | undefined;
       const outcome = await options.settle(workspace, {
         isCurrent,
+        waitForIdleInput,
         async measure(layoutOptions, prepare, draft) {
           const detached = profile('settlement.detachLayout', () =>
             detachLayout(source),
           );
           prepare(detached.copies);
+          let passStart = performance.now();
+          // Each phase of a large score can take hundreds of milliseconds.
+          // Let input run between them; an edit then supersedes this pass.
+          await yieldToEventLoop();
+          if (!isCurrent()) {
+            throw new Error('LAYOUT_MEASUREMENT_STALE');
+          }
           const result = await settleWorkspace(
             detached.workspace,
             async (templatePages) => {
+              // The replay costs about as much as a detached pass.
+              publishEstimate = performance.now() - passStart;
               await nextTick();
+              await yieldToEventLoop();
               if (!isCurrent()) {
                 throw new Error('LAYOUT_MEASUREMENT_STALE');
               }
@@ -202,6 +245,7 @@ export function useLiveWorkspaceLayout(options: {
               recordAsyncSpan('settlement.measureTextBoxes', measureStart, {
                 boxes: heights.length,
               });
+              passStart = performance.now();
               return heights;
             },
             layoutOptions,
@@ -228,6 +272,31 @@ export function useLiveWorkspaceLayout(options: {
         settledBreaks.set(source, measuredBreaks);
       }
       return outcome;
+    }
+
+    async function waitForIdleInput() {
+      // A cheap publication need not wait for a pause, but still never
+      // re-renders during a drag.
+      const pause =
+        publishEstimate < UNNOTICEABLE_PUBLISH_MS ? 0 : IDLE_DELAY_MS;
+      const waitStart = now();
+      while (request.background && isCurrent()) {
+        const delay = pointerDown
+          ? IDLE_DELAY_MS
+          : lastInputAt + pause - performance.now();
+        if (delay <= 0) {
+          break;
+        }
+        const wake = Promise.withResolvers<void>();
+        request.wake = wake.resolve;
+        const timer = setTimeout(wake.resolve, delay);
+        await wake.promise;
+        clearTimeout(timer);
+        request.wake = undefined;
+      }
+      if (now() > waitStart) {
+        recordAsyncSpan('settlement.waitForInput', waitStart);
+      }
     }
 
     const promise: Promise<LiveLayoutOutcome> = Promise.race([

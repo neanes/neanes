@@ -112,7 +112,7 @@ export function activeTextBoxContent(box: MeasuredTextBox) {
 
 // The content a box displays with these tokens, or undefined when the tokens
 // do not change it.
-function tokenizedTextBoxContent(
+export function tokenizedTextBoxContent(
   box: MeasuredTextBox,
   metadata: TokenMetadata | undefined,
 ) {

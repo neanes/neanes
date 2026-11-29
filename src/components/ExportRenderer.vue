@@ -28,7 +28,7 @@
 </template>
 <script setup lang="ts">
 import { getFontEmbedCSS, toPng } from 'html-to-image';
-import { shallowRef, useTemplateRef } from 'vue';
+import { provide, shallowRef, useTemplateRef } from 'vue';
 
 import ScorePrintPages from '@/components/ScorePrintPages.vue';
 import SettledScorePages from '@/components/SettledScorePages.vue';
@@ -46,6 +46,10 @@ import type {
   PngRenderOptions,
   ScoreRenderSnapshot,
 } from '@/services/rendering/scoreRenderSnapshot';
+import {
+  staticRichTextKey,
+  StaticRichTextStore,
+} from '@/services/rendering/staticRichText';
 import { SaveService } from '@/services/SaveService';
 
 const props = defineProps<{
@@ -63,6 +67,8 @@ const fonts = [
   ...fontCatalog.bundledFamilies(),
   ...fontCatalog.systemFamilies(),
 ];
+// Measurement captures rich text renderings that printing reuses.
+provide(staticRichTextKey, new StaticRichTextStore());
 let finished = false;
 function failed(error: Error) {
   if (!finished) {

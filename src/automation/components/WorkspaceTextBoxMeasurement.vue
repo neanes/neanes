@@ -59,6 +59,7 @@
 import { getLanguageDirection, type LanguageDirection } from 'ckeditor5';
 import {
   computed,
+  inject,
   nextTick,
   onBeforeUnmount,
   onMounted,
@@ -78,6 +79,10 @@ import {
 } from '@/models/Element';
 import type { Page } from '@/models/Page';
 import type { Workspace } from '@/models/Workspace';
+import {
+  staticRichTextKey,
+  type StaticRichTextRendering,
+} from '@/services/rendering/staticRichText';
 import {
   getResizableTextBoxes,
   getTextBoxVariants,
@@ -114,6 +119,9 @@ interface RichTextMeasurement {
 }
 interface TextBoxMeasurer {
   measureTextBox(): Promise<TextBoxHeightMeasurement>;
+}
+interface RichTextBoxMeasurer extends TextBoxMeasurer {
+  captureRendering(): StaticRichTextRendering;
 }
 const overlays = new EditorPreferences();
 const styleScopeId = `text-box-measurement-${useId()}`;
@@ -160,7 +168,10 @@ const measurementEditors = shallowRef<{
   direction: LanguageDirection;
   multipanel: boolean;
 }>();
-const richTextMeasurer = useTemplateRef<TextBoxMeasurer>('richTextMeasurer');
+const richTextMeasurer =
+  useTemplateRef<RichTextBoxMeasurer>('richTextMeasurer');
+// Provided only by the export renderer, which prints these renderings.
+const staticRichText = inject(staticRichTextKey, undefined);
 const plainMeasurers = new Map<TextBoxElement, TextBoxMeasurer>();
 const plainHeights = Promise.withResolvers<TextBoxHeightMeasurement[]>();
 // Rejection is handled once measurement starts.
@@ -254,6 +265,11 @@ async function measureRichTextBoxes() {
         ...(await richTextMeasurer.value.measureTextBox()),
         variant: measurement.variant,
       });
+      staticRichText?.set(
+        measurement.box,
+        measurement.variant,
+        richTextMeasurer.value.captureRendering(),
+      );
       if (performance.now() - sliceStarted >= sliceDuration) {
         clearTimeout(timer);
         timer = startTimeout();

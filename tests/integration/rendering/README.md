@@ -23,6 +23,11 @@ The three `settling-*.pdf` files and `settling-geometry.json` are retained. This
 check uses readiness signals rather than fixed delays and needs no PDF utilities.
 A separate check settles a rich-text box holding an image without width and
 height attributes, and requires the box to include the image's loaded height.
+Export prints rich text from the rendering its measurement captured. A
+per-page footnote check moves a box to the next page after measurement, so its
+footnote label changes at the same width and its cached height is reused. It
+requires the box to print its final label, from an editor rather than the
+stale capture.
 
 The same run exports PNGs from real hidden renderers, checking page selection,
 empty ranges, 96/192 DPI dimensions, transparent and opaque backgrounds, visible

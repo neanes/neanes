@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { type AddressInfo } from 'node:net';
@@ -18,6 +19,7 @@ import {
   RichTextBoxElement,
   TextBoxElement,
 } from '../../../src/models/save/v1/Element';
+import { Footnote } from '../../../src/models/save/v1/Footnote';
 import type { ScoreRenderSnapshot } from '../../../src/services/rendering/scoreRenderSnapshot';
 
 interface BoxGeometry {
@@ -267,4 +269,93 @@ export async function checkUnsizedImageSettling(options: {
     server.close();
   }
   console.log('PASS: unsized rich-text image settles at its loaded height');
+}
+
+// Export prints rich text from what measurement rendered. With per-page
+// footnote numbering, a box that moves to the next page after measurement
+// gets a new label of the same width, so its cached height is reused and it
+// is not measured again. It must then print its final label, from an editor.
+export async function checkStaleFootnoteLabelFallback(options: {
+  snapshot: ScoreRenderSnapshot;
+  root: string;
+  owner: BrowserWindow;
+}) {
+  const snapshot = structuredClone(options.snapshot);
+  const ids = [randomUUID(), randomUUID()];
+  const reference = (id: string) =>
+    `<span class="neanes-footnote" data-footnote-id="${id}"></span>`;
+  const lines = (prefix: string, count: number, id: string) =>
+    Array.from(
+      { length: count },
+      (_, i) =>
+        `<p><span style="font-size:18pt;">${prefix} line ${i + 1}${i === 0 ? reference(id) : ''}</span></p>`,
+    ).join('');
+  // Settlement starts these at height 0, so both begin on page 1. Measured,
+  // they no longer fit together and the second moves to page 2.
+  const first = new RichTextBoxElement();
+  first.content = lines('First', 18, ids[0]);
+  const second = new RichTextBoxElement();
+  second.content = lines('Second', 8, ids[1]);
+  snapshot.score.staff.elements = [first, second];
+  snapshot.score.footnotes = ids.map((id, index) => {
+    const footnote = new Footnote();
+    footnote.id = id;
+    const body = new RichTextBoxElement();
+    body.content = `<p>Note ${index + 1}</p>`;
+    footnote.staff.elements = [body];
+    return footnote;
+  });
+  Object.assign(snapshot.score.pageSetup, {
+    pageSize: 'Letter',
+    pageWidth: 816,
+    pageHeight: 1056,
+    landscape: false,
+    topMargin: 96,
+    bottomMargin: 96,
+    showHeader: false,
+    showFooter: false,
+    footnoteNumbering: 'page',
+    firstFootnoteNumber: 1,
+  });
+  const boxes: {
+    text: string;
+    page: number;
+    labels: string[];
+    editors: number;
+  }[] = await renderSnapshot({
+    parent: options.owner,
+    preload: path.join(options.root, 'dist-electron/preload/index.js'),
+    entry: path.join(options.root, 'dist/export.html'),
+    signal: new AbortController().signal,
+    snapshot,
+    complete: (window) =>
+      window.webContents.executeJavaScript(`
+          [...document.querySelectorAll('.page')].flatMap((page, index) =>
+            [...page.querySelectorAll('.rich-text-box-container')]
+              .filter(box => /^(First|Second) line/.test(box.textContent))
+              .map(box => ({
+                text: box.textContent.slice(0, 5),
+                page: index + 1,
+                labels: [...box.querySelectorAll('.neanes-footnote')].map(marker => marker.textContent),
+                // Static renderings have no contenteditable root.
+                editors: box.querySelectorAll('.ck-content[contenteditable]').length,
+              })))
+        `),
+  });
+  assert.deepEqual(
+    boxes.map(({ text, page, labels }) => ({ text, page, labels })),
+    [
+      { text: 'First', page: 1, labels: ['1'] },
+      { text: 'Secon', page: 2, labels: ['1'] },
+    ],
+    'Each box must print its final per-page footnote label.',
+  );
+  assert.deepEqual(
+    boxes.map(({ editors }) => editors),
+    [0, 1],
+    'Only the box whose label changed after measurement prints from an editor.',
+  );
+  console.log(
+    'PASS: rich text whose footnote label changes after measurement prints its final label from an editor',
+  );
 }

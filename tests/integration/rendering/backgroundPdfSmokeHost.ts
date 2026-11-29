@@ -10,6 +10,7 @@ import type { ScoreRenderSnapshot } from '../../../src/services/rendering/scoreR
 import { checkPdfBatches } from './backgroundPdfBatchChecks';
 import {
   checkPdfSettling,
+  checkStaleFootnoteLabelFallback,
   checkUnsizedImageSettling,
 } from './backgroundPdfSettlingChecks';
 import { checkBackgroundPng } from './backgroundPngChecks';
@@ -98,6 +99,9 @@ async function run() {
   assert.equal(BrowserWindow.getAllWindows().length, startCount);
 
   await checkUnsizedImageSettling({ snapshot: english, root, owner });
+  assert.equal(BrowserWindow.getAllWindows().length, startCount);
+
+  await checkStaleFootnoteLabelFallback({ snapshot: english, root, owner });
   assert.equal(BrowserWindow.getAllWindows().length, startCount);
 
   await checkPdfBatches(english, render, output);

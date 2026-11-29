@@ -897,6 +897,40 @@ export class LayoutService {
     return { first, last, boundaryParagraphs };
   }
 
+  // Why a pass with these options is a full layout, or null while reuse is
+  // still possible.
+  private static getFullLayoutReason(
+    score: Score,
+    options: LayoutOptions | undefined,
+  ): LayoutStatus | null {
+    return options?.incremental?.forceFull
+      ? 'forced full'
+      : score.staff.lyrics.locked
+        ? 'locked lyrics'
+        : options?.collectDiagnostics
+          ? 'diagnostics'
+          : // Pagination and footnote marker widths are computed in full on
+            // every pass, so their options do not prevent reuse.
+            options?.incremental === undefined
+            ? 'range unavailable'
+            : null;
+  }
+
+  // Whether a pass with these options would reuse every prepared paragraph
+  // of the workspace's previous layout (see heightsOnly).
+  public static canReuseAllParagraphs(
+    workspace: LayoutInput,
+    options?: LayoutOptions,
+  ) {
+    const previous = this.previousLayouts.get(workspace);
+    return (
+      options?.incremental?.heightsOnly === true &&
+      previous !== undefined &&
+      this.getFullLayoutReason(workspace.score, options) === null &&
+      this.hasSameElements(previous.elements, workspace.score.staff.elements)
+    );
+  }
+
   public static processPages(
     workspace: LayoutInput,
     options?: LayoutOptions,
@@ -917,23 +951,15 @@ export class LayoutService {
     const report = incremental?.report;
     const start = report === undefined ? 0 : performance.now();
     const previous = this.previousLayouts.get(workspace);
+    const reusesAllParagraphs =
+      previous !== undefined && this.canReuseAllParagraphs(workspace, options);
     // Any pass mutates layout fields in place. An interrupted or detached pass
     // must never leave an earlier record eligible for reuse.
     this.previousLayouts.delete(workspace);
     const musicalEntries = new Map<ScoreElement, MusicalContext>();
     const changedAmbitus: ModeKeyElement[] = [];
     // Why this pass is a full layout, or null while reuse is still possible.
-    let status: LayoutStatus | null = incremental?.forceFull
-      ? 'forced full'
-      : score.staff.lyrics.locked
-        ? 'locked lyrics'
-        : options?.collectDiagnostics
-          ? 'diagnostics'
-          : // Pagination and footnote marker widths are computed in full on
-            // every pass, so their options do not prevent reuse.
-            incremental === undefined
-            ? 'range unavailable'
-            : null;
+    let status = this.getFullLayoutReason(score, options);
     const trackReuse = status === null;
 
     let endPhase = startSpan('processPages.saveElementState');
@@ -966,11 +992,6 @@ export class LayoutService {
     if (status === null && previous === undefined) {
       status = 'initial';
     }
-    const reusesAllParagraphs =
-      status === null &&
-      previous !== undefined &&
-      incremental?.heightsOnly === true &&
-      this.hasSameElements(previous.elements, elements);
     // Only a pass that can still reuse the previous layout maps its changes.
     const changes =
       status === null &&
@@ -1052,7 +1073,7 @@ export class LayoutService {
     let prepared = 0;
     const delta = elements.length - (previous?.elements.length ?? 0);
     if (reusesAllParagraphs) {
-      content = { ...previous.content, paragraphs: [] };
+      content = { ...previous.content, paragraphs: previous.paragraphs };
       status = 'reused';
     } else if (edit !== null && previous !== undefined) {
       const range =
@@ -1111,10 +1132,28 @@ export class LayoutService {
           `Paragraph at element ${unchecked.startIndex} has no musical checkpoint`,
         );
       }
+      // updateTextBoxLineHeights relies on a block text box being a
+      // paragraph of its own.
+      const shared = content.paragraphs.find(
+        ({ startIndex, endIndex }) =>
+          startIndex !== endIndex &&
+          elements
+            .slice(startIndex, endIndex + 1)
+            .some(
+              (element) =>
+                isBlockElement(element) &&
+                (element.elementType === ElementType.TextBox ||
+                  element.elementType === ElementType.RichTextBox),
+            ),
+      );
+      if (shared !== undefined) {
+        throw new Error(
+          `Paragraph at element ${shared.startIndex} shares a block text box with other elements`,
+        );
+      }
     }
     let paragraphs = content.paragraphs;
     if (reusesAllParagraphs) {
-      paragraphs = previous.paragraphs;
       this.updateTextBoxLineHeights(
         paragraphs,
         elements,
@@ -1264,7 +1303,7 @@ export class LayoutService {
           : undefined,
       },
     );
-    const reusesPlacements = reuse !== null || reusesAllParagraphs;
+    const reusesPlacements = status === 'reused';
     const findPlacement = (candidate: ContentLine) =>
       previous?.placements.get(candidate.paragraph)?.[
         candidate.paragraphLineIndex

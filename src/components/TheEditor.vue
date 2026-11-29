@@ -6095,8 +6095,27 @@ async function runLiveSettlement(
     },
     contentKeys.length > 0,
   );
+  // Record the replay below so that the next edit can reuse it, unless it
+  // lays out draft content: the committed content is restored afterward, and
+  // a record of the draft geometry would outlive an undo of the draft.
+  // Without pending changes, the last layout of the originals differs only
+  // in measured heights, so the replay reuses its paragraphs if it has them.
+  const replayOptions = () => ({
+    ...options,
+    breaksBefore: result.breaksBefore,
+    incremental:
+      contentKeys.length === 0
+        ? {
+            changes: null,
+            heightsOnly: layoutChanges?.size === 0,
+            forceFull: forceFullLayout,
+          }
+        : undefined,
+  });
   // Publishing re-renders every page, so do not interrupt input with it.
-  await waitForIdleInput();
+  await waitForIdleInput(
+    !LayoutService.canReuseAllParagraphs(source, replayOptions()),
+  );
   if (!isCurrent()) {
     return 'superseded';
   }
@@ -6152,23 +6171,7 @@ async function runLiveSettlement(
         rawOwner[key] = trialOwner[key];
       }
     }
-    // Record this pass so that the next edit can reuse it, unless it laid
-    // out draft content: the committed content is restored below, and a
-    // record of the draft geometry would outlive an undo of the draft.
-    // Without pending changes, the last layout of the originals differs
-    // only in measured heights, so the replay reuses its paragraphs.
-    processedPages = LayoutService.processPages(source, {
-      ...options,
-      breaksBefore: result.breaksBefore,
-      incremental:
-        contentKeys.length === 0
-          ? {
-              changes: null,
-              heightsOnly: layoutChanges?.size === 0,
-              forceFull: forceFullLayout,
-            }
-          : undefined,
-    });
+    processedPages = LayoutService.processPages(source, replayOptions());
   } finally {
     if (rawOwner !== null) {
       contentKeys.forEach((key, index) => {

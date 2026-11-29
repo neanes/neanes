@@ -30,7 +30,7 @@ export class WorkspaceLayoutSettlement {
   private readonly score: Score;
   private provisional: boolean;
   private changedPasses = 0;
-  private passes = 0;
+  private paginated = false;
   readonly usesFootnoteTrials: boolean;
 
   constructor(private readonly workspace: Workspace) {
@@ -62,7 +62,7 @@ export class WorkspaceLayoutSettlement {
       // Between passes only measured box heights change, so each pass after
       // the first reuses the previous pass's paragraphs. The first pass
       // cannot know what changed since the workspace was last laid out.
-      incremental: { changes: null, heightsOnly: this.passes++ > 0, forceFull },
+      incremental: { changes: null, heightsOnly: this.paginated, forceFull },
       provisionalFootnoteWidths: this.provisional,
       breaksBefore: this.breaksBefore,
       onOverflowBreak: previousPages
@@ -82,6 +82,7 @@ export class WorkspaceLayoutSettlement {
           }
         : undefined,
     });
+    this.paginated = true;
 
     if (this.usesFootnoteTrials) {
       const changedBoxes: RichTextBoxElement[] = [];

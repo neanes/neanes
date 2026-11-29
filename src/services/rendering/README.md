@@ -55,13 +55,22 @@ replaces them. Once the user
 has paused input for 750 ms, or 150 ms when no step of the workspace's last
 settlement took 100 ms or more, the editor settles a detached copy offscreen
 and publishes the result as a refinement. A key press (other than a modifier
-alone or a key repeat) or pointer press during the wait restarts it. Settlement
+alone or a key repeat), pointer press, or wheel scroll during the wait restarts
+it. Settlement
 yields to the event loop between its passes, so input runs while it works;
 an edit supersedes it, and other input does not. Publishing replays the
 settled pass on the originals, reusing their last layout's paragraphs when no
-change is pending, and re-renders the pages, so when its last detached pass
-took 100 ms or more it publishes only once input has paused for 750 ms. It never
-publishes while a pointer is pressed. The published settled pass is recorded,
+change is pending and that layout was recorded, and re-renders the pages.
+When the comparable detached pass took 100 ms or more, it publishes only once
+input has paused for 750 ms: the last pass when the originals' last layout
+lets the replay reuse every paragraph, and otherwise the first, which
+prepares every paragraph (as after a draft was published, which records no
+layout). Background settlement does no work while a pointer is pressed: if
+the start delay ends during a press, release restarts it, and a press during
+settlement pauses it at its next yield until release. An explicit request
+still starts and proceeds at once. The 20-second settlement limit counts only
+settlement work, not these pauses or the wait to publish, so settlement is
+not abandoned while input continues. The published settled pass is recorded,
 so the next edit reuses it. Publishing keeps a focused lyric's caret and a
 focused rich-text box that stays on its line.
 Settlement that would move a focused rich-text box, or that finishes while a

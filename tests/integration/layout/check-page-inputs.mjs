@@ -721,7 +721,7 @@ for (const scenario of selectedScenarios) {
     if (input?.settledAfterInputMs >= 700) {
       failed = true;
       console.log(
-        `  SLOW START: ${step.label} settled ${input.settledAfterInputMs?.toFixed(0)} ms after input`,
+        `  SLOW START: ${step.label} settled ${input.settledAfterInputMs.toFixed(0)} ms after input`,
       );
     }
     const layout = step.layout?.status

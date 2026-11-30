@@ -68,7 +68,7 @@
     "@vue/eslint-config-prettier": "^10.2.0",
     "@vue/eslint-config-typescript": "^14.9.0",
     "@vuelor/picker": "^1.2.0",
-    "@vueuse/core": "^15.0.0",
+    "@vueuse/core": "^15.1.0",
     "ckeditor5": "^49.1.0",
     "class-variance-authority": "^0.7.1",
     "cldr": "^9.0.0",

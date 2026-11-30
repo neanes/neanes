@@ -15,6 +15,7 @@ import type {
 export async function renderSnapshot<T>(options: {
   snapshot: ScoreRenderSnapshot;
   png?: PngRenderOptions;
+  printRichTextFromEditors?: boolean;
   pdf?: PdfRenderOptions & {
     printBatch: (window: BrowserWindow, signal: AbortSignal) => Promise<void>;
   };
@@ -67,6 +68,7 @@ export async function renderSnapshot<T>(options: {
       event.sender.send(IpcMainChannels.ExportRendererSnapshot, {
         snapshot: options.snapshot,
         png: options.png,
+        printRichTextFromEditors: options.printRichTextFromEditors,
         pdf: options.pdf && {
           batchSize: options.pdf.batchSize,
           elementLinkBaseUrl: options.pdf.elementLinkBaseUrl,
@@ -154,6 +156,17 @@ export async function renderSnapshot<T>(options: {
       }
     },
   );
+  // The deadline detects a stalled renderer, so settling progress restarts it.
+  const onProgress = () => {
+    if (started && !completing && !printingPdfBatch && !disposed) {
+      clearTimeout(timer);
+      timer = startDeadline();
+    }
+  };
+  window.webContents.ipc.on(
+    IpcRendererChannels.ExportRendererProgress,
+    onProgress,
+  );
   ipcMain.on(IpcRendererChannels.ExportRendererReady, onReady);
   ipcMain.on(IpcRendererChannels.ExportRendererResult, onResult);
   options.signal.addEventListener('abort', onAbort, { once: true });
@@ -185,6 +198,10 @@ export async function renderSnapshot<T>(options: {
       }
       window.webContents.ipc.removeHandler(
         IpcRendererChannels.ExportRendererImage,
+      );
+      window.webContents.ipc.removeListener(
+        IpcRendererChannels.ExportRendererProgress,
+        onProgress,
       );
     }
     window.removeListener('closed', onGone);

@@ -1705,11 +1705,6 @@ const throttled = {
   onScroll: throttle(250, onScroll),
 };
 const saveDebounced = debounce(250, save);
-// Refine the published layout with uncommitted rich-text content, without
-// republishing the committed content first.
-const refineLayoutDebounced = debounce(250, () =>
-  liveLayout.refresh(selectedWorkspace.value),
-);
 const ZOOM_WHEEL_DELTA_THRESHOLD = 80;
 const ZOOM_WHEEL_DELTA_RESET_DELAY_MS = 200;
 let zoomWheelDelta = 0;
@@ -1912,7 +1907,6 @@ function onLayoutFontsChanged() {
 }
 onBeforeUnmount(() => {
   saveDebounced.cancel();
-  refineLayoutDebounced.cancel();
   document.fonts.removeEventListener('loadingdone', onLayoutFontsChanged);
   document.fonts.removeEventListener('loadingerror', onLayoutFontsChanged);
 });
@@ -2284,6 +2278,13 @@ async function initialize() {
           save();
         },
         flushRender: () => nextTick(),
+        // Starts live settlement now instead of waiting for idle.
+        awaitSettledLayout: () => awaitSettledLayout(selectedWorkspace.value),
+        // Observes idle settlement without starting it.
+        isSettled: () => liveLayout.isSettled,
+        waitingForBlur: () => liveLayout.waitingForBlur,
+        idleStartedAt: () => liveLayout.idleStartedAt,
+        settlementEnabled: () => settleFootnoteReferences.value,
         // Compares a live editor's settled geometry with full layout.
         setForceFullLayout(value: boolean) {
           forceFullLayout = value;
@@ -3170,21 +3171,17 @@ const selectedRichTextEditor = useActiveEditorForOwner(
 watch(
   selectedRichTextEditor,
   (editor, _, onCleanup) => {
-    if (liveLayout.waitingForBlur) {
-      invalidateLiveLayout();
-      refineLayoutDebounced();
-    }
+    // Refine the published layout with uncommitted rich-text content,
+    // without republishing the committed content first.
+    resumeLayoutAfterTextBlur();
     if (
       editor == null ||
       getSelectedRichTextOwner() !== selectedRichTextBoxElement.value
     ) {
       return;
     }
-    const changed = () => {
-      // Cancel the stale settlement now; the refresh starts after typing pauses.
-      invalidateLiveLayout();
-      refineLayoutDebounced();
-    };
+    // Cancel the stale settlement now; the refresh starts after typing pauses.
+    const changed = () => liveLayout.schedule();
     editor.model.document.on('change:data', changed);
     onCleanup(() => editor.model.document.off('change:data', changed));
   },
@@ -6068,7 +6065,7 @@ function layoutOptions() {
 
 async function runLiveSettlement(
   workspace: Workspace,
-  { isCurrent, measure }: LiveLayoutTrial,
+  { isCurrent, measure, waitForIdleInput }: LiveLayoutTrial,
 ): Promise<LiveLayoutOutcome> {
   const source = toRaw(workspace);
   const { score } = source;
@@ -6087,14 +6084,39 @@ async function runLiveSettlement(
     (key) => liveContent[key] !== undefined,
   );
   const options = layoutOptions();
-  const result = await measure(options, (copies) => {
-    const trialOwner = rawOwner == null ? undefined : copies.get(rawOwner);
-    if (trialOwner instanceof RichTextBoxElement) {
-      for (const key of contentKeys) {
-        trialOwner[key] = liveContent[key] ?? trialOwner[key];
+  const result = await measure(
+    { ...options, forceFull: forceFullLayout },
+    (copies) => {
+      const trialOwner = rawOwner == null ? undefined : copies.get(rawOwner);
+      if (trialOwner instanceof RichTextBoxElement) {
+        for (const key of contentKeys) {
+          trialOwner[key] = liveContent[key] ?? trialOwner[key];
+        }
       }
-    }
+    },
+    contentKeys.length > 0,
+  );
+  // Record the replay below so that the next edit can reuse it, unless it
+  // lays out draft content: the committed content is restored afterward, and
+  // a record of the draft geometry would outlive an undo of the draft.
+  // Without pending changes, the last layout of the originals differs only
+  // in measured heights, so the replay reuses its paragraphs if it has them.
+  const replayOptions = () => ({
+    ...options,
+    breaksBefore: result.breaksBefore,
+    incremental:
+      contentKeys.length === 0
+        ? {
+            changes: null,
+            heightsOnly: layoutChanges?.size === 0,
+            forceFull: forceFullLayout,
+          }
+        : undefined,
   });
+  // Publishing re-renders every page, so do not interrupt input with it.
+  await waitForIdleInput(
+    !LayoutService.canReuseAllParagraphs(source, replayOptions()),
+  );
   if (!isCurrent()) {
     return 'superseded';
   }
@@ -6150,10 +6172,7 @@ async function runLiveSettlement(
         rawOwner[key] = trialOwner[key];
       }
     }
-    processedPages = LayoutService.processPages(source, {
-      ...options,
-      breaksBefore: result.breaksBefore,
-    });
+    processedPages = LayoutService.processPages(source, replayOptions());
   } finally {
     if (rawOwner !== null) {
       contentKeys.forEach((key, index) => {
@@ -6188,11 +6207,13 @@ function saveCommittedLyrics() {
 
 function publishAndSettleLayout(preserveLyricDraft: boolean) {
   const endLayout = startSpan('editor.layout');
-  refineLayoutDebounced.cancel({ upcomingOnly: true });
   // Always publish a layout immediately. Settlement only refines it.
   const workspace = toRaw(selectedWorkspace.value);
   const lyricSelection = captureSelectedLyricSelection(preserveLyricDraft);
-  const options = layoutOptions();
+  const options = {
+    ...layoutOptions(),
+    breaksBefore: liveLayout.carriedBreaks(workspace),
+  };
   const finishVerification = layoutVerificationEnabled
     ? beginLayoutVerification(workspace, options)
     : null;
@@ -6210,7 +6231,7 @@ function publishAndSettleLayout(preserveLyricDraft: boolean) {
   profile('editor.publishLayout', () =>
     publishLayout(processedPages, null, lyricSelection),
   );
-  profile('editor.liveLayoutRefresh', () => liveLayout.refresh(workspace));
+  profile('editor.liveLayoutSchedule', () => liveLayout.schedule());
 
   profile('editor.persistLayoutRecovery', () =>
     persistEditorRecovery(workspace),
@@ -7626,7 +7647,7 @@ function updateTextBox(
 
 function resumeLayoutAfterTextBlur() {
   if (liveLayout.waitingForBlur) {
-    liveLayout.refresh(selectedWorkspace.value);
+    liveLayout.schedule();
   }
 }
 
@@ -11632,6 +11653,7 @@ function renderTabLabel(tab: Tab) {
       :workspace="liveTextBoxMeasurement.workspace"
       :template-pages="liveTextBoxMeasurement.templatePages"
       :measurement-boxes="liveTextBoxMeasurement.measurementBoxes"
+      :measurement-variants="liveTextBoxMeasurement.measurementVariants"
       :fonts="fonts"
       :editor-language="ckeditorLanguage"
       @complete="liveLayoutMeasurement.complete"

@@ -22,59 +22,72 @@
         element.multipanel ? multipanelContainerStyle : singleMeasurementStyle
       "
     >
-      <RichTextEditor
-        v-if="element.multipanel || measurementEditors?.multipanel"
-        :key="`left-${editorLanguage}-${configuredContentLanguage}-${paragraphStyleDefinitionKey}`"
-        ref="editorLeft"
-        class="rich-text-editor multipanel left"
-        :owner="element"
-        :footnote-markers="footnoteMarkers"
-        :footnotes-editable="editMode && !recalc"
-        :model-value="measurementEditors ? '' : contentLeft"
-        :measurement-only="measurementEditors !== undefined"
-        content-key="contentLeft"
-        :config="editorConfig"
-        @blur="onBlur"
-        @ready="onEditorReadyMultipanelSide"
-        @select-neume="emit('select-neume')"
-        @edit-mode-key="onEditModeKey"
-        @mode-key-change="update"
-      />
-      <RichTextEditor
-        :key="`center-${editorLanguage}-${configuredContentLanguage}-${paragraphStyleDefinitionKey}`"
-        ref="editorCenter"
-        class="rich-text-editor multipanel center"
-        :owner="element"
-        :footnote-markers="footnoteMarkers"
-        :footnotes-editable="editMode && !recalc"
-        :model-value="measurementEditors ? '' : contentCenter"
-        :measurement-only="measurementEditors !== undefined"
-        content-key="contentCenter"
-        :config="editorConfig"
-        @blur="onBlur"
-        @ready="onEditorReady"
-        @select-neume="emit('select-neume')"
-        @edit-mode-key="onEditModeKey"
-        @mode-key-change="update"
-      />
-      <RichTextEditor
-        v-if="element.multipanel || measurementEditors?.multipanel"
-        :key="`right-${editorLanguage}-${configuredContentLanguage}-${paragraphStyleDefinitionKey}`"
-        ref="editorRight"
-        class="rich-text-editor multipanel right"
-        :owner="element"
-        :footnote-markers="footnoteMarkers"
-        :footnotes-editable="editMode && !recalc"
-        :model-value="measurementEditors ? '' : contentRight"
-        :measurement-only="measurementEditors !== undefined"
-        content-key="contentRight"
-        :config="editorConfig"
-        @blur="onBlur"
-        @ready="onEditorReadyMultipanelSide"
-        @select-neume="emit('select-neume')"
-        @edit-mode-key="onEditModeKey"
-        @mode-key-change="update"
-      />
+      <template v-if="staticRendering">
+        <!-- eslint-disable vue/no-v-html -- Captured from a measurement editor. -->
+        <div
+          v-for="side in multipanelSides"
+          :key="side"
+          v-bind="staticRendering.panels[side]!.attributes"
+          :class="['rich-text-editor', 'multipanel', side]"
+          v-html="staticRendering.panels[side]!.html"
+        />
+        <!-- eslint-enable vue/no-v-html -->
+      </template>
+      <template v-else>
+        <RichTextEditor
+          v-if="element.multipanel || measurementEditors?.multipanel"
+          :key="`left-${editorLanguage}-${configuredContentLanguage}-${paragraphStyleDefinitionKey}`"
+          ref="editorLeft"
+          class="rich-text-editor multipanel left"
+          :owner="element"
+          :footnote-markers="footnoteMarkers"
+          :footnotes-editable="editMode && !recalc"
+          :model-value="measurementEditors ? '' : contentLeft"
+          :measurement-only="measurementEditors !== undefined"
+          content-key="contentLeft"
+          :config="editorConfig"
+          @blur="onBlur"
+          @ready="onEditorReadyMultipanelSide"
+          @select-neume="emit('select-neume')"
+          @edit-mode-key="onEditModeKey"
+          @mode-key-change="update"
+        />
+        <RichTextEditor
+          :key="`center-${editorLanguage}-${configuredContentLanguage}-${paragraphStyleDefinitionKey}`"
+          ref="editorCenter"
+          class="rich-text-editor multipanel center"
+          :owner="element"
+          :footnote-markers="footnoteMarkers"
+          :footnotes-editable="editMode && !recalc"
+          :model-value="measurementEditors ? '' : contentCenter"
+          :measurement-only="measurementEditors !== undefined"
+          content-key="contentCenter"
+          :config="editorConfig"
+          @blur="onBlur"
+          @ready="onEditorReady"
+          @select-neume="emit('select-neume')"
+          @edit-mode-key="onEditModeKey"
+          @mode-key-change="update"
+        />
+        <RichTextEditor
+          v-if="element.multipanel || measurementEditors?.multipanel"
+          :key="`right-${editorLanguage}-${configuredContentLanguage}-${paragraphStyleDefinitionKey}`"
+          ref="editorRight"
+          class="rich-text-editor multipanel right"
+          :owner="element"
+          :footnote-markers="footnoteMarkers"
+          :footnotes-editable="editMode && !recalc"
+          :model-value="measurementEditors ? '' : contentRight"
+          :measurement-only="measurementEditors !== undefined"
+          content-key="contentRight"
+          :config="editorConfig"
+          @blur="onBlur"
+          @ready="onEditorReadyMultipanelSide"
+          @select-neume="emit('select-neume')"
+          @edit-mode-key="onEditModeKey"
+          @mode-key-change="update"
+        />
+      </template>
     </div>
     <div v-else-if="element.inline" class="inline-container">
       <div class="inline-top-container" :style="textBoxTopContainerStyle">
@@ -123,6 +136,16 @@
         />
       </div>
     </div>
+    <!-- eslint-disable vue/no-v-html -- Captured from a measurement editor. -->
+    <div
+      v-else-if="staticRendering"
+      v-bind="staticRendering.panels.center.attributes"
+      class="rich-text-editor single"
+      :class="{ scrollable: element.scrollable && !footnoteBody }"
+      :style="textBoxStyle"
+      v-html="staticRendering.panels.center.html"
+    />
+    <!-- eslint-enable vue/no-v-html -->
     <RichTextEditor
       v-else-if="element.scrollable && !footnoteBody"
       :key="`scrollable-${editorLanguage}-${contentLanguage}-${paragraphStyleDefinitionKey}`"
@@ -174,6 +197,7 @@ import { debounce, throttle } from 'throttle-debounce';
 import type { PropType, StyleValue } from 'vue';
 import {
   computed,
+  inject,
   nextTick,
   onBeforeUnmount,
   ref,
@@ -202,7 +226,17 @@ import {
   type ParagraphStyle,
   resolveParagraphStyle,
 } from '@/models/ParagraphStyle';
-import { richTextBoxHeightCap } from '@/services/rendering/textBoxMeasurement';
+import { loadUnsizedImages } from '@/services/rendering/imageLoading';
+import {
+  staticRichTextKey,
+  type StaticRichTextPanel,
+  type StaticRichTextPanelName,
+  type StaticRichTextRendering,
+} from '@/services/rendering/staticRichText';
+import {
+  richTextBoxHeightCap,
+  tokenizedTextBoxContent,
+} from '@/services/rendering/textBoxMeasurement';
 import {
   getFontFamilyWithFallback,
   getLegacyNeumeFontFamily,
@@ -747,6 +781,7 @@ async function measureTextBox() {
   await document.fonts.ready;
   refreshCkContentFontSize();
   await nextTick();
+  await loadUnsizedImages(container.value!);
   const height = getHeight();
   if (height == null || !Number.isFinite(height)) {
     throw new Error('TEXT_BOX_MEASUREMENT_FAILED');
@@ -802,6 +837,60 @@ function phoneHome() {
 }
 
 const ckContentFontSize = ref(`${resolvedParagraphStyle.value.fontSize}px`);
+
+// The export renderer prints rich text from the DOM its measurement editors
+// rendered, so printing does not start an editor for each box.
+const staticRichText = inject(staticRichTextKey, undefined);
+const staticRendering =
+  staticRichText !== undefined &&
+  props.measurementEditors === undefined &&
+  !props.recalc &&
+  !props.editMode &&
+  !props.element.inline
+    ? staticRichText.get(
+        props.element,
+        tokenizedTextBoxContent(props.element, props.metadata),
+      )
+    : undefined;
+const multipanelSides: StaticRichTextPanelName[] = ['left', 'center', 'right'];
+if (staticRendering !== undefined) {
+  ckContentFontSize.value = staticRendering.fontSize;
+  editorsReady.resolve();
+}
+
+// CKEditor's zero-width inline filler (seven U+2060 word joiners), left at the
+// selection. It has no width and would only add stray text to the PDF.
+const inlineFiller = '\u2060'.repeat(7);
+
+function capturePanel(editor: InlineEditor): StaticRichTextPanel {
+  const root = editor.editing.view.getDomRoot()!;
+  const attributes: Record<string, string> = {
+    class: [...root.classList]
+      .filter((name) => name.startsWith('ck'))
+      .join(' '),
+  };
+  for (const name of ['lang', 'dir']) {
+    const value = root.getAttribute(name);
+    if (value !== null) {
+      attributes[name] = value;
+    }
+  }
+  return { attributes, html: root.innerHTML.replaceAll(inlineFiller, '') };
+}
+
+// The rendering of the content loaded by the last measureTextBox.
+function captureRendering(): StaticRichTextRendering {
+  return {
+    fontSize: ckContentFontSize.value,
+    panels: props.element.multipanel
+      ? {
+          left: capturePanel(getEditorInstanceLeft()!),
+          center: capturePanel(getEditorInstanceCenter()!),
+          right: capturePanel(getEditorInstanceRight()!),
+        }
+      : { center: capturePanel(getEditorInstanceCenter()!) },
+  };
+}
 
 function getMinimumFontSizeInActiveEditors() {
   const activeEditors = getActiveEditorInstances().filter(
@@ -1142,6 +1231,7 @@ function focus() {
 defineExpose({
   whenReady,
   measureTextBox,
+  captureRendering,
   focus,
   getPendingUpdates,
   htmlElement,

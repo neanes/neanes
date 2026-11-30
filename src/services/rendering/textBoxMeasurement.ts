@@ -19,7 +19,17 @@ export interface TextBoxHeightMeasurement {
   // Assigned layout width used to render this measurement.
   width: number;
   height: number;
+  // The tokenized content measured on template pages (see getTextBoxVariants),
+  // when this is the measurement of one rich-text variant.
+  variant?: string;
 }
+
+// The template variants to measure for each rich-text box, by their
+// getTextBoxVariants keys. Boxes that are absent measure every variant.
+export type TextBoxMeasurementVariants = ReadonlyMap<
+  MeasuredTextBox,
+  ReadonlySet<string | undefined>
+>;
 
 export function getResizableTextBoxes(score: Score): MeasuredTextBox[] {
   const headers = score.pageSetup.showHeader
@@ -56,7 +66,7 @@ export function richTextBoxHeightCap(
 // Visits every element on the pages, with the token metadata that print
 // rendering gives it. Headers, footers and main-staff plain text boxes are
 // rendered with page-specific tokens; other elements are not.
-function forEachPageElement(
+export function forEachPageElement(
   workspace: Workspace,
   pages: Page[],
   visit: (element: ScoreElement, metadata: TokenMetadata | undefined) => void,
@@ -102,7 +112,7 @@ export function activeTextBoxContent(box: MeasuredTextBox) {
 
 // The content a box displays with these tokens, or undefined when the tokens
 // do not change it.
-function tokenizedTextBoxContent(
+export function tokenizedTextBoxContent(
   box: MeasuredTextBox,
   metadata: TokenMetadata | undefined,
 ) {

@@ -355,45 +355,139 @@ try {
     }
     // Malformed imported images must still exercise layout failure; the edit
     // API now rejects malformed image files before committing a transaction.
-    const brokenScore = (await readScoreSnapshot(call, args)).score;
-    brokenScore.staff.elements.unshift({
-      elementType: 'ImageBox',
-      data: 'data:image/png;base64,broken',
-      imageWidth: 20,
-      imageHeight: 20,
+    // Page discovery renders no pages, so it checks image boxes and images in
+    // rich text separately from measurement.
+    // A 1 x 1 PNG.
+    const validPng = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+      'base64',
+    );
+    const brokenImageHtml =
+      '<img src="data:image/png;base64,broken" width="20" height="20">';
+    const brokenImages = {
+      'image-box': {
+        elementType: 'ImageBox',
+        data: 'data:image/png;base64,broken',
+        imageWidth: 20,
+        imageHeight: 20,
+      },
+      'rich-text': {
+        elementType: 'RichTextBox',
+        content: `<p>Broken image</p><p>${brokenImageHtml}</p>`,
+      },
+      // Tag names are case-insensitive, so an uppercase tag still renders.
+      'rich-text-uppercase': {
+        elementType: 'RichTextBox',
+        content:
+          '<p><IMG SRC="data:image/png;base64,broken" WIDTH="20" HEIGHT="20"></p>',
+      },
+      annotation: {
+        elementType: 'Note',
+        annotations: [
+          { elementType: 'Annotation', text: `<p>${brokenImageHtml}</p>` },
+        ],
+      },
+      // Inline rich text also prints its lower panel, below the staff.
+      'rich-text-lower-panel': {
+        elementType: 'RichTextBox',
+        inline: true,
+        content: '<p>Upper</p>',
+        contentBottom: `<p>${brokenImageHtml}</p>`,
+      },
+    };
+    for (const [kind, element] of Object.entries(brokenImages)) {
+      const brokenScore = (await readScoreSnapshot(call, args)).score;
+      brokenScore.staff.elements.unshift(element);
+      const brokenPath = path.join(
+        directory,
+        `broken-${kind}-${stamp}-${scope.documentScope ?? 'private'}.byzx`,
+      );
+      await fs.writeFile(brokenPath, JSON.stringify(brokenScore));
+      const broken = await call('open_document', {
+        ...scope,
+        filePath: brokenPath,
+      });
+      const brokenArgs = { ...scope, documentId: broken.documentId };
+      introduced.set(broken.documentId, brokenArgs);
+      await call('get_pages', brokenArgs, 'LAYOUT_SETTLEMENT_FAILED');
+      const recovered = await call('edit_elements', {
+        ...brokenArgs,
+        expectedRevision: broken.revision,
+        actions: [
+          {
+            action: 'remove',
+            elementRef: (await call('get_elements', brokenArgs)).elements[0]
+              .elementRef,
+          },
+        ],
+      });
+      assert.equal(
+        (
+          await call('get_pages', {
+            ...brokenArgs,
+            expectedRevision: recovered.revision,
+          })
+        ).pageCount,
+        4,
+        `Removing the broken ${kind} image restores the layout.`,
+      );
+    }
+    // Only the templates the pages resolve to are printed, so a broken image
+    // in a disabled first-page header does not fail page discovery.
+    const inactiveScore = (await readScoreSnapshot(call, args)).score;
+    assert.equal(inactiveScore.pageSetup.headerDifferentFirstPage, false);
+    Object.assign(inactiveScore.headers.firstPage.elements[0], {
+      multipanel: false,
+      content: `<p>${brokenImageHtml}</p>`,
     });
-    const brokenPath = path.join(
+    const inactivePath = path.join(
       directory,
-      `broken-image-${stamp}-${scope.documentScope ?? 'private'}.byzx`,
+      `inactive-header-image-${stamp}-${scope.documentScope ?? 'private'}.byzx`,
     );
-    await fs.writeFile(brokenPath, JSON.stringify(brokenScore));
-    const broken = await call('open_document', {
+    await fs.writeFile(inactivePath, JSON.stringify(inactiveScore));
+    const inactive = await call('open_document', {
       ...scope,
-      filePath: brokenPath,
+      filePath: inactivePath,
     });
-    const brokenArgs = { ...scope, documentId: broken.documentId };
-    introduced.set(broken.documentId, brokenArgs);
-    await call('get_pages', brokenArgs, 'LAYOUT_SETTLEMENT_FAILED');
-    const recovered = await call('edit_elements', {
-      ...brokenArgs,
-      expectedRevision: broken.revision,
-      actions: [
-        {
-          action: 'remove',
-          elementRef: (await call('get_elements', brokenArgs)).elements[0]
-            .elementRef,
-        },
-      ],
+    const inactiveArgs = { ...scope, documentId: inactive.documentId };
+    introduced.set(inactive.documentId, inactiveArgs);
+    assert.equal((await call('get_pages', inactiveArgs)).pageCount, 4);
+    // A header image URL can carry page tokens. Page discovery must request
+    // each page's URL, as printing does, not the literal token.
+    const pageImageServer = createServer((request, response) => {
+      if (/^\/\s*\d+\s*\.png$/.test(decodeURIComponent(request.url))) {
+        response.writeHead(200, { 'Content-Type': 'image/png' });
+        response.end(validPng);
+      } else {
+        response.writeHead(404);
+        response.end();
+      }
     });
-    assert.equal(
-      (
-        await call('get_pages', {
-          ...brokenArgs,
-          expectedRevision: recovered.revision,
-        })
-      ).pageCount,
-      4,
+    await new Promise((resolve) =>
+      pageImageServer.listen(0, '127.0.0.1', resolve),
     );
+    try {
+      const tokenScore = (await readScoreSnapshot(call, args)).score;
+      Object.assign(tokenScore.headers.default.elements[0], {
+        multipanel: false,
+        content: `<p><img src="http://127.0.0.1:${pageImageServer.address().port}/$p.png" width="20" height="20"></p>`,
+      });
+      const tokenPath = path.join(
+        directory,
+        `token-header-image-${stamp}-${scope.documentScope ?? 'private'}.byzx`,
+      );
+      await fs.writeFile(tokenPath, JSON.stringify(tokenScore));
+      const tokenDocument = await call('open_document', {
+        ...scope,
+        filePath: tokenPath,
+      });
+      const tokenArgs = { ...scope, documentId: tokenDocument.documentId };
+      introduced.set(tokenDocument.documentId, tokenArgs);
+      assert.equal((await call('get_pages', tokenArgs)).pageCount, 4);
+    } finally {
+      pageImageServer.closeAllConnections();
+      await new Promise((resolve) => pageImageServer.close(resolve));
+    }
     if (controlState) {
       assert.equal(
         await evaluate(

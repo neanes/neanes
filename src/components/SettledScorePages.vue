@@ -1,28 +1,24 @@
 <template>
-  <ScorePrintPages
-    v-if="pages"
-    :key="renderPass"
-    ref="printPages"
+  <WorkspaceTextBoxMeasurement
+    v-if="request"
+    :key="request.id"
     :workspace="workspace"
-    :pages="pages"
-    :measurement-boxes="measurementBoxes"
+    :template-pages="request.templatePages"
+    :measurement-boxes="request.measurementBoxes"
+    :measurement-variants="request.measurementVariants"
     :fonts="fonts"
     :editor-language="editorLanguage"
-    :overlays="overlays"
-    @measured="measured"
-    @failed="failed"
+    :background="background"
+    @complete="measurement.complete"
+    @failed="measurement.fail"
+    @progress="emit('progress')"
   />
 </template>
 <script setup lang="ts">
-import {
-  onBeforeUnmount,
-  onMounted,
-  ref,
-  shallowRef,
-  useTemplateRef,
-} from 'vue';
+import { onBeforeUnmount, onMounted } from 'vue';
 
-import ScorePrintPages from '@/components/ScorePrintPages.vue';
+import WorkspaceTextBoxMeasurement from '@/automation/components/WorkspaceTextBoxMeasurement.vue';
+import { useTextBoxMeasurement } from '@/automation/renderer/useWorkspaceMeasurements';
 import type { ScoreOverlaySettings } from '@/models/EditorPreferences';
 import type { Page } from '@/models/Page';
 import type { Workspace } from '@/models/Workspace';
@@ -30,85 +26,89 @@ import {
   getBundledFontLoadDescriptors,
   getScoreFontLoadDescriptors,
 } from '@/services/rendering/fontReadiness';
-import type {
-  MeasuredTextBox,
-  TextBoxHeightMeasurement,
-} from '@/services/rendering/textBoxMeasurement';
+import { settleWorkspace } from '@/services/rendering/settleWorkspace';
+import { getResizableTextBoxes } from '@/services/rendering/textBoxMeasurement';
+import { TextBoxMeasurementCache } from '@/services/rendering/textBoxMeasurementCache';
 import { assertVisualExportFits } from '@/services/rendering/visualExportValidation';
-import { WorkspaceLayoutSettlement } from '@/services/rendering/workspaceLayoutSettlement';
 import { SaveService } from '@/services/SaveService';
 
+// Settles text box heights and pagination without rendering the pages.
+// Rich text is measured one box at a time in a reused editor set, so memory
+// does not grow with the number of boxes.
 const props = defineProps<{
   workspace: Workspace;
   fonts: string[];
   editorLanguage: string;
   overlays: ScoreOverlaySettings;
-  measurementBoxes?: ReadonlySet<MeasuredTextBox>;
+  // Measure in a hidden renderer with no UI to keep responsive.
+  background?: boolean;
 }>();
-const emit = defineEmits<{ ready: [pages: Page[]]; failed: [error: Error] }>();
-const pages = shallowRef<Page[] | null>(null);
-const renderPass = ref(0);
-let settlement: WorkspaceLayoutSettlement;
-const { score, contentRevision } = props.workspace;
-const printPages =
-  useTemplateRef<InstanceType<typeof ScorePrintPages>>('printPages');
+const emit = defineEmits<{
+  ready: [pages: Page[]];
+  failed: [error: Error];
+  // Measurement is still advancing; used to restart stall deadlines.
+  progress: [];
+}>();
 let stopped = false;
 onBeforeUnmount(() => {
   stopped = true;
 });
+// Rejects a pending measurement on unmount.
+const measurement = useTextBoxMeasurement();
+const request = measurement.pending;
 function failed(error: Error) {
   if (!stopped) {
     stopped = true;
     emit('failed', error);
   }
 }
-function processPages() {
-  return settlement.paginate({
-    collectDiagnostics: props.overlays.showDeveloperPanels,
-  });
-}
-function measured(heights: TextBoxHeightMeasurement[]) {
-  if (stopped) {
-    return;
-  }
-  try {
-    if (
-      props.workspace.score !== score ||
-      props.workspace.contentRevision !== contentRevision
-    ) {
-      throw new Error('LAYOUT_MEASUREMENT_STALE');
-    }
-    if (settlement.advance(heights)) {
-      renderPass.value++;
-      pages.value = processPages();
-    } else {
-      settlement.finish();
-      assertVisualExportFits(pages.value!);
-      stopped = true;
-      emit('ready', pages.value!);
-    }
-  } catch (error) {
-    failed(error instanceof Error ? error : new Error(String(error)));
-  }
-}
 onMounted(async () => {
   try {
+    const { workspace } = props;
+    const { score, contentRevision } = workspace;
     await Promise.all(
       [
         ...getBundledFontLoadDescriptors(),
-        ...getScoreFontLoadDescriptors(
-          SaveService.SaveScoreToJson(props.workspace.score),
-        ),
+        ...getScoreFontLoadDescriptors(SaveService.SaveScoreToJson(score)),
       ].map((descriptor) => document.fonts.load(descriptor)),
     );
     await document.fonts.ready;
+    if (stopped) {
+      return;
+    }
+    // Later passes measure only boxes whose content or geometry changed.
+    const cache = new TextBoxMeasurementCache();
+    const originals = new Map(
+      getResizableTextBoxes(score).map((box) => [box, box]),
+    );
+    const { pages } = await settleWorkspace(
+      workspace,
+      // Measure in page context, as printed: tokens follow each page and
+      // rich text overflow matches print.
+      (_templatePages, pages) => {
+        emit('progress');
+        return cache.measure(
+          workspace,
+          pages,
+          originals,
+          { fonts: props.fonts, language: props.editorLanguage },
+          (boxes, variants) =>
+            measurement.start(workspace, pages, boxes, variants),
+          () =>
+            !stopped &&
+            workspace.score === score &&
+            workspace.contentRevision === contentRevision,
+        );
+      },
+      { collectDiagnostics: props.overlays.showDeveloperPanels },
+    );
     if (!stopped) {
-      settlement = new WorkspaceLayoutSettlement(props.workspace);
-      pages.value = processPages();
+      assertVisualExportFits(pages);
+      stopped = true;
+      emit('ready', pages);
     }
   } catch (error) {
     failed(error instanceof Error ? error : new Error(String(error)));
   }
 });
-defineExpose({ getPages: () => printPages.value!.getPages() });
 </script>

@@ -5,6 +5,7 @@ import type { Workspace } from '@/models/Workspace';
 import type {
   MeasuredTextBox,
   TextBoxHeightMeasurement,
+  TextBoxMeasurementVariants,
 } from '@/services/rendering/textBoxMeasurement';
 
 function useMeasurement<Result>() {
@@ -14,6 +15,7 @@ function useMeasurement<Result>() {
     workspace: Workspace;
     templatePages?: Page[];
     measurementBoxes?: ReadonlySet<MeasuredTextBox>;
+    measurementVariants?: TextBoxMeasurementVariants;
     resolve(result: Result): void;
     reject(error: Error): void;
   } | null>(null);
@@ -39,6 +41,7 @@ function useMeasurement<Result>() {
       workspace: Workspace,
       templatePages?: Page[],
       measurementBoxes?: ReadonlySet<MeasuredTextBox>,
+      measurementVariants?: TextBoxMeasurementVariants,
     ) =>
       new Promise<Result>((resolve, reject) => {
         pending.value = {
@@ -46,6 +49,7 @@ function useMeasurement<Result>() {
           workspace,
           templatePages,
           measurementBoxes,
+          measurementVariants,
           resolve,
           reject,
         };

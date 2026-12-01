@@ -113,6 +113,7 @@ export const commonInitialMartyriaWordings: CommonInitialMartyriaWording[] = [
   }),
   /*
    * Nea Mousiki Kypseli, Bambas edition (1898)
+   * Mousikos Pandektis, 6th ed., Zoe, vol. 1, p. 79 (Akolouthia tou Apodeipnou): Ichos pl beta'. Ichos b'.
    */
   wording({
     name: 'greekAlphabeticNumerals',

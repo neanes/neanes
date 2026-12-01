@@ -48,7 +48,6 @@ import {
   type InitialMartyriaStyle,
   type InitialMartyriaStyleResolution,
   type InitialMartyriaTextSemantic,
-  type InitialMartyriaTextStructure,
   type InitialMartyriaWrittenModeNameSemantics,
   isInitialMartyriaModeSignAloneStructure,
   isInitialMartyriaTextStructure,
@@ -715,25 +714,6 @@ function getInitialMartyriaStructureAxisSignature(
 }
 
 /**
- * How a text structure prints the number of a mode counted 1 to 8 (1, 1st,
- * I, First), whatever its naming of plagal modes: the number form it uses,
- * shown in the language's own spelling.
- */
-export function getInitialMartyriaNumberForm(
-  structure: InitialMartyriaTextStructure,
-  mode: ModeKeyMode,
-) {
-  return getInitialMartyriaNumeralText(
-    {
-      ...structure,
-      modeNamingScheme: INITIAL_MARTYRIA_MODE_NAMING_SCHEMES.Absolute,
-    },
-    getInitialMartyriaLexicon(structure),
-    mode,
-  )!;
-}
-
-/**
  * Where a named structure prints the mode word: before or after the number
  * of a text phrase, or before or after the sign. The first mode shows it
  * plainly, with no plagal or grave word in the way.
@@ -985,7 +965,7 @@ const musicFontLetteringSupportCache = new Map<string, boolean>();
  * The music font letters Greek only, and only a structure whose every word,
  * in every mode, has a lettering glyph.
  */
-function initialMartyriaStructureSupportsMusicFontLettering(
+export function initialMartyriaStructureSupportsMusicFontLettering(
   structure: InitialMartyriaStructure,
 ) {
   if (structure.languageId !== INITIAL_MARTYRIA_LANGUAGE_IDS.Greek) {

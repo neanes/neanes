@@ -29,8 +29,10 @@
 import { computed } from 'vue';
 
 import InitialMartyriaSample from '@/components/InitialMartyriaSample.vue';
-import { getInitialMartyriaLexicon } from '@/models/InitialMartyriaLexicon';
-import { getInitialMartyriaPronunciation } from '@/models/InitialMartyriaResolver';
+import {
+  getInitialMartyriaPronunciation,
+  modeKeyModes,
+} from '@/models/InitialMartyriaResolver';
 import type {
   InitialMartyriaLettering,
   InitialMartyriaStructure,
@@ -39,11 +41,10 @@ import type {
 } from '@/models/InitialMartyriaStyle';
 import type { PageSetup } from '@/models/PageSetup';
 import type { ParagraphStyle } from '@/models/ParagraphStyle';
-import { getInitialMartyriaLanguageTextStyle } from '@/utils/initialMartyriaLabels';
 
 import {
   getSample,
-  withInitialMartyriaStyleStructure,
+  useInitialMartyriaWordingDisplay,
 } from './InitialMartyriaStylesDialog.shared';
 
 /**
@@ -65,24 +66,10 @@ const props = defineProps<{
 
 // In reading order: pairs by row, or, in four columns, by column.
 const pairsByRow: ModeKeyMode[] = [1, 5, 2, 6, 3, 7, 4, 8];
-const pairsByColumn: ModeKeyMode[] = [1, 2, 3, 4, 5, 6, 7, 8];
 const samples = computed(() =>
-  (props.compact ? pairsByColumn : pairsByRow).map(getSample),
+  (props.compact ? modeKeyModes : pairsByRow).map(getSample),
 );
 
-const martyriaStyle = computed(() =>
-  withInitialMartyriaStyleStructure(
-    props.base,
-    props.structure,
-    props.lettering,
-  ),
-);
-
-const direction = computed(
-  () => getInitialMartyriaLexicon(props.structure).direction,
-);
-
-const languageTextStyle = computed(() =>
-  getInitialMartyriaLanguageTextStyle(props.structure.languageId),
-);
+const { martyriaStyle, direction, languageTextStyle } =
+  useInitialMartyriaWordingDisplay(props);
 </script>

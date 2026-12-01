@@ -99,11 +99,7 @@
             class="w-auto sm:ml-3"
             :class="!languageUsesGreekScript && 'self-start'"
           >
-            <Switch
-              id="initial-martyria-picker-with-sign"
-              :model-value="withSign"
-              @update:model-value="setWithSign"
-            />
+            <Switch id="initial-martyria-picker-with-sign" v-model="withSign" />
             <FieldContent>
               <FieldLabel for="initial-martyria-picker-with-sign">
                 {{
@@ -150,11 +146,11 @@
       </div>
 
       <div
-        class="grid min-h-0 gap-3"
+        class="grid min-h-0 grid-cols-2 gap-3"
         :class="
           list.offersPlagalChoice
-            ? 'grid-cols-2 grid-rows-[minmax(0,1fr)_auto]'
-            : 'grid-cols-2 grid-rows-1'
+            ? 'grid-rows-[minmax(0,1fr)_auto]'
+            : 'grid-rows-1'
         "
       >
         <section class="flex min-h-0 flex-col gap-1.5">
@@ -322,12 +318,12 @@ import {
 import { getInitialMartyriaWordingKey } from '@/models/InitialMartyriaResolver';
 import {
   INITIAL_MARTYRIA_LANGUAGE_IDS,
-  INITIAL_MARTYRIA_MODE_IDENTIFICATION_METHODS,
   type InitialMartyriaLabelVariant,
   type InitialMartyriaLanguageId,
   initialMartyriaLanguageIds,
   type InitialMartyriaLettering,
   type InitialMartyriaStructure,
+  initialMartyriaStructureShowsModeSign,
   type InitialMartyriaStyle,
 } from '@/models/InitialMartyriaStyle';
 import type { PageSetup } from '@/models/PageSetup';
@@ -339,8 +335,8 @@ import { getSample } from './InitialMartyriaStylesDialog.shared';
 import {
   buildInitialMartyriaWordingList,
   chooseInitialMartyriaFirstModeOption,
-  findInitialMartyriaSignCounterpart,
   findInitialMartyriaWording,
+  findInitialMartyriaWordingReplacement,
   FIRST_MODE,
   getInitialMartyriaWordingOptionName,
   getVisibleInitialMartyriaOptions,
@@ -456,10 +452,6 @@ function setLanguage(value: AcceptableValue) {
   transliterateNoteNames.value = getDefaultInitialMartyriaTransliteration(id);
 }
 
-function setWithSign(value: boolean) {
-  withSign.value = value;
-}
-
 /*
  * Previews take the typography of the style being changed, so they show
  * what it will look like; a new style starts from the default typography.
@@ -517,45 +509,18 @@ function selectFirstModeOption(value: AcceptableValue) {
   }
 }
 
-/*
- * A choice the lists no longer show moves to what it becomes: the same
- * wording with its note names transliterated or not, or with the sign or
- * without it, or else the first option.
- */
-function findReplacement(
-  options: InitialMartyriaFirstModeOption[],
-  previous: InitialMartyriaWordingChoice | undefined,
-) {
-  if (previous != null) {
-    const transliterated = findInitialMartyriaWording(
-      options,
-      getInitialMartyriaWordingKey({
-        structure: {
-          ...previous.structure,
-          transliterateNoteNames: transliterateNoteNames.value,
-        },
-        lettering: previous.lettering,
-      }),
-    );
-    const counterpart =
-      transliterated?.wording ??
-      findInitialMartyriaSignCounterpart(options, previous);
-    if (counterpart != null) {
-      return counterpart;
-    }
-  }
-  return options.length === 0
-    ? null
-    : chooseInitialMartyriaFirstModeOption(options[0], previous ?? null);
-}
-
 watch(choosableOptions, async (options, previousOptions) => {
   if (findInitialMartyriaWording(options, selectedKey.value) == null) {
     const previous = findInitialMartyriaWording(
       previousOptions,
       selectedKey.value,
     )?.wording;
-    selectedKey.value = findReplacement(options, previous)?.key ?? null;
+    selectedKey.value =
+      findInitialMartyriaWordingReplacement(
+        options,
+        previous ?? null,
+        transliterateNoteNames.value,
+      )?.key ?? null;
   }
   await nextTick();
   revealSelectedWording();
@@ -603,7 +568,6 @@ function firstModeRowProps(option: InitialMartyriaFirstModeOption) {
       FIRST_MODE,
       nameWords.value,
     ),
-    selected: option.key === selected.value?.option.key,
     inUse: option.wordings.some((item) => isInUse(item.key)),
   };
 }
@@ -618,7 +582,6 @@ function plagalRowProps(wording: InitialMartyriaWordingChoice) {
       PLAGAL_FIRST_MODE,
       nameWords.value,
     ),
-    selected: wording.key === selectedKey.value,
     inUse: isInUse(wording.key),
   };
 }
@@ -684,14 +647,16 @@ watch(
       style?.structure.transliterateNoteNames ??
       getDefaultInitialMartyriaTransliteration(languageId.value);
     withSign.value =
-      style?.structure.modeIdentificationMethod !==
-      INITIAL_MARTYRIA_MODE_IDENTIFICATION_METHODS.Text;
+      style == null || initialMartyriaStructureShowsModeSign(style.structure);
     selectedKey.value =
-      currentKey.value != null &&
       findInitialMartyriaWording(choosableOptions.value, currentKey.value) !=
-        null
+      null
         ? currentKey.value
-        : (findReplacement(choosableOptions.value, undefined)?.key ?? null);
+        : (findInitialMartyriaWordingReplacement(
+            choosableOptions.value,
+            null,
+            transliterateNoteNames.value,
+          )?.key ?? null);
   },
   { immediate: true },
 );

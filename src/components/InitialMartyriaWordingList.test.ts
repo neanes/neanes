@@ -24,6 +24,7 @@ import {
   chooseInitialMartyriaFirstModeOption,
   findInitialMartyriaSignCounterpart,
   findInitialMartyriaWording,
+  findInitialMartyriaWordingReplacement,
   FIRST_MODE,
   getInitialMartyriaPlagalScheme,
   getInitialMartyriaWordingOptionName,
@@ -407,5 +408,38 @@ describe('findInitialMartyriaSignCounterpart', () => {
         optionNamed(withSign, '(sign)').wordings[0],
       ),
     ).toBeNull();
+  });
+});
+
+describe('findInitialMartyriaWordingReplacement', () => {
+  it('keeps the wording with its note names transliterated or not', () => {
+    const plain = buildInitialMartyriaWordingList(
+      axesOf(INITIAL_MARTYRIA_LANGUAGE_IDS.Greek),
+    ).options;
+    const transliterated = buildInitialMartyriaWordingList({
+      ...axesOf(INITIAL_MARTYRIA_LANGUAGE_IDS.Greek),
+      transliterateNoteNames: true,
+    }).options;
+    for (const option of plain) {
+      for (const wording of option.wordings) {
+        expect(
+          findInitialMartyriaWordingReplacement(transliterated, wording, true)
+            ?.structure,
+        ).toEqual({ ...wording.structure, transliterateNoteNames: true });
+      }
+    }
+  });
+
+  it('falls back to the sign counterpart, then the first option', () => {
+    const list = buildInitialMartyriaWordingList(axesOf('en'));
+    const withSign = getVisibleInitialMartyriaOptions(list, true).options;
+    const withoutSign = getVisibleInitialMartyriaOptions(list, false).options;
+    const wording = optionNamed(withSign, '1st Mode. (sign)').wordings[1];
+    expect(
+      findInitialMartyriaWordingReplacement(withoutSign, wording, false),
+    ).toBe(findInitialMartyriaSignCounterpart(withoutSign, wording));
+    expect(
+      findInitialMartyriaWordingReplacement(withoutSign, null, false),
+    ).toBe(withoutSign[0].wordings[0]);
   });
 });

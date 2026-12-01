@@ -238,6 +238,16 @@ export function isInitialMartyriaTextStructure(
   );
 }
 
+/** Whether the structure prints the mode sign, alone or beside its words. */
+export function initialMartyriaStructureShowsModeSign(
+  structure: InitialMartyriaStructure,
+) {
+  return (
+    structure.modeIdentificationMethod !==
+    INITIAL_MARTYRIA_MODE_IDENTIFICATION_METHODS.Text
+  );
+}
+
 /**
  * What identifies a style by name. Names are unique across all of a score's
  * styles, and pasting reuses a destination style with the same name.

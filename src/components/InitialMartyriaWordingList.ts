@@ -8,9 +8,8 @@ import {
   getInitialMartyriaLabelPosition,
   getInitialMartyriaPrintedForm,
   getInitialMartyriaPrintedParts,
-  getInitialMartyriaStructureKey,
   getInitialMartyriaWordingKey,
-  getSupportedInitialMartyriaLettering,
+  initialMartyriaStructureSupportsMusicFontLettering,
 } from '@/models/InitialMartyriaResolver';
 import {
   INITIAL_MARTYRIA_LETTERINGS,
@@ -22,6 +21,7 @@ import {
   type InitialMartyriaLettering,
   type InitialMartyriaModeNamingScheme,
   type InitialMartyriaStructure,
+  initialMartyriaStructureShowsModeSign,
   isInitialMartyriaModeSignAloneStructure,
   isInitialMartyriaTextStructure,
   type ModeKeyMode,
@@ -143,9 +143,7 @@ function addWording(
     option = {
       key,
       lettering,
-      withSign:
-        structure.modeIdentificationMethod !==
-        INITIAL_MARTYRIA_MODE_IDENTIFICATION_METHODS.Text,
+      withSign: initialMartyriaStructureShowsModeSign(structure),
       wordings: [],
     };
     options.set(key, option);
@@ -187,12 +185,7 @@ export function buildInitialMartyriaWordingList(
       modeIdentificationMethod: method,
     })) {
       addWording(textOptions, structure, INITIAL_MARTYRIA_LETTERINGS.Text);
-      if (
-        getSupportedInitialMartyriaLettering(
-          INITIAL_MARTYRIA_LETTERINGS.MusicFont,
-          structure,
-        ) === INITIAL_MARTYRIA_LETTERINGS.MusicFont
-      ) {
+      if (initialMartyriaStructureSupportsMusicFontLettering(structure)) {
         addWording(
           neumeFontOptions,
           structure,
@@ -276,18 +269,43 @@ export function findInitialMartyriaSignCounterpart(
         ? INITIAL_MARTYRIA_MODE_IDENTIFICATION_METHODS.TextAndModeSign
         : INITIAL_MARTYRIA_MODE_IDENTIFICATION_METHODS.Text,
   };
-  const key = getInitialMartyriaStructureKey(counterpart);
-  for (const option of options) {
-    const match = option.wordings.find(
-      (item) =>
-        item.lettering === wording.lettering &&
-        getInitialMartyriaStructureKey(item.structure) === key,
-    );
-    if (match != null) {
-      return match;
+  return (
+    findInitialMartyriaWording(
+      options,
+      getInitialMartyriaWordingKey({
+        structure: counterpart,
+        lettering: wording.lettering,
+      }),
+    )?.wording ?? null
+  );
+}
+
+/**
+ * What a choice the lists no longer show moves to: the same wording with
+ * its note names transliterated as the lists now are, or with the sign or
+ * without it, or else the first option.
+ */
+export function findInitialMartyriaWordingReplacement(
+  options: InitialMartyriaFirstModeOption[],
+  previous: InitialMartyriaWordingChoice | null,
+  transliterateNoteNames: boolean,
+) {
+  if (previous != null) {
+    const replacement =
+      findInitialMartyriaWording(
+        options,
+        getInitialMartyriaWordingKey({
+          structure: { ...previous.structure, transliterateNoteNames },
+          lettering: previous.lettering,
+        }),
+      )?.wording ?? findInitialMartyriaSignCounterpart(options, previous);
+    if (replacement != null) {
+      return replacement;
     }
   }
-  return null;
+  return options.length === 0
+    ? null
+    : chooseInitialMartyriaFirstModeOption(options[0], previous);
 }
 
 /** The words an option's name uses for what is not printed as words. */

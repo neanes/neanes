@@ -1,4 +1,7 @@
+import { computed } from 'vue';
+
 import { ModeKeyElement } from '@/models/Element';
+import { getInitialMartyriaLexicon } from '@/models/InitialMartyriaLexicon';
 import {
   getInitialMartyriaContext,
   getSupportedInitialMartyriaLettering,
@@ -12,6 +15,7 @@ import {
 } from '@/models/InitialMartyriaStyle';
 import { modeKeyTemplates } from '@/models/ModeKeys';
 import type { ModelSelector } from '@/models/NeumeI18nMappings';
+import { getInitialMartyriaLanguageTextStyle } from '@/utils/initialMartyriaLabels';
 
 const sampleModeLabelSelectors: Record<ModeKeyMode, ModelSelector> = {
   1: ($) => $.model.mode.first,
@@ -58,4 +62,31 @@ export function withInitialMartyriaStyleStructure(
   next.structure = { ...structure };
   next.lettering = getSupportedInitialMartyriaLettering(lettering, structure);
   return next;
+}
+
+/**
+ * How a wording picker shows a wording: the style it previews in, taking
+ * the typography of a base style, and its language's direction and text
+ * style for readings.
+ */
+export function useInitialMartyriaWordingDisplay(props: {
+  base: InitialMartyriaStyle;
+  structure: InitialMartyriaStructure;
+  lettering: InitialMartyriaLettering;
+}) {
+  return {
+    martyriaStyle: computed(() =>
+      withInitialMartyriaStyleStructure(
+        props.base,
+        props.structure,
+        props.lettering,
+      ),
+    ),
+    direction: computed(
+      () => getInitialMartyriaLexicon(props.structure).direction,
+    ),
+    languageTextStyle: computed(() =>
+      getInitialMartyriaLanguageTextStyle(props.structure.languageId),
+    ),
+  };
 }

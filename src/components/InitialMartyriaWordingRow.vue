@@ -1,9 +1,6 @@
 <template>
   <div
-    class="relative border-b last:border-b-0"
-    :class="
-      selected && 'bg-accent/50 outline-2 -outline-offset-2 outline-foreground'
-    "
+    class="relative border-b last:border-b-0 has-data-[state=checked]:bg-accent/50 has-data-[state=checked]:outline-2 has-data-[state=checked]:-outline-offset-2 has-data-[state=checked]:outline-foreground"
   >
     <RadioGroupItem
       :value="value"
@@ -19,12 +16,12 @@
         :template-id="sample.templateId"
         :page-setup="pageSetup"
         :max-font-size="18"
-        :align="readingDirection === 'rtl' ? 'end' : 'start'"
+        :align="direction === 'rtl' ? 'end' : 'start'"
       />
       <span
         v-if="inUse"
         class="flex"
-        :class="readingDirection === 'rtl' && 'justify-end'"
+        :class="direction === 'rtl' && 'justify-end'"
         aria-hidden="true"
       >
         <Badge variant="secondary" class="text-[11px] font-normal">
@@ -41,7 +38,7 @@
       :id="readingId"
       class="sr-only"
       :lang="structure.languageId"
-      :dir="readingDirection"
+      :dir="direction"
       :style="languageTextStyle"
       >{{ reading }}</span
     >
@@ -55,7 +52,6 @@ import { computed, useId } from 'vue';
 
 import InitialMartyriaSample from '@/components/InitialMartyriaSample.vue';
 import { Badge } from '@/components/ui/badge';
-import { getInitialMartyriaLexicon } from '@/models/InitialMartyriaLexicon';
 import { getInitialMartyriaPronunciation } from '@/models/InitialMartyriaResolver';
 import type {
   InitialMartyriaLettering,
@@ -64,11 +60,10 @@ import type {
 } from '@/models/InitialMartyriaStyle';
 import type { PageSetup } from '@/models/PageSetup';
 import type { ParagraphStyle } from '@/models/ParagraphStyle';
-import { getInitialMartyriaLanguageTextStyle } from '@/utils/initialMartyriaLabels';
 
 import {
   type getSample,
-  withInitialMartyriaStyleStructure,
+  useInitialMartyriaWordingDisplay,
 } from './InitialMartyriaStylesDialog.shared';
 
 const ns = 'dialog';
@@ -89,8 +84,6 @@ const props = defineProps<{
   pageSetup: PageSetup;
   /** What the preview prints, in plain text, which names the option. */
   name: string;
-  /** Whether this is the chosen option. */
-  selected: boolean;
   /** Whether another style of the document already reads this way. */
   inUse: boolean;
 }>();
@@ -98,23 +91,11 @@ const props = defineProps<{
 /** Double-click or Enter takes the wording without the confirm button. */
 const emit = defineEmits<{ commit: [] }>();
 
-const martyriaStyle = computed(() =>
-  withInitialMartyriaStyleStructure(
-    props.base,
-    props.structure,
-    props.lettering,
-  ),
-);
+const { martyriaStyle, direction, languageTextStyle } =
+  useInitialMartyriaWordingDisplay(props);
 
 const reading = computed(() =>
   getInitialMartyriaPronunciation(props.structure, props.sample.readingContext),
-);
-
-const languageTextStyle = computed(() =>
-  getInitialMartyriaLanguageTextStyle(props.structure.languageId),
-);
-const readingDirection = computed(
-  () => getInitialMartyriaLexicon(props.structure).direction,
 );
 
 const { t } = useTranslation();

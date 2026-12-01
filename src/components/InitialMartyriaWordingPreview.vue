@@ -16,7 +16,7 @@
         :template-id="sample.templateId"
         :page-setup="pageSetup"
         :max-font-size="18"
-        :align="direction === 'rtl' ? 'end' : 'start'"
+        align="start"
       />
       <span class="text-xs text-muted-foreground" :style="languageTextStyle">
         {{ getInitialMartyriaPronunciation(structure, sample.readingContext) }}

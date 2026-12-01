@@ -255,7 +255,7 @@ export function chooseInitialMartyriaFirstModeOption(
  */
 export function findInitialMartyriaSignCounterpart(
   options: InitialMartyriaFirstModeOption[],
-  wording: InitialMartyriaWordingChoice,
+  wording: Pick<InitialMartyriaWordingChoice, 'structure' | 'lettering'>,
 ) {
   const { structure } = wording;
   if (!isInitialMartyriaTextStructure(structure)) {
@@ -282,23 +282,32 @@ export function findInitialMartyriaSignCounterpart(
 
 /**
  * What a choice the lists no longer show moves to: the same wording with
- * its note names transliterated as the lists now are, or with the sign or
- * without it, or else the first option.
+ * the word for the mode and note names the lists now use, or with the sign
+ * or without it, or else the first option.
  */
 export function findInitialMartyriaWordingReplacement(
   options: InitialMartyriaFirstModeOption[],
   previous: InitialMartyriaWordingChoice | null,
-  transliterateNoteNames: boolean,
+  axes: Pick<
+    InitialMartyriaWordingAxes,
+    'labelVariant' | 'transliterateNoteNames'
+  >,
 ) {
   if (previous != null) {
+    const { transliterateNoteNames, labelVariant } = axes;
+    const structure = previous.structure;
+    // The sign alone has no word for the mode to change.
+    const adjusted = {
+      lettering: previous.lettering,
+      structure: isInitialMartyriaModeSignAloneStructure(structure)
+        ? { ...structure, transliterateNoteNames }
+        : { ...structure, labelVariant, transliterateNoteNames },
+    };
     const replacement =
       findInitialMartyriaWording(
         options,
-        getInitialMartyriaWordingKey({
-          structure: { ...previous.structure, transliterateNoteNames },
-          lettering: previous.lettering,
-        }),
-      )?.wording ?? findInitialMartyriaSignCounterpart(options, previous);
+        getInitialMartyriaWordingKey(adjusted),
+      )?.wording ?? findInitialMartyriaSignCounterpart(options, adjusted);
     if (replacement != null) {
       return replacement;
     }

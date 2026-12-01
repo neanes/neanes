@@ -7,8 +7,8 @@
       class="flex min-h-11 w-full flex-col items-stretch gap-1 px-3 py-2 text-left transition-colors hover:bg-muted focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
       :aria-label="accessibleName"
       :aria-describedby="readingId"
-      @dblclick="emit('commit')"
-      @keydown.enter="emit('commit')"
+      @dblclick="emit('commit', value)"
+      @keydown.enter.prevent="emit('commit', value)"
     >
       <InitialMartyriaSample
         :martyria-style="martyriaStyle"
@@ -88,8 +88,11 @@ const props = defineProps<{
   inUse: boolean;
 }>();
 
-/** Double-click or Enter takes the wording without the confirm button. */
-const emit = defineEmits<{ commit: [] }>();
+/**
+ * Double-click or Enter takes this option without the confirm button, even
+ * where focus has moved to it without checking it.
+ */
+const emit = defineEmits<{ commit: [value: string] }>();
 
 const { martyriaStyle, direction, languageTextStyle } =
   useInitialMartyriaWordingDisplay(props);

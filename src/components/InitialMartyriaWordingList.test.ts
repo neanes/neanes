@@ -423,8 +423,9 @@ describe('findInitialMartyriaWordingReplacement', () => {
     for (const option of plain) {
       for (const wording of option.wordings) {
         expect(
-          findInitialMartyriaWordingReplacement(transliterated, wording, true)
-            ?.structure,
+          findInitialMartyriaWordingReplacement(transliterated, wording, {
+            transliterateNoteNames: true,
+          })?.structure,
         ).toEqual({ ...wording.structure, transliterateNoteNames: true });
       }
     }
@@ -436,10 +437,41 @@ describe('findInitialMartyriaWordingReplacement', () => {
     const withoutSign = getVisibleInitialMartyriaOptions(list, false).options;
     const wording = optionNamed(withSign, '1st Mode. (sign)').wordings[1];
     expect(
-      findInitialMartyriaWordingReplacement(withoutSign, wording, false),
+      findInitialMartyriaWordingReplacement(withoutSign, wording, {
+        transliterateNoteNames: false,
+      }),
     ).toBe(findInitialMartyriaSignCounterpart(withoutSign, wording));
     expect(
-      findInitialMartyriaWordingReplacement(withoutSign, null, false),
+      findInitialMartyriaWordingReplacement(withoutSign, null, {
+        transliterateNoteNames: false,
+      }),
     ).toBe(withoutSign[0].wordings[0]);
+  });
+
+  it('keeps the wording with another word for the mode', () => {
+    const mode = buildInitialMartyriaWordingList(axesOf('en')).options;
+    const tone = buildInitialMartyriaWordingList(axesOf('en', 'tone')).options;
+    // Tone numbers all eight modes, so only that plagal naming carries over.
+    const wording = optionNamed(mode, 'Mode 1. (sign)').wordings.find(
+      (item) =>
+        getInitialMartyriaPlagalScheme(item.structure) ===
+        INITIAL_MARTYRIA_MODE_NAMING_SCHEMES.Absolute,
+    )!;
+    const replacement = findInitialMartyriaWordingReplacement(tone, wording, {
+      labelVariant: 'tone',
+      transliterateNoteNames: false,
+    })!;
+    expect(replacement.structure).toEqual({
+      ...wording.structure,
+      labelVariant: 'tone',
+    });
+
+    const signAlone = optionNamed(mode, '(sign)').wordings[0];
+    expect(
+      findInitialMartyriaWordingReplacement(tone, signAlone, {
+        labelVariant: 'tone',
+        transliterateNoteNames: false,
+      })?.key,
+    ).toBe(signAlone.key);
   });
 });

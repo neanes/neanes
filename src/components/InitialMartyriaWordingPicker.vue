@@ -1,7 +1,7 @@
 <template>
   <Dialog v-model:open="open">
     <DialogContent
-      class="grid h-[48rem] max-h-[calc(100dvh-4rem)] grid-rows-[auto_auto_minmax(0,1fr)_auto] overflow-hidden sm:max-w-[60rem]"
+      class="grid h-[48rem] max-h-[calc(100dvh-4rem)] grid-rows-[auto_auto_minmax(min-content,1fr)_auto] overflow-y-auto sm:max-w-[60rem]"
       @open-auto-focus="revealSelectedWording"
       @close-auto-focus="emit('close-auto-focus', $event)"
     >
@@ -145,12 +145,16 @@
         </section>
       </div>
 
+      <!--
+        The lists keep a usable height and the preview a capped one; a window
+        too short for both scrolls the dialog rather than hiding the lists.
+      -->
       <div
-        class="grid min-h-0 grid-cols-2 gap-3"
+        class="grid grid-cols-2 gap-3"
         :class="
           list.offersPlagalChoice
-            ? 'grid-rows-[minmax(0,1fr)_auto]'
-            : 'grid-rows-1'
+            ? 'grid-rows-[minmax(min-content,1fr)_auto]'
+            : 'grid-rows-[minmax(min-content,1fr)]'
         "
       >
         <section class="flex min-h-0 flex-col gap-1.5">
@@ -161,7 +165,7 @@
               })
             }}
           </h3>
-          <ScrollArea class="min-h-0 flex-1 border">
+          <ScrollArea :class="listScrollAreaClass">
             <div ref="firstModeList">
               <RadioGroupRoot
                 :model-value="selected?.option.key"
@@ -173,7 +177,7 @@
                   v-for="option in visibleOptions.options"
                   :key="option.key"
                   v-bind="firstModeRowProps(option)"
-                  @commit="commitSelected"
+                  @commit="commitFirstModeOption"
                 />
                 <template v-if="visibleOptions.neumeFontOptions.length > 0">
                   <p :class="groupHeadingClass" aria-hidden="true">
@@ -187,7 +191,7 @@
                     v-for="option in visibleOptions.neumeFontOptions"
                     :key="option.key"
                     v-bind="firstModeRowProps(option)"
-                    @commit="commitSelected"
+                    @commit="commitFirstModeOption"
                   />
                 </template>
               </RadioGroupRoot>
@@ -204,7 +208,7 @@
               $t(($) => $.dialog.initialMartyriaStyles.plagalHeading, { ns })
             }}
           </h3>
-          <ScrollArea class="min-h-0 flex-1 border">
+          <ScrollArea :class="listScrollAreaClass">
             <div ref="plagalList">
               <RadioGroupRoot
                 v-if="selected != null"
@@ -216,7 +220,7 @@
                   v-for="wording in selected.option.wordings"
                   :key="wording.key"
                   v-bind="plagalRowProps(wording)"
-                  @commit="commitSelected"
+                  @commit="commitPlagalWording"
                 />
               </RadioGroupRoot>
             </div>
@@ -225,14 +229,14 @@
 
         <section
           class="flex min-h-0 flex-col gap-1.5"
-          :class="list.offersPlagalChoice && 'col-span-2'"
+          :class="list.offersPlagalChoice && 'col-span-2 max-h-[30dvh]'"
         >
           <h3 :id="previewHeadingId" :class="headingClass">
             {{
               $t(($) => $.dialog.initialMartyriaStyles.allModesPreview, { ns })
             }}
           </h3>
-          <ScrollArea class="min-h-0 flex-1 border">
+          <ScrollArea class="min-h-20 flex-1 border">
             <InitialMartyriaWordingPreview
               v-if="selected != null"
               class="p-3"
@@ -350,6 +354,12 @@ const ns = 'dialog';
 
 const headingClass = 'text-sm font-medium';
 
+/*
+ * A list grows from nothing rather than from its length, which a
+ * percentage basis would take in a dialog whose height is not set.
+ */
+const listScrollAreaClass = 'min-h-40 grow basis-0 border';
+
 const groupHeadingClass =
   'border-b bg-muted/20 px-3 py-1 text-[11px] font-medium text-muted-foreground';
 
@@ -397,7 +407,7 @@ const languageId = ref<InitialMartyriaLanguageId>(
 );
 const labelVariant = ref<InitialMartyriaLabelVariant | undefined>();
 const transliterateNoteNames = ref(false);
-/** Whether a long list shows the wordings with the sign or those without. */
+/** Whether the lists show the wordings that print the sign or those that do not. */
 const withSign = ref(true);
 
 const languageUsesGreekScript = computed(() =>
@@ -516,11 +526,10 @@ watch(choosableOptions, async (options, previousOptions) => {
       selectedKey.value,
     )?.wording;
     selectedKey.value =
-      findInitialMartyriaWordingReplacement(
-        options,
-        previous ?? null,
-        transliterateNoteNames.value,
-      )?.key ?? null;
+      findInitialMartyriaWordingReplacement(options, previous ?? null, {
+        labelVariant: labelVariant.value,
+        transliterateNoteNames: transliterateNoteNames.value,
+      })?.key ?? null;
   }
   await nextTick();
   revealSelectedWording();
@@ -605,6 +614,22 @@ function revealSelectedWording() {
   }
 }
 
+/*
+ * Double-click or Enter on an option chooses it and takes the choice. Enter
+ * goes to the focused option, which Home, End and Page keys move to without
+ * checking, so the option is chosen from its own value rather than taken
+ * from the current choice.
+ */
+function commitFirstModeOption(value: string) {
+  selectFirstModeOption(value);
+  commitSelected();
+}
+
+function commitPlagalWording(value: string) {
+  selectedKey.value = value;
+  commitSelected();
+}
+
 const canConfirm = computed(
   () =>
     selected.value != null && selected.value.wording.key !== currentKey.value,
@@ -652,11 +677,10 @@ watch(
       findInitialMartyriaWording(choosableOptions.value, currentKey.value) !=
       null
         ? currentKey.value
-        : (findInitialMartyriaWordingReplacement(
-            choosableOptions.value,
-            null,
-            transliterateNoteNames.value,
-          )?.key ?? null);
+        : (findInitialMartyriaWordingReplacement(choosableOptions.value, null, {
+            labelVariant: labelVariant.value,
+            transliterateNoteNames: transliterateNoteNames.value,
+          })?.key ?? null);
   },
   { immediate: true },
 );

@@ -8,8 +8,11 @@ node tests/integration/rendering/background-pdf-smoke.mjs /absolute/output/direc
 
 The script launches real Electron renderers using a temporary profile. It checks
 concurrent PDF output, rich-text readiness, snapshot immutability, cancellation,
-owner closure, failure cleanup, and successful export after failure. Output PDFs
-are retained for visual inspection. No MCP server, mocks, or DOM emulation is used.
+owner closure, failure cleanup, and successful export after failure. A 51-page
+PDF checks ordered batches, preserved document metadata, internal links to
+elements and rich-text span IDs in both directions across batch boundaries, and
+a lazy-loading rich-text image on the last page. Output PDFs are retained for visual inspection. No MCP server, mocks,
+or DOM emulation is used.
 
 The settling regression starts with incorrect saved heights for plain text,
 rich text, and repeated multipanel footers. It checks actual DOM geometry at the
@@ -18,17 +21,38 @@ non-overlap. It then exports snapshots with measured and excessively large saved
 heights through the PDF exporter and compares their native PDF drawing commands.
 The three `settling-*.pdf` files and `settling-geometry.json` are retained. This
 check uses readiness signals rather than fixed delays and needs no PDF utilities.
+A separate check settles a rich-text box holding an image without width and
+height attributes, and requires the box to include the image's loaded height.
+Export prints rich text from the rendering its measurement captured. A
+per-page footnote check moves a box to the next page after measurement, so its
+footnote label changes at the same width and its cached height is reused. It
+requires the box to print its final label, from an editor rather than the
+stale capture.
+
+A drift check prints a five-page fixture twice: once from the captured
+renderings, and once from editors (`printRichTextFromEditors`). The fixture covers
+paragraph styles, inline styles, fonts and sizes, colors, alignment, indents,
+lists, a table, a rule, sized, unsized, block and resized images, inline neumes
+and a martyria, an embedded mode key, footnotes, Arabic RTL text, a narrow box,
+a multipanel box, a scrollable box, and tokenized rich headers and footers. Every
+box must match the editor rendering in geometry, in the position of each element
+and text line, and in its images. The two PDFs must have identical drawing
+commands. Editors print CKEditor's zero-width inline filler, which captures leave
+out, so the filler is removed from the reference before it is compared and
+printed. `drift-captured.pdf`, `drift-editors.pdf` and `drift-layout.json` are
+retained.
 
 The same run exports PNGs from real hidden renderers, checking page selection,
 empty ranges, 96/192 DPI dimensions, transparent and opaque backgrounds, visible
 rich-text/RTL content, partial cancellation, file-write failure and recovery, and
 snapshot immutability. PNG artifacts are retained beside the PDFs.
 
-Native-print checks verify settled page geometry, canonical zoom, document title,
-parent-window association, source snapshot preservation, and renderer cleanup.
-`native-print-prepared.pdf` captures the prepared pages without sending a print
-job. Unit tests cover named paper and inch-to-micron conversion for custom and
-half-size paper.
+Native-print checks render a batched PDF and load it into a hidden built-in PDF
+viewer, the path used by Print. They verify that Electron's private
+`-pdf-ready-to-print` readiness event still fires, the viewer's parent window,
+the sanitized temporary file name, temporary file cleanup after success and
+failure, and source snapshot preservation. `native-print-prepared.pdf` is the
+PDF handed to the viewer; no print job is sent.
 
 Before merging, also check the real native print dialog: preview, paper size,
 orientation, cancellation/retry, and a physical print or system Save as PDF.

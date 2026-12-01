@@ -25,7 +25,14 @@ export function detachLayout(workspace: Workspace) {
   const copies = new Map<ScoreElement, ScoreElement>();
   function copyElements(elements: ScoreElement[]) {
     return elements.map((element) => {
-      const detached = copy(element);
+      // Construct the copy so that it shares the original's hidden class.
+      // Copies built with Object.create and Object.assign end up in V8's
+      // dictionary mode, which made each detached layout pass about 2.5x
+      // slower on large scores. Element constructors only initialize fields.
+      const detached = Object.assign(
+        new (element.constructor as new () => ScoreElement)(),
+        element,
+      );
       originals.set(detached, element);
       copies.set(element, detached);
       return detached;

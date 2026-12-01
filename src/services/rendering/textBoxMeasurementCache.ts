@@ -1,106 +1,36 @@
-import {
-  ElementType,
-  RichTextBoxElement,
-  type ScoreElement,
-  TextBoxAlignment,
-} from '@/models/Element';
+import { RichTextBoxElement, type ScoreElement } from '@/models/Element';
 import type { Page } from '@/models/Page';
 import type { Workspace } from '@/models/Workspace';
-import { replaceTokens, type TokenMetadata } from '@/utils/replaceTokens';
 
-import { getPrintPageMetadata } from './printPageMetadata';
 import {
+  activeTextBoxContent,
   getResizableTextBoxes,
+  getTextBoxVariants,
   type MeasuredTextBox,
   richTextBoxHeightCap,
   type TextBoxHeightMeasurement,
+  type TextBoxMeasurementVariants,
 } from './textBoxMeasurement';
 
-function activeContent(box: MeasuredTextBox) {
-  return box.multipanel
-    ? [box.contentLeft, box.contentCenter, box.contentRight]
-    : [box.content];
-}
-
-function getMeasurementContexts(workspace: Workspace, pages?: Page[]) {
-  const { score } = workspace;
-  const resizable = getResizableTextBoxes(score);
+function getMeasurementVariants(workspace: Workspace, pages?: Page[]) {
+  const resizable = getResizableTextBoxes(workspace.score);
   if (pages === undefined) {
-    return new Map(resizable.map((box) => [box, new Set<string>()]));
+    return new Map(resizable.map((box) => [box, new Set([undefined])]));
   }
-
-  const boxes = new Set<ScoreElement>(resizable);
-  const contexts = new Map<MeasuredTextBox, Set<string>>();
-  function add(element: ScoreElement, metadata?: TokenMetadata) {
-    if (!boxes.has(element)) {
-      return;
-    }
-    const box = element as MeasuredTextBox;
-    const variants = contexts.get(box) ?? new Set<string>();
-    if (metadata !== undefined) {
-      const content = activeContent(box);
-      if (content.some((html) => html.includes('$'))) {
-        const alignments = box.multipanel
-          ? [
-              TextBoxAlignment.Left,
-              TextBoxAlignment.Center,
-              TextBoxAlignment.Right,
-            ]
-          : [
-              box instanceof RichTextBoxElement
-                ? TextBoxAlignment.Center
-                : box.computedAlignment,
-            ];
-        variants.add(
-          JSON.stringify(
-            content.map((html, index) =>
-              replaceTokens(html, metadata, alignments[index]),
-            ),
-          ),
-        );
-      }
-    }
-    contexts.set(box, variants);
-  }
-
-  const metadata = getPrintPageMetadata(workspace, pages);
-  const staff = new Set(score.staff.elements);
-  for (const [index, page] of pages.entries()) {
-    const context = metadata[index];
-    const pageNumber = page.physicalPageNumber;
-    if (score.pageSetup.showHeader) {
-      add(
-        score.getHeaderForPage(pageNumber, context.isChapterOpening)
-          .elements[0],
-        context,
-      );
-    }
-    for (const line of page.allLines) {
-      for (const element of line.elements) {
-        add(
-          element,
-          element.elementType === ElementType.TextBox && staff.has(element)
-            ? context
-            : undefined,
-        );
-      }
-    }
-    if (score.pageSetup.showFooter) {
-      add(
-        score.getFooterForPage(pageNumber, context.isChapterOpening)
-          .elements[0],
-        context,
-      );
-    }
-  }
-  return contexts;
+  const variants = getTextBoxVariants(workspace, pages, new Set(resizable));
+  return new Map(
+    [...variants].map(([box, boxVariants]) => [
+      box,
+      new Set(boxVariants.keys()),
+    ]),
+  );
 }
 
 function boxStyleAndContent(box: MeasuredTextBox, richTextStyle: string) {
   return JSON.stringify([
     box.elementType,
     box.multipanel,
-    activeContent(box),
+    activeTextBoxContent(box),
     box instanceof RichTextBoxElement
       ? [richTextStyle, box.languageCode, box.textDirection]
       : [
@@ -121,8 +51,25 @@ function boxStyleAndContent(box: MeasuredTextBox, richTextStyle: string) {
 
 type CachedBox = {
   content: string;
+  // Least recently used first.
   heights: Map<string, number>;
+  // Variants of the box's last template measurement, kept room for.
+  variants: number;
 };
+
+// Heights retained beyond the current variants, for moving boxes and
+// changing labels.
+const spareHeights = 16;
+
+function reuseHeight(entry: CachedBox, key: string) {
+  const height = entry.heights.get(key);
+  if (height !== undefined) {
+    // Reinsert, so eviction removes heights this pass does not use first.
+    entry.heights.delete(key);
+    entry.heights.set(key, height);
+  }
+  return height;
+}
 
 // Keep raw measurements, separate from any height floors or breaks used
 // to make a particular pagination trial converge.
@@ -140,6 +87,7 @@ export class TextBoxMeasurementCache {
     editor: { fonts: string[]; language: string },
     measureMissing: (
       boxes: ReadonlySet<MeasuredTextBox>,
+      variants: TextBoxMeasurementVariants,
     ) => Promise<TextBoxHeightMeasurement[]>,
     isCurrent: () => boolean,
   ) {
@@ -156,24 +104,29 @@ export class TextBoxMeasurementCache {
       score.footnotes.flatMap((footnote) => footnote.staff.elements),
     );
     const cached: TextBoxHeightMeasurement[] = [];
+    // keyOf gives the cache key for a measured height: one per rich-text
+    // variant, or one for the whole set of plain-text heights.
     const missing = new Map<
       MeasuredTextBox,
-      { entry: CachedBox; key: string }
+      {
+        entry: CachedBox;
+        keyOf: (variant: string | undefined) => string;
+      }
     >();
+    const missingVariants = new Map<MeasuredTextBox, Set<string | undefined>>();
 
-    for (const [box, contexts] of getMeasurementContexts(workspace, pages)) {
+    for (const [box, variants] of getMeasurementVariants(workspace, pages)) {
       const original = originals.get(box)!;
       const content = boxStyleAndContent(box, richTextStyle);
       let entry = this.boxes.get(original);
       if (entry?.content !== content) {
-        entry = { content, heights: new Map() };
+        entry = { content, heights: new Map(), variants: 0 };
         this.boxes.set(original, entry);
       }
       const footnoteBody = footnoteBoxes.has(box);
-      const key = JSON.stringify([
+      const geometry = JSON.stringify([
         pages !== undefined,
         box.width,
-        [...contexts].sort(),
         box instanceof RichTextBoxElement
           ? [
               richTextBoxHeightCap(box, pageSetup, footnoteBody, box.y),
@@ -184,9 +137,36 @@ export class TextBoxMeasurementCache {
             ]
           : null,
       ]);
-      const height = entry.heights.get(key);
+      if (pages !== undefined && box instanceof RichTextBoxElement) {
+        // Rich-text template variants are measured one at a time, so a new
+        // page (such as one more page number) measures only its own variant.
+        const keyOf = (variant: string | undefined) =>
+          variant === undefined ? geometry : `${geometry}\0${variant}`;
+        entry.variants = variants.size;
+        const boxMissing = new Set<string | undefined>();
+        for (const variant of variants) {
+          const height = reuseHeight(entry, keyOf(variant));
+          if (height === undefined) {
+            boxMissing.add(variant);
+          } else {
+            cached.push({ element: box, width: box.width, height, variant });
+          }
+        }
+        if (boxMissing.size > 0) {
+          missing.set(box, { entry, keyOf });
+          missingVariants.set(box, boxMissing);
+        }
+        continue;
+      }
+      // Plain text on template pages is measured on every page at once, so
+      // its heights are kept for the whole set of variants.
+      const key = JSON.stringify([
+        geometry,
+        [...variants].filter((variant) => variant !== undefined).sort(),
+      ]);
+      const height = reuseHeight(entry, key);
       if (height === undefined) {
-        missing.set(box, { entry, key });
+        missing.set(box, { entry, keyOf: () => key });
       } else {
         cached.push({ element: box, width: box.width, height });
       }
@@ -195,25 +175,36 @@ export class TextBoxMeasurementCache {
     if (missing.size === 0) {
       return cached;
     }
-    const fresh = await measureMissing(new Set(missing.keys()));
+    const fresh = await measureMissing(
+      new Set(missing.keys()),
+      missingVariants,
+    );
     if (!isCurrent()) {
       throw new Error('LAYOUT_MEASUREMENT_STALE');
     }
-    // Repeated templates can have multiple measured heights. Reconciliation
+    // Plain text on template pages has a height per page. Reconciliation
     // uses their maximum, so that is the value to reuse for this set of pages.
-    const heights = new Map<MeasuredTextBox, number>();
-    for (const { element, width, height } of fresh) {
-      if (element.width === width) {
-        heights.set(element, Math.max(heights.get(element) ?? 0, height));
+    const heights = new Map<MeasuredTextBox, Map<string, number>>();
+    for (const { element, width, height, variant } of fresh) {
+      if (element.width !== width) {
+        continue;
       }
+      const key = missing.get(element)!.keyOf(variant);
+      const boxHeights = heights.get(element) ?? new Map<string, number>();
+      heights.set(element, boxHeights);
+      boxHeights.set(key, Math.max(boxHeights.get(key) ?? 0, height));
     }
-    for (const [box, height] of heights) {
-      const { entry, key } = missing.get(box)!;
-      // Bound the variants retained for moving boxes and changing labels.
-      if (entry.heights.size >= 16) {
-        entry.heights.delete(entry.heights.keys().next().value!);
+    for (const [element, boxHeights] of heights) {
+      const { entry } = missing.get(element)!;
+      for (const [key, height] of boxHeights) {
+        // Keep room for every variant of the last repeated template, even
+        // while the box is measured outside template pages, so switching
+        // back reuses them.
+        while (entry.heights.size >= spareHeights + entry.variants) {
+          entry.heights.delete(entry.heights.keys().next().value!);
+        }
+        entry.heights.set(key, height);
       }
-      entry.heights.set(key, height);
     }
     return [...cached, ...fresh];
   }

@@ -8,58 +8,86 @@
   >
     <span class="handle"></span>
     <div
-      v-if="element.multipanel"
-      class="rich-text-box-multipanel-container"
-      :style="multipanelContainerStyle"
+      v-if="element.multipanel || measurementEditors"
+      :class="
+        element.multipanel
+          ? 'rich-text-box-multipanel-container'
+          : {
+              'rich-text-measurement-single': true,
+              'rich-text-measurement-scrollable':
+                element.scrollable && !footnoteBody,
+            }
+      "
+      :style="
+        element.multipanel ? multipanelContainerStyle : singleMeasurementStyle
+      "
     >
-      <RichTextEditor
-        :key="`left-${editorLanguage}-${contentLanguage}-${paragraphStyleDefinitionKey}`"
-        ref="editorLeft"
-        class="rich-text-editor multipanel left"
-        :owner="element"
-        :footnote-markers="footnoteMarkers"
-        :footnotes-editable="editMode && !recalc"
-        :model-value="contentLeft"
-        content-key="contentLeft"
-        :config="editorConfig"
-        @blur="onBlur"
-        @ready="onEditorReadyMultipanelSide"
-        @select-neume="emit('select-neume')"
-        @edit-mode-key="onEditModeKey"
-        @mode-key-change="update"
-      />
-      <RichTextEditor
-        :key="`center-${editorLanguage}-${contentLanguage}-${paragraphStyleDefinitionKey}`"
-        ref="editorCenter"
-        class="rich-text-editor multipanel center"
-        :owner="element"
-        :footnote-markers="footnoteMarkers"
-        :footnotes-editable="editMode && !recalc"
-        :model-value="contentCenter"
-        content-key="contentCenter"
-        :config="editorConfig"
-        @blur="onBlur"
-        @ready="onEditorReady"
-        @select-neume="emit('select-neume')"
-        @edit-mode-key="onEditModeKey"
-        @mode-key-change="update"
-      />
-      <RichTextEditor
-        :key="`right-${editorLanguage}-${contentLanguage}-${paragraphStyleDefinitionKey}`"
-        ref="editorRight"
-        class="rich-text-editor multipanel right"
-        :owner="element"
-        :footnote-markers="footnoteMarkers"
-        :footnotes-editable="editMode && !recalc"
-        :model-value="contentRight"
-        content-key="contentRight"
-        :config="editorConfig"
-        @blur="onBlur"
-        @ready="onEditorReadyMultipanelSide"
-        @select-neume="emit('select-neume')"
-        @edit-mode-key="onEditModeKey"
-        @mode-key-change="update"
-      />
+      <template v-if="staticRendering">
+        <!-- eslint-disable vue/no-v-html -- Captured from a measurement editor. -->
+        <div
+          v-for="side in multipanelSides"
+          :key="side"
+          v-bind="staticRendering.panels[side]!.attributes"
+          :class="['rich-text-editor', 'multipanel', side]"
+          v-html="staticRendering.panels[side]!.html"
+        />
+        <!-- eslint-enable vue/no-v-html -->
+      </template>
+      <template v-else>
+        <RichTextEditor
+          v-if="element.multipanel || measurementEditors?.multipanel"
+          :key="`left-${editorLanguage}-${configuredContentLanguage}-${paragraphStyleDefinitionKey}`"
+          ref="editorLeft"
+          class="rich-text-editor multipanel left"
+          :owner="element"
+          :footnote-markers="footnoteMarkers"
+          :footnotes-editable="editMode && !recalc"
+          :model-value="measurementEditors ? '' : contentLeft"
+          :measurement-only="measurementEditors !== undefined"
+          content-key="contentLeft"
+          :config="editorConfig"
+          @blur="onBlur"
+          @ready="onEditorReadyMultipanelSide"
+          @select-neume="emit('select-neume')"
+          @edit-mode-key="onEditModeKey"
+          @mode-key-change="update"
+        />
+        <RichTextEditor
+          :key="`center-${editorLanguage}-${configuredContentLanguage}-${paragraphStyleDefinitionKey}`"
+          ref="editorCenter"
+          class="rich-text-editor multipanel center"
+          :owner="element"
+          :footnote-markers="footnoteMarkers"
+          :footnotes-editable="editMode && !recalc"
+          :model-value="measurementEditors ? '' : contentCenter"
+          :measurement-only="measurementEditors !== undefined"
+          content-key="contentCenter"
+          :config="editorConfig"
+          @blur="onBlur"
+          @ready="onEditorReady"
+          @select-neume="emit('select-neume')"
+          @edit-mode-key="onEditModeKey"
+          @mode-key-change="update"
+        />
+        <RichTextEditor
+          v-if="element.multipanel || measurementEditors?.multipanel"
+          :key="`right-${editorLanguage}-${configuredContentLanguage}-${paragraphStyleDefinitionKey}`"
+          ref="editorRight"
+          class="rich-text-editor multipanel right"
+          :owner="element"
+          :footnote-markers="footnoteMarkers"
+          :footnotes-editable="editMode && !recalc"
+          :model-value="measurementEditors ? '' : contentRight"
+          :measurement-only="measurementEditors !== undefined"
+          content-key="contentRight"
+          :config="editorConfig"
+          @blur="onBlur"
+          @ready="onEditorReadyMultipanelSide"
+          @select-neume="emit('select-neume')"
+          @edit-mode-key="onEditModeKey"
+          @mode-key-change="update"
+        />
+      </template>
     </div>
     <div v-else-if="element.inline" class="inline-container">
       <div class="inline-top-container" :style="textBoxTopContainerStyle">
@@ -108,6 +136,16 @@
         />
       </div>
     </div>
+    <!-- eslint-disable vue/no-v-html -- Captured from a measurement editor. -->
+    <div
+      v-else-if="staticRendering"
+      v-bind="staticRendering.panels.center.attributes"
+      class="rich-text-editor single"
+      :class="{ scrollable: element.scrollable && !footnoteBody }"
+      :style="textBoxStyle"
+      v-html="staticRendering.panels.center.html"
+    />
+    <!-- eslint-enable vue/no-v-html -->
     <RichTextEditor
       v-else-if="element.scrollable && !footnoteBody"
       :key="`scrollable-${editorLanguage}-${contentLanguage}-${paragraphStyleDefinitionKey}`"
@@ -148,12 +186,18 @@
 </template>
 
 <script setup lang="ts">
-import type { Editor, EditorConfig, FontSizeOption } from 'ckeditor5';
+import {
+  type Editor,
+  type EditorConfig,
+  type FontSizeOption,
+  type LanguageDirection,
+} from 'ckeditor5';
 import { useTranslation } from 'i18next-vue';
 import { debounce, throttle } from 'throttle-debounce';
 import type { PropType, StyleValue } from 'vue';
 import {
   computed,
+  inject,
   nextTick,
   onBeforeUnmount,
   ref,
@@ -162,6 +206,7 @@ import {
 } from 'vue';
 import type { ComponentExposed } from 'vue-component-type-helpers';
 
+import { Footnotes } from '@/ckeditor-plugins/footnotes/footnotes';
 import InsertModeKey from '@/ckeditor-plugins/insertmodekey/insertmodekey';
 import InsertModeKeyEditing from '@/ckeditor-plugins/insertmodekey/insertmodekeyediting';
 import RichTextEditor from '@/components/RichTextEditor.vue';
@@ -181,7 +226,17 @@ import {
   type ParagraphStyle,
   resolveParagraphStyle,
 } from '@/models/ParagraphStyle';
-import { richTextBoxHeightCap } from '@/services/rendering/textBoxMeasurement';
+import { loadUnsizedImages } from '@/services/rendering/imageLoading';
+import {
+  staticRichTextKey,
+  type StaticRichTextPanel,
+  type StaticRichTextPanelName,
+  type StaticRichTextRendering,
+} from '@/services/rendering/staticRichText';
+import {
+  richTextBoxHeightCap,
+  tokenizedTextBoxContent,
+} from '@/services/rendering/textBoxMeasurement';
 import {
   getFontFamilyWithFallback,
   getLegacyNeumeFontFamily,
@@ -190,10 +245,12 @@ import type { TokenMetadata, TokenScope } from '@/utils/replaceTokens';
 import { replaceTokens } from '@/utils/replaceTokens';
 import {
   applyRichTextLanguageToEditor,
+  getInitialRichTextBoxLanguage,
   getRichTextLanguage,
   getRichTextLanguageCode,
   getRichTextLanguageDirection,
   hasMeaningfulRichTextEditorContent,
+  inferRichTextEditorDirection,
   inferRichTextEditorLanguage,
   inferSharedRichTextEditorLanguage,
   RICH_TEXT_LANGUAGE_OPTIONS,
@@ -214,6 +271,12 @@ const props = defineProps({
     type: Object as PropType<
       Pick<RichTextBoxElement, 'width' | 'y' | 'height'>
     >,
+    default: undefined,
+  },
+  // A moved line keeps its wrapper, and layout writes y on the raw element,
+  // so the page passes y to refresh the scrollable height cap.
+  layoutY: {
+    type: Number,
     default: undefined,
   },
   footnoteBody: {
@@ -269,6 +332,13 @@ const props = defineProps({
     type: String as PropType<TokenScope>,
     default: 'body',
   },
+  measurementEditors: {
+    type: Object as PropType<{
+      direction: LanguageDirection;
+      multipanel: boolean;
+    }>,
+    default: undefined,
+  },
   recalc: {
     type: Boolean,
     default: false,
@@ -306,45 +376,21 @@ const { observe: observeInlineBottom } = useResizeObserver();
 
 const htmlElement = computed(() => container.value!);
 
-const activeContentValues = computed(() => {
-  if (props.element.multipanel) {
-    return [
-      props.element.contentLeft,
-      props.element.contentCenter,
-      props.element.contentRight,
-    ];
-  }
-
-  if (props.element.inline) {
-    return [props.element.content, props.element.contentBottom];
-  }
-
-  return [props.element.content];
-});
-
-const hasStoredContent = computed(() =>
-  activeContentValues.value.some((html) => html.trim() !== ''),
+const defaultInitialLanguage = computed(() =>
+  getInitialRichTextBoxLanguage(props.element, props.pageSetup),
 );
 
-const defaultInitialLanguage = computed(() => {
-  const storedLanguage = getRichTextLanguage(props.element);
+const contentLanguage = computed(() =>
+  getRichTextLanguageCode(defaultInitialLanguage.value ?? 'en'),
+);
 
-  if (storedLanguage != null) {
-    return storedLanguage;
-  }
-
-  return !hasStoredContent.value &&
-    (props.pageSetup.melkiteRtl || props.pageSetup.numerals === 'easternArabic')
-    ? 'ar:rtl'
-    : null;
-});
-
-const contentLanguage = computed(() => {
-  const language =
-    getRichTextLanguage(props.element) ?? defaultInitialLanguage.value;
-
-  return language == null ? 'en' : getRichTextLanguageCode(language);
-});
+const configuredContentLanguage = computed(() =>
+  props.measurementEditors === undefined
+    ? contentLanguage.value
+    : props.measurementEditors.direction === 'rtl'
+      ? 'ar'
+      : 'en',
+);
 
 const fallbackParagraphStyleId = computed(() =>
   getTextBoxParagraphStyleFallbackId(props.element.inline),
@@ -387,7 +433,7 @@ const editorConfig = computed((): EditorConfig => {
     },
     language: {
       ui: props.editorLanguage,
-      content: contentLanguage.value,
+      content: configuredContentLanguage.value,
       textPartLanguage: RICH_TEXT_LANGUAGE_OPTIONS,
     },
     style: {
@@ -514,7 +560,11 @@ function getMinimumFontSizeInEditor(editor: Editor) {
     sizes.push(selectedFontSizeInPt);
   }
 
-  for (const root of editor.model.document.roots) {
+  // Reused editors retain deleted content in CKEditor's graveyard.
+  const roots = props.measurementEditors
+    ? editor.model.document.getRoots()
+    : editor.model.document.roots;
+  for (const root of roots) {
     for (const item of editor.model.createRangeIn(root).getItems()) {
       const fontSize = item.getAttribute('fontSize');
 
@@ -562,7 +612,7 @@ const textBoxStyle = computed(() => {
     props.element,
     props.pageSetup,
     props.footnoteBody,
-    layout.value.y,
+    props.layoutY ?? layout.value.y,
   );
   const style: StyleValue = {
     width: `${layout.value.width}px`, // no zoom because we scale with the transform
@@ -571,6 +621,11 @@ const textBoxStyle = computed(() => {
 
   return style;
 });
+
+const singleMeasurementStyle = computed(() => ({
+  '--rich-text-measurement-width': textBoxStyle.value.width,
+  '--rich-text-measurement-max-height': textBoxStyle.value.maxHeight,
+}));
 
 const textBoxTopInnerContainerStyle = computed(() => {
   // The top text box is aligned such that the middle of the oligon sits in middle of the font.
@@ -659,7 +714,9 @@ watch(
 onBeforeUnmount(() => {
   unmounting.value = true;
   debouncedPhoneHome.cancel();
-  update();
+  if (props.measurementEditors === undefined) {
+    update();
+  }
   // Observers are disconnected automatically by useResizeObserver's own
   // onBeforeUnmount hook.
 });
@@ -689,8 +746,15 @@ const editorsReady = Promise.withResolvers<void>();
 const readyEditors = new WeakSet<InlineEditor>();
 function markEditorReady(editor: InlineEditor) {
   readyEditors.add(editor);
+  const instances = props.measurementEditors?.multipanel
+    ? [
+        getEditorInstanceLeft(),
+        getEditorInstanceCenter(),
+        getEditorInstanceRight(),
+      ]
+    : getActiveEditorInstances();
   if (
-    getActiveEditorInstances().every(
+    instances.every(
       (instance) => instance != null && readyEditors.has(instance),
     )
   ) {
@@ -705,9 +769,19 @@ async function whenReady() {
 
 async function measureTextBox() {
   await whenReady();
+  if (props.measurementEditors) {
+    if (props.element.multipanel) {
+      loadMeasurementContent(getEditorInstanceLeft()!, contentLeft.value);
+      loadMeasurementContent(getEditorInstanceCenter()!, contentCenter.value);
+      loadMeasurementContent(getEditorInstanceRight()!, contentRight.value);
+    } else {
+      loadMeasurementContent(getEditorInstanceCenter()!, content.value);
+    }
+  }
   await document.fonts.ready;
   refreshCkContentFontSize();
   await nextTick();
+  await loadUnsizedImages(container.value!);
   const height = getHeight();
   if (height == null || !Number.isFinite(height)) {
     throw new Error('TEXT_BOX_MEASUREMENT_FAILED');
@@ -715,7 +789,28 @@ async function measureTextBox() {
   return { element: props.element, width: props.element.width, height };
 }
 
+function loadMeasurementContent(editor: InlineEditor, html: string) {
+  const language = contentLanguage.value;
+  editor.plugins.get(Footnotes).setMarkers(props.footnoteMarkers);
+  editor.config.set('insertNeume', editorConfig.value.insertNeume);
+  editor.data.set(html);
+  applyInitialLanguage(editor);
+
+  const view = editor.editing.view;
+  const direction =
+    inferRichTextEditorDirection(editor) ??
+    editor.locale.contentLanguageDirection;
+  view.change((writer) => {
+    writer.setAttribute('lang', language, view.document.getRoot()!);
+    writer.setAttribute('dir', direction, view.document.getRoot()!);
+  });
+}
+
 function getActiveEditorInstances() {
+  if (props.measurementEditors && !props.element.multipanel) {
+    return [getEditorInstanceCenter()];
+  }
+
   if (props.element.multipanel) {
     return [
       getEditorInstanceLeft(),
@@ -742,6 +837,60 @@ function phoneHome() {
 }
 
 const ckContentFontSize = ref(`${resolvedParagraphStyle.value.fontSize}px`);
+
+// The export renderer prints rich text from the DOM its measurement editors
+// rendered, so printing does not start an editor for each box.
+const staticRichText = inject(staticRichTextKey, undefined);
+const staticRendering =
+  staticRichText !== undefined &&
+  props.measurementEditors === undefined &&
+  !props.recalc &&
+  !props.editMode &&
+  !props.element.inline
+    ? staticRichText.get(
+        props.element,
+        tokenizedTextBoxContent(props.element, props.metadata),
+      )
+    : undefined;
+const multipanelSides: StaticRichTextPanelName[] = ['left', 'center', 'right'];
+if (staticRendering !== undefined) {
+  ckContentFontSize.value = staticRendering.fontSize;
+  editorsReady.resolve();
+}
+
+// CKEditor's zero-width inline filler (seven U+2060 word joiners), left at the
+// selection. It has no width and would only add stray text to the PDF.
+const inlineFiller = '\u2060'.repeat(7);
+
+function capturePanel(editor: InlineEditor): StaticRichTextPanel {
+  const root = editor.editing.view.getDomRoot()!;
+  const attributes: Record<string, string> = {
+    class: [...root.classList]
+      .filter((name) => name.startsWith('ck'))
+      .join(' '),
+  };
+  for (const name of ['lang', 'dir']) {
+    const value = root.getAttribute(name);
+    if (value !== null) {
+      attributes[name] = value;
+    }
+  }
+  return { attributes, html: root.innerHTML.replaceAll(inlineFiller, '') };
+}
+
+// The rendering of the content loaded by the last measureTextBox.
+function captureRendering(): StaticRichTextRendering {
+  return {
+    fontSize: ckContentFontSize.value,
+    panels: props.element.multipanel
+      ? {
+          left: capturePanel(getEditorInstanceLeft()!),
+          center: capturePanel(getEditorInstanceCenter()!),
+          right: capturePanel(getEditorInstanceRight()!),
+        }
+      : { center: capturePanel(getEditorInstanceCenter()!) },
+  };
+}
 
 function getMinimumFontSizeInActiveEditors() {
   const activeEditors = getActiveEditorInstances().filter(
@@ -788,6 +937,11 @@ function observeCkContentFontSize(editor: InlineEditor) {
 }
 
 async function onEditorReady(editor: InlineEditor) {
+  if (props.measurementEditors) {
+    markEditorReady(editor);
+    return;
+  }
+
   applyInitialLanguage(editor);
   await initializeCkContentFontSize();
   markEditorReady(editor);
@@ -835,6 +989,11 @@ function observeBlockHeight() {
 }
 
 async function onEditorReadyMultipanelSide(editor: InlineEditor) {
+  if (props.measurementEditors) {
+    markEditorReady(editor);
+    return;
+  }
+
   applyInitialLanguage(editor);
   await initializeCkContentFontSize();
   markEditorReady(editor);
@@ -1072,6 +1231,7 @@ function focus() {
 defineExpose({
   whenReady,
   measureTextBox,
+  captureRendering,
   focus,
   getPendingUpdates,
   htmlElement,
@@ -1152,6 +1312,23 @@ defineExpose({
   position: absolute;
   right: 0;
   transform-origin: top right;
+}
+
+/* Vue owns the wrapper classes. Keep the classes on CKEditor's editable
+   roots stable while switching measurement layouts. */
+.rich-text-measurement-single > .left,
+.rich-text-measurement-single > .right {
+  display: none;
+}
+
+.rich-text-measurement-single > .center {
+  min-width: 0;
+  width: var(--rich-text-measurement-width);
+  max-height: var(--rich-text-measurement-max-height, none);
+}
+
+.rich-text-measurement-scrollable > .center {
+  overflow-y: auto;
 }
 
 .inline-container {

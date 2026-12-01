@@ -5,8 +5,9 @@ import type { LayoutDiagnosticsOptions } from '@/models/LayoutDiagnostics';
 import type { Score } from '@/models/Score';
 import type { Workspace } from '@/models/Workspace';
 import { automaticFootnoteMarker } from '@/services/FootnoteMarker';
-import { elementFootnoteIds } from '@/services/FootnoteReferences';
+import { needsFootnoteSettlement } from '@/services/FootnoteReferences';
 import { LayoutService } from '@/services/LayoutService';
+import { startSpan } from '@/utils/layoutProfiler';
 
 import { LayoutReconciliation } from './layoutReconciliation';
 import {
@@ -14,24 +15,12 @@ import {
   type TextBoxHeightMeasurement,
 } from './textBoxMeasurement';
 
-export function needsFootnoteSettlement(score: Score) {
-  if (score.pageSetup.footnoteNumbering !== 'page') {
-    return false;
-  }
-  const automatic = new Set(
-    score.footnotes
-      .filter((body) => body.marker === null)
-      .map((body) => body.id),
-  );
-  return (
-    automatic.size > 0 &&
-    score.staff.elements.some(
-      (element) =>
-        element instanceof RichTextBoxElement &&
-        elementFootnoteIds(element).some((id) => automatic.has(id)),
-    )
-  );
-}
+export { needsFootnoteSettlement };
+
+export type SettlementLayoutOptions = LayoutDiagnosticsOptions & {
+  // Lay out every pass in full, as a reference for paragraph reuse.
+  forceFull?: boolean;
+};
 
 export class WorkspaceLayoutSettlement {
   private readonly heights = new LayoutReconciliation();
@@ -41,6 +30,7 @@ export class WorkspaceLayoutSettlement {
   private readonly score: Score;
   private provisional: boolean;
   private changedPasses = 0;
+  private paginated = false;
   readonly usesFootnoteTrials: boolean;
 
   constructor(private readonly workspace: Workspace) {
@@ -56,7 +46,7 @@ export class WorkspaceLayoutSettlement {
     }
   }
 
-  paginate(options?: LayoutDiagnosticsOptions) {
+  paginate(options?: SettlementLayoutOptions) {
     const previousPages = this.heightChanges.size
       ? new Map(
           this.score.staff.elements.map((element) => [
@@ -65,8 +55,14 @@ export class WorkspaceLayoutSettlement {
           ]),
         )
       : undefined;
+    const endPaginate = startSpan('settlement.paginate');
+    const { forceFull, ...layoutOptions } = options ?? {};
     const pages = LayoutService.processPages(this.workspace, {
-      ...options,
+      ...layoutOptions,
+      // Between passes only measured box heights change, so each pass after
+      // the first reuses the previous pass's paragraphs. The first pass
+      // cannot know what changed since the workspace was last laid out.
+      incremental: { changes: null, heightsOnly: this.paginated, forceFull },
       provisionalFootnoteWidths: this.provisional,
       breaksBefore: this.breaksBefore,
       onOverflowBreak: previousPages
@@ -86,6 +82,7 @@ export class WorkspaceLayoutSettlement {
           }
         : undefined,
     });
+    this.paginated = true;
 
     if (this.usesFootnoteTrials) {
       const changedBoxes: RichTextBoxElement[] = [];
@@ -106,6 +103,7 @@ export class WorkspaceLayoutSettlement {
       // A new marker width can undo wrapping even at the same box width.
       this.heights.resetPageCaps(changedBoxes);
     }
+    endPaginate();
     return pages;
   }
 

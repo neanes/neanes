@@ -20,10 +20,19 @@ export interface PngRenderOptions {
   transparentBackground: boolean;
 }
 
+export interface PdfRenderOptions {
+  batchSize: number;
+  elementLinkBaseUrl: string;
+}
+
 export type SnapshotRenderResult =
   { success: true; pageCount: number } | { success: false; message?: string };
 
 export interface SnapshotRenderRequest {
   snapshot: ScoreRenderSnapshot;
   png?: PngRenderOptions;
+  pdf?: PdfRenderOptions;
+  // Print rich text from editors rather than from the renderings captured
+  // during measurement. A reference for checking those renderings.
+  printRichTextFromEditors?: boolean;
 }

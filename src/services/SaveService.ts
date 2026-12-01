@@ -2999,7 +2999,7 @@ export class SaveService {
     }
 
     if (e.inline) {
-      element.contentBottom = e.contentBottom;
+      element.contentBottom = e.contentBottom ?? '';
     }
 
     element.multipanel = e.multipanel === true;

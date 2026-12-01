@@ -135,6 +135,35 @@ function loadLegacyElements(...legacyElements: ScoreElement_v1[]) {
   return SaveService.LoadScore_v1(saved);
 }
 
+describe('inline text box serialization', () => {
+  it('defaults an omitted bottom line and preserves saved bottom text', () => {
+    const saved = createLegacyScore();
+    saved.version = '1.0';
+    const inlineTextBox = {
+      elementType: 'TextBox',
+      inline: true,
+      content: 'Top line',
+    };
+    saved.staff.elements = [
+      inlineTextBox,
+      { ...inlineTextBox, contentBottom: 'Bottom line' },
+    ];
+
+    const loaded = SaveService.LoadScoreFromJson(
+      JSON.parse(JSON.stringify(saved)),
+    );
+
+    expect(loaded.staff.elements[0]).toMatchObject({
+      inline: true,
+      content: 'Top line',
+      contentBottom: '',
+    });
+    expect(loaded.staff.elements[1]).toMatchObject({
+      contentBottom: 'Bottom line',
+    });
+  });
+});
+
 describe('stable lyric acceptance serialization', () => {
   it.each([QuantitativeNeume.Hyporoe, QuantitativeNeume.KentemataPlusOligon])(
     'preserves empty Default notes and explicit settings on %s',

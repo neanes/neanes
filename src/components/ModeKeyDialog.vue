@@ -316,6 +316,10 @@ function updateModeKey() {
   color: var(--muted-foreground);
 }
 
+.mode-key-preview :deep(.mode-key-container) {
+  outline: none;
+}
+
 .mode-key-preview :deep(.mode-key-container),
 .mode-key-preview :deep(.mode-key-container *) {
   color: inherit !important;

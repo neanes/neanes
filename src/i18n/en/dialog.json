@@ -83,13 +83,7 @@
     "greekParagraphStyle": "Greek paragraph style",
     "transliterateNoteNames": "Transliterate starting note",
     "transliterateNoteNamesHint": "Pa instead of Πα",
-    "labelVariant": "Word for mode",
-    "modeIdentificationMethods": {
-      "text": "Number only",
-      "modeSign": "Sign with mode word",
-      "textAndModeSign": "Number and sign",
-      "modeSignAlone": "Sign alone"
-    },
+    "labelVariantHeading": "Which term do you use?",
     "discardChangesTitle": "Discard changes to styles?",
     "discardChangesDescription": "The styles you created or edited in this dialog will be lost.",
     "keepEditing": "Keep editing",
@@ -99,9 +93,7 @@
     "addStyleTitle": "Add a style",
     "addStyleDescription": "Choose how the initial martyria read. You can change the wording later, and set the typography in the styles list.",
     "changeWordingDescription": "Choose how this style's initial martyria read. Its name and typography stay as they are.",
-    "neumeFontPresets": "Neume font",
     "setAsDefault": "Set as default",
-    "wordingChoices": "Wording choices",
     "deleteTitle": "Delete \"{{name}}\"?",
     "replacementStyle": "Use instead",
     "deleteInUseDescription": "This style is in use ({{count}}). Choose the style to use in its place.",
@@ -152,37 +144,14 @@
     "changeWording": "Change wording",
     "changeWordingTitle": "Change wording",
     "inUse": "In use",
-    "preview": "Preview in the first, plagal first, and grave modes",
-    "filters": {
-      "number": "Number",
-      "plagal": "Plagal modes",
-      "method": "Mode shown by",
-      "all": "All",
-      "optionWithCount": "{{label}} ({{count}})",
-      "label": "Filter wordings"
-    },
-    "plagalHints": {
-      "authenticCounterpart": "Plagal modes are named after the authentic mode they belong to: the plagal of the first mode is mode 5.",
-      "plagalClass": "Plagal modes are counted among themselves: the first plagal mode is mode 5.",
-      "absolute": "All eight modes are numbered in order: the plagal of the first mode is mode 5."
-    },
-    "noMatches": "No wordings match these filters.",
-    "clearFilters": "Clear filters",
-    "currentWordingFiltered": "This style's current wording is hidden by the filters.",
-    "captionParts": {
-      "number": "written {{number}}",
-      "plagal": {
-        "authenticCounterpart": "plagal named after the authentic",
-        "plagalClass": "plagal counted among themselves",
-        "absolute": "modes numbered 1 to 8"
-      },
-      "labelBeforeNumber": "{{label}} before the number",
-      "labelAfterNumber": "{{label}} after the number",
-      "labelBeforeSign": "{{label}} before the sign",
-      "labelAfterSign": "{{label}} after the sign",
-      "noWords": "no words"
-    },
-    "commonWordings": "Common"
+    "firstModeHeading": "How is the first mode written?",
+    "plagalHeading": "How are the plagal modes written?",
+    "neumeFontGroup": "Neume font",
+    "withModeSign": "With mode sign",
+    "signPlaceholder": "(sign)",
+    "neumeFontOptionName": "{{name}} (neume font)",
+    "allModesPreview": "All eight modes",
+    "preview": "Preview in the first, plagal first, and grave modes"
   },
   "documentProperties": {
     "root": "Document Properties",

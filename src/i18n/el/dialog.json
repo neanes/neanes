@@ -83,13 +83,7 @@
     "greekParagraphStyle": "Στυλ ελληνικής παραγράφου",
     "transliterateNoteNames": "Μεταγραφή αρχικής νότας",
     "transliterateNoteNamesHint": "Pa αντί για Πα",
-    "labelVariant": "Λέξη για τον ήχο",
-    "modeIdentificationMethods": {
-      "text": "Μόνο αριθμός",
-      "modeSign": "Μαρτυρία με τη λέξη ήχος",
-      "textAndModeSign": "Αριθμός και μαρτυρία",
-      "modeSignAlone": "Μόνο η μαρτυρία"
-    },
+    "labelVariantHeading": "Ποιον όρο χρησιμοποιείτε;",
     "discardChangesTitle": "Απόρριψη αλλαγών στα στυλ;",
     "discardChangesDescription": "Τα στυλ που δημιουργήσατε ή επεξεργαστήκατε σε αυτό το παράθυρο θα χαθούν.",
     "keepEditing": "Συνέχεια επεξεργασίας",
@@ -99,9 +93,7 @@
     "addStyleTitle": "Προσθήκη στυλ",
     "addStyleDescription": "Επιλέξτε πώς διαβάζονται οι αρχικές μαρτυρίες. Μπορείτε να αλλάξετε τη διατύπωση αργότερα και να ορίσετε την τυπογραφία στη λίστα στυλ.",
     "changeWordingDescription": "Επιλέξτε πώς διαβάζονται οι αρχικές μαρτυρίες αυτού του στυλ. Το όνομα και η τυπογραφία του παραμένουν ως έχουν.",
-    "neumeFontPresets": "Γραμματοσειρά νευμάτων",
     "setAsDefault": "Ορισμός ως προεπιλογή",
-    "wordingChoices": "Επιλογές διατύπωσης",
     "deleteTitle": "Διαγραφή του «{{name}}»;",
     "replacementStyle": "Χρήση στη θέση του",
     "deleteInUseDescription": "Αυτό το στυλ χρησιμοποιείται ({{count}}). Επιλέξτε το στυλ που θα το αντικαταστήσει.",
@@ -152,37 +144,14 @@
     "changeWording": "Αλλαγή διατύπωσης",
     "changeWordingTitle": "Αλλαγή διατύπωσης",
     "inUse": "Σε χρήση",
-    "preview": "Προεπισκόπηση στον πρώτο, τον πλάγιο του πρώτου και τον βαρύ ήχο",
-    "filters": {
-      "number": "Αριθμός",
-      "plagal": "Πλάγιοι ήχοι",
-      "method": "Ο ήχος δηλώνεται με",
-      "all": "Όλα",
-      "optionWithCount": "{{label}} ({{count}})",
-      "label": "Φιλτράρισμα διατυπώσεων"
-    },
-    "plagalHints": {
-      "authenticCounterpart": "Οι πλάγιοι ήχοι ονομάζονται από τον κύριο ήχο στον οποίο ανήκουν: ο πλάγιος του πρώτου είναι ο ήχος 5.",
-      "plagalClass": "Οι πλάγιοι ήχοι αριθμούνται μεταξύ τους: ο πρώτος πλάγιος είναι ο ήχος 5.",
-      "absolute": "Και οι οκτώ ήχοι αριθμούνται με τη σειρά: ο πλάγιος του πρώτου είναι ο ήχος 5."
-    },
-    "noMatches": "Καμία διατύπωση δεν ταιριάζει με αυτά τα φίλτρα.",
-    "clearFilters": "Καθαρισμός φίλτρων",
-    "currentWordingFiltered": "Η τρέχουσα διατύπωση του στυλ κρύβεται από τα φίλτρα.",
-    "captionParts": {
-      "number": "γραφή {{number}}",
-      "plagal": {
-        "authenticCounterpart": "πλάγιοι από τον κύριο ήχο",
-        "plagalClass": "πλάγιοι αριθμημένοι μεταξύ τους",
-        "absolute": "ήχοι αριθμημένοι 1 έως 8"
-      },
-      "labelBeforeNumber": "{{label}} πριν τον αριθμό",
-      "labelAfterNumber": "{{label}} μετά τον αριθμό",
-      "labelBeforeSign": "{{label}} πριν τη μαρτυρία",
-      "labelAfterSign": "{{label}} μετά τη μαρτυρία",
-      "noWords": "χωρίς λέξεις"
-    },
-    "commonWordings": "Συνήθεις"
+    "firstModeHeading": "Πώς γράφεται ο πρώτος ήχος;",
+    "plagalHeading": "Πώς γράφονται οι πλάγιοι ήχοι;",
+    "neumeFontGroup": "Γραμματοσειρά νευμάτων",
+    "withModeSign": "Με μαρτυρία ήχου",
+    "signPlaceholder": "(μαρτυρία)",
+    "neumeFontOptionName": "{{name}} (γραμματοσειρά νευμάτων)",
+    "allModesPreview": "Και οι οκτώ ήχοι",
+    "preview": "Προεπισκόπηση στον πρώτο, τον πλάγιο του πρώτου και τον βαρύ ήχο"
   },
   "documentProperties": {
     "root": "Ιδιότητες Εγγράφου",

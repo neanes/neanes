@@ -764,6 +764,37 @@ export function getInitialMartyriaPrintedForm(
     .join(' | ');
 }
 
+/** A part of what a mode's initial martyria prints, as named in plain text. */
+export type InitialMartyriaPrintedPart =
+  { kind: 'text'; content: string } | { kind: 'modeSign' };
+
+/**
+ * What a mode's initial martyria prints, in order, for naming it in plain
+ * text: its words, and where the sign group stands. The starting note and
+ * the plagal abbreviation, which belongs to the sign group, are left out.
+ */
+export function getInitialMartyriaPrintedParts(
+  structure: InitialMartyriaStructure,
+  mode: ModeKeyMode,
+): InitialMartyriaPrintedPart[] {
+  return getInitialMartyriaComponents(structure, mode).flatMap(
+    (component): InitialMartyriaPrintedPart[] => {
+      switch (component.kind) {
+        case 'modeSign':
+          return [{ kind: 'modeSign' }];
+        case 'startingNoteCluster':
+          return [];
+        case 'text':
+          return [{ kind: 'text', content: component.content }];
+        case 'stackedCharacters':
+          return component.semantic === 'plagalAbbreviation'
+            ? []
+            : [{ kind: 'text', content: component.bottom + component.top }];
+      }
+    },
+  );
+}
+
 /**
  * Identifies what a structure produces rather than how it is described: the
  * printed form of every mode. Two structures with the same key look the same

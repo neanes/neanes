@@ -1,27 +1,37 @@
 import { describe, expect, it } from 'vitest';
 
-import { enumerateInitialMartyriaStructures } from '@/models/InitialMartyriaGrammar';
+import { commonInitialMartyriaWordings } from '@/models/InitialMartyriaCommonWordings';
+import {
+  enumerateInitialMartyriaStructures,
+  initialMartyriaModeIdentificationMethods,
+} from '@/models/InitialMartyriaGrammar';
 import { getInitialMartyriaLabelVariants } from '@/models/InitialMartyriaLexicon';
-import { getInitialMartyriaWordingKey } from '@/models/InitialMartyriaResolver';
+import {
+  getInitialMartyriaPrintedForm,
+  getInitialMartyriaWordingKey,
+} from '@/models/InitialMartyriaResolver';
 import {
   INITIAL_MARTYRIA_LANGUAGE_IDS,
   INITIAL_MARTYRIA_LETTERINGS,
   INITIAL_MARTYRIA_MODE_IDENTIFICATION_METHODS,
   INITIAL_MARTYRIA_MODE_NAMING_SCHEMES,
+  type InitialMartyriaLanguageId,
   initialMartyriaLanguageIds,
 } from '@/models/InitialMartyriaStyle';
 
 import {
   buildInitialMartyriaWordingList,
-  createInitialMartyriaWordingFilterSelection,
-  filterInitialMartyriaWordingList,
-  getInitialMartyriaWordingFilters,
-  getInitialMartyriaWordingRows,
-  INITIAL_MARTYRIA_COMMON_GROUP,
-  INITIAL_MARTYRIA_NEUME_FONT_GROUP,
+  chooseInitialMartyriaFirstModeOption,
+  findInitialMartyriaSignCounterpart,
+  findInitialMartyriaWording,
+  FIRST_MODE,
+  getInitialMartyriaPlagalScheme,
+  getInitialMartyriaWordingOptionName,
+  getVisibleInitialMartyriaOptions,
+  type InitialMartyriaFirstModeOption,
+  type InitialMartyriaOptionNameWords,
   type InitialMartyriaWordingAxes,
-  type InitialMartyriaWordingGroupKey,
-  initialMartyriaWordingGroupMethods,
+  PLAGAL_FIRST_MODE,
 } from './InitialMartyriaWordingList';
 
 function getEveryAxes(): InitialMartyriaWordingAxes[] {
@@ -37,21 +47,48 @@ function getEveryAxes(): InitialMartyriaWordingAxes[] {
   );
 }
 
-const english: InitialMartyriaWordingAxes = {
-  languageId: INITIAL_MARTYRIA_LANGUAGE_IDS.English,
-  transliterateNoteNames: false,
+const nameWords: InitialMartyriaOptionNameWords = {
+  sign: '(sign)',
+  neumeFont: (name) => `${name}, neume font`,
 };
 
+function axesOf(
+  languageId: InitialMartyriaLanguageId,
+  labelVariant?: 'tone',
+): InitialMartyriaWordingAxes {
+  return { languageId, labelVariant, transliterateNoteNames: false };
+}
+
+function names(options: InitialMartyriaFirstModeOption[]) {
+  return options.map((option) =>
+    getInitialMartyriaWordingOptionName(
+      option.wordings[0],
+      FIRST_MODE,
+      nameWords,
+    ),
+  );
+}
+
+/** The option whose first mode is named so. */
+function optionNamed(options: InitialMartyriaFirstModeOption[], name: string) {
+  return options[names(options).indexOf(name)];
+}
+
+function allOptions(axes: InitialMartyriaWordingAxes) {
+  const list = buildInitialMartyriaWordingList(axes);
+  return [...list.options, ...list.neumeFontOptions];
+}
+
 describe('buildInitialMartyriaWordingList', () => {
-  it('lists every enumerable wording exactly once', () => {
+  it('reaches every wording by exactly one first mode and plagal pair', () => {
     for (const axes of getEveryAxes()) {
-      const rows = getInitialMartyriaWordingRows(
-        buildInitialMartyriaWordingList(axes),
+      const options = allOptions(axes);
+      const keys = options.flatMap((option) =>
+        option.wordings.map((wording) => wording.key),
       );
-      const keys = rows.map((row) => row.key);
       expect(new Set(keys).size, JSON.stringify(axes)).toBe(keys.length);
 
-      for (const method of initialMartyriaWordingGroupMethods) {
+      for (const method of initialMartyriaModeIdentificationMethods) {
         for (const { structure } of enumerateInitialMartyriaStructures({
           ...axes,
           modeIdentificationMethod: method,
@@ -64,255 +101,311 @@ describe('buildInitialMartyriaWordingList', () => {
           );
         }
       }
+
+      for (const option of options) {
+        const firstForms = new Set(
+          option.wordings.map((wording) =>
+            getInitialMartyriaPrintedForm(wording.structure, FIRST_MODE),
+          ),
+        );
+        const plagalForms = new Set(
+          option.wordings.map((wording) =>
+            getInitialMartyriaPrintedForm(wording.structure, PLAGAL_FIRST_MODE),
+          ),
+        );
+        expect(firstForms.size).toBe(1);
+        expect(plagalForms.size).toBe(option.wordings.length);
+        expect(
+          option.wordings.every(
+            (wording) => wording.lettering === option.lettering,
+          ),
+        ).toBe(true);
+      }
     }
   });
 
-  it('lists the common wordings and the sign alone in one group, once each', () => {
-    for (const axes of getEveryAxes()) {
-      const groups = buildInitialMartyriaWordingList(axes);
-      const common = groups.find(
-        (group) => group.key === INITIAL_MARTYRIA_COMMON_GROUP,
-      )!;
+  it('reaches every common wording', () => {
+    for (const { structure, lettering } of commonInitialMartyriaWordings) {
+      const options = allOptions({
+        languageId: structure.languageId,
+        labelVariant: structure.labelVariant,
+        transliterateNoteNames: structure.transliterateNoteNames,
+      });
       expect(
-        common.rows.every(
-          (row) =>
-            row.commonWordingNames.length > 0 ||
-            row.structure.modeIdentificationMethod ===
-              INITIAL_MARTYRIA_MODE_IDENTIFICATION_METHODS.ModeSignAlone,
+        findInitialMartyriaWording(
+          options,
+          getInitialMartyriaWordingKey({ structure, lettering }),
+        ),
+        JSON.stringify(structure),
+      ).not.toBeNull();
+    }
+  });
+
+  it('sorts the sign with the mode word first, then numbers, bare sign last', () => {
+    expect(
+      names(buildInitialMartyriaWordingList(axesOf('en')).options),
+    ).toEqual([
+      'Mode (sign)',
+      '(sign) Mode',
+      'Mode 1. (sign)',
+      'Mode 1.',
+      '1st Mode. (sign)',
+      '1st Mode.',
+      'Mode I. (sign)',
+      'Mode I.',
+      'Mode One. (sign)',
+      'Mode One.',
+      'First Mode. (sign)',
+      'First Mode.',
+      '(sign)',
+    ]);
+    expect(
+      names(
+        buildInitialMartyriaWordingList(
+          axesOf(INITIAL_MARTYRIA_LANGUAGE_IDS.Russian),
+        ).options,
+      ),
+    ).toEqual([
+      'Глас (sign)',
+      'Глас 1. (sign)',
+      'Глас 1.',
+      '1-й глас. (sign)',
+      '1-й глас.',
+      'Глас I. (sign)',
+      'Глас I.',
+      'I глас. (sign)',
+      'I глас.',
+      'Глас первый. (sign)',
+      'Глас первый.',
+      'Первый глас. (sign)',
+      'Первый глас.',
+      '(sign)',
+    ]);
+    expect(
+      names(
+        buildInitialMartyriaWordingList(
+          axesOf(INITIAL_MARTYRIA_LANGUAGE_IDS.Arabic),
+        ).options,
+      ),
+    ).toEqual([
+      'اللحن 1 (sign)',
+      'اللحن 1',
+      'اللحن ١ (sign)',
+      'اللحن ١',
+      'اللحن الأول (sign)',
+      'اللحن الأول',
+      '(sign)',
+    ]);
+  });
+
+  it('opens Greek with its traditional sign and mode word', () => {
+    expect(
+      names(
+        buildInitialMartyriaWordingList(
+          axesOf(INITIAL_MARTYRIA_LANGUAGE_IDS.Greek),
+        ).options,
+      ),
+    ).toEqual([
+      'Ἦχος (sign)',
+      'Ἦχος αʹ.',
+      'Ἦχος πρῶτος. (sign)',
+      'Ἦχος πρῶτος.',
+      '(sign)',
+    ]);
+  });
+
+  it('puts the bare sign last and the neume font in its own list', () => {
+    // The sign with the mode word, then numbers, then the bare sign.
+    const methodRank = (option: InitialMartyriaFirstModeOption) => {
+      const method = option.wordings[0].structure.modeIdentificationMethod;
+      if (method === INITIAL_MARTYRIA_MODE_IDENTIFICATION_METHODS.ModeSign) {
+        return 0;
+      }
+      return method ===
+        INITIAL_MARTYRIA_MODE_IDENTIFICATION_METHODS.ModeSignAlone
+        ? 2
+        : 1;
+    };
+    for (const axes of getEveryAxes()) {
+      const list = buildInitialMartyriaWordingList(axes);
+      for (const options of [list.options, list.neumeFontOptions]) {
+        const ranks = options.map(methodRank);
+        expect(ranks, JSON.stringify(axes)).toEqual(
+          [...ranks].sort((a, b) => a - b),
+        );
+      }
+      expect(
+        list.options.every(
+          (option) => option.lettering === INITIAL_MARTYRIA_LETTERINGS.Text,
         ),
       ).toBe(true);
-      const methods = common.rows.map((row) =>
-        initialMartyriaWordingGroupMethods.indexOf(
-          row.structure.modeIdentificationMethod,
+      expect(
+        list.neumeFontOptions.every(
+          (option) =>
+            option.lettering === INITIAL_MARTYRIA_LETTERINGS.MusicFont,
         ),
+      ).toBe(true);
+      expect(list.neumeFontOptions.length > 0).toBe(
+        axes.languageId === INITIAL_MARTYRIA_LANGUAGE_IDS.Greek,
       );
-      expect(methods).toEqual([...methods].sort((a, b) => a - b));
-      for (const group of groups) {
-        if (group.key !== INITIAL_MARTYRIA_COMMON_GROUP) {
-          expect(
-            group.rows.some(
-              (row) =>
-                row.commonWordingNames.length > 0 &&
-                row.lettering === INITIAL_MARTYRIA_LETTERINGS.Text,
-            ),
-            `${JSON.stringify(axes)} ${group.key}`,
-          ).toBe(false);
-        }
-      }
     }
-  });
 
-  it('groups rows by how they identify the mode, in a fixed order', () => {
-    for (const axes of getEveryAxes()) {
-      const groups = buildInitialMartyriaWordingList(axes);
-      const order: InitialMartyriaWordingGroupKey[] = [
-        INITIAL_MARTYRIA_NEUME_FONT_GROUP,
-        INITIAL_MARTYRIA_COMMON_GROUP,
-        ...initialMartyriaWordingGroupMethods,
-      ];
-      const keys = groups.map((group) => group.key);
-      expect(keys).toEqual(order.filter((key) => keys.includes(key)));
-      for (const group of groups) {
-        if (
-          group.key !== INITIAL_MARTYRIA_NEUME_FONT_GROUP &&
-          group.key !== INITIAL_MARTYRIA_COMMON_GROUP
-        ) {
-          expect(
-            group.rows.every(
-              (row) => row.structure.modeIdentificationMethod === group.key,
-            ),
-          ).toBe(true);
-        }
-      }
-    }
-  });
-
-  it('opens Greek with the neume font group', () => {
-    const groups = buildInitialMartyriaWordingList({
-      languageId: INITIAL_MARTYRIA_LANGUAGE_IDS.Greek,
-      transliterateNoteNames: false,
-    });
-
-    expect(groups[0].key).toBe(INITIAL_MARTYRIA_NEUME_FONT_GROUP);
-    expect(
-      groups[0].rows.map((row) => [
-        row.structure.modeIdentificationMethod,
-        row.lettering,
-      ]),
-    ).toEqual([
-      [
-        INITIAL_MARTYRIA_MODE_IDENTIFICATION_METHODS.ModeSign,
-        INITIAL_MARTYRIA_LETTERINGS.MusicFont,
-      ],
-      [
-        INITIAL_MARTYRIA_MODE_IDENTIFICATION_METHODS.ModeSignAlone,
-        INITIAL_MARTYRIA_LETTERINGS.MusicFont,
-      ],
+    const greek = buildInitialMartyriaWordingList(axesOf('el'));
+    expect(names(greek.neumeFontOptions)).toEqual([
+      'Ἦχος (sign), neume font',
+      '(sign), neume font',
     ]);
-    expect(groups[0].rows[0].commonWordingNames).toEqual(['classic']);
-    for (const axes of getEveryAxes()) {
-      if (axes.languageId !== INITIAL_MARTYRIA_LANGUAGE_IDS.Greek) {
-        expect(
-          buildInitialMartyriaWordingList(axes).some(
-            (group) => group.key === INITIAL_MARTYRIA_NEUME_FONT_GROUP,
-          ),
-        ).toBe(false);
-      }
-    }
   });
 
-  it('describes every row with a caption distinct within its group', () => {
+  it('offers the plagal list only where a first mode has a choice', () => {
+    const offers = (axes: InitialMartyriaWordingAxes) =>
+      buildInitialMartyriaWordingList(axes).offersPlagalChoice;
+    expect(offers(axesOf('en'))).toBe(true);
+    expect(offers(axesOf('id'))).toBe(true);
+    for (const languageId of ['el', 'ru', 'cu', 'es', 'ar', 'ro'] as const) {
+      expect(offers(axesOf(languageId)), languageId).toBe(false);
+    }
+    expect(offers(axesOf('en', 'tone'))).toBe(false);
+  });
+
+  it('keeps the plagal list in scheme order', () => {
+    const list = buildInitialMartyriaWordingList(axesOf('en'));
+    const mode1 = optionNamed(list.options, 'Mode 1. (sign)');
+    expect(
+      mode1.wordings.map((wording) =>
+        getInitialMartyriaPlagalScheme(wording.structure),
+      ),
+    ).toEqual([
+      INITIAL_MARTYRIA_MODE_NAMING_SCHEMES.AuthenticCounterpart,
+      INITIAL_MARTYRIA_MODE_NAMING_SCHEMES.PlagalClass,
+      INITIAL_MARTYRIA_MODE_NAMING_SCHEMES.Absolute,
+    ]);
+    expect(
+      mode1.wordings.map((wording) =>
+        getInitialMartyriaWordingOptionName(
+          wording,
+          PLAGAL_FIRST_MODE,
+          nameWords,
+        ),
+      ),
+    ).toEqual([
+      'Plagal of Mode 1. (sign)',
+      'Plagal Mode 1. (sign)',
+      'Mode 5. (sign)',
+    ]);
+  });
+
+  it('names the options of every list uniquely', () => {
     for (const axes of getEveryAxes()) {
-      for (const group of buildInitialMartyriaWordingList(axes)) {
-        // Rows in one group may show the mode in different ways, which the
-        // picker names beside the caption; common wordings show a curated
-        // caption instead of the generated one.
-        const captions = group.rows.map((row) =>
-          JSON.stringify([
-            row.structure.modeIdentificationMethod,
-            row.commonWordingNames.length > 0
-              ? row.commonWordingNames
-              : row.captionParts,
-          ]),
+      const list = buildInitialMartyriaWordingList(axes);
+      for (const withSign of [false, true]) {
+        const visible = getVisibleInitialMartyriaOptions(list, withSign);
+        const firstNames = names([
+          ...visible.options,
+          ...visible.neumeFontOptions,
+        ]);
+        expect(new Set(firstNames).size, JSON.stringify(axes)).toBe(
+          firstNames.length,
         );
-        for (const row of group.rows) {
-          expect(row.captionParts.length).toBeGreaterThan(0);
-        }
-        expect(
-          new Set(captions).size,
-          `${JSON.stringify(axes)} ${group.key}: ${captions.join(' / ')}`,
-        ).toBe(captions.length);
+      }
+      for (const option of [...list.options, ...list.neumeFontOptions]) {
+        const plagalNames = option.wordings.map((wording) =>
+          getInitialMartyriaWordingOptionName(
+            wording,
+            PLAGAL_FIRST_MODE,
+            nameWords,
+          ),
+        );
+        expect(new Set(plagalNames).size).toBe(plagalNames.length);
       }
     }
   });
 });
 
-describe('getInitialMartyriaWordingFilters', () => {
-  it('offers a filter only where the language has more than one value', () => {
-    const filtersFor = (axes: InitialMartyriaWordingAxes) =>
-      getInitialMartyriaWordingFilters(
-        buildInitialMartyriaWordingList(axes),
-        createInitialMartyriaWordingFilterSelection(),
-      );
-
-    const englishFilters = filtersFor(english);
-    expect(englishFilters.number?.map((option) => option.label)).toEqual([
-      '1',
-      '1st',
-      'I',
-      'One',
-      'First',
-    ]);
-    expect(englishFilters.plagal?.map((option) => option.value)).toEqual([
-      INITIAL_MARTYRIA_MODE_NAMING_SCHEMES.AuthenticCounterpart,
-      INITIAL_MARTYRIA_MODE_NAMING_SCHEMES.PlagalClass,
-      INITIAL_MARTYRIA_MODE_NAMING_SCHEMES.Absolute,
-    ]);
-    expect(englishFilters.plagal?.map((option) => option.label)).toEqual([
-      'Plagal of First Mode',
-      'First Plagal Mode',
-      'Mode Five',
-    ]);
-    expect(englishFilters.method?.map((option) => option.value)).toEqual(
-      initialMartyriaWordingGroupMethods,
-    );
-
-    expect(filtersFor({ ...english, labelVariant: 'tone' }).plagal).toBeNull();
-    const greek = filtersFor({
-      languageId: INITIAL_MARTYRIA_LANGUAGE_IDS.Greek,
-      transliterateNoteNames: false,
-    });
-    expect(greek.plagal).toBeNull();
-    expect(greek.number?.map((option) => option.label)).toEqual([
-      'αʹ',
-      'πρῶτος',
-    ]);
-    const romanian = filtersFor({
-      languageId: INITIAL_MARTYRIA_LANGUAGE_IDS.Romanian,
-      transliterateNoteNames: false,
-    });
-    expect(romanian.number).toBeNull();
-    expect(romanian.plagal).toBeNull();
-  });
-
-  it('quotes number forms that every row prints, plagal or not', () => {
-    const rows = getInitialMartyriaWordingRows(
-      buildInitialMartyriaWordingList(english),
-    );
-    const plagalOfFirst = rows.find(
-      (row) =>
-        row.number?.label === '1st' &&
-        row.plagal ===
-          INITIAL_MARTYRIA_MODE_NAMING_SCHEMES.AuthenticCounterpart,
-    );
-    const numbered = rows.find(
-      (row) =>
-        row.number?.label === '1st' &&
-        row.plagal === INITIAL_MARTYRIA_MODE_NAMING_SCHEMES.Absolute,
-    );
-
-    expect(plagalOfFirst).toBeDefined();
-    expect(numbered).toBeDefined();
-  });
-
-  it('counts the rows each option leaves, given the other filters', () => {
-    const groups = buildInitialMartyriaWordingList(english);
-    const rows = getInitialMartyriaWordingRows(groups);
-    const selection = {
-      ...createInitialMartyriaWordingFilterSelection(),
-      method: INITIAL_MARTYRIA_MODE_IDENTIFICATION_METHODS.ModeSign,
+describe('getVisibleInitialMartyriaOptions', () => {
+  it('splits every list by the sign, counting text alone as without', () => {
+    const counts = (axes: InitialMartyriaWordingAxes) => {
+      const list = buildInitialMartyriaWordingList(axes);
+      return [true, false].map((withSign) => {
+        const visible = getVisibleInitialMartyriaOptions(list, withSign);
+        return [visible.options.length, visible.neumeFontOptions.length];
+      });
     };
-    const filters = getInitialMartyriaWordingFilters(groups, selection);
-
-    // Sign rows print no number, so every number option leaves none.
-    expect(filters.allCounts.number).toBe(2);
-    expect(filters.number?.every((option) => option.count === 0)).toBe(true);
-    // The method filter counts as if it were All.
-    expect(filters.allCounts.method).toBe(rows.length);
-    expect(filters.method?.reduce((sum, option) => sum + option.count, 0)).toBe(
-      rows.length,
-    );
-    for (const option of filters.plagal!) {
-      expect(option.count).toBe(
-        getInitialMartyriaWordingRows(
-          filterInitialMartyriaWordingList(groups, {
-            ...selection,
-            plagal: option.value,
-          }),
-        ).length,
-      );
-    }
-  });
-
-  it('returns every row, in order, when every filter is All', () => {
-    for (const axes of getEveryAxes()) {
-      const groups = buildInitialMartyriaWordingList(axes);
-      expect(
-        filterInitialMartyriaWordingList(
-          groups,
-          createInitialMartyriaWordingFilterSelection(),
-        ),
-      ).toEqual(groups);
-    }
-  });
-
-  it('keeps the list order and drops groups left empty', () => {
-    const groups = buildInitialMartyriaWordingList(english);
-    const filtered = filterInitialMartyriaWordingList(groups, {
-      ...createInitialMartyriaWordingFilterSelection(),
-      number: '1',
-    });
-
-    expect(filtered.map((group) => group.key)).toEqual([
-      INITIAL_MARTYRIA_COMMON_GROUP,
-      INITIAL_MARTYRIA_MODE_IDENTIFICATION_METHODS.TextAndModeSign,
-      INITIAL_MARTYRIA_MODE_IDENTIFICATION_METHODS.Text,
+    expect(counts(axesOf('en'))).toEqual([
+      [8, 0],
+      [5, 0],
     ]);
-    for (const group of filtered) {
-      const original = groups.find((other) => other.key === group.key)!;
-      expect(group.rows).toEqual(
-        original.rows.filter((row) => row.number?.key === '1'),
+    expect(counts(axesOf('el'))).toEqual([
+      [3, 2],
+      [2, 0],
+    ]);
+    expect(counts(axesOf('ro'))).toEqual([
+      [3, 0],
+      [1, 0],
+    ]);
+
+    for (const axes of getEveryAxes()) {
+      const list = buildInitialMartyriaWordingList(axes);
+      const withoutSign = getVisibleInitialMartyriaOptions(list, false);
+      expect(withoutSign.options.length, JSON.stringify(axes)).toBeGreaterThan(
+        0,
       );
+      expect(
+        [...withoutSign.options, ...withoutSign.neumeFontOptions].every(
+          (option) =>
+            option.wordings.every(
+              (wording) =>
+                wording.structure.modeIdentificationMethod ===
+                INITIAL_MARTYRIA_MODE_IDENTIFICATION_METHODS.Text,
+            ),
+        ),
+      ).toBe(true);
     }
+  });
+});
+
+describe('chooseInitialMartyriaFirstModeOption', () => {
+  it('keeps how the plagal modes are written where it can', () => {
+    const { options } = buildInitialMartyriaWordingList(axesOf('en'));
+    const current = optionNamed(options, 'Mode 1. (sign)').wordings[1];
+    const firstMode = optionNamed(options, 'First Mode. (sign)');
+    const choice = chooseInitialMartyriaFirstModeOption(firstMode, current);
+    expect(getInitialMartyriaPlagalScheme(choice.structure)).toBe(
+      getInitialMartyriaPlagalScheme(current.structure),
+    );
+
+    const signAlone = optionNamed(options, '(sign)');
+    expect(chooseInitialMartyriaFirstModeOption(signAlone, current)).toBe(
+      signAlone.wordings[0],
+    );
+    expect(chooseInitialMartyriaFirstModeOption(firstMode, null)).toBe(
+      firstMode.wordings[0],
+    );
+  });
+});
+
+describe('findInitialMartyriaSignCounterpart', () => {
+  it('finds the same words with or without the sign', () => {
+    const list = buildInitialMartyriaWordingList(axesOf('en'));
+    const withSign = getVisibleInitialMartyriaOptions(list, true).options;
+    const withoutSign = getVisibleInitialMartyriaOptions(list, false).options;
+    const wording = optionNamed(withSign, '1st Mode. (sign)').wordings[1];
+    const counterpart = findInitialMartyriaSignCounterpart(
+      withoutSign,
+      wording,
+    )!;
+    expect(
+      getInitialMartyriaWordingOptionName(
+        counterpart,
+        PLAGAL_FIRST_MODE,
+        nameWords,
+      ),
+    ).toBe('1st Plagal Mode.');
+    expect(
+      findInitialMartyriaSignCounterpart(
+        withoutSign,
+        optionNamed(withSign, '(sign)').wordings[0],
+      ),
+    ).toBeNull();
   });
 });

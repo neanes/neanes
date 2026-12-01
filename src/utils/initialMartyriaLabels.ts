@@ -3,9 +3,7 @@ import type { Namespace, SelectorParam, TFunction } from 'i18next';
 import {
   INITIAL_MARTYRIA_LANGUAGE_IDS,
   INITIAL_MARTYRIA_LETTERINGS,
-  INITIAL_MARTYRIA_MODE_IDENTIFICATION_METHODS,
   type InitialMartyriaLanguageId,
-  type InitialMartyriaModeIdentificationMethod,
   type InitialMartyriaStyle,
 } from '@/models/InitialMartyriaStyle';
 import { getNextAvailableStyleName } from '@/utils/styleNames';
@@ -32,20 +30,6 @@ const languageNameSelectors: Record<InitialMartyriaLanguageId, DialogSelector> =
     [INITIAL_MARTYRIA_LANGUAGE_IDS.Indonesian]: ($) =>
       $.dialog.initialMartyriaStyles.languages.indonesian,
   };
-
-const modeIdentificationMethodSelectors: Record<
-  InitialMartyriaModeIdentificationMethod,
-  DialogSelector
-> = {
-  [INITIAL_MARTYRIA_MODE_IDENTIFICATION_METHODS.Text]: ($) =>
-    $.dialog.initialMartyriaStyles.modeIdentificationMethods.text,
-  [INITIAL_MARTYRIA_MODE_IDENTIFICATION_METHODS.ModeSign]: ($) =>
-    $.dialog.initialMartyriaStyles.modeIdentificationMethods.modeSign,
-  [INITIAL_MARTYRIA_MODE_IDENTIFICATION_METHODS.TextAndModeSign]: ($) =>
-    $.dialog.initialMartyriaStyles.modeIdentificationMethods.textAndModeSign,
-  [INITIAL_MARTYRIA_MODE_IDENTIFICATION_METHODS.ModeSignAlone]: ($) =>
-    $.dialog.initialMartyriaStyles.modeIdentificationMethods.modeSignAlone,
-};
 
 /*
  * Fonts for a language's own words where interface fonts lack its marks:
@@ -77,13 +61,6 @@ export function getInitialMartyriaLanguageName(
   languageId: InitialMartyriaLanguageId,
 ) {
   return t(languageNameSelectors[languageId], { ns: 'dialog' });
-}
-
-export function getInitialMartyriaModeIdentificationMethodLabel(
-  t: Translate,
-  method: InitialMartyriaModeIdentificationMethod,
-) {
-  return t(modeIdentificationMethodSelectors[method], { ns: 'dialog' });
 }
 
 const neumeFontStyleNameSelector: DialogSelector = ($) =>

@@ -83,13 +83,7 @@
     "greekParagraphStyle": "Gaya paragraf Yunani",
     "transliterateNoteNames": "Transliterasi nada awal",
     "transliterateNoteNamesHint": "Pa alih-alih Πα",
-    "labelVariant": "Kata untuk modus",
-    "modeIdentificationMethods": {
-      "text": "Nomor saja",
-      "modeSign": "Tanda dengan kata modus",
-      "textAndModeSign": "Nomor dan tanda",
-      "modeSignAlone": "Tanda saja"
-    },
+    "labelVariantHeading": "Istilah mana yang Anda gunakan?",
     "discardChangesTitle": "Buang perubahan pada gaya?",
     "discardChangesDescription": "Gaya yang Anda buat atau ubah di dialog ini akan hilang.",
     "keepEditing": "Lanjutkan mengedit",
@@ -99,9 +93,7 @@
     "addStyleTitle": "Tambah gaya",
     "addStyleDescription": "Pilih cara martiria awal dibaca. Anda dapat mengubah susunan kata nanti dan mengatur tipografi di daftar gaya.",
     "changeWordingDescription": "Pilih cara martiria awal gaya ini dibaca. Nama dan tipografinya tetap seperti sebelumnya.",
-    "neumeFontPresets": "Fon neuma",
     "setAsDefault": "Jadikan bawaan",
-    "wordingChoices": "Pilihan susunan kata",
     "deleteTitle": "Hapus \"{{name}}\"?",
     "replacementStyle": "Gunakan sebagai gantinya",
     "deleteInUseDescription": "Gaya ini sedang digunakan ({{count}}). Pilih gaya yang akan menggantikannya.",
@@ -152,37 +144,14 @@
     "changeWording": "Ubah susunan kata",
     "changeWordingTitle": "Ubah susunan kata",
     "inUse": "Digunakan",
-    "preview": "Pratinjau dalam mode pertama, plagal pertama, dan berat",
-    "filters": {
-      "number": "Nomor",
-      "plagal": "Modus plagal",
-      "method": "Modus ditunjukkan dengan",
-      "all": "Semua",
-      "optionWithCount": "{{label}} ({{count}})",
-      "label": "Saring susunan kata"
-    },
-    "plagalHints": {
-      "authenticCounterpart": "Modus plagal dinamai menurut modus autentik asalnya: plagal dari modus pertama adalah modus 5.",
-      "plagalClass": "Modus plagal dihitung di antara sesamanya: modus plagal pertama adalah modus 5.",
-      "absolute": "Kedelapan modus diberi nomor berurutan: plagal dari modus pertama adalah modus 5."
-    },
-    "noMatches": "Tidak ada susunan kata yang cocok dengan saringan ini.",
-    "clearFilters": "Hapus saringan",
-    "currentWordingFiltered": "Susunan kata gaya ini saat ini tersembunyi oleh saringan.",
-    "captionParts": {
-      "number": "ditulis {{number}}",
-      "plagal": {
-        "authenticCounterpart": "plagal dinamai menurut yang autentik",
-        "plagalClass": "plagal dihitung di antara sesamanya",
-        "absolute": "modus bernomor 1 sampai 8"
-      },
-      "labelBeforeNumber": "{{label}} sebelum nomor",
-      "labelAfterNumber": "{{label}} sesudah nomor",
-      "labelBeforeSign": "{{label}} sebelum tanda",
-      "labelAfterSign": "{{label}} sesudah tanda",
-      "noWords": "tanpa kata"
-    },
-    "commonWordings": "Umum"
+    "firstModeHeading": "Bagaimana modus pertama ditulis?",
+    "plagalHeading": "Bagaimana modus plagal ditulis?",
+    "neumeFontGroup": "Fon neuma",
+    "withModeSign": "Dengan tanda modus",
+    "signPlaceholder": "(tanda)",
+    "neumeFontOptionName": "{{name}} (fon neuma)",
+    "allModesPreview": "Kedelapan modus",
+    "preview": "Pratinjau dalam mode pertama, plagal pertama, dan berat"
   },
   "documentProperties": {
     "root": "Properti Dokumen",

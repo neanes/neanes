@@ -1,83 +1,56 @@
 <template>
   <div
-    class="relative border-b"
+    class="relative border-b last:border-b-0"
     :class="
       selected && 'bg-accent/50 outline-2 -outline-offset-2 outline-foreground'
     "
   >
-    <button
-      type="button"
-      class="grid w-full items-start gap-x-3 px-3 py-2 text-left transition-colors hover:bg-muted focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
-      :style="{
-        gridTemplateColumns: `repeat(${samples.length}, minmax(0, 1fr))`,
-      }"
-      :aria-pressed="selected"
+    <RadioGroupItem
+      :value="value"
+      class="flex min-h-11 w-full flex-col items-stretch gap-1 px-3 py-2 text-left transition-colors hover:bg-muted focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
       :aria-label="accessibleName"
-      :aria-describedby="readingsId"
-      @click="emit('select')"
+      :aria-describedby="readingId"
+      @dblclick="emit('commit')"
+      @keydown.enter="emit('commit')"
     >
+      <InitialMartyriaSample
+        :martyria-style="martyriaStyle"
+        :paragraph-styles="paragraphStyles"
+        :template-id="sample.templateId"
+        :page-setup="pageSetup"
+        :max-font-size="18"
+        :align="readingDirection === 'rtl' ? 'end' : 'start'"
+      />
       <span
-        v-for="(sample, index) in samples"
-        :key="sample.mode"
-        class="flex min-w-0 flex-col items-center gap-0.5"
-      >
-        <span class="flex min-h-8 w-full items-center justify-center">
-          <InitialMartyriaSample
-            :martyria-style="martyriaStyle"
-            :paragraph-styles="paragraphStyles"
-            :template-id="sample.templateId"
-            :page-setup="pageSetup"
-            :max-font-size="18"
-          />
-        </span>
-        <span
-          class="w-full truncate text-center text-[11px] text-muted-foreground"
-          :lang="structure.languageId"
-          :dir="readingDirection"
-          :style="languageTextStyle"
-          :title="readings[index]"
-          aria-hidden="true"
-          >{{ readings[index] }}</span
-        >
-      </span>
-      <!-- Under the previews, so it never moves them. -->
-      <span
-        class="col-span-full mt-1 flex items-center justify-center gap-2 text-center text-[11px] text-muted-foreground"
+        v-if="inUse"
+        class="flex"
+        :class="readingDirection === 'rtl' && 'justify-end'"
         aria-hidden="true"
       >
-        <span :style="captionQuotesLanguage ? languageTextStyle : undefined">{{
-          caption
-        }}</span>
-        <Badge
-          v-if="methodLabel != null"
-          variant="outline"
-          class="text-[11px] font-normal"
-        >
-          {{ methodLabel }}
-        </Badge>
-        <Badge v-if="inUse" variant="secondary" class="text-[11px] font-normal">
+        <Badge variant="secondary" class="text-[11px] font-normal">
           {{ inUseLabel }}
         </Badge>
       </span>
-    </button>
+    </RadioGroupItem>
     <!--
-      The readings, outside the button so that they keep their language: a
+      The reading, outside the button so that it keeps its language: a
       button's name and contents reach screen readers as plain text in the
       interface language, which cannot switch to the reading's voice.
     -->
     <span
-      :id="readingsId"
+      :id="readingId"
       class="sr-only"
       :lang="structure.languageId"
       :dir="readingDirection"
       :style="languageTextStyle"
-      >{{ readings.join('. ') }}.</span
+      >{{ reading }}</span
     >
   </div>
 </template>
 
 <script setup lang="ts">
 import { useTranslation } from 'i18next-vue';
+import { RadioGroupItem } from 'reka-ui';
 import { computed, useId } from 'vue';
 
 import InitialMartyriaSample from '@/components/InitialMartyriaSample.vue';
@@ -101,30 +74,29 @@ import {
 const ns = 'dialog';
 
 /**
- * One wording in the wording picker, previewed in each sample mode with the
- * reading of each preview under it.
+ * One choice in a wording picker list: a wording previewed in one mode, set
+ * at the side its language reads from, so the list reads straight down.
  */
 const props = defineProps<{
-  /** The style whose typography the previews take. */
+  /** The value the option stands for in its radio group. */
+  value: string;
+  /** The style whose typography the preview takes. */
   base: InitialMartyriaStyle;
   structure: InitialMartyriaStructure;
   lettering: InitialMartyriaLettering;
-  samples: ReturnType<typeof getSample>[];
+  sample: ReturnType<typeof getSample>;
   paragraphStyles: ParagraphStyle[];
   pageSetup: PageSetup;
-  /** What sets this wording apart from its neighbours. */
-  caption: string;
-  /** Whether the caption quotes the language's own words, such as a numeral. */
-  captionQuotesLanguage: boolean;
-  /** How the wording shows the mode, where its group heading does not say. */
-  methodLabel: string | null;
-  /** Whether this is the wording of the style being changed. */
+  /** What the preview prints, in plain text, which names the option. */
+  name: string;
+  /** Whether this is the chosen option. */
   selected: boolean;
   /** Whether another style of the document already reads this way. */
   inUse: boolean;
 }>();
 
-const emit = defineEmits<{ select: [] }>();
+/** Double-click or Enter takes the wording without the confirm button. */
+const emit = defineEmits<{ commit: [] }>();
 
 const martyriaStyle = computed(() =>
   withInitialMartyriaStyleStructure(
@@ -134,10 +106,8 @@ const martyriaStyle = computed(() =>
   ),
 );
 
-const readings = computed(() =>
-  props.samples.map((sample) =>
-    getInitialMartyriaPronunciation(props.structure, sample.readingContext),
-  ),
+const reading = computed(() =>
+  getInitialMartyriaPronunciation(props.structure, props.sample.readingContext),
 );
 
 const languageTextStyle = computed(() =>
@@ -149,19 +119,17 @@ const readingDirection = computed(
 
 const { t } = useTranslation();
 
-const readingsId = useId();
+const readingId = useId();
 
 const inUseLabel = computed(() =>
   t(($) => $.dialog.initialMartyriaStyles.inUse, { ns }),
 );
 
 /*
- * A short name in the interface language; the readings, in the wording's
- * own language, describe it.
+ * The printed words name the option; the reading, in the wording's own
+ * language, describes it.
  */
 const accessibleName = computed(() =>
-  [props.methodLabel, props.caption, props.inUse ? inUseLabel.value : null]
-    .filter((part) => part != null)
-    .join('. '),
+  props.inUse ? `${props.name}. ${inUseLabel.value}` : props.name,
 );
 </script>

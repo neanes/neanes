@@ -4,7 +4,7 @@ An initial martyria establishes the starting note and scale for the music that f
 
 ## Choose an initial martyria
 
-To add one before a hymn or section, select the element that should follow it and choose `Insert > Initial Martyria`. To change an existing one, double-click it, right-click it and choose **Change Initial Martyria**, or use the **Change Initial Martyria** button in its bottom toolbar.
+To add one before a hymn or section, select the element just before the insertion point and choose `Insert > Initial Martyria`. To insert at the very beginning of the score, choose `Edit > Go to Start` first. To change an existing one, double-click it, right-click it and choose **Change Initial Martyria**, or use the **Change Initial Martyria** button in its bottom toolbar.
 
 In **Select Initial Martyria**, choose a mode, select the initial martyria with the starting pitch and signs you need, and press **Update**. Double-clicking a choice also applies it. For variants with an optional diatonic fthora, see [Show a diatonic fthora](/guide/faq.html#how-do-i-show-a-diatonic-fthora-in-the-initial-martyria).
 
@@ -22,15 +22,10 @@ A style controls the language, the wording of the mode name, whether a mode sign
 
 1. Open `Format > Initial Martyria Styles…`, or select an initial martyria and choose **Manage styles…** in Properties.
 2. Choose **Add style**. To revise a style already in the score, use its pencil button (**Change wording**).
-3. Choose a **Language**. The picker offers Greek, English, Spanish, Church Slavonic, Russian, Arabic, Romanian, and Indonesian. Some languages offer a choice of terms for the mode, such as **Mode** or **Tone** in English.
-4. Click the preview row you want. The list shows every wording the language allows. Frequently used wordings come first under **Common**, including the [bare initial martyria](#add-a-bare-initial-martyria), each labelled with how it shows the mode. The rest follow, grouped by how the mode is shown: **Number and sign**, **Number only**, and **Sign with mode word**. For Greek, the **Neume font** group at the top offers traditional lettering drawn from the score's music font. When you change a style's wording, the list opens at its current wording.
-5. In the styles list, give the style a name and choose its paragraph styles. Press **Update** to save the changes.
-
-Where available, enable **Transliterate starting note** to show a form such as `Pa` for `Πα`. When a wording includes a mode sign, Neanes adds the plagal abbreviation (`πλ`) in plagal modes.
-
-Each row previews the wording in a few modes. Under each preview is its reading, the way the initial martyria is read aloud, such as `Plagal of First Mode from Pa`. The line under the previews names what sets the row apart from its neighbours, such as the number form or where the mode word sits.
-
-To narrow a long list, use the filters above it. **Number** keeps the wordings that write the number a given way, such as `1`, `1st`, `I`, `One`, or `First`. **Plagal modes** keeps one way of naming the plagal modes; see [Choosing a wording](#choosing-a-wording). **Mode shown by** keeps the wordings that show the mode one way: **Number and sign**, **Number only**, **Sign with mode word**, or **Sign alone**. Each option shows how many wordings it leaves, and an option that would leave none is unavailable. A filter appears only when the language offers more than one choice for it. All filters return to **All** when you change the language or the word for the mode. If the filters hide the style's current wording, the picker says so; choose **Clear filters** to show every wording again.
+3. Choose a **Language**. If **Which term do you use?** appears, pick the term you use for the mode, such as **Mode** or **Tone** in English. Use **With mode sign** to choose whether the wording includes the traditional sign. Where available, **Transliterate starting note** shows a form such as `Pa` for `Πα`.
+4. Under **How is the first mode written?**, choose the sample that matches the wording you want. For Greek, the **Neume font** group offers traditional lettering from the score's music font. If **How are the plagal modes written?** appears, choose a form there as well. See [Choosing a wording](#choosing-a-wording) for examples.
+5. Check the chosen wording and its readings under **All eight modes**. Click **Add style** or **Change wording** to accept your choice.
+6. In the styles list, give the style a name and choose its paragraph styles as needed. Press **Update** to save the changes.
 
 Use **Duplicate** to make a variation of an existing style, for example to keep the same wording at a different size. Editing a style updates every initial martyria that uses it. If you delete a style in use, choose its replacement under **Use instead**.
 
@@ -48,9 +43,7 @@ In the first two namings, mode 7 is named by its own word where the language has
 
 **Number before or after the mode word.** Languages place numbers by their own grammar. English puts an ordinal before the word (`Fifth Mode`) and a cardinal after it (`Mode 5`); Spanish allows an ordinal on either side (`Quinto tono`, `Tono quinto`). The picker offers each order the language allows.
 
-**Number and sign.** A **Number and sign** wording prints the mode name and then the traditional sign, which repeats it. The sign keeps its traditional form, so `Mode 5` is followed by the sign of the plagal of the first mode. A **Sign with mode word** wording prints the sign in place of the number, and **Sign alone** prints no words at all.
-
-**One engraving, several readings.** Some wordings look identical on the page but are read differently. For example, Spanish `Tono V.` can be read as `Tono quinto` or `Tono cinco`, and the English sign beside `Mode` can be read as `Plagal Mode One` or `Plagal of Mode One`. The picker lists such an engraving once, with the reading shown under its previews.
+**Mode signs.** Turn on **With mode sign** to see wordings that print both the number and the sign, or use the sign in place of the number. Neanes adds the traditional plagal abbreviation (`πλ`) to the sign in plagal modes. For a sign and starting note without a written mode name, choose a [bare initial martyria](#add-a-bare-initial-martyria).
 
 ### Set the default or style one initial martyria
 
@@ -64,7 +57,7 @@ In **Initial Martyria Styles**, choose **Paragraph style** for non-Greek letteri
 
 To edit the font, size, color, or outline, open `Format > Paragraph Styles` and edit the paragraph style chosen for that lettering. By default, **Initial Martyria (Greek)** inherits from **Initial Martyria**, so changes to the parent also apply to Greek lettering wherever the Greek style inherits that setting. See [Paragraph Styles](/guide/text-and-styles.html) for how to share formatting across the score.
 
-If you choose a Church Slavonic wording with Cyrillic numerals, set the **Initial Martyria** paragraph style to a font that supports Cyrillic numerals. Use **Old Standard**, which comes with Neanes, or any font installed on your computer that supports Cyrillic numerals. If you assigned a different paragraph style to the wording, set the font on that paragraph style.
+New Church Slavonic styles use the bundled **Old Standard** font for their text. If titla or Cyrillic numerals look wrong in an existing style, open **Change wording** and select **Use Old Standard** when offered. Check the preview, then click **Change wording** and **Update** to apply the font. Neanes assigns a paragraph style based on the one the martyria already uses, so it keeps its other typography settings.
 
 When you open a score saved before initial martyria styles were introduced, its initial martyriæ use the traditional neume-font form. Look in the **Initial Martyria** paragraph style for the score's previous default size, color, and outline.
 
@@ -88,8 +81,8 @@ Select the rich text box and enable **Inline** under **Positioning** in Properti
 A bare initial martyria shows the mode sign and starting note without spelling out the mode name. Use it when you want to introduce a hymn in your own words. Place the martyria beside your text in a rich text box so it still sets the starting pitch and scale for the music that follows.
 
 1. Open `Format > Initial Martyria Styles…` and choose **Add style**.
-2. Choose a **Language**, then select the row marked **Sign alone** under **Common**. For Greek, you can also choose it under **Neume font**.
-3. Give the style a name and press **Update** to save it with the score.
+2. Choose a **Language** and turn on **With mode sign**. Under **How is the first mode written?**, choose the sample that shows just the mode sign and starting note. For Greek, you can also choose that form under **Neume font**.
+3. Click **Add style**, give the style a name, and press **Update** to save it with the score.
 4. Type your heading in a rich text box and [insert an initial martyria](#insert-an-initial-martyria-in-rich-text) beside it. Select the inserted martyria and choose your new style under **Style** in Properties.
 
 The **Language** choice can affect the order of the signs. Where available, **Transliterate starting note** shows a form such as `Pa` for `Πα`.

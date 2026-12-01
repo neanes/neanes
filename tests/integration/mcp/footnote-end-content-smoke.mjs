@@ -95,6 +95,8 @@ try {
   await main(
     `(() => {const w=process.getBuiltinModule('module').createRequire(process.cwd()+'/package.json')('electron').BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('index.html'));w.show();w.focus();w.webContents.focus();})()`,
   );
+  // Keep the renderer focused across the keyboard interactions on macOS.
+  await socket.send('Emulation.setFocusEmulationEnabled', { enabled: true });
   async function open(index) {
     await evaluate(
       `document.querySelectorAll('.footnote-reference')[${index}].parentElement.dispatchEvent(new MouseEvent('contextmenu', {bubbles:true, button:2, clientX:200, clientY:150}))`,
@@ -138,9 +140,9 @@ try {
             workspace.selectedElement === target,
           // Selection changes before the menu's deferred navigation focuses
           // the new editor. Focus in a previous footnote is not readiness.
-          focused: target?.elementType === 'RichTextBox'
+          focused: document.hasFocus() && (target?.elementType === 'RichTextBox'
             ? Boolean(element?.contains(active) && active?.isContentEditable)
-            : !active?.isContentEditable,
+            : !active?.isContentEditable),
           menuClosed: document.querySelector('[role="menu"][data-state="open"]') === null,
         };
       })()`);
@@ -165,6 +167,46 @@ try {
       windowsVirtualKeyCode,
     });
   }
+  const keyboardState = () =>
+    evaluate(`(() => {
+      const target = ${ws}.selectedElement;
+      const active = document.activeElement;
+      return {
+        selectedType: target?.elementType ?? null,
+        documentFocused: document.hasFocus(),
+        bodyFocused: active === document.body,
+        textBoxFocused: Boolean(active?.isContentEditable &&
+          target && document.getElementById('element-' + target.id)?.contains(active)),
+        activeElement: active && [active.tagName, active.id, active.getAttribute('role')],
+      };
+    })()`);
+
+  async function focusScoreKeyboard() {
+    // Blur any control that would handle the key before it reaches the score.
+    await evaluate('document.activeElement?.blur()');
+    await eventually(async () => {
+      const state = await keyboardState();
+      assert.ok(
+        state.documentFocused && state.bodyFocused,
+        `Waiting for score keyboard focus: ${JSON.stringify(state)}`,
+      );
+    });
+  }
+
+  async function leaveRichTextEditing() {
+    // Escape stops editing and keeps the text box selected.
+    await key('Escape', 'Escape', 27);
+    await eventually(async () => {
+      const state = await keyboardState();
+      assert.ok(
+        state.selectedType === 'RichTextBox' &&
+          state.documentFocused &&
+          state.bodyFocused,
+        `Waiting to leave rich-text editing: ${JSON.stringify(state)}`,
+      );
+    });
+  }
+
   const types = () =>
     evaluate(`${ws}.activeStaff.elements.map(e=>e.elementType)`);
   await open(2);
@@ -174,16 +216,7 @@ try {
     evaluate(
       `${ws}.selectedElement === null && ${ws}.activeFootnoteId !== null`,
     );
-  // The first Escape stops editing and keeps the text box selected.
-  await key('Escape', 'Escape', 27);
-  await eventually(async () =>
-    assert.equal(
-      await evaluate(
-        `${ws}.selectedElement?.elementType === 'RichTextBox' && !document.activeElement?.isContentEditable`,
-      ),
-      true,
-    ),
-  );
+  await leaveRichTextEditing();
   await key('End', 'End', 35);
   await eventually(async () => assert.equal(await nothingSelected(), true));
   const beforeSelection = await geometry();
@@ -191,14 +224,18 @@ try {
     beforeSelection.map((b) => b.placeholders),
     [0, 0, 0, 0, 1],
   );
+  await focusScoreKeyboard();
   await key('ArrowLeft', 'ArrowLeft', 37);
-  await eventually(async () =>
-    assert.equal(
-      await evaluate(`${ws}.selectedElement.elementType`),
-      'RichTextBox',
-    ),
-  );
-  await key('Escape', 'Escape', 27);
+  await eventually(async () => {
+    const state = await keyboardState();
+    assert.ok(
+      state.selectedType === 'RichTextBox' &&
+        state.documentFocused &&
+        state.textBoxFocused,
+      `ArrowLeft should select and focus the rich-text box: ${JSON.stringify(state)}`,
+    );
+  });
+  await leaveRichTextEditing();
   // Auto music entry moves past the last element and appends after the text.
   await key('j', 'KeyJ', 74);
   await eventually(async () =>
@@ -238,7 +275,7 @@ try {
   // Delete final content repeatedly from the end of the body; an empty body
   // shows its placeholder.
   for (let remaining = 5; remaining >= 0; remaining--) {
-    await evaluate('document.activeElement?.blur(); true');
+    await focusScoreKeyboard();
     await key('End', 'End', 35);
     await eventually(async () => assert.equal(await nothingSelected(), true));
     await key('Backspace', 'Backspace', 8);
@@ -271,7 +308,7 @@ try {
   );
   await menu('FileMenuUndo');
   await eventually(async () => assert.deepEqual(await types(), ['Note']));
-  await evaluate('document.activeElement?.blur(); true');
+  await focusScoreKeyboard();
   await key('End', 'End', 35);
   await eventually(async () => assert.equal(await nothingSelected(), true));
   await key('Backspace', 'Backspace', 8);
@@ -307,9 +344,10 @@ try {
     );
   assert.deepEqual(await lockedLyrics(), ['One', 'Two']);
   await open(1);
+  await focusScoreKeyboard();
   await key('ArrowLeft', 'ArrowLeft', 37);
   await eventually(async () =>
-    assert.equal(await evaluate(`${ws}.selectedElement.lyrics`), 'One'),
+    assert.equal(await evaluate(`${ws}.selectedElement?.lyrics`), 'One'),
   );
   await key('Delete', 'Delete', 46);
   await eventually(async () => assert.deepEqual(await lockedLyrics(), ['One']));
@@ -329,7 +367,10 @@ try {
   const pages = await call('get_pages', args);
   const baseline = (await geometry()).map((b) => b.height);
   await open(1);
+  await focusScoreKeyboard();
   await key('End', 'End', 35);
+  await eventually(async () => assert.equal(await nothingSelected(), true));
+  await socket.send('Emulation.setFocusEmulationEnabled', { enabled: false });
   assert.deepEqual(
     (await geometry()).map((b) => b.height),
     baseline,

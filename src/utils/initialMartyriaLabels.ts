@@ -1,11 +1,17 @@
 import type { Namespace, SelectorParam, TFunction } from 'i18next';
 
+import { getInitialMartyriaLanguageFontFamily } from '@/models/InitialMartyriaLanguageFonts';
 import {
   INITIAL_MARTYRIA_LANGUAGE_IDS,
   INITIAL_MARTYRIA_LETTERINGS,
   type InitialMartyriaLanguageId,
   type InitialMartyriaStyle,
 } from '@/models/InitialMartyriaStyle';
+import {
+  getParagraphStyleDisplayName,
+  type ParagraphStyle,
+} from '@/models/ParagraphStyle';
+import { quoteFontFamily } from '@/utils/fontFamily';
 import { getNextAvailableStyleName } from '@/utils/styleNames';
 
 type DialogSelector = SelectorParam<'dialog'>;
@@ -31,19 +37,6 @@ const languageNameSelectors: Record<InitialMartyriaLanguageId, DialogSelector> =
       $.dialog.initialMartyriaStyles.languages.indonesian,
   };
 
-/*
- * Fonts for a language's own words where interface fonts lack its marks:
- * Church Slavonic numerals and words carry combining titla and breathings
- * (U+0483, U+0486), which Old Standard, bundled with the app, draws. A combining
- * mark must come from the same font as its letter, so the whole text is
- * set in the font rather than falling back character by character.
- */
-const languageTextFontFamilies: Partial<
-  Record<InitialMartyriaLanguageId, string>
-> = {
-  [INITIAL_MARTYRIA_LANGUAGE_IDS.ChurchSlavonic]: "'Old Standard', serif",
-};
-
 /**
  * The inline style for text in a language's own words (its numerals,
  * readings, and mode names) shown in the interface, or undefined where the
@@ -52,8 +45,10 @@ const languageTextFontFamilies: Partial<
 export function getInitialMartyriaLanguageTextStyle(
   languageId: InitialMartyriaLanguageId,
 ) {
-  const fontFamily = languageTextFontFamilies[languageId];
-  return fontFamily == null ? undefined : { fontFamily };
+  const fontFamily = getInitialMartyriaLanguageFontFamily(languageId);
+  return fontFamily == null
+    ? undefined
+    : { fontFamily: `${quoteFontFamily(fontFamily)}, serif` };
 }
 
 export function getInitialMartyriaLanguageName(
@@ -61,6 +56,26 @@ export function getInitialMartyriaLanguageName(
   languageId: InitialMartyriaLanguageId,
 ) {
   return t(languageNameSelectors[languageId], { ns: 'dialog' });
+}
+
+/**
+ * The name of a paragraph style that sets a language's initial martyria in
+ * its own font, after the paragraph style it is based on, numbered if taken.
+ */
+export function getInitialMartyriaLanguageParagraphStyleName(
+  t: Translate,
+  languageId: InitialMartyriaLanguageId,
+  parent: ParagraphStyle,
+  paragraphStyles: ParagraphStyle[],
+) {
+  return getNextAvailableStyleName(
+    t(($) => $.dialog.initialMartyriaStyles.languageParagraphStyleName, {
+      ns: 'dialog',
+      style: getParagraphStyleDisplayName(parent, t),
+      language: getInitialMartyriaLanguageName(t, languageId),
+    }),
+    paragraphStyles.map((style) => getParagraphStyleDisplayName(style, t)),
+  );
 }
 
 const neumeFontStyleNameSelector: DialogSelector = ($) =>

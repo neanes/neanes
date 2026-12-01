@@ -143,6 +143,52 @@
             </Field>
           </RadioGroup>
         </section>
+
+        <!--
+          The checkbox sits beside the text rather than over its corner,
+          where a long label would cover it. It stays until confirmed, so a
+          font tried in the preview can be cleared again.
+        -->
+        <Alert
+          v-if="editingStyleLanguageFont != null"
+          role="status"
+          class="flex items-center gap-2.5"
+        >
+          <PhInfo class="shrink-0" />
+          <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+            <AlertTitle>
+              {{
+                $t(
+                  ($) => $.dialog.initialMartyriaStyles.languageFontNoteTitle,
+                  { ns },
+                )
+              }}
+            </AlertTitle>
+            <AlertDescription>
+              {{
+                $t(
+                  ($) =>
+                    $.dialog.initialMartyriaStyles.languageFontNoteDescription,
+                  { ns, font: editingStyleLanguageFont },
+                )
+              }}
+            </AlertDescription>
+          </div>
+          <Field orientation="horizontal" class="w-auto shrink-0">
+            <Checkbox
+              id="initial-martyria-picker-language-font"
+              v-model="languageFontApplied"
+            />
+            <FieldLabel for="initial-martyria-picker-language-font">
+              {{
+                $t(($) => $.dialog.initialMartyriaStyles.useLanguageFont, {
+                  ns,
+                  font: editingStyleLanguageFont,
+                })
+              }}
+            </FieldLabel>
+          </Field>
+        </Alert>
       </div>
 
       <!--
@@ -242,10 +288,10 @@
               class="p-3"
               :aria-labelledby="previewHeadingId"
               role="group"
-              :base="previewBase"
+              :base="preview.base"
               :structure="selected.wording.structure"
               :lettering="selected.wording.lettering"
-              :paragraph-styles="paragraphStyles"
+              :paragraph-styles="preview.paragraphStyles"
               :page-setup="pageSetup"
               :compact="list.offersPlagalChoice"
             />
@@ -259,7 +305,7 @@
             {{ $t(($) => $.dialog.common.cancel, { ns }) }}
           </Button>
         </DialogClose>
-        <Button type="button" :disabled="!canConfirm" @click="commitSelected">
+        <Button type="button" :disabled="!changesStyle" @click="commitSelected">
           <template v-if="editingStyle == null">
             {{ $t(($) => $.dialog.initialMartyriaStyles.addStyle, { ns }) }}
           </template>
@@ -275,6 +321,7 @@
 </template>
 
 <script setup lang="ts">
+import { PhInfo } from '@phosphor-icons/vue';
 import { useTranslation } from 'i18next-vue';
 import type { AcceptableValue } from 'reka-ui';
 import { RadioGroupRoot } from 'reka-ui';
@@ -282,7 +329,9 @@ import { computed, nextTick, ref, useId, watch } from 'vue';
 
 import InitialMartyriaWordingPreview from '@/components/InitialMartyriaWordingPreview.vue';
 import InitialMartyriaWordingRow from '@/components/InitialMartyriaWordingRow.vue';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
   Dialog,
   DialogClose,
@@ -314,6 +363,10 @@ import {
   getCommonInitialMartyriaWording,
   getDefaultInitialMartyriaTransliteration,
 } from '@/models/InitialMartyriaCommonWordings';
+import {
+  getMissingInitialMartyriaLanguageFont,
+  withInitialMartyriaLanguageFont,
+} from '@/models/InitialMartyriaLanguageFonts';
 import {
   getInitialMartyriaLabel,
   getInitialMartyriaLabelVariants,
@@ -388,6 +441,8 @@ const emit = defineEmits<{
     wording: {
       structure: InitialMartyriaStructure;
       lettering: InitialMartyriaLettering;
+      /** Whether the style's text takes its language's own font. */
+      useLanguageFont: boolean;
     },
   ];
   'close-auto-focus': [event: Event];
@@ -463,17 +518,56 @@ function setLanguage(value: AcceptableValue) {
 }
 
 /*
+ * Whether the style being changed takes its language's own font, which the
+ * user asks for.
+ */
+const languageFontApplied = ref(false);
+
+/** Whether the style takes its language's own font. A new style always does. */
+const takesLanguageFont = computed(
+  () => props.editingStyle == null || languageFontApplied.value,
+);
+
+/*
+ * The font the style being changed lacks for the language shown, offered to
+ * the user. Fonts are not inspected for glyphs, so the offer is worded as a
+ * fix to try.
+ */
+const editingStyleLanguageFont = computed(() =>
+  props.editingStyle == null
+    ? null
+    : getMissingInitialMartyriaLanguageFont(
+        languageId.value,
+        props.editingStyle.paragraphStyleId,
+        props.paragraphStyles,
+      ),
+);
+
+/*
  * Previews take the typography of the style being changed, so they show
  * what it will look like; a new style starts from the default typography.
+ * Text in a language with a font of its own is set in it as it will be once
+ * taken: always for a new style, and for a changed one once asked for.
  */
-const previewBase = computed(
-  () =>
+const preview = computed(() => {
+  const base =
     props.editingStyle ??
     createInitialMartyriaStyleFromWording(
       getCommonInitialMartyriaWording(DEFAULT_INITIAL_MARTYRIA_WORDING_NAME),
       '',
-    ),
-);
+    );
+  if (!takesLanguageFont.value) {
+    return { base, paragraphStyles: props.paragraphStyles };
+  }
+  const { paragraphStyleId, paragraphStyles } = withInitialMartyriaLanguageFont(
+    languageId.value,
+    base.paragraphStyleId,
+    props.paragraphStyles,
+    // The preview's paragraph style is never shown by name.
+    () => '',
+  );
+  return { base: { ...base, paragraphStyleId }, paragraphStyles };
+});
 
 const currentKey = computed(() =>
   props.editingStyle == null
@@ -554,10 +648,10 @@ function isInUse(key: string) {
 
 function rowProps(wording: InitialMartyriaWordingChoice) {
   return {
-    base: previewBase.value,
+    base: preview.value.base,
     structure: wording.structure,
     lettering: wording.lettering,
-    paragraphStyles: props.paragraphStyles,
+    paragraphStyles: preview.value.paragraphStyles,
     pageSetup: props.pageSetup,
   };
 }
@@ -630,9 +724,15 @@ function commitPlagalWording(value: string) {
   commitSelected();
 }
 
-const canConfirm = computed(
+/*
+ * Whether taking the chosen wording changes the style: it is another
+ * wording, or the style takes its language's font.
+ */
+const changesStyle = computed(
   () =>
-    selected.value != null && selected.value.wording.key !== currentKey.value,
+    selected.value != null &&
+    (selected.value.wording.key !== currentKey.value ||
+      (languageFontApplied.value && editingStyleLanguageFont.value != null)),
 );
 
 /*
@@ -645,10 +745,11 @@ function commitSelected() {
   if (!open.value || wording == null) {
     return;
   }
-  if (wording.key !== currentKey.value) {
+  if (changesStyle.value) {
     emit('select', {
       structure: wording.structure,
       lettering: wording.lettering,
+      useLanguageFont: takesLanguageFont.value,
     });
   }
   open.value = false;
@@ -666,6 +767,7 @@ watch(
       return;
     }
     const style = props.editingStyle;
+    languageFontApplied.value = false;
     languageId.value = style?.structure.languageId ?? props.preferredLanguageId;
     labelVariant.value = style?.structure.labelVariant;
     transliterateNoteNames.value =

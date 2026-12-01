@@ -1,5 +1,6 @@
 import type { ScoreElement } from '@/models/Element';
 import type { InitialMartyriaStyle } from '@/models/InitialMartyriaStyle';
+import type { ParagraphStyle } from '@/models/ParagraphStyle';
 import type { Score } from '@/models/Score';
 import type { Workspace } from '@/models/Workspace';
 import {
@@ -12,10 +13,69 @@ import {
   getScoreModeKeyHosts,
 } from '@/utils/modeKeyStyleReferences';
 
+import { paragraphStyleDefinition } from './paragraphStyles';
+import { paragraphStyleDefinitionSchema } from './paragraphStyleSchema';
+
 export interface InitialMartyriaStyleUpdate {
   styles: InitialMartyriaStyle[];
   defaultStyleId: string;
   replacements: Record<string, string>;
+  /**
+   * Paragraph styles the styles need that the document does not yet have,
+   * such as one setting a language's own font. Those no style uses are
+   * dropped.
+   */
+  addedParagraphStyles?: ParagraphStyle[];
+}
+
+/*
+ * The document's paragraph styles with those added that a style uses, or
+ * null where none is. Only the added styles are validated, against the
+ * existing ones: existing definitions are kept as they are, even ones the
+ * validator would not accept as an edit. Since none is removed, no
+ * references need remapping.
+ */
+function getNextParagraphStyles(
+  score: Score,
+  styles: InitialMartyriaStyle[],
+  added: ParagraphStyle[],
+) {
+  const usedIds = new Set(
+    styles.flatMap((style) => [
+      style.paragraphStyleId,
+      style.greekParagraphStyleId,
+    ]),
+  );
+  const used = added.filter(({ id }) => usedIds.has(id));
+  if (used.length === 0) {
+    return null;
+  }
+  const ids = new Set(score.paragraphStyles.map(({ id }) => id));
+  const names = new Set(
+    score.paragraphStyles
+      .filter((style) => !style.builtIn)
+      .map((style) => style.displayName.trim()),
+  );
+  return [
+    ...score.paragraphStyles,
+    ...used.map((style) => {
+      paragraphStyleDefinitionSchema.parse(paragraphStyleDefinition(style));
+      const created = style.clone();
+      created.displayName = created.displayName.trim();
+      if (created.builtIn || ids.has(created.id)) {
+        throw new Error('DUPLICATE_STYLE_ID');
+      }
+      if (names.has(created.displayName)) {
+        throw new Error('INVALID_STYLE_NAME');
+      }
+      if (created.parentStyleId == null || !ids.has(created.parentStyleId)) {
+        throw new Error('STYLE_PARENT_NOT_FOUND');
+      }
+      ids.add(created.id);
+      names.add(created.displayName);
+      return created;
+    }),
+  ];
 }
 
 export function replaceInitialMartyriaStyles(
@@ -37,6 +97,14 @@ export function replaceInitialMartyriaStyles(
   const scoreValues: Partial<Score> = {};
   if (!deepEquals(score.initialMartyriaStyles, payload.styles)) {
     scoreValues.initialMartyriaStyles = payload.styles;
+  }
+  const paragraphStyles = getNextParagraphStyles(
+    score,
+    payload.styles,
+    payload.addedParagraphStyles ?? [],
+  );
+  if (paragraphStyles != null) {
+    scoreValues.paragraphStyles = paragraphStyles;
   }
   if (payload.defaultStyleId !== score.defaultInitialMartyriaStyleId) {
     scoreValues.defaultInitialMartyriaStyleId = payload.defaultStyleId;

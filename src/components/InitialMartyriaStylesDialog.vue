@@ -70,7 +70,7 @@
                 <span class="flex min-h-7 items-center justify-start">
                   <InitialMartyriaSample
                     :martyria-style="row.style"
-                    :paragraph-styles="paragraphStyles"
+                    :paragraph-styles="workingParagraphStyles"
                     :template-id="sample.templateId"
                     :page-setup="pageSetup"
                     :max-font-size="18"
@@ -94,7 +94,7 @@
                 <ParagraphStyleSelect
                   :id="`initial-martyria-paragraph-style-${row.style.id}`"
                   :model-value="row.style.paragraphStyleId"
-                  :paragraph-styles="paragraphStyles"
+                  :paragraph-styles="workingParagraphStyles"
                   @update:model-value="
                     update(row.style, { paragraphStyleId: $event })
                   "
@@ -115,7 +115,7 @@
                 <ParagraphStyleSelect
                   :id="`initial-martyria-greek-paragraph-style-${row.style.id}`"
                   :model-value="row.style.greekParagraphStyleId"
-                  :paragraph-styles="paragraphStyles"
+                  :paragraph-styles="workingParagraphStyles"
                   @update:model-value="
                     update(row.style, { greekParagraphStyleId: $event })
                   "
@@ -187,7 +187,7 @@
 
   <InitialMartyriaWordingPicker
     v-model:open="pickerOpen"
-    :paragraph-styles="paragraphStyles"
+    :paragraph-styles="workingParagraphStyles"
     :page-setup="pageSetup"
     :editing-style="pickerStyle"
     :preferred-language-id="preferredLanguageId"
@@ -329,6 +329,7 @@ import {
 } from '@/components/ui/select';
 import { createDefaultInitialMartyriaTypography } from '@/models/InitialMartyriaCommonWordings';
 import { createInitialMartyriaStyle } from '@/models/InitialMartyriaGrammar';
+import { withInitialMartyriaLanguageFont } from '@/models/InitialMartyriaLanguageFonts';
 import {
   getInitialMartyriaParagraphStyleUsage,
   getInitialMartyriaWordingKey,
@@ -349,7 +350,10 @@ import {
 import type { PageSetup } from '@/models/PageSetup';
 import type { ParagraphStyle } from '@/models/ParagraphStyle';
 import { deepEquals } from '@/utils/deepEquals';
-import { getNewInitialMartyriaStyleName } from '@/utils/initialMartyriaLabels';
+import {
+  getInitialMartyriaLanguageParagraphStyleName,
+  getNewInitialMartyriaStyleName,
+} from '@/utils/initialMartyriaLabels';
 import { getNextAvailableStyleName } from '@/utils/styleNames';
 
 import {
@@ -393,6 +397,8 @@ const emit = defineEmits<{
       defaultStyleId: string;
       /** The style each deleted style's mode keys use instead. */
       replacements: Record<string, string>;
+      /** Paragraph styles created for the styles, such as a language's font. */
+      addedParagraphStyles: ParagraphStyle[];
     },
   ];
 }>();
@@ -408,6 +414,12 @@ const styles = ref<InitialMartyriaStyle[]>(
   props.styles.map(cloneInitialMartyriaStyle),
 );
 const defaultStyleId = ref(props.defaultStyleId);
+/*
+ * The document's paragraph styles with those added for the styles: a
+ * language's text set in its own font takes a paragraph style of its own.
+ * Existing paragraph styles are never changed here.
+ */
+const workingParagraphStyles = ref<ParagraphStyle[]>(props.paragraphStyles);
 const replacements = ref<Record<string, string>>({});
 
 const listSamples = LIST_SAMPLE_MODES.map(getSample);
@@ -597,8 +609,12 @@ function openPicker(style: InitialMartyriaStyle | null) {
 function onWordingSelected(wording: {
   structure: InitialMartyriaStructure;
   lettering: InitialMartyriaLettering;
+  useLanguageFont: boolean;
 }) {
   const style = pickerStyle.value;
+  const useLanguageFont =
+    wording.useLanguageFont &&
+    wording.lettering === INITIAL_MARTYRIA_LETTERINGS.Text;
   if (style == null) {
     const added = createInitialMartyriaStyle({
       ...createDefaultInitialMartyriaTypography(),
@@ -607,7 +623,12 @@ function onWordingSelected(wording: {
       lettering: wording.lettering,
     });
     added.displayName = getNewInitialMartyriaStyleName(t, added, styleNames());
-    nestedDialogResult = () => addStyle(added, null);
+    nestedDialogResult = () => {
+      if (useLanguageFont) {
+        applyLanguageFont(added);
+      }
+      addStyle(added, null);
+    };
     return;
   }
   const changed = withInitialMartyriaStyleStructure(
@@ -615,7 +636,31 @@ function onWordingSelected(wording: {
     wording.structure,
     wording.lettering,
   );
-  nestedDialogResult = () => replaceStyle(changed);
+  nestedDialogResult = () => {
+    if (useLanguageFont) {
+      applyLanguageFont(changed);
+    }
+    replaceStyle(changed);
+  };
+}
+
+/** Sets a style's text in its language's own font, where it has one. */
+function applyLanguageFont(style: InitialMartyriaStyle) {
+  const { languageId } = style.structure;
+  const result = withInitialMartyriaLanguageFont(
+    languageId,
+    style.paragraphStyleId,
+    workingParagraphStyles.value,
+    (parent) =>
+      getInitialMartyriaLanguageParagraphStyleName(
+        t,
+        languageId,
+        parent,
+        workingParagraphStyles.value,
+      ),
+  );
+  style.paragraphStyleId = result.paragraphStyleId;
+  workingParagraphStyles.value = result.paragraphStyles;
 }
 
 /*
@@ -744,6 +789,10 @@ function confirm() {
     styles: trimmedStyles(),
     defaultStyleId: defaultStyleId.value,
     replacements: { ...replacements.value },
+    // Paragraph styles are only ever appended to the working list.
+    addedParagraphStyles: workingParagraphStyles.value.slice(
+      props.paragraphStyles.length,
+    ),
   });
   open.value = false;
 }

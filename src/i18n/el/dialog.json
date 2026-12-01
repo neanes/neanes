@@ -94,7 +94,7 @@
     "addStyleDescription": "Επιλέξτε πώς διαβάζονται οι αρχικές μαρτυρίες.",
     "changeWordingDescription": "Επιλέξτε πώς διαβάζονται οι αρχικές μαρτυρίες αυτού του στυλ.",
     "languageFontNoteTitle": "Οι τίτλοι ή οι αριθμοί δεν εμφανίζονται σωστά;",
-    "languageFontNoteDescription": "Η γραμματοσειρά {{font}}, που περιλαμβάνεται στο Neanes, είναι φτιαγμένη για εκκλησιαστικά σλαβονικά κείμενα.",
+    "languageFontNoteDescription": "Η γραμματοσειρά {{font}}, που περιλαμβάνεται στο Neanes, υποστηρίζει εκκλησιαστικά σλαβονικά κείμενα.",
     "useLanguageFont": "Χρήση {{font}}",
     "languageParagraphStyleName": "{{style}} ({{language}})",
     "setAsDefault": "Ορισμός ως προεπιλογή",

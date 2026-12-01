@@ -94,7 +94,7 @@
     "addStyleDescription": "Выберите, как читаются начальные мартирии.",
     "changeWordingDescription": "Выберите, как читаются начальные мартирии этого стиля.",
     "languageFontNoteTitle": "Титла или числа отображаются неправильно?",
-    "languageFontNoteDescription": "Шрифт {{font}}, входящий в Neanes, создан для церковнославянских текстов.",
+    "languageFontNoteDescription": "Шрифт {{font}}, входящий в Neanes, поддерживает церковнославянский текст.",
     "useLanguageFont": "Использовать {{font}}",
     "languageParagraphStyleName": "{{style}} ({{language}})",
     "setAsDefault": "Сделать стилем по умолчанию",

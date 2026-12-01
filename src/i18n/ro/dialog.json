@@ -94,7 +94,7 @@
     "addStyleDescription": "Alegeți cum se citesc martiriile inițiale.",
     "changeWordingDescription": "Alegeți cum se citesc martiriile inițiale ale acestui stil.",
     "languageFontNoteTitle": "Titlele sau numeralele nu se afișează corect?",
-    "languageFontNoteDescription": "{{font}}, inclus în Neanes, este creat pentru textele în slavonă bisericească.",
+    "languageFontNoteDescription": "{{font}}, inclus în Neanes, acceptă texte în slavonă bisericească.",
     "useLanguageFont": "Folosiți {{font}}",
     "languageParagraphStyleName": "{{style}} ({{language}})",
     "setAsDefault": "Setare ca implicit",

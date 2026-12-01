@@ -94,7 +94,7 @@
     "addStyleDescription": "Choose how the initial martyria read.",
     "changeWordingDescription": "Choose how this style's initial martyria read.",
     "languageFontNoteTitle": "Titla or numerals not showing correctly?",
-    "languageFontNoteDescription": "{{font}}, included with Neanes, is made for Church Slavonic text.",
+    "languageFontNoteDescription": "{{font}}, included with Neanes, supports Church Slavonic text.",
     "useLanguageFont": "Use {{font}}",
     "languageParagraphStyleName": "{{style}} ({{language}})",
     "setAsDefault": "Set as default",

@@ -94,7 +94,7 @@
     "addStyleDescription": "Pilih cara martiria awal dibaca.",
     "changeWordingDescription": "Pilih cara martiria awal gaya ini dibaca.",
     "languageFontNoteTitle": "Titlo atau angka tidak tampil dengan benar?",
-    "languageFontNoteDescription": "{{font}}, yang disertakan dengan Neanes, dibuat untuk teks Slavonik Gerejawi.",
+    "languageFontNoteDescription": "{{font}}, yang disertakan dengan Neanes, mendukung teks Slavonik Gerejawi.",
     "useLanguageFont": "Gunakan {{font}}",
     "languageParagraphStyleName": "{{style}} ({{language}})",
     "setAsDefault": "Jadikan bawaan",

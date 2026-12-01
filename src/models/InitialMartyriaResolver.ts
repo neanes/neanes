@@ -653,10 +653,17 @@ export function isInitialMartyriaModeNameSupported(
   ) {
     return true;
   }
+  if (usesPlagalAbbreviationInText(structure)) {
+    // The sign group brings its own abbreviation, so a text that sets one
+    // too would print it twice, the first away from the sign.
+    return (
+      structure.modeIdentificationMethod !==
+      INITIAL_MARTYRIA_MODE_IDENTIFICATION_METHODS.TextAndModeSign
+    );
+  }
   const lexicon = getInitialMartyriaLexicon(structure);
   return !(
     usesPlagalNaming(structure) &&
-    !usesPlagalAbbreviationInText(structure) &&
     getPlagalMarkerWord(structure, lexicon) == null
   );
 }

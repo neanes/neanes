@@ -185,25 +185,6 @@ describe('buildInitialMartyriaWordingList', () => {
       }
     }
   });
-
-  it('names what sets English sign rows apart', () => {
-    const signRows = buildInitialMartyriaWordingList(english).find(
-      (group) =>
-        group.key === INITIAL_MARTYRIA_MODE_IDENTIFICATION_METHODS.ModeSign,
-    )!.rows;
-
-    expect(
-      signRows.map((row) =>
-        row.captionParts.map((part) =>
-          part.kind === 'plagal'
-            ? part.scheme
-            : part.kind === 'labelPosition'
-              ? `${part.label} ${part.position} ${part.identifier}`
-              : part.kind,
-        ),
-      ),
-    ).toEqual([['Mode after sign'], ['Mode before sign']]);
-  });
 });
 
 describe('getInitialMartyriaWordingFilters', () => {
@@ -284,7 +265,7 @@ describe('getInitialMartyriaWordingFilters', () => {
     const filters = getInitialMartyriaWordingFilters(groups, selection);
 
     // Sign rows print no number, so every number option leaves none.
-    expect(filters.allCounts.number).toBe(4);
+    expect(filters.allCounts.number).toBe(2);
     expect(filters.number?.every((option) => option.count === 0)).toBe(true);
     // The method filter counts as if it were All.
     expect(filters.allCounts.method).toBe(rows.length);

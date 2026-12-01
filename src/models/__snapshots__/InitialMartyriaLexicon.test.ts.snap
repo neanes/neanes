@@ -13,32 +13,6 @@ exports[`InitialMartyriaLexicon > reads every legal structure 1`] = `
       "7: اللحن السابع من غا",
       "8: اللحن الثامن من ني",
     ],
-    "structure": "ar/mode-sign/ordinal/postnominal/absolute/original",
-  },
-  {
-    "modes": [
-      "1: اللحن الأول من با",
-      "2: اللحن الثاني من ذي",
-      "3: اللحن الثالث من غا",
-      "4: اللحن الرابع من ذي",
-      "5: اللحن الخامس من با",
-      "6: اللحن السادس من با",
-      "7: اللحن السابع من غا",
-      "8: اللحن الثامن من ني",
-    ],
-    "structure": "ar/mode-sign/ordinal/postnominal/absolute/transliterated",
-  },
-  {
-    "modes": [
-      "1: اللحن الأول من با",
-      "2: اللحن الثاني من ذي",
-      "3: اللحن الثالث من غا",
-      "4: اللحن الرابع من ذي",
-      "5: اللحن الخامس من با",
-      "6: اللحن السادس من با",
-      "7: اللحن السابع من غا",
-      "8: اللحن الثامن من ني",
-    ],
     "structure": "ar/text-and-mode-sign/digits/ordinal/postnominal/absolute/original",
   },
   {
@@ -476,38 +450,12 @@ exports[`InitialMartyriaLexicon > reads every legal structure 1`] = `
       "2: Second Mode from Di",
       "3: Third Mode from Ga",
       "4: Fourth Mode from Di",
-      "5: First Plagal Mode from Pa",
-      "6: Second Plagal Mode from Pa",
-      "7: Grave Mode from Ga",
-      "8: Fourth Plagal Mode from Ni",
-    ],
-    "structure": "en/mode-sign/ordinal/prenominal/plagal-class/original",
-  },
-  {
-    "modes": [
-      "1: First Mode from Pa",
-      "2: Second Mode from Di",
-      "3: Third Mode from Ga",
-      "4: Fourth Mode from Di",
       "5: Plagal of First Mode from Pa",
       "6: Plagal of Second Mode from Pa",
       "7: Grave Mode from Ga",
       "8: Plagal of Fourth Mode from Ni",
     ],
     "structure": "en/mode-sign/ordinal/prenominal/authentic-counterpart/original",
-  },
-  {
-    "modes": [
-      "1: Mode One from Pa",
-      "2: Mode Two from Di",
-      "3: Mode Three from Ga",
-      "4: Mode Four from Di",
-      "5: Plagal Mode One from Pa",
-      "6: Plagal Mode Two from Pa",
-      "7: Grave Mode from Ga",
-      "8: Plagal Mode Four from Ni",
-    ],
-    "structure": "en/mode-sign/cardinal/postnominal/plagal-class/original",
   },
   {
     "modes": [
@@ -528,38 +476,12 @@ exports[`InitialMartyriaLexicon > reads every legal structure 1`] = `
       "2: Second Mode from Di",
       "3: Third Mode from Ga",
       "4: Fourth Mode from Di",
-      "5: First Plagal Mode from Pa",
-      "6: Second Plagal Mode from Pa",
-      "7: Grave Mode from Ga",
-      "8: Fourth Plagal Mode from Ni",
-    ],
-    "structure": "en/mode-sign/ordinal/prenominal/plagal-class/transliterated",
-  },
-  {
-    "modes": [
-      "1: First Mode from Pa",
-      "2: Second Mode from Di",
-      "3: Third Mode from Ga",
-      "4: Fourth Mode from Di",
       "5: Plagal of First Mode from Pa",
       "6: Plagal of Second Mode from Pa",
       "7: Grave Mode from Ga",
       "8: Plagal of Fourth Mode from Ni",
     ],
     "structure": "en/mode-sign/ordinal/prenominal/authentic-counterpart/transliterated",
-  },
-  {
-    "modes": [
-      "1: Mode One from Pa",
-      "2: Mode Two from Di",
-      "3: Mode Three from Ga",
-      "4: Mode Four from Di",
-      "5: Plagal Mode One from Pa",
-      "6: Plagal Mode Two from Pa",
-      "7: Grave Mode from Ga",
-      "8: Plagal Mode Four from Ni",
-    ],
-    "structure": "en/mode-sign/cardinal/postnominal/plagal-class/transliterated",
   },
   {
     "modes": [
@@ -1690,19 +1612,6 @@ exports[`InitialMartyriaLexicon > reads every legal structure 1`] = `
       "7: Ήχος Βαρύς εκ του Γα",
       "8: Ήχος Πλάγιος του Τετάρτου εκ του Νη",
     ],
-    "structure": "el/text-and-mode-sign/alphabetic-numerals/ordinal/postnominal/authentic-counterpart/original",
-  },
-  {
-    "modes": [
-      "1: Ήχος Πρώτος εκ του Πα",
-      "2: Ήχος Δεύτερος εκ του Δι",
-      "3: Ήχος Τρίτος εκ του Γα",
-      "4: Ήχος Τέταρτος εκ του Δι",
-      "5: Ήχος Πλάγιος του Πρώτου εκ του Πα",
-      "6: Ήχος Πλάγιος του Δευτέρου εκ του Πα",
-      "7: Ήχος Βαρύς εκ του Γα",
-      "8: Ήχος Πλάγιος του Τετάρτου εκ του Νη",
-    ],
     "structure": "el/text-and-mode-sign/words/ordinal/postnominal/authentic-counterpart/original",
   },
   {
@@ -1743,32 +1652,6 @@ exports[`InitialMartyriaLexicon > reads every legal structure 1`] = `
       "8: Ήχος Πλάγιος του Τετάρτου εκ του Νη",
     ],
     "structure": "el/mode-sign-alone/original",
-  },
-  {
-    "modes": [
-      "1: Modus Pertama dari Pa",
-      "2: Modus Kedua dari Di",
-      "3: Modus Ketiga dari Ga",
-      "4: Modus Keempat dari Di",
-      "5: Plagal dari Modus Pertama dari Pa",
-      "6: Plagal dari Modus Kedua dari Pa",
-      "7: Modus Berat dari Ga",
-      "8: Plagal dari Modus Keempat dari Ni",
-    ],
-    "structure": "id/mode-sign/ordinal/postnominal/authentic-counterpart/original",
-  },
-  {
-    "modes": [
-      "1: Modus Pertama dari Pa",
-      "2: Modus Kedua dari Di",
-      "3: Modus Ketiga dari Ga",
-      "4: Modus Keempat dari Di",
-      "5: Plagal dari Modus Pertama dari Pa",
-      "6: Plagal dari Modus Kedua dari Pa",
-      "7: Modus Berat dari Ga",
-      "8: Plagal dari Modus Keempat dari Ni",
-    ],
-    "structure": "id/mode-sign/ordinal/postnominal/authentic-counterpart/transliterated",
   },
   {
     "modes": [
@@ -2895,32 +2778,6 @@ exports[`InitialMartyriaLexicon > renders every legal structure 1`] = `
 [
   {
     "modes": [
-      "1: اللحن | <modeSign> | <pitch:Πα>",
-      "2: اللحن | <modeSign> | <pitch:Δι>",
-      "3: اللحن | <modeSign> | <pitch:Γα>",
-      "4: اللحن | <modeSign> | <pitch:Δι>",
-      "5: greek:λ/π | اللحن | <modeSign> | <pitch:Πα>",
-      "6: greek:λ/π | اللحن | <modeSign> | <pitch:Πα>",
-      "7: اللحن | <modeSign> | <pitch:Γα>",
-      "8: greek:λ/π | اللحن | <modeSign> | <pitch:Νη>",
-    ],
-    "structure": "ar/mode-sign/ordinal/postnominal/absolute/original",
-  },
-  {
-    "modes": [
-      "1: اللحن | <modeSign> | <pitch:با>",
-      "2: اللحن | <modeSign> | <pitch:ذي>",
-      "3: اللحن | <modeSign> | <pitch:غا>",
-      "4: اللحن | <modeSign> | <pitch:ذي>",
-      "5: greek:λ/π | اللحن | <modeSign> | <pitch:با>",
-      "6: greek:λ/π | اللحن | <modeSign> | <pitch:با>",
-      "7: اللحن | <modeSign> | <pitch:غا>",
-      "8: greek:λ/π | اللحن | <modeSign> | <pitch:ني>",
-    ],
-    "structure": "ar/mode-sign/ordinal/postnominal/absolute/transliterated",
-  },
-  {
-    "modes": [
       "1: اللحن | 1 | <pitch:Πα> | <modeSign>",
       "2: اللحن | 2 | <pitch:Δι> | <modeSign>",
       "3: اللحن | 3 | <pitch:Γα> | <modeSign>",
@@ -3367,38 +3224,12 @@ exports[`InitialMartyriaLexicon > renders every legal structure 1`] = `
       "2: <modeSign> | Mode | <pitch:Δι>",
       "3: <modeSign> | Mode | <pitch:Γα>",
       "4: <modeSign> | Mode | <pitch:Δι>",
-      "5: <modeSign> | greek:λ/π | Mode | <pitch:Πα>",
-      "6: <modeSign> | greek:λ/π | Mode | <pitch:Πα>",
-      "7: <modeSign> | Mode | <pitch:Γα>",
-      "8: <modeSign> | greek:λ/π | Mode | <pitch:Νη>",
-    ],
-    "structure": "en/mode-sign/ordinal/prenominal/plagal-class/original",
-  },
-  {
-    "modes": [
-      "1: <modeSign> | Mode | <pitch:Πα>",
-      "2: <modeSign> | Mode | <pitch:Δι>",
-      "3: <modeSign> | Mode | <pitch:Γα>",
-      "4: <modeSign> | Mode | <pitch:Δι>",
       "5: greek:λ/π | <modeSign> | Mode | <pitch:Πα>",
       "6: greek:λ/π | <modeSign> | Mode | <pitch:Πα>",
       "7: <modeSign> | Mode | <pitch:Γα>",
       "8: greek:λ/π | <modeSign> | Mode | <pitch:Νη>",
     ],
     "structure": "en/mode-sign/ordinal/prenominal/authentic-counterpart/original",
-  },
-  {
-    "modes": [
-      "1: Mode | <modeSign> | <pitch:Πα>",
-      "2: Mode | <modeSign> | <pitch:Δι>",
-      "3: Mode | <modeSign> | <pitch:Γα>",
-      "4: Mode | <modeSign> | <pitch:Δι>",
-      "5: greek:λ/π | Mode | <modeSign> | <pitch:Πα>",
-      "6: greek:λ/π | Mode | <modeSign> | <pitch:Πα>",
-      "7: <modeSign> | Mode | <pitch:Γα>",
-      "8: greek:λ/π | Mode | <modeSign> | <pitch:Νη>",
-    ],
-    "structure": "en/mode-sign/cardinal/postnominal/plagal-class/original",
   },
   {
     "modes": [
@@ -3419,38 +3250,12 @@ exports[`InitialMartyriaLexicon > renders every legal structure 1`] = `
       "2: <modeSign> | Mode | <pitch:Di>",
       "3: <modeSign> | Mode | <pitch:Ga>",
       "4: <modeSign> | Mode | <pitch:Di>",
-      "5: <modeSign> | greek:λ/π | Mode | <pitch:Pa>",
-      "6: <modeSign> | greek:λ/π | Mode | <pitch:Pa>",
-      "7: <modeSign> | Mode | <pitch:Ga>",
-      "8: <modeSign> | greek:λ/π | Mode | <pitch:Ni>",
-    ],
-    "structure": "en/mode-sign/ordinal/prenominal/plagal-class/transliterated",
-  },
-  {
-    "modes": [
-      "1: <modeSign> | Mode | <pitch:Pa>",
-      "2: <modeSign> | Mode | <pitch:Di>",
-      "3: <modeSign> | Mode | <pitch:Ga>",
-      "4: <modeSign> | Mode | <pitch:Di>",
       "5: greek:λ/π | <modeSign> | Mode | <pitch:Pa>",
       "6: greek:λ/π | <modeSign> | Mode | <pitch:Pa>",
       "7: <modeSign> | Mode | <pitch:Ga>",
       "8: greek:λ/π | <modeSign> | Mode | <pitch:Ni>",
     ],
     "structure": "en/mode-sign/ordinal/prenominal/authentic-counterpart/transliterated",
-  },
-  {
-    "modes": [
-      "1: Mode | <modeSign> | <pitch:Pa>",
-      "2: Mode | <modeSign> | <pitch:Di>",
-      "3: Mode | <modeSign> | <pitch:Ga>",
-      "4: Mode | <modeSign> | <pitch:Di>",
-      "5: greek:λ/π | Mode | <modeSign> | <pitch:Pa>",
-      "6: greek:λ/π | Mode | <modeSign> | <pitch:Pa>",
-      "7: <modeSign> | Mode | <pitch:Ga>",
-      "8: greek:λ/π | Mode | <modeSign> | <pitch:Ni>",
-    ],
-    "structure": "en/mode-sign/cardinal/postnominal/plagal-class/transliterated",
   },
   {
     "modes": [
@@ -4572,19 +4377,6 @@ exports[`InitialMartyriaLexicon > renders every legal structure 1`] = `
   },
   {
     "modes": [
-      "1: Ἦχος | αʹ. | <modeSign> | <pitch:Πα>",
-      "2: Ἦχος | βʹ. | <modeSign> | <pitch:Δι>",
-      "3: Ἦχος | γʹ. | <modeSign> | <pitch:Γα>",
-      "4: Ἦχος | δʹ. | <modeSign> | <pitch:Δι>",
-      "5: Ἦχος | greek:λ/π | αʹ. | greek:λ/π | <modeSign> | <pitch:Πα>",
-      "6: Ἦχος | greek:λ/π | βʹ. | greek:λ/π | <modeSign> | <pitch:Πα>",
-      "7: Ἦχος | βαρύς. | <modeSign> | <pitch:Γα>",
-      "8: Ἦχος | greek:λ/π | δʹ. | greek:λ/π | <modeSign> | <pitch:Νη>",
-    ],
-    "structure": "el/text-and-mode-sign/alphabetic-numerals/ordinal/postnominal/authentic-counterpart/original",
-  },
-  {
-    "modes": [
       "1: Ἦχος | πρῶτος. | <modeSign> | <pitch:Πα>",
       "2: Ἦχος | δεύτερος. | <modeSign> | <pitch:Δι>",
       "3: Ἦχος | τρίτος. | <modeSign> | <pitch:Γα>",
@@ -4634,32 +4426,6 @@ exports[`InitialMartyriaLexicon > renders every legal structure 1`] = `
       "8: greek:λ/π | <modeSign> | <pitch:Νη>",
     ],
     "structure": "el/mode-sign-alone/original",
-  },
-  {
-    "modes": [
-      "1: Modus | <modeSign> | <pitch:Πα>",
-      "2: Modus | <modeSign> | <pitch:Δι>",
-      "3: Modus | <modeSign> | <pitch:Γα>",
-      "4: Modus | <modeSign> | <pitch:Δι>",
-      "5: greek:λ/π | Modus | <modeSign> | <pitch:Πα>",
-      "6: greek:λ/π | Modus | <modeSign> | <pitch:Πα>",
-      "7: <modeSign> | Modus | <pitch:Γα>",
-      "8: greek:λ/π | Modus | <modeSign> | <pitch:Νη>",
-    ],
-    "structure": "id/mode-sign/ordinal/postnominal/authentic-counterpart/original",
-  },
-  {
-    "modes": [
-      "1: Modus | <modeSign> | <pitch:Pa>",
-      "2: Modus | <modeSign> | <pitch:Di>",
-      "3: Modus | <modeSign> | <pitch:Ga>",
-      "4: Modus | <modeSign> | <pitch:Di>",
-      "5: greek:λ/π | Modus | <modeSign> | <pitch:Pa>",
-      "6: greek:λ/π | Modus | <modeSign> | <pitch:Pa>",
-      "7: <modeSign> | Modus | <pitch:Ga>",
-      "8: greek:λ/π | Modus | <modeSign> | <pitch:Ni>",
-    ],
-    "structure": "id/mode-sign/ordinal/postnominal/authentic-counterpart/transliterated",
   },
   {
     "modes": [

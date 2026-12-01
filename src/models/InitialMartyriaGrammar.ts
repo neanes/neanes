@@ -59,9 +59,8 @@ export const initialMartyriaModeIdentificationMethods = [
 ] as const;
 
 /*
- * The enumeration order of the naming schemes. Where two schemes print alike
- * (English [pl] Mode [sign]), the row keeps the first, so the plagal class
- * comes first: that row reads Plagal Mode One.
+ * The enumeration order of the naming schemes. Where two schemes print alike,
+ * the row keeps the first.
  */
 export const initialMartyriaModeNamingSchemes = [
   INITIAL_MARTYRIA_MODE_NAMING_SCHEMES.PlagalClass,
@@ -164,19 +163,21 @@ const initialMartyriaGrammarRules: Record<
         ],
       ),
     ],
+    // Only the namings that keep the plagal abbreviation beside the sign:
+    // Mode [pl][sign] and [pl][sign] Mode. Plagal Mode [sign] and [sign]
+    // Plagal Mode would part them.
     modeSign: [
       {
         numeralKinds: [INITIAL_MARTYRIA_NUMERAL_KINDS.Cardinal],
         numeralQualifiers: [INITIAL_MARTYRIA_NUMERAL_QUALIFIERS.Postnominal],
-        modeNamingSchemes: [
-          ...relationalModeNamingSchemes,
-          INITIAL_MARTYRIA_MODE_NAMING_SCHEMES.Absolute,
-        ],
+        modeNamingSchemes: [INITIAL_MARTYRIA_MODE_NAMING_SCHEMES.Absolute],
       },
       {
         numeralKinds: [INITIAL_MARTYRIA_NUMERAL_KINDS.Ordinal],
         numeralQualifiers: [INITIAL_MARTYRIA_NUMERAL_QUALIFIERS.Prenominal],
-        modeNamingSchemes: relationalModeNamingSchemes,
+        modeNamingSchemes: [
+          INITIAL_MARTYRIA_MODE_NAMING_SCHEMES.AuthenticCounterpart,
+        ],
       },
     ],
   },
@@ -224,7 +225,9 @@ const initialMartyriaGrammarRules: Record<
         INITIAL_MARTYRIA_NUMERAL_STYLES.Words,
       ]),
     ],
-    modeSign: [ordinalPostAbsoluteRule],
+    // The label beside the sign group would sit between the plagal
+    // abbreviation and the sign.
+    modeSign: [],
   },
   [INITIAL_MARTYRIA_LANGUAGE_IDS.Romanian]: {
     text: [
@@ -246,7 +249,9 @@ const initialMartyriaGrammarRules: Record<
         INITIAL_MARTYRIA_NUMERAL_STYLES.Words,
       ]),
     ],
-    modeSign: [cardinalPostAbsoluteRule, ordinalPostAbsoluteAndAuthenticRule],
+    // The plagal abbreviation leads the phrase (Plagal dari Modus), so the
+    // label beside the sign would sit between it and the sign.
+    modeSign: [],
   },
 };
 

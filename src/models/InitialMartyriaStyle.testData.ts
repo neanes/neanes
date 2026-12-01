@@ -56,15 +56,6 @@ export const attestedStructures = {
     modeNamingScheme: INITIAL_MARTYRIA_MODE_NAMING_SCHEMES.AuthenticCounterpart,
     transliterateNoteNames: false,
   },
-  'english-authentic-counterpart-number-sign': {
-    languageId: INITIAL_MARTYRIA_LANGUAGE_IDS.English,
-    modeIdentificationMethod:
-      INITIAL_MARTYRIA_MODE_IDENTIFICATION_METHODS.ModeSign,
-    numeralKind: INITIAL_MARTYRIA_NUMERAL_KINDS.Cardinal,
-    numeralQualifier: INITIAL_MARTYRIA_NUMERAL_QUALIFIERS.Postnominal,
-    modeNamingScheme: INITIAL_MARTYRIA_MODE_NAMING_SCHEMES.AuthenticCounterpart,
-    transliterateNoteNames: false,
-  },
   'english-authentic-counterpart-number-text': {
     languageId: INITIAL_MARTYRIA_LANGUAGE_IDS.English,
     modeIdentificationMethod: INITIAL_MARTYRIA_MODE_IDENTIFICATION_METHODS.Text,
@@ -90,15 +81,6 @@ export const attestedStructures = {
     numeralStyle: INITIAL_MARTYRIA_NUMERAL_STYLES.Words,
     numeralQualifier: INITIAL_MARTYRIA_NUMERAL_QUALIFIERS.Postnominal,
     modeNamingScheme: INITIAL_MARTYRIA_MODE_NAMING_SCHEMES.AuthenticCounterpart,
-    transliterateNoteNames: false,
-  },
-  'english-sign-first': {
-    languageId: INITIAL_MARTYRIA_LANGUAGE_IDS.English,
-    modeIdentificationMethod:
-      INITIAL_MARTYRIA_MODE_IDENTIFICATION_METHODS.ModeSign,
-    numeralKind: INITIAL_MARTYRIA_NUMERAL_KINDS.Ordinal,
-    numeralQualifier: INITIAL_MARTYRIA_NUMERAL_QUALIFIERS.Prenominal,
-    modeNamingScheme: INITIAL_MARTYRIA_MODE_NAMING_SCHEMES.PlagalClass,
     transliterateNoteNames: false,
   },
   'english-plagal-class-ordinal-words-text': {

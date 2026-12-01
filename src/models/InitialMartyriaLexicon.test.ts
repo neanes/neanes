@@ -241,19 +241,6 @@ const expectedRunsByStructure: [string, string[]][] = [
     ],
   ],
   [
-    'english-authentic-counterpart-number-sign',
-    [
-      'Mode | <modeSign> | <pitch>',
-      'Mode | <modeSign> | <pitch>',
-      'Mode | <modeSign> | <pitch>',
-      'Mode | <modeSign> | <pitch>',
-      'greek:λ/π | Mode | <modeSign> | <pitch>',
-      'greek:λ/π | Mode | <modeSign> | <pitch>',
-      '<modeSign> | Mode | <pitch>',
-      'greek:λ/π | Mode | <modeSign> | <pitch>',
-    ],
-  ],
-  [
     'english-authentic-counterpart-number-text',
     [
       'Mode | 1. | <pitch>',
@@ -290,19 +277,6 @@ const expectedRunsByStructure: [string, string[]][] = [
       'Plagal of | Mode | Two. | <pitch>',
       'Grave | Mode. | <pitch>',
       'Plagal of | Mode | Four. | <pitch>',
-    ],
-  ],
-  [
-    'english-sign-first',
-    [
-      '<modeSign> | Mode | <pitch>',
-      '<modeSign> | Mode | <pitch>',
-      '<modeSign> | Mode | <pitch>',
-      '<modeSign> | Mode | <pitch>',
-      '<modeSign> | greek:λ/π | Mode | <pitch>',
-      '<modeSign> | greek:λ/π | Mode | <pitch>',
-      '<modeSign> | Mode | <pitch>',
-      '<modeSign> | greek:λ/π | Mode | <pitch>',
     ],
   ],
   [
@@ -995,29 +969,6 @@ describe('InitialMartyriaLexicon', () => {
         everyRow,
       ),
     ).toBe('Tono quinto');
-    expect(
-      readingOf(
-        {
-          languageId: 'en',
-          modeIdentificationMethod: 'mode-sign',
-          transliterateNoteNames: false,
-        },
-        (structure) =>
-          structure.modeIdentificationMethod === 'mode-sign' &&
-          structure.numeralQualifier === 'postnominal' &&
-          structure.modeNamingScheme !== 'absolute',
-      ),
-    ).toBe('Plagal Mode One');
-    expect(
-      readingOf(
-        {
-          languageId: 'id',
-          modeIdentificationMethod: 'mode-sign',
-          transliterateNoteNames: false,
-        },
-        everyRow,
-      ),
-    ).toBe('Plagal dari Modus Pertama');
   });
 
   it('reads the sign beside the mode word as the number it stands for', () => {

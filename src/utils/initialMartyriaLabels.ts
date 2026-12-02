@@ -1,13 +1,17 @@
 import type { Namespace, SelectorParam, TFunction } from 'i18next';
 
+import { getInitialMartyriaLanguageFontFamily } from '@/models/InitialMartyriaLanguageFonts';
 import {
   INITIAL_MARTYRIA_LANGUAGE_IDS,
   INITIAL_MARTYRIA_LETTERINGS,
-  INITIAL_MARTYRIA_MODE_IDENTIFICATION_METHODS,
   type InitialMartyriaLanguageId,
-  type InitialMartyriaModeIdentificationMethod,
   type InitialMartyriaStyle,
 } from '@/models/InitialMartyriaStyle';
+import {
+  getParagraphStyleDisplayName,
+  type ParagraphStyle,
+} from '@/models/ParagraphStyle';
+import { quoteFontFamily } from '@/utils/fontFamily';
 import { getNextAvailableStyleName } from '@/utils/styleNames';
 
 type DialogSelector = SelectorParam<'dialog'>;
@@ -33,19 +37,19 @@ const languageNameSelectors: Record<InitialMartyriaLanguageId, DialogSelector> =
       $.dialog.initialMartyriaStyles.languages.indonesian,
   };
 
-const modeIdentificationMethodSelectors: Record<
-  InitialMartyriaModeIdentificationMethod,
-  DialogSelector
-> = {
-  [INITIAL_MARTYRIA_MODE_IDENTIFICATION_METHODS.Text]: ($) =>
-    $.dialog.initialMartyriaStyles.modeIdentificationMethods.text,
-  [INITIAL_MARTYRIA_MODE_IDENTIFICATION_METHODS.ModeSign]: ($) =>
-    $.dialog.initialMartyriaStyles.modeIdentificationMethods.modeSign,
-  [INITIAL_MARTYRIA_MODE_IDENTIFICATION_METHODS.TextAndModeSign]: ($) =>
-    $.dialog.initialMartyriaStyles.modeIdentificationMethods.textAndModeSign,
-  [INITIAL_MARTYRIA_MODE_IDENTIFICATION_METHODS.ModeSignAlone]: ($) =>
-    $.dialog.initialMartyriaStyles.modeIdentificationMethods.modeSignAlone,
-};
+/**
+ * The inline style for text in a language's own words (its numerals,
+ * readings, and mode names) shown in the interface, or undefined where the
+ * interface font serves.
+ */
+export function getInitialMartyriaLanguageTextStyle(
+  languageId: InitialMartyriaLanguageId,
+) {
+  const fontFamily = getInitialMartyriaLanguageFontFamily(languageId);
+  return fontFamily == null
+    ? undefined
+    : { fontFamily: `${quoteFontFamily(fontFamily)}, serif` };
+}
 
 export function getInitialMartyriaLanguageName(
   t: Translate,
@@ -54,11 +58,24 @@ export function getInitialMartyriaLanguageName(
   return t(languageNameSelectors[languageId], { ns: 'dialog' });
 }
 
-export function getInitialMartyriaModeIdentificationMethodLabel(
+/**
+ * The name of a paragraph style that sets a language's initial martyria in
+ * its own font, after the paragraph style it is based on, numbered if taken.
+ */
+export function getInitialMartyriaLanguageParagraphStyleName(
   t: Translate,
-  method: InitialMartyriaModeIdentificationMethod,
+  languageId: InitialMartyriaLanguageId,
+  parent: ParagraphStyle,
+  paragraphStyles: ParagraphStyle[],
 ) {
-  return t(modeIdentificationMethodSelectors[method], { ns: 'dialog' });
+  return getNextAvailableStyleName(
+    t(($) => $.dialog.initialMartyriaStyles.languageParagraphStyleName, {
+      ns: 'dialog',
+      style: getParagraphStyleDisplayName(parent, t),
+      language: getInitialMartyriaLanguageName(t, languageId),
+    }),
+    paragraphStyles.map((style) => getParagraphStyleDisplayName(style, t)),
+  );
 }
 
 const neumeFontStyleNameSelector: DialogSelector = ($) =>

@@ -127,20 +127,20 @@ describe('InitialMartyriaGrammar', () => {
       'words/ordinal/postnominal/authentic-counterpart',
     ],
     [INITIAL_MARTYRIA_LANGUAGE_IDS.English]: [
-      'digits/ordinal/prenominal/authentic-counterpart',
       'digits/ordinal/prenominal/plagal-class',
+      'digits/ordinal/prenominal/authentic-counterpart',
       'digits/ordinal/prenominal/absolute',
-      'digits/cardinal/postnominal/authentic-counterpart',
       'digits/cardinal/postnominal/plagal-class',
+      'digits/cardinal/postnominal/authentic-counterpart',
       'digits/cardinal/postnominal/absolute',
-      'roman-numerals/cardinal/postnominal/authentic-counterpart',
       'roman-numerals/cardinal/postnominal/plagal-class',
+      'roman-numerals/cardinal/postnominal/authentic-counterpart',
       'roman-numerals/cardinal/postnominal/absolute',
-      'words/ordinal/prenominal/authentic-counterpart',
       'words/ordinal/prenominal/plagal-class',
+      'words/ordinal/prenominal/authentic-counterpart',
       'words/ordinal/prenominal/absolute',
-      'words/cardinal/postnominal/authentic-counterpart',
       'words/cardinal/postnominal/plagal-class',
+      'words/cardinal/postnominal/authentic-counterpart',
       'words/cardinal/postnominal/absolute',
     ],
     [INITIAL_MARTYRIA_LANGUAGE_IDS.Spanish]: [
@@ -188,8 +188,6 @@ describe('InitialMartyriaGrammar', () => {
     ],
     [INITIAL_MARTYRIA_LANGUAGE_IDS.English]: [
       'ordinal/prenominal/authentic-counterpart',
-      'ordinal/prenominal/plagal-class',
-      'cardinal/postnominal/authentic-counterpart',
       'cardinal/postnominal/absolute',
     ],
     [INITIAL_MARTYRIA_LANGUAGE_IDS.Spanish]: ['ordinal/postnominal/absolute'],
@@ -197,10 +195,17 @@ describe('InitialMartyriaGrammar', () => {
       'ordinal/postnominal/absolute',
     ],
     [INITIAL_MARTYRIA_LANGUAGE_IDS.Russian]: ['ordinal/postnominal/absolute'],
-    [INITIAL_MARTYRIA_LANGUAGE_IDS.Arabic]: ['ordinal/postnominal/absolute'],
+    [INITIAL_MARTYRIA_LANGUAGE_IDS.Arabic]: [],
     [INITIAL_MARTYRIA_LANGUAGE_IDS.Romanian]: ['ordinal/postnominal/absolute'],
-    [INITIAL_MARTYRIA_LANGUAGE_IDS.Indonesian]: [
-      'ordinal/postnominal/authentic-counterpart',
+    [INITIAL_MARTYRIA_LANGUAGE_IDS.Indonesian]: [],
+  } satisfies Record<InitialMartyriaLanguageId, string[]>;
+
+  // The sign group brings its own plagal abbreviation, so Greek alphabetic
+  // numerals, which set one in the text, are not repeated with the sign.
+  const textAndModeSignStructureSignatures = {
+    ...textStructureSignatures,
+    [INITIAL_MARTYRIA_LANGUAGE_IDS.Greek]: [
+      'words/ordinal/postnominal/authentic-counterpart',
     ],
   } satisfies Record<InitialMartyriaLanguageId, string[]>;
 
@@ -303,7 +308,7 @@ describe('InitialMartyriaGrammar', () => {
       [
         'English sign-only absolute numbering',
         {
-          ...attestedStructures['english-authentic-counterpart-number-sign'],
+          ...attestedStructures['english-mode-before-sign'],
           modeNamingScheme: INITIAL_MARTYRIA_MODE_NAMING_SCHEMES.Absolute,
         },
         true,
@@ -373,10 +378,74 @@ describe('InitialMartyriaGrammar', () => {
         },
         false,
       ],
+      // The plagal abbreviation stays beside the sign: Plagal Mode [sign]
+      // and [sign] Plagal Mode would part them.
       [
-        'English sign-only authentic counterpart',
-        attestedStructures['english-authentic-counterpart-number-sign'],
+        'English sign-only authentic counterpart after the label',
+        {
+          ...attestedStructures['english-mode-before-sign'],
+          modeNamingScheme:
+            INITIAL_MARTYRIA_MODE_NAMING_SCHEMES.AuthenticCounterpart,
+        },
+        false,
+      ],
+      [
+        'English sign-only plagal class after the label',
+        {
+          ...attestedStructures['english-mode-before-sign'],
+          modeNamingScheme: INITIAL_MARTYRIA_MODE_NAMING_SCHEMES.PlagalClass,
+        },
+        false,
+      ],
+      [
+        'English sign-only plagal class before the label',
+        {
+          ...attestedStructures['english-plagal-first'],
+          modeNamingScheme: INITIAL_MARTYRIA_MODE_NAMING_SCHEMES.PlagalClass,
+        },
+        false,
+      ],
+      [
+        'Greek alphabetic name with the sign',
+        {
+          ...greekText,
+          modeIdentificationMethod:
+            INITIAL_MARTYRIA_MODE_IDENTIFICATION_METHODS.TextAndModeSign,
+        },
+        false,
+      ],
+      [
+        'Greek inflected name with the sign',
+        {
+          ...greekText,
+          numeralStyle: INITIAL_MARTYRIA_NUMERAL_STYLES.Words,
+          modeIdentificationMethod:
+            INITIAL_MARTYRIA_MODE_IDENTIFICATION_METHODS.TextAndModeSign,
+        },
         true,
+      ],
+      [
+        'Arabic sign-only name',
+        grammarStructure(INITIAL_MARTYRIA_LANGUAGE_IDS.Arabic, {
+          modeIdentificationMethod:
+            INITIAL_MARTYRIA_MODE_IDENTIFICATION_METHODS.ModeSign,
+          numeralKind: INITIAL_MARTYRIA_NUMERAL_KINDS.Ordinal,
+          numeralQualifier: INITIAL_MARTYRIA_NUMERAL_QUALIFIERS.Postnominal,
+          modeNamingScheme: INITIAL_MARTYRIA_MODE_NAMING_SCHEMES.Absolute,
+        }),
+        false,
+      ],
+      [
+        'Indonesian sign-only name',
+        grammarStructure(INITIAL_MARTYRIA_LANGUAGE_IDS.Indonesian, {
+          modeIdentificationMethod:
+            INITIAL_MARTYRIA_MODE_IDENTIFICATION_METHODS.ModeSign,
+          numeralKind: INITIAL_MARTYRIA_NUMERAL_KINDS.Ordinal,
+          numeralQualifier: INITIAL_MARTYRIA_NUMERAL_QUALIFIERS.Postnominal,
+          modeNamingScheme:
+            INITIAL_MARTYRIA_MODE_NAMING_SCHEMES.AuthenticCounterpart,
+        }),
+        false,
       ],
       [
         'Spanish postnominal cardinal digits',
@@ -689,7 +758,7 @@ describe('InitialMartyriaGrammar', () => {
     expect(
       structuresEqual(
         attestedStructures['english-plagal-first'],
-        attestedStructures['english-authentic-counterpart-number-sign'],
+        attestedStructures['english-mode-before-sign'],
       ),
     ).toBe(false);
     expect(
@@ -778,7 +847,10 @@ describe('InitialMartyriaGrammar', () => {
             : modeIdentificationMethod ===
                 INITIAL_MARTYRIA_MODE_IDENTIFICATION_METHODS.ModeSign
               ? modeSignStructureSignatures[languageId]
-              : textStructureSignatures[languageId];
+              : modeIdentificationMethod ===
+                  INITIAL_MARTYRIA_MODE_IDENTIFICATION_METHODS.TextAndModeSign
+                ? textAndModeSignStructureSignatures[languageId]
+                : textStructureSignatures[languageId];
 
         expect(
           structures.map((variation) => signature(variation.structure)),

@@ -1,51 +1,58 @@
 <template>
   <div
-    class="border-b"
-    :class="
-      selected && 'bg-accent/50 outline-2 -outline-offset-2 outline-foreground'
-    "
+    class="relative border-b last:border-b-0 has-data-[state=checked]:bg-accent/50 has-data-[state=checked]:outline-2 has-data-[state=checked]:-outline-offset-2 has-data-[state=checked]:outline-foreground"
   >
-    <button
-      type="button"
-      class="grid w-full items-center gap-x-3 px-3 py-2 text-left transition-colors hover:bg-muted focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
-      :style="{
-        gridTemplateColumns: `repeat(${samples.length}, minmax(0, 1fr))`,
-      }"
-      :aria-pressed="selected"
-      @click="emit('select')"
+    <RadioGroupItem
+      :value="value"
+      class="flex min-h-11 w-full flex-col items-stretch gap-1 px-3 py-2 text-left transition-colors hover:bg-muted focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
+      :aria-label="accessibleName"
+      :aria-describedby="readingId"
+      @dblclick="emit('commit', value)"
+      @keydown.enter.prevent="emit('commit', value)"
     >
+      <InitialMartyriaSample
+        :martyria-style="martyriaStyle"
+        :paragraph-styles="paragraphStyles"
+        :template-id="sample.templateId"
+        :page-setup="pageSetup"
+        :max-font-size="18"
+        :align="direction === 'rtl' ? 'end' : 'start'"
+      />
       <span
-        v-for="sample in samples"
-        :key="sample.mode"
-        class="flex min-h-8 min-w-0 items-center justify-center"
+        v-if="inUse"
+        class="flex"
+        :class="direction === 'rtl' && 'justify-end'"
+        aria-hidden="true"
       >
-        <InitialMartyriaSample
-          :martyria-style="martyriaStyle"
-          :paragraph-styles="paragraphStyles"
-          :template-id="sample.templateId"
-          :page-setup="pageSetup"
-          :max-font-size="18"
-        />
-      </span>
-      <!-- Under the previews, so it never moves them. -->
-      <span
-        v-if="caption != null || inUse"
-        class="col-span-full mt-1 flex items-center justify-center gap-2 text-center text-[11px] text-muted-foreground"
-      >
-        <span v-if="caption != null">{{ caption }}</span>
-        <Badge v-if="inUse" variant="secondary" class="text-[11px] font-normal">
-          {{ $t(($) => $.dialog.initialMartyriaStyles.inUse, { ns }) }}
+        <Badge variant="secondary" class="text-[11px] font-normal">
+          {{ inUseLabel }}
         </Badge>
       </span>
-    </button>
+    </RadioGroupItem>
+    <!--
+      The reading, outside the button so that it keeps its language: a
+      button's name and contents reach screen readers as plain text in the
+      interface language, which cannot switch to the reading's voice.
+    -->
+    <span
+      :id="readingId"
+      class="sr-only"
+      :lang="structure.languageId"
+      :dir="direction"
+      :style="languageTextStyle"
+      >{{ reading }}</span
+    >
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { useTranslation } from 'i18next-vue';
+import { RadioGroupItem } from 'reka-ui';
+import { computed, useId } from 'vue';
 
 import InitialMartyriaSample from '@/components/InitialMartyriaSample.vue';
 import { Badge } from '@/components/ui/badge';
+import { getInitialMartyriaPronunciation } from '@/models/InitialMartyriaResolver';
 import type {
   InitialMartyriaLettering,
   InitialMartyriaStructure,
@@ -56,35 +63,57 @@ import type { ParagraphStyle } from '@/models/ParagraphStyle';
 
 import {
   type getSample,
-  withInitialMartyriaStyleStructure,
+  useInitialMartyriaWordingDisplay,
 } from './InitialMartyriaStylesDialog.shared';
 
 const ns = 'dialog';
 
-/** One wording in the wording picker, previewed in each sample mode. */
+/**
+ * One choice in a wording picker list: a wording previewed in one mode, set
+ * at the side its language reads from, so the list reads straight down.
+ */
 const props = defineProps<{
-  /** The style whose typography the previews take. */
+  /** The value the option stands for in its radio group. */
+  value: string;
+  /** The style whose typography the preview takes. */
   base: InitialMartyriaStyle;
   structure: InitialMartyriaStructure;
   lettering: InitialMartyriaLettering;
-  samples: ReturnType<typeof getSample>[];
+  sample: ReturnType<typeof getSample>;
   paragraphStyles: ParagraphStyle[];
   pageSetup: PageSetup;
-  /** The captions of the common wordings written this way, if any. */
-  caption: string | null;
-  /** Whether this is the wording of the style being changed. */
-  selected: boolean;
+  /** What the preview prints, in plain text, which names the option. */
+  name: string;
   /** Whether another style of the document already reads this way. */
   inUse: boolean;
 }>();
 
-const emit = defineEmits<{ select: [] }>();
+/**
+ * Double-click or Enter takes this option without the confirm button, even
+ * where focus has moved to it without checking it.
+ */
+const emit = defineEmits<{ commit: [value: string] }>();
 
-const martyriaStyle = computed(() =>
-  withInitialMartyriaStyleStructure(
-    props.base,
-    props.structure,
-    props.lettering,
-  ),
+const { martyriaStyle, direction, languageTextStyle } =
+  useInitialMartyriaWordingDisplay(props);
+
+const reading = computed(() =>
+  getInitialMartyriaPronunciation(props.structure, props.sample.readingContext),
+);
+
+const { t } = useTranslation();
+
+const readingId = useId();
+
+const inUseLabel = computed(() =>
+  t(($) => $.dialog.initialMartyriaStyles.inUse, { ns }),
+);
+
+/*
+ * The printed words name the option; the reading, in the wording's own
+ * language, describes it.
+ */
+const accessibleName = computed(() =>
+  props.inUse ? `${props.name}. ${inUseLabel.value}` : props.name,
 );
 </script>

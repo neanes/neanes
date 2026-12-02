@@ -6,6 +6,7 @@ lic.json
 
 # Claude Code worktrees
 /.claude/worktrees/
+/.claude/launch.json
 
 # local env files
 .env.local

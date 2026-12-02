@@ -1,7 +1,8 @@
 <template>
   <span
     ref="frame"
-    class="initial-martyria-sample flex w-full justify-center"
+    class="initial-martyria-sample flex w-full"
+    :class="justifyClasses[align]"
     :style="{ '--zoom': zoom }"
     aria-hidden="true"
   >
@@ -38,9 +39,17 @@ const props = withDefaults(
     pageSetup: PageSetup;
     /** Text taller than this (in pixels) is scaled down. */
     maxFontSize?: number | null;
+    /** Where the martyria sits in its frame. */
+    align?: 'center' | 'start' | 'end';
   }>(),
-  { maxFontSize: null },
+  { maxFontSize: null, align: 'center' },
 );
+
+const justifyClasses = {
+  center: 'justify-center',
+  start: 'justify-start',
+  end: 'justify-end',
+};
 
 const frame = ref<HTMLElement | null>(null);
 const frameWidth = ref<number | null>(null);

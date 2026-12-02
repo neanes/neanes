@@ -55,7 +55,7 @@ describe('InitialMartyriaResolver', () => {
   it.each([
     'traditional-greek',
     'romanian-glas',
-    'english-sign-first',
+    'english-plagal-first',
     'english-plagal-class-ordinal-words',
   ] as const)('uses fixed gaps beside the mode glyph in %s', (preset) => {
     const resolution = resolve(
@@ -180,14 +180,14 @@ describe('InitialMartyriaResolver', () => {
     expect(resolved.primaryAppearance).toBe(resolved.greekAppearance);
 
     const english = resolveInitialMartyriaStyleAppearances(
-      styleFor(attestedStructures['english-sign-first']),
+      styleFor(attestedStructures['english-plagal-first']),
       paragraphStyles,
     );
     expect(english.primaryAppearance).toBe(english.mainAppearance);
   });
 
   it('applies the style appearance to text and musical glyphs', () => {
-    const style = styleFor(attestedStructures['english-sign-first']);
+    const style = styleFor(attestedStructures['english-plagal-first']);
     const customMain = createInitialMartyriaParagraphStyle('custom-main', {
       fontFamily: 'GFS Didot',
       fontSize: 18,
@@ -243,7 +243,7 @@ describe('InitialMartyriaResolver', () => {
   });
 
   it('uses the Greek font for original note names and permanent Greek text', () => {
-    const style = styleFor(attestedStructures['english-sign-first']);
+    const style = styleFor(attestedStructures['english-plagal-first']);
     const customGreek = createInitialMartyriaParagraphStyle('custom-greek', {
       fontFamily: 'GFS Didot',
     });
@@ -274,7 +274,7 @@ describe('InitialMartyriaResolver', () => {
   });
 
   it('keeps Greek typography independent of regular text typography', () => {
-    const style = styleFor(attestedStructures['english-sign-first']);
+    const style = styleFor(attestedStructures['english-plagal-first']);
     const customMain = createInitialMartyriaParagraphStyle('custom-main', {
       fontFamily: 'Alegreya',
     });
@@ -444,7 +444,7 @@ describe('InitialMartyriaResolver', () => {
     it('still reads the Greek style for a transliterated plagal sign', () => {
       expect(
         usageFor({
-          ...attestedStructures['english-sign-first'],
+          ...attestedStructures['english-plagal-first'],
           transliterateNoteNames: true,
         }),
       ).toEqual({ regular: true, greek: true });

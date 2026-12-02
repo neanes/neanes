@@ -1,7 +1,8 @@
 <template>
   <Dialog v-model:open="open">
     <DialogContent
-      class="grid h-[42rem] max-h-[calc(100dvh-4rem)] grid-rows-[auto_auto_minmax(0,1fr)_auto] overflow-hidden sm:max-w-[60rem]"
+      class="grid h-[48rem] max-h-[calc(100dvh-4rem)] grid-rows-[auto_auto_minmax(min-content,1fr)_auto] overflow-y-auto sm:max-w-[60rem]"
+      @open-auto-focus="revealSelectedWording"
       @close-auto-focus="emit('close-auto-focus', $event)"
     >
       <DialogHeader>
@@ -58,121 +59,245 @@
             </SelectContent>
           </Select>
 
-          <ToggleGroup
-            v-if="labelChoices.length > 1"
-            type="single"
-            variant="outline"
-            :model-value="labelChoiceValue"
-            :aria-label="
-              $t(($) => $.dialog.initialMartyriaStyles.labelVariant, { ns })
-            "
-            @update:model-value="setLabelChoice"
+          <Field
+            v-if="!languageUsesGreekScript"
+            orientation="horizontal"
+            class="w-auto sm:ml-3"
           >
-            <ToggleGroupItem
-              v-for="choice in labelChoices"
-              :key="choice.value"
-              :value="choice.value"
-            >
-              {{ choice.label }}
-            </ToggleGroupItem>
-          </ToggleGroup>
+            <Switch
+              id="initial-martyria-picker-transliterate"
+              v-model="transliterateNoteNames"
+            />
+            <FieldContent>
+              <FieldLabel for="initial-martyria-picker-transliterate">
+                {{
+                  $t(
+                    ($) =>
+                      $.dialog.initialMartyriaStyles.transliterateNoteNames,
+                    { ns },
+                  )
+                }}
+              </FieldLabel>
+              <FieldDescription>
+                {{
+                  $t(
+                    ($) =>
+                      $.dialog.initialMartyriaStyles.transliterateNoteNamesHint,
+                    { ns },
+                  )
+                }}
+              </FieldDescription>
+            </FieldContent>
+          </Field>
+
+          <!--
+          Beside Transliterate, which has a description, the switch keeps to
+          the top of the row so the two labels share a line.
+        -->
+          <Field
+            orientation="horizontal"
+            class="w-auto sm:ml-3"
+            :class="!languageUsesGreekScript && 'self-start'"
+          >
+            <Switch id="initial-martyria-picker-with-sign" v-model="withSign" />
+            <FieldContent>
+              <FieldLabel for="initial-martyria-picker-with-sign">
+                {{
+                  $t(($) => $.dialog.initialMartyriaStyles.withModeSign, { ns })
+                }}
+              </FieldLabel>
+            </FieldContent>
+          </Field>
         </div>
 
-        <Field
-          v-if="!languageUsesGreekScript"
-          orientation="horizontal"
-          class="w-auto"
+        <section v-if="labelChoices.length > 1" class="flex flex-col gap-1.5">
+          <h3 :id="labelVariantHeadingId" :class="headingClass">
+            {{
+              $t(($) => $.dialog.initialMartyriaStyles.labelVariantHeading, {
+                ns,
+              })
+            }}
+          </h3>
+          <RadioGroup
+            :model-value="labelChoiceValue"
+            orientation="horizontal"
+            class="flex flex-wrap gap-x-8 gap-y-2"
+            :aria-labelledby="labelVariantHeadingId"
+            @update:model-value="setLabelChoice"
+          >
+            <Field
+              v-for="choice in labelChoices"
+              :key="choice.value"
+              orientation="horizontal"
+              class="w-auto items-center"
+            >
+              <RadioGroupItem
+                :id="`initial-martyria-picker-label-${choice.value}`"
+                :value="choice.value"
+              />
+              <FieldLabel
+                :for="`initial-martyria-picker-label-${choice.value}`"
+              >
+                {{ choice.label }}
+              </FieldLabel>
+            </Field>
+          </RadioGroup>
+        </section>
+
+        <!--
+          The checkbox sits beside the text rather than over its corner,
+          where a long label would cover it. It stays until confirmed, so a
+          font tried in the preview can be cleared again.
+        -->
+        <Alert
+          v-if="editingStyleLanguageFont != null"
+          role="status"
+          class="flex items-center gap-2.5"
         >
-          <Switch
-            id="initial-martyria-picker-transliterate"
-            v-model="transliterateNoteNames"
-          />
-          <FieldContent>
-            <FieldLabel for="initial-martyria-picker-transliterate">
+          <PhInfo class="shrink-0" />
+          <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+            <AlertTitle>
               {{
                 $t(
-                  ($) => $.dialog.initialMartyriaStyles.transliterateNoteNames,
+                  ($) => $.dialog.initialMartyriaStyles.languageFontNoteTitle,
                   { ns },
                 )
               }}
-            </FieldLabel>
-            <FieldDescription>
+            </AlertTitle>
+            <AlertDescription>
               {{
                 $t(
                   ($) =>
-                    $.dialog.initialMartyriaStyles.transliterateNoteNamesHint,
-                  { ns },
+                    $.dialog.initialMartyriaStyles.languageFontNoteDescription,
+                  { ns, font: editingStyleLanguageFont },
                 )
               }}
-            </FieldDescription>
-          </FieldContent>
-        </Field>
+            </AlertDescription>
+          </div>
+          <Field orientation="horizontal" class="w-auto shrink-0">
+            <Checkbox
+              id="initial-martyria-picker-language-font"
+              v-model="languageFontApplied"
+            />
+            <FieldLabel for="initial-martyria-picker-language-font">
+              {{
+                $t(($) => $.dialog.initialMartyriaStyles.useLanguageFont, {
+                  ns,
+                  font: editingStyleLanguageFont,
+                })
+              }}
+            </FieldLabel>
+          </Field>
+        </Alert>
       </div>
 
-      <ScrollArea class="min-h-0 border">
-        <div
-          role="group"
-          :aria-label="
-            $t(($) => $.dialog.initialMartyriaStyles.wordingChoices, { ns })
-          "
-        >
-          <div
-            class="sticky top-0 z-10 grid items-end gap-x-3 border-b bg-muted px-3 py-1.5"
-            :style="{
-              gridTemplateColumns: `repeat(${samples.length}, minmax(0, 1fr))`,
-            }"
-            aria-hidden="true"
-          >
-            <span
-              v-for="sample in samples"
-              :key="sample.mode"
-              class="truncate text-center text-[11px] text-muted-foreground"
-            >
-              {{ $t(sample.labelSelector, { ns: 'model' }) }}
-            </span>
-          </div>
-
-          <template v-for="group in commonGroups" :key="group.key">
-            <p :class="groupHeadingClass">{{ group.label }}</p>
-            <InitialMartyriaWordingRow
-              v-for="row in group.rows"
-              :key="row.key"
-              v-bind="rowProps(row)"
-              @select="choose(row)"
-            />
-          </template>
-
-          <Collapsible v-if="moreGroups.length > 0" v-model:open="moreOpen">
-            <CollapsibleTrigger as-child>
-              <button
-                type="button"
-                class="flex w-full items-center gap-1.5 border-b bg-muted/40 px-3 py-2 text-left text-xs font-medium transition-colors hover:bg-muted focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
+      <!--
+        The lists keep a usable height and the preview a capped one; a window
+        too short for both scrolls the dialog rather than hiding the lists.
+      -->
+      <div
+        class="grid grid-cols-2 gap-3"
+        :class="
+          list.offersPlagalChoice
+            ? 'grid-rows-[minmax(min-content,1fr)_auto]'
+            : 'grid-rows-[minmax(min-content,1fr)]'
+        "
+      >
+        <section class="flex min-h-0 flex-col gap-1.5">
+          <h3 :id="firstModeHeadingId" :class="headingClass">
+            {{
+              $t(($) => $.dialog.initialMartyriaStyles.firstModeHeading, {
+                ns,
+              })
+            }}
+          </h3>
+          <ScrollArea :class="listScrollAreaClass">
+            <div ref="firstModeList">
+              <RadioGroupRoot
+                :model-value="selected?.option.key"
+                orientation="vertical"
+                :aria-labelledby="firstModeHeadingId"
+                @update:model-value="selectFirstModeOption"
               >
-                <PhCaretRight
-                  class="size-3.5 transition-transform"
-                  :class="moreOpen && 'rotate-90'"
-                />
-                {{
-                  $t(($) => $.dialog.initialMartyriaStyles.moreWordings, {
-                    ns,
-                  })
-                }}
-              </button>
-            </CollapsibleTrigger>
-            <CollapsibleContent>
-              <template v-for="group in moreGroups" :key="group.key">
-                <p :class="groupHeadingClass">{{ group.label }}</p>
                 <InitialMartyriaWordingRow
-                  v-for="row in group.rows"
-                  :key="row.key"
-                  v-bind="rowProps(row)"
-                  @select="choose(row)"
+                  v-for="option in visibleOptions.options"
+                  :key="option.key"
+                  v-bind="firstModeRowProps(option)"
+                  @commit="commitFirstModeOption"
                 />
-              </template>
-            </CollapsibleContent>
-          </Collapsible>
-        </div>
-      </ScrollArea>
+                <template v-if="visibleOptions.neumeFontOptions.length > 0">
+                  <p :class="groupHeadingClass" aria-hidden="true">
+                    {{
+                      $t(($) => $.dialog.initialMartyriaStyles.neumeFontGroup, {
+                        ns,
+                      })
+                    }}
+                  </p>
+                  <InitialMartyriaWordingRow
+                    v-for="option in visibleOptions.neumeFontOptions"
+                    :key="option.key"
+                    v-bind="firstModeRowProps(option)"
+                    @commit="commitFirstModeOption"
+                  />
+                </template>
+              </RadioGroupRoot>
+            </div>
+          </ScrollArea>
+        </section>
+
+        <section
+          v-if="list.offersPlagalChoice"
+          class="flex min-h-0 flex-col gap-1.5"
+        >
+          <h3 :id="plagalHeadingId" :class="headingClass">
+            {{
+              $t(($) => $.dialog.initialMartyriaStyles.plagalHeading, { ns })
+            }}
+          </h3>
+          <ScrollArea :class="listScrollAreaClass">
+            <div ref="plagalList">
+              <RadioGroupRoot
+                v-if="selected != null"
+                v-model="selectedKey"
+                orientation="vertical"
+                :aria-labelledby="plagalHeadingId"
+              >
+                <InitialMartyriaWordingRow
+                  v-for="wording in selected.option.wordings"
+                  :key="wording.key"
+                  v-bind="plagalRowProps(wording)"
+                  @commit="commitPlagalWording"
+                />
+              </RadioGroupRoot>
+            </div>
+          </ScrollArea>
+        </section>
+
+        <section
+          class="flex min-h-0 flex-col gap-1.5"
+          :class="list.offersPlagalChoice && 'col-span-2 max-h-[30dvh]'"
+        >
+          <h3 :id="previewHeadingId" :class="headingClass">
+            {{
+              $t(($) => $.dialog.initialMartyriaStyles.allModesPreview, { ns })
+            }}
+          </h3>
+          <ScrollArea class="min-h-20 flex-1 border">
+            <InitialMartyriaWordingPreview
+              v-if="selected != null"
+              class="p-3"
+              :aria-labelledby="previewHeadingId"
+              role="group"
+              :base="preview.base"
+              :structure="selected.wording.structure"
+              :lettering="selected.wording.lettering"
+              :paragraph-styles="preview.paragraphStyles"
+              :page-setup="pageSetup"
+              :compact="list.offersPlagalChoice"
+            />
+          </ScrollArea>
+        </section>
+      </div>
 
       <DialogFooter>
         <DialogClose as-child>
@@ -180,24 +305,33 @@
             {{ $t(($) => $.dialog.common.cancel, { ns }) }}
           </Button>
         </DialogClose>
+        <Button type="button" :disabled="!changesStyle" @click="commitSelected">
+          <template v-if="editingStyle == null">
+            {{ $t(($) => $.dialog.initialMartyriaStyles.addStyle, { ns }) }}
+          </template>
+          <template v-else>
+            {{
+              $t(($) => $.dialog.initialMartyriaStyles.changeWording, { ns })
+            }}
+          </template>
+        </Button>
       </DialogFooter>
     </DialogContent>
   </Dialog>
 </template>
 
 <script setup lang="ts">
-import { PhCaretRight } from '@phosphor-icons/vue';
+import { PhInfo } from '@phosphor-icons/vue';
 import { useTranslation } from 'i18next-vue';
 import type { AcceptableValue } from 'reka-ui';
-import { computed, ref, watch } from 'vue';
+import { RadioGroupRoot } from 'reka-ui';
+import { computed, nextTick, ref, useId, watch } from 'vue';
 
+import InitialMartyriaWordingPreview from '@/components/InitialMartyriaWordingPreview.vue';
 import InitialMartyriaWordingRow from '@/components/InitialMartyriaWordingRow.vue';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from '@/components/ui/collapsible';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
   Dialog,
   DialogClose,
@@ -213,6 +347,7 @@ import {
   FieldDescription,
   FieldLabel,
 } from '@/components/ui/field';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import {
   Select,
@@ -222,63 +357,73 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import {
-  commonInitialMartyriaWordings,
   createInitialMartyriaStyleFromWording,
   DEFAULT_INITIAL_MARTYRIA_WORDING_NAME,
   getCommonInitialMartyriaWording,
-  getCommonInitialMartyriaWordingCaptionSelector,
   getDefaultInitialMartyriaTransliteration,
 } from '@/models/InitialMartyriaCommonWordings';
 import {
-  enumerateInitialMartyriaStructures,
-  initialMartyriaModeIdentificationMethods,
-} from '@/models/InitialMartyriaGrammar';
+  getMissingInitialMartyriaLanguageFont,
+  withInitialMartyriaLanguageFont,
+} from '@/models/InitialMartyriaLanguageFonts';
 import {
   getInitialMartyriaLabel,
   getInitialMartyriaLabelVariants,
   usesGreekScript,
 } from '@/models/InitialMartyriaLexicon';
-import {
-  getInitialMartyriaWordingKey,
-  getSupportedInitialMartyriaLettering,
-} from '@/models/InitialMartyriaResolver';
+import { getInitialMartyriaWordingKey } from '@/models/InitialMartyriaResolver';
 import {
   INITIAL_MARTYRIA_LANGUAGE_IDS,
-  INITIAL_MARTYRIA_LETTERINGS,
-  INITIAL_MARTYRIA_MODE_IDENTIFICATION_METHODS,
   type InitialMartyriaLabelVariant,
   type InitialMartyriaLanguageId,
   initialMartyriaLanguageIds,
   type InitialMartyriaLettering,
   type InitialMartyriaStructure,
+  initialMartyriaStructureShowsModeSign,
   type InitialMartyriaStyle,
 } from '@/models/InitialMartyriaStyle';
 import type { PageSetup } from '@/models/PageSetup';
 import type { ParagraphStyle } from '@/models/ParagraphStyle';
-import {
-  getInitialMartyriaLanguageName,
-  getInitialMartyriaModeIdentificationMethodLabel,
-} from '@/utils/initialMartyriaLabels';
+import { getInitialMartyriaLanguageName } from '@/utils/initialMartyriaLabels';
 import { isOneOf } from '@/utils/isOneOf';
 
+import { getSample } from './InitialMartyriaStylesDialog.shared';
 import {
-  getSample,
-  getWordingSampleModes,
-} from './InitialMartyriaStylesDialog.shared';
+  buildInitialMartyriaWordingList,
+  chooseInitialMartyriaFirstModeOption,
+  findInitialMartyriaWording,
+  findInitialMartyriaWordingReplacement,
+  FIRST_MODE,
+  getInitialMartyriaWordingOptionName,
+  getVisibleInitialMartyriaOptions,
+  type InitialMartyriaFirstModeOption,
+  type InitialMartyriaOptionNameWords,
+  type InitialMartyriaWordingChoice,
+  PLAGAL_FIRST_MODE,
+} from './InitialMartyriaWordingList';
 
 const ns = 'dialog';
+
+const headingClass = 'text-sm font-medium';
+
+/*
+ * A list grows from nothing rather than from its length, which a
+ * percentage basis would take in a dialog whose height is not set.
+ */
+const listScrollAreaClass = 'min-h-40 grow basis-0 border';
 
 const groupHeadingClass =
   'border-b bg-muted/20 px-3 py-1 text-[11px] font-medium text-muted-foreground';
 
 /**
  * Chooses how an initial martyria reads: a language, its word for the mode
- * where it has more than one, whether its note names are transliterated, and
- * one of the wordings the language allows. The common wordings come first;
- * every other wording is kept in a collapsed section. Each is previewed in
- * enough modes to tell it apart from the rest.
+ * where it has more than one, whether its note names are transliterated,
+ * and a wording. A wording is chosen by how it writes the first mode and,
+ * where that leaves a choice, how it writes the plagal modes; every option
+ * is a preview of what it prints. The chosen wording is shown in all eight
+ * modes with their readings. A click chooses and the confirm button takes
+ * the choice; double-click or Enter takes it at once.
  */
 const props = defineProps<{
   paragraphStyles: ParagraphStyle[];
@@ -296,6 +441,8 @@ const emit = defineEmits<{
     wording: {
       structure: InitialMartyriaStructure;
       lettering: InitialMartyriaLettering;
+      /** Whether the style's text takes its language's own font. */
+      useLanguageFont: boolean;
     },
   ];
   'close-auto-focus': [event: Event];
@@ -303,21 +450,27 @@ const emit = defineEmits<{
 
 const open = defineModel<boolean>('open', { required: true });
 
-const { t, i18next } = useTranslation();
+const { t } = useTranslation();
+
+const labelVariantHeadingId = useId();
+const firstModeHeadingId = useId();
+const plagalHeadingId = useId();
+const previewHeadingId = useId();
 
 const languageId = ref<InitialMartyriaLanguageId>(
   INITIAL_MARTYRIA_LANGUAGE_IDS.English,
 );
 const labelVariant = ref<InitialMartyriaLabelVariant | undefined>();
 const transliterateNoteNames = ref(false);
-const moreOpen = ref(false);
+/** Whether the lists show the wordings that print the sign or those that do not. */
+const withSign = ref(true);
 
 const languageUsesGreekScript = computed(() =>
   usesGreekScript(languageId.value),
 );
 
 /*
- * The toggle group cannot hold an absent value, so the language's usual
+ * The radio group cannot hold an absent value, so the language's usual
  * word goes by a value no variant uses.
  */
 const usualLabelValue = 'usual';
@@ -337,26 +490,15 @@ const labelChoices = computed(() =>
 
 const labelChoiceValue = computed(() => labelVariant.value ?? usualLabelValue);
 
-function setLabelChoice(value: AcceptableValue | AcceptableValue[]) {
-  // Clicking the pressed item deselects it; the choice stays.
+function setLabelChoice(value: AcceptableValue) {
   if (value === usualLabelValue) {
     labelVariant.value = undefined;
   } else if (
     isOneOf(getInitialMartyriaLabelVariants(languageId.value), value)
   ) {
     labelVariant.value = value;
-  } else {
-    return;
   }
-  moreOpen.value = false;
 }
-
-/** The choices above, as set on every wording the picker lists. */
-const chosenAxes = computed(() => ({
-  languageId: languageId.value,
-  labelVariant: labelVariant.value,
-  transliterateNoteNames: transliterateNoteNames.value,
-}));
 
 const orderedLanguageIds = computed(() => [
   props.preferredLanguageId,
@@ -373,21 +515,59 @@ function setLanguage(value: AcceptableValue) {
   languageId.value = id;
   labelVariant.value = undefined;
   transliterateNoteNames.value = getDefaultInitialMartyriaTransliteration(id);
-  moreOpen.value = false;
 }
+
+/*
+ * Whether the style being changed takes its language's own font, which the
+ * user asks for.
+ */
+const languageFontApplied = ref(false);
+
+/** Whether the style takes its language's own font. A new style always does. */
+const takesLanguageFont = computed(
+  () => props.editingStyle == null || languageFontApplied.value,
+);
+
+/*
+ * The font the style being changed lacks for the language shown, offered to
+ * the user. Fonts are not inspected for glyphs, so the offer is worded as a
+ * fix to try.
+ */
+const editingStyleLanguageFont = computed(() =>
+  props.editingStyle == null
+    ? null
+    : getMissingInitialMartyriaLanguageFont(
+        languageId.value,
+        props.editingStyle.paragraphStyleId,
+        props.paragraphStyles,
+      ),
+);
 
 /*
  * Previews take the typography of the style being changed, so they show
  * what it will look like; a new style starts from the default typography.
+ * Text in a language with a font of its own is set in it as it will be once
+ * taken: always for a new style, and for a changed one once asked for.
  */
-const previewBase = computed(
-  () =>
+const preview = computed(() => {
+  const base =
     props.editingStyle ??
     createInitialMartyriaStyleFromWording(
       getCommonInitialMartyriaWording(DEFAULT_INITIAL_MARTYRIA_WORDING_NAME),
       '',
-    ),
-);
+    );
+  if (!takesLanguageFont.value) {
+    return { base, paragraphStyles: props.paragraphStyles };
+  }
+  const { paragraphStyleId, paragraphStyles } = withInitialMartyriaLanguageFont(
+    languageId.value,
+    base.paragraphStyleId,
+    props.paragraphStyles,
+    // The preview's paragraph style is never shown by name.
+    () => '',
+  );
+  return { base: { ...base, paragraphStyleId }, paragraphStyles };
+});
 
 const currentKey = computed(() =>
   props.editingStyle == null
@@ -395,186 +575,190 @@ const currentKey = computed(() =>
     : getInitialMartyriaWordingKey(props.editingStyle),
 );
 
-/*
- * A row holds only the wording; its preview style is built by the row
- * itself, so rows in the collapsed section build none, and a change of
- * selection or typography leaves the rows and samples alone.
- */
-interface WordingRow {
-  key: string;
-  structure: InitialMartyriaStructure;
-  lettering: InitialMartyriaLettering;
-  /** The captions of the common wordings written this way. */
-  captions: string[];
-}
-
-function createRow(
-  structure: InitialMartyriaStructure,
-  lettering: InitialMartyriaLettering,
-  captions: string[],
-): WordingRow {
-  const wording = {
-    structure,
-    lettering: getSupportedInitialMartyriaLettering(lettering, structure),
-  };
-  return {
-    key: getInitialMartyriaWordingKey(wording),
-    ...wording,
-    captions,
-  };
-}
-
-const captionList = computed(
-  () => new Intl.ListFormat(i18next.language, { style: 'short', type: 'unit' }),
+/** Every wording of the language and mode word. */
+const list = computed(() =>
+  buildInitialMartyriaWordingList({
+    languageId: languageId.value,
+    labelVariant: labelVariant.value,
+    transliterateNoteNames: transliterateNoteNames.value,
+  }),
 );
 
-function rowProps(row: WordingRow) {
-  return {
-    base: previewBase.value,
-    structure: row.structure,
-    lettering: row.lettering,
-    samples: samples.value,
-    paragraphStyles: props.paragraphStyles,
-    pageSetup: props.pageSetup,
-    caption:
-      row.captions.length > 0 ? captionList.value.format(row.captions) : null,
-    selected: row.key === currentKey.value,
-    inUse: row.key !== currentKey.value && props.usedWordingKeys.has(row.key),
-  };
+/** The options shown in each lettering, given the With sign switch. */
+const visibleOptions = computed(() =>
+  getVisibleInitialMartyriaOptions(list.value, withSign.value),
+);
+
+/** Every option a wording can be chosen from. */
+const choosableOptions = computed(() => [
+  ...visibleOptions.value.options,
+  ...visibleOptions.value.neumeFontOptions,
+]);
+
+/** The chosen wording, starting from the style's current one. */
+const selectedKey = ref<string | null>(null);
+
+/** The chosen wording and the first-mode option it is chosen by. */
+const selected = computed(() =>
+  findInitialMartyriaWording(choosableOptions.value, selectedKey.value),
+);
+
+function selectFirstModeOption(value: AcceptableValue) {
+  const option = choosableOptions.value.find((item) => item.key === value);
+  if (option != null) {
+    selectedKey.value = chooseInitialMartyriaFirstModeOption(
+      option,
+      selected.value?.wording ?? null,
+    ).key;
+  }
 }
 
-/*
- * The common wordings of the language and mode word, with the choices
- * above in place of their own, then the sign group alone. Wordings that then
- * print alike share a row.
- */
-const commonGroups = computed(() => {
-  const neumeFontRows: WordingRow[] = [];
-  const textRows: WordingRow[] = [];
-  for (const wording of commonInitialMartyriaWordings) {
-    if (
-      wording.structure.languageId !== languageId.value ||
-      wording.structure.labelVariant !== labelVariant.value
-    ) {
-      continue;
-    }
-    const usesNeumeFont =
-      wording.lettering === INITIAL_MARTYRIA_LETTERINGS.MusicFont;
-    const rows = usesNeumeFont ? neumeFontRows : textRows;
-    const row = createRow(
-      { ...wording.structure, ...chosenAxes.value },
-      wording.lettering,
-      [
-        t(getCommonInitialMartyriaWordingCaptionSelector(wording.name), {
-          ns: 'dialog',
-        }),
-      ],
-    );
-    const existing = rows.find((other) => other.key === row.key);
-    if (existing != null) {
-      existing.captions.push(...row.captions);
-    } else {
-      rows.push(row);
-    }
+watch(choosableOptions, async (options, previousOptions) => {
+  if (findInitialMartyriaWording(options, selectedKey.value) == null) {
+    const previous = findInitialMartyriaWording(
+      previousOptions,
+      selectedKey.value,
+    )?.wording;
+    selectedKey.value =
+      findInitialMartyriaWordingReplacement(options, previous ?? null, {
+        labelVariant: labelVariant.value,
+        transliterateNoteNames: transliterateNoteNames.value,
+      })?.key ?? null;
   }
-  // The sign group alone has no word for the mode, so it is the same row
-  // whichever word is chosen.
-  const modeSignAloneMethod =
-    INITIAL_MARTYRIA_MODE_IDENTIFICATION_METHODS.ModeSignAlone;
-  const [{ structure: modeSignAloneStructure }] =
-    enumerateInitialMartyriaStructures({
-      ...chosenAxes.value,
-      modeIdentificationMethod: modeSignAloneMethod,
-    });
-  const modeSignAloneCaption = [
-    getInitialMartyriaModeIdentificationMethodLabel(t, modeSignAloneMethod),
-  ];
-  textRows.push(
-    createRow(
-      modeSignAloneStructure,
-      INITIAL_MARTYRIA_LETTERINGS.Text,
-      modeSignAloneCaption,
-    ),
-  );
-  const neumeFontRow = createRow(
-    modeSignAloneStructure,
-    INITIAL_MARTYRIA_LETTERINGS.MusicFont,
-    modeSignAloneCaption,
-  );
-  if (neumeFontRow.lettering === INITIAL_MARTYRIA_LETTERINGS.MusicFont) {
-    neumeFontRows.push(neumeFontRow);
-  }
-  return [
-    {
-      key: 'neume-font',
-      label: t(($) => $.dialog.initialMartyriaStyles.neumeFontPresets, { ns }),
-      rows: neumeFontRows,
-    },
-    {
-      key: 'common',
-      label: t(($) => $.dialog.initialMartyriaStyles.commonWordings, { ns }),
-      rows: textRows,
-    },
-  ].filter((group) => group.rows.length > 0);
+  await nextTick();
+  revealSelectedWording();
 });
 
-const commonKeys = computed(
+const nameWords = computed<InitialMartyriaOptionNameWords>(() => ({
+  sign: t(($) => $.dialog.initialMartyriaStyles.signPlaceholder, { ns }),
+  neumeFont: (name) =>
+    t(($) => $.dialog.initialMartyriaStyles.neumeFontOptionName, {
+      ns,
+      name,
+    }),
+}));
+
+const firstModeSample = getSample(FIRST_MODE);
+
+const plagalSample = getSample(PLAGAL_FIRST_MODE);
+
+function isInUse(key: string) {
+  return key !== currentKey.value && props.usedWordingKeys.has(key);
+}
+
+function rowProps(wording: InitialMartyriaWordingChoice) {
+  return {
+    base: preview.value.base,
+    structure: wording.structure,
+    lettering: wording.lettering,
+    paragraphStyles: preview.value.paragraphStyles,
+    pageSetup: props.pageSetup,
+  };
+}
+
+/*
+ * A first-mode option previews the first mode, which all its wordings
+ * write alike, and is in use where any of them is.
+ */
+function firstModeRowProps(option: InitialMartyriaFirstModeOption) {
+  const wording = option.wordings[0];
+  return {
+    ...rowProps(wording),
+    value: option.key,
+    sample: firstModeSample,
+    name: getInitialMartyriaWordingOptionName(
+      wording,
+      FIRST_MODE,
+      nameWords.value,
+    ),
+    inUse: option.wordings.some((item) => isInUse(item.key)),
+  };
+}
+
+function plagalRowProps(wording: InitialMartyriaWordingChoice) {
+  return {
+    ...rowProps(wording),
+    value: wording.key,
+    sample: plagalSample,
+    name: getInitialMartyriaWordingOptionName(
+      wording,
+      PLAGAL_FIRST_MODE,
+      nameWords.value,
+    ),
+    inUse: isInUse(wording.key),
+  };
+}
+
+const firstModeList = ref<HTMLElement | null>(null);
+const plagalList = ref<HTMLElement | null>(null);
+
+/*
+ * Shows each list's chosen option, which may be far down a long list.
+ * Changing a wording opens on the style's current options; a new list is
+ * shown at its chosen option rather than wherever the last one was.
+ */
+function revealSelectedWording() {
+  for (const container of [firstModeList.value, plagalList.value]) {
+    const checked = container?.querySelector('[data-state="checked"]');
+    if (checked != null) {
+      checked.scrollIntoView({ block: 'nearest' });
+    } else {
+      container?.closest('[data-reka-scroll-area-viewport]')?.scrollTo(0, 0);
+    }
+  }
+}
+
+/*
+ * Double-click or Enter on an option chooses it and takes the choice. Enter
+ * goes to the focused option, which Home, End and Page keys move to without
+ * checking, so the option is chosen from its own value rather than taken
+ * from the current choice.
+ */
+function commitFirstModeOption(value: string) {
+  selectFirstModeOption(value);
+  commitSelected();
+}
+
+function commitPlagalWording(value: string) {
+  selectedKey.value = value;
+  commitSelected();
+}
+
+/*
+ * Whether taking the chosen wording changes the style: it is another
+ * wording, or the style takes its language's font.
+ */
+const changesStyle = computed(
   () =>
-    new Set(
-      commonGroups.value.flatMap((group) => group.rows.map((row) => row.key)),
-    ),
-);
-
-/** Every other text wording of the language, by how it names the mode. */
-const moreGroups = computed(() =>
-  initialMartyriaModeIdentificationMethods
-    .map((modeIdentificationMethod) => ({
-      key: modeIdentificationMethod,
-      label: getInitialMartyriaModeIdentificationMethodLabel(
-        t,
-        modeIdentificationMethod,
-      ),
-      rows: enumerateInitialMartyriaStructures({
-        ...chosenAxes.value,
-        modeIdentificationMethod,
-      })
-        .map(({ structure }) =>
-          createRow(structure, INITIAL_MARTYRIA_LETTERINGS.Text, []),
-        )
-        .filter((row) => !commonKeys.value.has(row.key)),
-    }))
-    .filter((group) => group.rows.length > 0),
+    selected.value != null &&
+    (selected.value.wording.key !== currentKey.value ||
+      (languageFontApplied.value && editingStyleLanguageFont.value != null)),
 );
 
 /*
- * The modes every row is previewed in: enough of them to tell every
- * wording of the language apart, so no two rows ever look the same.
+ * Only the first choice after the picker opens counts: the options stay
+ * clickable while the dialog animates closed. Taking the style's current
+ * wording changes nothing.
  */
-const samples = computed(() =>
-  getWordingSampleModes(
-    [...commonGroups.value, ...moreGroups.value].flatMap((group) =>
-      group.rows.map((row) => row.structure),
-    ),
-  ).map(getSample),
-);
-
-/*
- * Only the first choice after the picker opens counts: the rows stay
- * clickable while the dialog animates closed.
- */
-function choose(row: WordingRow) {
-  if (!open.value) {
+function commitSelected() {
+  const wording = selected.value?.wording;
+  if (!open.value || wording == null) {
     return;
   }
-  emit('select', { structure: row.structure, lettering: row.lettering });
+  if (changesStyle.value) {
+    emit('select', {
+      structure: wording.structure,
+      lettering: wording.lettering,
+      useLanguageFont: takesLanguageFont.value,
+    });
+  }
   open.value = false;
 }
 
 /*
- * Each opening starts from the style being changed, or from the preferred
- * language with its usual word and transliteration.
- * When the current wording is not a common one, the section holding it
- * starts open.
+ * Each opening starts from the style being changed, with its wording chosen
+ * in both lists, or from the preferred language with its usual word and
+ * transliteration, with its first option chosen.
  */
 watch(
   open,
@@ -583,16 +767,22 @@ watch(
       return;
     }
     const style = props.editingStyle;
+    languageFontApplied.value = false;
     languageId.value = style?.structure.languageId ?? props.preferredLanguageId;
     labelVariant.value = style?.structure.labelVariant;
     transliterateNoteNames.value =
       style?.structure.transliterateNoteNames ??
       getDefaultInitialMartyriaTransliteration(languageId.value);
-    moreOpen.value =
-      currentKey.value != null &&
-      moreGroups.value.some((group) =>
-        group.rows.some((row) => row.key === currentKey.value),
-      );
+    withSign.value =
+      style == null || initialMartyriaStructureShowsModeSign(style.structure);
+    selectedKey.value =
+      findInitialMartyriaWording(choosableOptions.value, currentKey.value) !=
+      null
+        ? currentKey.value
+        : (findInitialMartyriaWordingReplacement(choosableOptions.value, null, {
+            labelVariant: labelVariant.value,
+            transliterateNoteNames: transliterateNoteNames.value,
+          })?.key ?? null);
   },
   { immediate: true },
 );

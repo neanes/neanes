@@ -277,9 +277,10 @@ export class LatexExporter {
     martyriaStyles: ScoreInitialMartyriaStyles,
     options: LatexExporterOptions,
   ) {
-    const neumeDescent = TextMeasurementService.getFontBoundingBoxDescent(
-      pageSetup.neumeDefaultFontCss,
-    );
+    const { ascent: neumeAscent, descent: neumeDescent } =
+      TextMeasurementService.getFontVerticalMetrics(
+        pageSetup.neumeDefaultFontCss,
+      );
 
     /* 
 **Calculating Lyrics Vertical Offset**
@@ -387,6 +388,12 @@ Distance Between Baselines = Lyrics Vertical Offset + Neume Descent + Lyrics Asc
     let section: LatexSection = { default: true, lines: [] };
     let pendingSectionName: string | null = null;
     let lastExportedLine: LatexLine | null = null;
+    // Laid-out baselines of exported mode keys and music elements, used to
+    // resolve the distance from a key to the music row that follows it.
+    const laidOutBaselines = new WeakMap<
+      LatexElement,
+      { page: Page; y: number }
+    >();
 
     for (const page of pages) {
       const resolvedMargins = resolvePageMargins(
@@ -418,13 +425,19 @@ Distance Between Baselines = Lyrics Vertical Offset + Neume Descent + Lyrics Asc
           section = { name, lines: [] };
         };
 
-        const pushExportedElement = (latexElement: LatexElement) => {
+        const pushExportedElement = (
+          latexElement: LatexElement,
+          baselineY?: number,
+        ) => {
           if (pendingSectionName != null) {
             startSection(pendingSectionName);
             pendingSectionName = null;
           }
 
           resultLine.elements.push(latexElement);
+          if (baselineY != null) {
+            laidOutBaselines.set(latexElement, { page, y: baselineY });
+          }
         };
 
         for (const element of line.elements) {
@@ -628,11 +641,11 @@ Distance Between Baselines = Lyrics Vertical Offset + Neume Descent + Lyrics Asc
               );
             }
 
-            pushExportedElement(noteInfo);
+            pushExportedElement(noteInfo, element.y + neumeAscent);
           } else if (element.elementType === ElementType.Martyria) {
             const martyria = element as MartyriaElement;
 
-            pushExportedElement({
+            const martyriaInfo = {
               type: 'martyria',
               x: toPt(element.x - resolvedMargins.left),
               width: toPt(
@@ -693,15 +706,19 @@ Distance Between Baselines = Lyrics Vertical Offset + Neume Descent + Lyrics Asc
                 martyria.quantitativeNeumeSpacing != 0
                   ? toPt(martyria.quantitativeNeumeSpacing)
                   : undefined,
-            } as LatexMartyriaElement);
+            } as LatexMartyriaElement;
+
+            pushExportedElement(martyriaInfo, element.y + neumeAscent);
           } else if (element.elementType === ElementType.Tempo) {
             const tempo = element as TempoElement;
-            pushExportedElement({
+            const tempoInfo = {
               type: 'tempo',
               x: toPt(element.x - resolvedMargins.left),
               width: toPt(tempo.neumeWidth),
               neume: glyphName(tempo.neume),
-            } as LatexTempoElement);
+            } as LatexTempoElement;
+
+            pushExportedElement(tempoInfo, element.y + neumeAscent);
           } else if (element.elementType === ElementType.DropCap) {
             const dropCap = element as DropCapElement;
             const dropCapOverrides = dropCap.getParagraphStyleOverrides();
@@ -742,7 +759,7 @@ Distance Between Baselines = Lyrics Vertical Offset + Neume Descent + Lyrics Asc
             options.includeModeKeys
           ) {
             const modeKey = element as ModeKeyElement;
-            pushExportedElement({
+            const modeKeyInfo = {
               type: 'modekey',
               width: toPt(modeKey.width),
               height: toPt(modeKey.height),
@@ -807,7 +824,9 @@ Distance Between Baselines = Lyrics Vertical Offset + Neume Descent + Lyrics Asc
               ambitusLowRootSign: modeKey.showAmbitus
                 ? glyphName(modeKey.ambitusLowRootSign)
                 : undefined,
-            } as LatexModeKeyElement);
+            } as LatexModeKeyElement;
+
+            pushExportedElement(modeKeyInfo, modeKey.y - modeKey.computedTop);
           } else if (
             element.elementType === ElementType.TextBox &&
             options.includeTextBoxes
@@ -858,6 +877,41 @@ Distance Between Baselines = Lyrics Vertical Offset + Neume Descent + Lyrics Asc
     // Add the last section
     if (section.lines.length > 0) {
       result.sections.push(section);
+    }
+
+    // Resolve the distance from each standalone mode key's baseline to the
+    // music baseline of the row after it, as the layout placed them. The
+    // full score can be included in neanestex, so adjacent rows may straddle
+    // a section boundary when the section marker was omitted.
+    const lines = result.sections.flatMap((section) => section.lines);
+    for (let i = 1; i < lines.length; i++) {
+      const previous = lines[i - 1];
+      const [element] = previous.elements;
+      if (previous.elements.length !== 1 || element.type !== 'modekey') {
+        continue;
+      }
+
+      const modeKey = element as LatexModeKeyElement;
+      const keyBaseline = laidOutBaselines.get(modeKey);
+      const music = lines[i].elements.find(
+        ({ type }) =>
+          type === 'note' || type === 'martyria' || type === 'tempo',
+      );
+      const musicBaseline =
+        music != null ? laidOutBaselines.get(music) : undefined;
+
+      // Positions on different pages say nothing about the distance between
+      // them, so the key then keeps its bottom margin.
+      if (
+        modeKey.rendering != null &&
+        keyBaseline != null &&
+        musicBaseline != null &&
+        keyBaseline.page === musicBaseline.page
+      ) {
+        modeKey.nextLineBaselineGap = Number(
+          toPt(musicBaseline.y - keyBaseline.y).toFixed(4),
+        );
+      }
     }
 
     result.sectionNames = result.sections
@@ -1291,6 +1345,12 @@ interface LatexModeKeyElement extends LatexBaseElement {
   rendering?: LatexModeKeyRendering;
   marginTop?: number;
   marginBottom?: number;
+  /**
+   * Distance in bp from the key's baseline to the next exported row's music
+   * baseline, as laid out. Present only when that row contains music on the
+   * same page.
+   */
+  nextLineBaselineGap?: number;
   alignment: TextBoxAlignment;
   color?: string;
   fontSize?: number;

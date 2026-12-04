@@ -49,7 +49,10 @@ export async function createSmokeApp(prefix, { keepArtifacts = false } = {}) {
         visibilityState: document.visibilityState,
         hasFocus: document.hasFocus(),
         fontStatus: document.fonts.status,
-        editorInitializationStarted: Boolean(window._editor)
+        editorInitializationStarted: Boolean(window._editor),
+        // Zero means startup is still loading fonts or the first document;
+        // nonzero means the editor loaded but main never saw it as ready.
+        workspaceCount: window._editor?.workspaces.value.length ?? null
       })`);
       console.error(`Editor startup state: ${JSON.stringify(state)}`);
     } catch (error) {
@@ -125,7 +128,8 @@ export async function createSmokeApp(prefix, { keepArtifacts = false } = {}) {
           return { profile };
         },
         {
-          timeoutMs: 30_000,
+          // Cold macOS CI runners can take well over 30 s to start the editor.
+          timeoutMs: 90_000,
           retry: (error) =>
             isRunning() &&
             [

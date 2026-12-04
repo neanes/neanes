@@ -11,6 +11,7 @@ import {
   createToolCaller,
   requestEditor,
 } from './smokeClient.mjs';
+import { eventually } from './smokePolling.mjs';
 
 const app = await createSmokeApp('neanes-message-size-');
 const clients = [];
@@ -176,8 +177,11 @@ try {
         console.log(JSON.stringify(measurement));
         await client?.close();
         if (client) {
+          // client.close() can return before the bridge removes its files.
           for (const outputFilePath of outputPaths) {
-            await assert.rejects(readFile(outputFilePath), { code: 'ENOENT' });
+            await eventually(() =>
+              assert.rejects(readFile(outputFilePath), { code: 'ENOENT' }),
+            );
           }
         }
       }

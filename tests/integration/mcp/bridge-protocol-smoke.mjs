@@ -155,7 +155,9 @@ async function runScenario(protocolVersion, expectedVersion) {
     );
   } finally {
     child.stdin.end();
-    const kill = setTimeout(() => child.kill('SIGKILL'), 10_000);
+    // Shutdown closes the server, removes the private profile, and exits
+    // Electron, which can take more than 10 s on a busy CI runner.
+    const kill = setTimeout(() => child.kill('SIGKILL'), 30_000);
     try {
       const outcome = await exited;
       assert.deepEqual(

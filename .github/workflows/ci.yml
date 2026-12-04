@@ -19,6 +19,8 @@ jobs:
   build:
     runs-on: ${{ matrix.os }}
     strategy:
+      # Keep other platforms running so a flake reruns only its own job.
+      fail-fast: false
       matrix:
         include:
           - os: ubuntu-latest

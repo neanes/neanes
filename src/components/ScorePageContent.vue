@@ -1850,6 +1850,9 @@ defineExpose({
 }
 
 .neume-box {
+  /* The layout spaces neumes by their font box, so keep the browser's
+     font-based line height instead of Tailwind's preflight default. */
+  line-height: normal;
   display: flex;
   flex-direction: column;
   align-items: center;

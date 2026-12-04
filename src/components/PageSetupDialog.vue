@@ -1584,7 +1584,8 @@
         <FieldTitle>
           {{ $t(($) => $.dialog.pageSetup.preview, { ns: 'dialog' }) }}
         </FieldTitle>
-        <div class="flex justify-center">
+        <!-- Match the score: neumes use their font-based line height. -->
+        <div class="flex justify-center leading-[normal]">
           <div
             v-for="(element, index) in previewNeumes"
             :key="index"

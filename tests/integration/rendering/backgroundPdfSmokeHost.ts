@@ -6,6 +6,11 @@ import path from 'node:path';
 import { app, BrowserWindow } from 'electron';
 
 import { renderPdf } from '../../../electron/main/export/renderPdf';
+import { renderSnapshot } from '../../../electron/main/export/renderSnapshot';
+import {
+  AlternateLineElement,
+  NoteElement,
+} from '../../../src/models/save/v1/Element';
 import type { ScoreRenderSnapshot } from '../../../src/services/rendering/scoreRenderSnapshot';
 import { checkPdfBatches } from './backgroundPdfBatchChecks';
 import {
@@ -53,6 +58,57 @@ async function snapshot(fileName: string): Promise<ScoreRenderSnapshot> {
   };
 }
 
+async function checkAlternateLineSpacing(
+  source: ScoreRenderSnapshot,
+  owner: BrowserWindow,
+) {
+  const score = structuredClone(source);
+  const anchor = new NoteElement();
+  const alternate = new AlternateLineElement();
+  alternate.elements = [new NoteElement(), new NoteElement()];
+  anchor.alternateLines = [alternate];
+  score.score.staff.elements = [anchor];
+  const pageSetup = score.score.pageSetup;
+  const alternateFontSize = 20;
+  pageSetup.neumeDefaultFontSize = 32;
+  pageSetup.neumeDefaultSpacing = 5;
+  pageSetup.alternateLineDefaultFontSize = alternateFontSize;
+
+  for (const [family, glueWidth] of [
+    ['Neanes', 0.13],
+    ['NeanesStathisSeries', 0.1],
+    ['NeanesLegacy', 0],
+  ] as const) {
+    pageSetup.neumeDefaultFontFamily = family;
+    await renderSnapshot({
+      snapshot: score,
+      parent: owner,
+      preload: path.join(root, 'dist-electron/preload/index.js'),
+      entry: path.join(root, 'dist/export.html'),
+      signal: new AbortController().signal,
+      async complete(window) {
+        const gaps: number[] = await window.webContents
+          .executeJavaScript(`(() => {
+          const line = document.querySelector('.alternate-line-container');
+          const [first, second] = line.children;
+          return [1, 2].map((zoom) => {
+            line.style.setProperty('--zoom', zoom);
+            return second.getBoundingClientRect().left - first.getBoundingClientRect().right;
+          });
+        })()`);
+        for (const [index, gap] of gaps.entries()) {
+          const expected = glueWidth * alternateFontSize * (index + 1);
+          assert(
+            Math.abs(gap - expected) < 0.03,
+            `${family} alternate line gap: expected ${expected}px, got ${gap}px`,
+          );
+        }
+      },
+    });
+  }
+  console.log('PASS: alternate line font spacing and zoom');
+}
+
 async function run() {
   await app.whenReady();
   const owner = new BrowserWindow({ show: false });
@@ -82,6 +138,8 @@ async function run() {
   );
   const rich = await snapshot('Rich Text.byzx');
   const original = JSON.stringify(english);
+  await checkAlternateLineSpacing(english, owner);
+  assert.equal(BrowserWindow.getAllWindows().length, startCount);
   await checkClassicModeKeys({ snapshot: english, root, output, owner });
   assert.equal(BrowserWindow.getAllWindows().length, startCount);
   const results = await Promise.all([render(english), render(arabic)]);

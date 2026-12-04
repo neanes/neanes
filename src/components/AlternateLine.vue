@@ -31,6 +31,7 @@ import {
 import type { AlternateLineElement, NoteElement } from '@/models/Element';
 import { ElementType } from '@/models/Element';
 import type { PageSetup } from '@/models/PageSetup';
+import { fontService } from '@/services/FontService';
 import { withZoom } from '@/utils/withZoom';
 
 import NeumeBoxSyllable from './NeumeBoxSyllable.vue';
@@ -56,10 +57,15 @@ const zoom = ref(1);
 const clampingInterval = ref<ReturnType<typeof setTimeout> | null>(null);
 
 const style = computed(() => {
+  const { alternateLineDefaultFontSize, neumeDefaultFontFamily } =
+    props.pageSetup;
+  const glue = fontService.getStandardGlue(neumeDefaultFontFamily);
+
   return {
     left: withZoom(elementX.value),
     top: withZoom(elementY.value),
-    minHeight: withZoom(props.pageSetup.alternateLineDefaultFontSize),
+    minHeight: withZoom(alternateLineDefaultFontSize),
+    columnGap: withZoom(glue.width * alternateLineDefaultFontSize),
   };
 });
 

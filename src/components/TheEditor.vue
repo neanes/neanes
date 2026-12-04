@@ -4699,11 +4699,12 @@ function onKeydownNeume(event: KeyboardEvent) {
       }
     }
 
-    if (
-      selectedElement.value?.elementType === ElementType.Note &&
-      !event.repeat
-    ) {
-      const noteElement = selectedElement.value as NoteElement;
+    // With an alternate line selected, shortcuts modify its last neume, as the
+    // neume toolbar does.
+    const targetElement = selectedElementForNeumeToolbar.value;
+
+    if (targetElement?.elementType === ElementType.Note && !event.repeat) {
+      const noteElement = targetElement as NoteElement;
 
       const gorgonMapping = neumeKeyboard.findGorgonMapping(
         event,
@@ -4848,10 +4849,10 @@ function onKeydownNeume(event: KeyboardEvent) {
         });
       }
     } else if (
-      selectedElement.value?.elementType === ElementType.Martyria &&
+      targetElement?.elementType === ElementType.Martyria &&
       !event.repeat
     ) {
-      const martyriaElement = selectedElement.value as MartyriaElement;
+      const martyriaElement = targetElement as MartyriaElement;
 
       const fthoraMapping = neumeKeyboard.findFthoraMapping(
         event,

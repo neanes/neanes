@@ -381,7 +381,6 @@ export const timeReplacementMap = new Map<
       {
         isPairedWith: [
           ...kentemataNeumes,
-          QuantitativeNeume.PetastiPlusRunningElaphron,
           QuantitativeNeume.OligonPlusIson,
           QuantitativeNeume.OligonPlusApostrophos,
           QuantitativeNeume.OligonPlusElaphron,
@@ -505,7 +504,6 @@ export const vocalExpressionReplacementMap = new Map<
           ...rests,
           QuantitativeNeume.IsonPlusApostrophos,
           QuantitativeNeume.DoubleApostrophos,
-          QuantitativeNeume.PetastiPlusRunningElaphron,
           QuantitativeNeume.OligonPlusIson,
           QuantitativeNeume.OligonPlusApostrophos,
           QuantitativeNeume.OligonPlusElaphron,
@@ -642,7 +640,6 @@ export const vocalExpressionReplacementMap = new Map<
           ...rests,
           QuantitativeNeume.KentemataPlusOligon,
           QuantitativeNeume.RunningElaphron,
-          QuantitativeNeume.PetastiPlusRunningElaphron,
           QuantitativeNeume.Hyporoe,
           QuantitativeNeume.OligonPlusIson,
           QuantitativeNeume.OligonPlusApostrophos,

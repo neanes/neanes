@@ -10665,7 +10665,11 @@ export class LayoutService {
       return {
         end:
           nextNoteElement.x +
-          this.getMeasureBarLeftReserve(nextNoteElement, measureBarWidthMap) +
+          this.getNoteBodyLeft(
+            nextNoteElement,
+            pageSetup,
+            this.getMeasureBarLeftReserve(nextNoteElement, measureBarWidthMap),
+          ) +
           elaphronLeft,
         nextLyricLimit,
       };

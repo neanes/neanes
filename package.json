@@ -38,7 +38,7 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
     "electron-updater": "^6.8.11",
-    "i18next": "^27.2.10",
+    "i18next": "^27.2.11",
     "i18next-pseudo": "^2.2.1",
     "image-size": "^2.2.0",
     "jszip": "^3.10.2",

@@ -2759,7 +2759,6 @@ type LyricSelectionSnapshot = {
   element: NoteElement;
   startOffset: number;
   endOffset: number;
-  wasFocused: boolean;
   draft?: string;
 };
 
@@ -2776,7 +2775,14 @@ function captureSelectedLyricSelection(
   const htmlElement = getLyricHtmlElement(index);
   const selection = window.getSelection();
 
-  if (htmlElement == null || selection == null || selection.rangeCount === 0) {
+  // A blur can commit the lyric while its DOM range is still present.
+  // Restoring that range would give focus back to the lyric.
+  if (
+    htmlElement == null ||
+    document.activeElement !== htmlElement ||
+    selection == null ||
+    selection.rangeCount === 0
+  ) {
     return null;
   }
 
@@ -2789,7 +2795,6 @@ function captureSelectedLyricSelection(
     return null;
   }
 
-  const wasFocused = document.activeElement === htmlElement;
   return {
     element,
     startOffset: getTextOffset(
@@ -2798,8 +2803,7 @@ function captureSelectedLyricSelection(
       range.startOffset,
     ),
     endOffset: getTextOffset(htmlElement, range.endContainer, range.endOffset),
-    wasFocused,
-    draft: preserveDraft && wasFocused ? htmlElement.innerText : undefined,
+    draft: preserveDraft ? htmlElement.innerText : undefined,
   };
 }
 
@@ -2826,22 +2830,20 @@ function restoreLyricSelection(lyricSelection: LyricSelectionSnapshot) {
     return;
   }
 
-  if (lyricSelection.wasFocused) {
-    if (
-      !document.hasFocus() ||
-      (document.activeElement !== document.body &&
-        document.activeElement !== htmlElement)
-    ) {
-      return;
-    }
-    if (
-      lyricSelection.draft !== undefined &&
-      htmlElement.innerText !== lyricSelection.draft
-    ) {
-      htmlElement.innerText = lyricSelection.draft;
-    }
-    htmlElement.focus();
+  if (
+    !document.hasFocus() ||
+    (document.activeElement !== document.body &&
+      document.activeElement !== htmlElement)
+  ) {
+    return;
   }
+  if (
+    lyricSelection.draft !== undefined &&
+    htmlElement.innerText !== lyricSelection.draft
+  ) {
+    htmlElement.innerText = lyricSelection.draft;
+  }
+  htmlElement.focus();
 
   const textLength = htmlElement.textContent?.length ?? 0;
   const clampedStartOffset = clamp(lyricSelection.startOffset, 0, textLength);

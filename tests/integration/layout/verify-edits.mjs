@@ -338,43 +338,75 @@ async function runEdits(driver, rtl) {
     'Redo did not restore the score',
   );
 
-  // Commit lyrics on a visible note.
+  // Commit lyrics on a visible note, first with Tab and then by clicking away.
   const lyricIndex = await editor(`return ${noteIndex('() => 1')};`);
   await select(String(lyricIndex));
-  const lyricTarget = await editor(`
+  const lyricNoteId = await editor(`
     const { id, page } = e.selectedElement.value;
     document.querySelectorAll('.page')[page - 1]?.scrollIntoView({ block: 'center' });
-    return \`#element-\${CSS.escape(String(id))} .lyrics\`;
+    return id;
   `);
-  await click(
-    `document.querySelector(${JSON.stringify(lyricTarget)})`,
-    'lyrics of the selected note',
-  );
-  await eventually(async () =>
-    assert.ok(
-      await driver.evaluate(
-        "document.activeElement?.isContentEditable || document.activeElement?.tagName === 'INPUT'",
+  const lyricBox = `document.querySelector('#element-${lyricNoteId} .lyrics')`;
+  async function typeLyric(text) {
+    await click(lyricBox, 'lyrics of the second note');
+    await eventually(async () =>
+      assert.ok(
+        await driver.evaluate(`document.activeElement === ${lyricBox}`),
+        'Lyrics did not take focus',
       ),
-      'Lyrics did not take focus',
-    ),
-  );
-  await driver.evaluate(
-    '(() => { const n = document.activeElement; const r = document.createRange(); r.selectNodeContents(n); const s = getSelection(); s.removeAllRanges(); s.addRange(r); })()',
-  );
-  await edit('commit lyrics', async () => {
-    for (const character of lyric) {
-      await driver.key('KeyA', { key: character, text: character });
+    );
+    await driver.evaluate(`(() => {
+      const range = document.createRange();
+      range.selectNodeContents(document.activeElement);
+      const selection = getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+    })()`);
+    for (const character of text) {
+      await key('KeyA', { key: character, text: character });
     }
+  }
+  const committedLyric = () =>
+    editor(`return e.elements.value.find((x) => x.id === ${lyricNoteId})
+      ?.lyrics.replaceAll('ـ', '');`);
+
+  const tabLyric = rtl ? 'سلام' : 'δοκιμή';
+  await edit('commit lyrics with Tab', async () => {
+    await typeLyric(tabLyric);
+    await driver.evaluate(`document.activeElement.addEventListener('blur', (event) => {
+      window.__layoutVerifyTabTarget = event.relatedTarget;
+    }, { capture: true, once: true })`);
     await key('Tab', { key: 'Tab' });
   });
+  assert.equal(await committedLyric(), tabLyric, 'Tab did not commit lyrics');
   assert.ok(
-    await editor(
-      `return e.elements.value.some((x) => x.lyrics?.replaceAll('ـ', '') === ${JSON.stringify(lyric)});`,
-    ),
-    'Lyrics were not committed',
+    await driver.evaluate(`(() => {
+      const target = window.__layoutVerifyTabTarget;
+      delete window.__layoutVerifyTabTarget;
+      return target != null && document.activeElement === target;
+    })()`),
+    'Focus did not stay on the next Tab stop after committing lyrics',
   );
-  await key('Escape', { key: 'Escape' });
-  await driver.evaluate('document.activeElement?.blur()');
+
+  const neumeId = await editor(
+    `return e.elements.value[${noteIndex('() => 0')}].id;`,
+  );
+  const neumeTarget = JSON.stringify(`#element-${neumeId} .syllable-box`);
+  await edit('commit lyrics by clicking a neume', async () => {
+    await typeLyric(lyric);
+    await click(`document.querySelector(${neumeTarget})`, 'first neume');
+  });
+  assert.equal(await committedLyric(), lyric, 'Lyrics were not committed');
+  assert.equal(await editor('return e.selectedElement.value?.id;'), neumeId);
+  assert.ok(
+    !(await driver.evaluate('document.activeElement.matches(".lyrics")')),
+    'Lyrics retained focus after clicking a neume',
+  );
+  const beforeShortcut = await elementCount();
+  await edit('insert neume after leaving lyrics', () =>
+    key('KeyK', { text: 'k' }),
+  );
+  assert.equal(await elementCount(), beforeShortcut + 1);
 
   // Toggle a line break from the toolbar on a note in the middle.
   await select(noteIndex('(n) => Math.floor(n / 3)'));

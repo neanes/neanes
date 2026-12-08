@@ -11,7 +11,7 @@ Use text elements for headings and explanatory material, images for artwork or s
 | **Annotation**      | Additional text attached to one note                                    | Rich text and position                    |
 | **Alternate Line**  | An alternate musical reading attached to one note                       | Neumes and position                       |
 
-The selection determines where Neanes inserts a new element. Select the score element that should follow the new text or image. For an annotation or alternate line, select the note to which it should be attached.
+Neanes inserts text boxes and images after the selected element. To insert at the beginning or end of the score, first choose `Edit > Go to Start` or `Edit > Go to End`. For an annotation or alternate line, select the note to which it should be attached.
 
 ## Add and format text
 
@@ -57,11 +57,11 @@ For a **Rich Text Box** with more content than the remaining page height, enable
 
 ### Insert and select an image
 
-1. Select the score element that should follow the image.
+1. Select the score element that should precede the image, or use `Edit > Go to Start` or `Edit > Go to End`.
 2. Choose `Insert > Image`, or choose **Insert image** in the main toolbar.
 3. Select an image file from your computer.
 
-Neanes inserts the image immediately before the selected element. It stores the image in the score, so the original file does not need to remain beside the score.
+Neanes stores the image in the score, so the original file does not need to remain beside the score.
 
 Click an image to select it. The resize handles appear on the selected image, and its settings appear in the Properties pane.
 
@@ -91,7 +91,7 @@ To move an image to another place in the score, cut it, select the destination, 
 There is no separate Replace Image command. To exchange the image while keeping control of its placement:
 
 1. Note the old image's **Inline**, size, and alignment settings.
-2. Select the old image and choose `Insert > Image`. The new image is inserted immediately before it.
+2. Select the old image and choose `Insert > Image`. Neanes inserts the new image immediately after the old one.
 3. Apply the desired size and positioning to the new image.
 4. Select the old image and press <kbd>Delete</kbd>, or choose **Delete** in the main toolbar.
 
@@ -152,7 +152,7 @@ To remove the entire alternate line, click it to select it and press <kbd>Delete
 
 ## Put explanations or alternate melodies in footnotes
 
-Use a footnote when an explanation, alternate melody, or finale should appear at the bottom of the page. Right-click a note or martyria and choose **Insert Footnote**, or place the cursor in a rich text box and choose **Insert Footnote** in the rich-text toolbar.
+Use a footnote to place an explanation, alternate melody, or finale on the same page as its reference. Right-click a note or martyria and choose **Insert Footnote**, or place the cursor in a rich text box and choose **Insert Footnote** in the rich-text toolbar.
 
 See [Footnotes](/guide/footnotes.html) for editing and removing footnotes, customizing markers, and choosing score-wide settings.
 

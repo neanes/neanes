@@ -137,7 +137,7 @@ Use **Footnotes** in Page Setup to choose whether footnotes sit at the bottom of
 
 Parentheses help footnote markers stand out from the notation, especially measure numbers that indicate beat counts. For alternate melodies and finales, consider the asterisk format (`*, **, ***, …`) with **Numbering** set to **Restart each page**.
 
-See [Footnotes](/guide/footnotes.html) for all footnote settings, recommendations for combining textual and musical footnotes, and instructions for creating, editing, and removing them.
+See [Footnotes](/guide/footnotes.html) for setup and editing instructions.
 
 ## Add headers and footers
 

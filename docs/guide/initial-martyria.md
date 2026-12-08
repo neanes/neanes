@@ -23,7 +23,7 @@ A style controls the language, the wording of the mode name, whether a mode sign
 1. Open `Format > Initial Martyria Styles…`, or select an initial martyria and choose **Manage styles…** in Properties.
 2. Choose **Add style**. To revise a style already in the score, use its pencil button (**Change wording**).
 3. Choose a **Language**. If **Which term do you use?** appears, pick the term you use for the mode, such as **Mode** or **Tone** in English. Use **With mode sign** to choose whether the wording includes the traditional sign. Where available, **Transliterate starting note** shows a form such as `Pa` for `Πα`.
-4. Under **How is the first mode written?**, choose the sample that matches the wording you want. For Greek, the **Neume font** group offers traditional lettering from the score's music font. If **How are the plagal modes written?** appears, choose a form there as well. See [Choosing a wording](#choosing-a-wording) for examples.
+4. Under **How is the first mode written?**, choose the sample that matches the wording you want. For Greek, the **Neume font** group offers traditional lettering from the score's music font. If **How are the plagal modes written?** appears, choose a sample there as well. See [Choosing a wording](#choosing-a-wording) for an example.
 5. Check the chosen wording and its readings under **All eight modes**. Click **Add style** or **Change wording** to accept your choice.
 6. In the styles list, give the style a name and choose its paragraph styles as needed. Press **Update** to save the changes.
 
@@ -31,19 +31,11 @@ Use **Duplicate** to make a variation of an existing style, for example to keep 
 
 ### Choosing a wording
 
-Wordings differ in how they name the plagal modes, where they put the number, and whether they repeat the name with the mode sign.
+For an English heading that reads **Mode 1** beside the mode sign, choose **English** and **Mode**, then turn on **With mode sign**. Under **How is the first mode written?**, select the sample that shows **Mode 1** with the sign.
 
-**Naming the plagal modes.** Modes 5 to 8 are the plagal counterparts of the four authentic modes, apart from mode 7, the grave mode. A wording can name them in one of three ways:
+Under **How are the plagal modes written?**, compare the samples showing **Plagal of Mode 1**, **Plagal Mode 1**, and **Mode 5**. Choose the one you want, then check how the headings look together under **All eight modes**.
 
-- **Named after the authentic mode.** The plagal mode takes the name of the authentic mode it belongs to: the plagal of the first mode is mode 5. This is the traditional Greek naming (`Ἦχος πλάγιος τοῦ πρώτου`) and the English `Plagal of First Mode`.
-- **Counted among the plagal modes.** The plagal modes are counted on their own, first to fourth: `First Plagal Mode` or `Plagal Mode One` is mode 5.
-- **Numbered 1 to 8.** Every mode has its own number, so mode 5 is `Mode 5` or `Fifth Mode`. Slavonic, Romanian, and other traditions that count the modes straight through use this naming.
-
-In the first two namings, mode 7 is named by its own word where the language has one, such as `Grave Mode` or `Ἦχος βαρύς`.
-
-**Number before or after the mode word.** Languages place numbers by their own grammar. English puts an ordinal before the word (`Fifth Mode`) and a cardinal after it (`Mode 5`); Spanish allows an ordinal on either side (`Quinto tono`, `Tono quinto`). The picker offers each order the language allows.
-
-**Mode signs.** Turn on **With mode sign** to see wordings that print both the number and the sign, or use the sign in place of the number. Neanes adds the traditional plagal abbreviation (`πλ`) to the sign in plagal modes. For a sign and starting note without a written mode name, choose a [bare initial martyria](#add-a-bare-initial-martyria).
+The samples depend on the language, the term you choose, and **With mode sign**. For a heading that shows just the sign and starting note, choose a [bare initial martyria](#add-a-bare-initial-martyria).
 
 ### Set the default or style one initial martyria
 

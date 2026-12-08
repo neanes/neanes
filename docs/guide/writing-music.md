@@ -70,7 +70,7 @@ If a sign appears on the wrong component, undo it, choose the intended component
 
 A score can contain more than the initial martyria created with a new score. Use another standard initial martyria when a later hymn or section begins in a new mode:
 
-1. Select the element that should precede the new initial martyria. To add it at the end of the score, select nothing.
+1. Select the element that should precede the new initial martyria. To add it at the end of the score, choose `Edit > Go to End`.
 2. Choose `Insert > Initial Martyria`.
 3. In the Initial Martyria dialog, choose a mode on the left and one of its supplied martyriæ on the right.
 

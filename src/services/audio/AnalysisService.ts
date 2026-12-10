@@ -43,6 +43,12 @@ export interface PitchNode extends AnalysisNode {
 
 export interface TemporalNode extends AnalysisNode {
   duration: number;
+  /**
+   * True when the duration is a best guess: a gorgon that playback only
+   * approximates touched this node, or a gorgon ran out of notes to apply to.
+   * Playback ignores this; beat counting treats the duration as unknown.
+   */
+  approximate: boolean;
 }
 
 export enum NodeType {
@@ -61,6 +67,7 @@ export class NoteAtomNode implements PitchNode, TemporalNode {
   public virtualNote: ScaleNote = ScaleNote.Pa;
   public scale: Scale = Scale.Diatonic;
   public duration: number = 0;
+  public approximate: boolean = false;
   public ignoreAttractions: boolean = false;
   public accidental: Accidental | null = null;
 }
@@ -69,6 +76,7 @@ export class RestNode implements TemporalNode {
   public readonly nodeType: NodeType = NodeType.RestNode;
   public elementIndex: number = 0;
   public duration: number = 0;
+  public approximate: boolean = false;
 }
 
 export class ModeKeyNode implements PitchNode {
@@ -1078,18 +1086,35 @@ export class AnalysisService {
         cur += 1;
       }
 
+      const approximate = approximateGorgons.has(gorgon.neume);
+      const affectedNodes: TemporalNode[] = [];
+
       for (let i = 0; i < durations.length; i++) {
         // Advance until we reach the next temporal node.
         while (
+          cur < nodes.length &&
           nodes[cur].nodeType !== NodeType.NoteAtomNode &&
           nodes[cur].nodeType !== NodeType.RestNode
         ) {
           cur += 1;
         }
 
+        // The gorgon needs more notes than the score has left. Apply what
+        // fits and mark the result as approximate.
+        if (cur >= nodes.length) {
+          for (const node of affectedNodes) {
+            node.approximate = true;
+          }
+          break;
+        }
+
         // Apply the gorgon.
         const affectedNode = nodes[cur] as TemporalNode;
         affectedNode.duration -= durations[i];
+        if (approximate) {
+          affectedNode.approximate = true;
+        }
+        affectedNodes.push(affectedNode);
         cur += 1;
       }
     }
@@ -1143,6 +1168,16 @@ const restMap = new Map<QuantitativeNeume, number>([
   [QuantitativeNeume.VareiaDotted2, 2],
   [QuantitativeNeume.VareiaDotted3, 3],
   [QuantitativeNeume.VareiaDotted4, 4],
+]);
+
+// Gorgons whose durations below are placeholders, not the real rhythm.
+const approximateGorgons = new Set<GorgonNeume>([
+  GorgonNeume.TrigorgonDottedLeft1,
+  GorgonNeume.TrigorgonDottedLeft2,
+  GorgonNeume.TrigorgonDottedRight,
+  GorgonNeume.TrigorgonDottedLeft1Secondary,
+  GorgonNeume.TrigorgonDottedLeft2Secondary,
+  GorgonNeume.TrigorgonDottedRightSecondary,
 ]);
 
 const gorgonMap = new Map<GorgonNeume, number[]>([

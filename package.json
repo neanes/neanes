@@ -87,7 +87,7 @@
     "jest-matcher-deep-close-to": "^3.0.2",
     "lib-font": "^3.0.6",
     "mitt": "^3.0.1",
-    "prettier": "^3.10.1",
+    "prettier": "^3.10.2",
     "register-service-worker": "^1.7.2",
     "reka-ui": "^2.12.0",
     "shadcn-vue": "^2.9.0",

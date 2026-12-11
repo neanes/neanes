@@ -1,4 +1,4 @@
-import { BarHeight, BarOddMeasureDoubleBars, BarRole } from '@/models/Bar';
+import { BarHeight, BarRole } from '@/models/Bar';
 import { measureBarAboveToLeft } from '@/models/NeumeReplacements';
 import { MeasureBar } from '@/models/Neumes';
 import type { PageSetup } from '@/models/PageSetup';
@@ -28,10 +28,7 @@ export interface BoundaryGlyphs {
   start: MeasureBar | null;
 }
 
-export type BarGlyphStyle = Pick<
-  PageSetup,
-  'barHeight' | 'barOddMeasureDoubleBars'
->;
+export type BarGlyphStyle = Pick<PageSetup, 'barHeight'>;
 
 const SINGLE = {
   [BarHeight.Full]: MeasureBar.MeasureBarRight,
@@ -71,28 +68,12 @@ export function strongerGlyph(a: MeasureBar | null, b: MeasureBar | null) {
 }
 
 /**
- * Whether a measure gets double outer bars: a measure with a subdivision
- * does; a measure with an odd number of beats follows the style option.
+ * Whether a measure gets double outer bars: only a measure with a
+ * subdivision does. The beat count plays no part; a bar typed as a double
+ * keeps its glyph as an override.
  */
-export function hasDoubleOuterBars(
-  measure: Measure,
-  option: BarOddMeasureDoubleBars,
-) {
-  const odd = measure.beats != null && measure.beats % 2 === 1;
-  const subdivided = measure.subdivisions.length > 0;
-
-  if (!odd) {
-    return subdivided;
-  }
-
-  switch (option) {
-    case BarOddMeasureDoubleBars.Always:
-      return true;
-    case BarOddMeasureDoubleBars.Never:
-      return false;
-    case BarOddMeasureDoubleBars.WithSubdivision:
-      return subdivided;
-  }
+export function hasDoubleOuterBars(measure: Measure) {
+  return measure.subdivisions.length > 0;
 }
 
 /**
@@ -101,7 +82,7 @@ export function hasDoubleOuterBars(
  * single, at the style's bar height.
  */
 export function getMeasureEdgeGlyph(measure: Measure, style: BarGlyphStyle) {
-  return hasDoubleOuterBars(measure, style.barOddMeasureDoubleBars)
+  return hasDoubleOuterBars(measure)
     ? DOUBLE[style.barHeight]
     : SINGLE[style.barHeight];
 }
@@ -160,8 +141,7 @@ export function resolveBarGlyphs(
       if (boundary.role === BarRole.Subdivision) {
         return THESEOS[height];
       }
-      return measure != null &&
-        hasDoubleOuterBars(measure, style.barOddMeasureDoubleBars)
+      return measure != null && hasDoubleOuterBars(measure)
         ? DOUBLE[height]
         : SINGLE[height];
     };

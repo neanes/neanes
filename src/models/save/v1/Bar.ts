@@ -22,12 +22,6 @@ export enum BarHeight {
   Half = 'Half',
 }
 
-export enum BarOddMeasureDoubleBars {
-  Always = 'Always',
-  WithSubdivision = 'WithSubdivision',
-  Never = 'Never',
-}
-
 /** Where a bar at a line break is drawn. */
 export enum BarLineBreak {
   End = 'End',

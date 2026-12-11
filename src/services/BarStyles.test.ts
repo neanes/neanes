@@ -5,7 +5,6 @@ import {
   BarLineBreak,
   BarMartyriaPlacement,
   BarMeasureSides,
-  BarOddMeasureDoubleBars,
   BarStylePreset,
   BarUnbarredStretch,
 } from '@/models/Bar';
@@ -38,7 +37,6 @@ describe('applyBarStylePreset', () => {
     const karas = style(BarStylePreset.Karas);
 
     expect(karas.barUnbarredStretch).toBe(BarUnbarredStretch.Measure);
-    expect(karas.barOddMeasureDoubleBars).toBe(BarOddMeasureDoubleBars.Always);
     expect(karas.barLineBreak).toBe(BarLineBreak.Both);
     expect(karas.barMeasureSides).toBe(BarMeasureSides.Both);
     expect(karas.barMartyriaPlacement).toBe(BarMartyriaPlacement.Above);
@@ -117,20 +115,8 @@ describe('parseBarStyle', () => {
 });
 
 describe('getBarStyleSample', () => {
-  it('draws Karas bars: doubles around subdivided and odd measures', () => {
+  it('draws Karas bars: doubles around subdivided measures only', () => {
     expect(sampleBars(style(BarStylePreset.Karas))).toEqual([
-      MeasureBar.MeasureBarShortDouble,
-      MeasureBar.MeasureBarShortTheseos,
-      MeasureBar.MeasureBarShortDouble,
-      MeasureBar.MeasureBarShortDouble,
-    ]);
-  });
-
-  it('keeps odd measures single when they are never doubled', () => {
-    const settings = style(BarStylePreset.Karas);
-    settings.barOddMeasureDoubleBars = BarOddMeasureDoubleBars.Never;
-
-    expect(sampleBars(settings)).toEqual([
       MeasureBar.MeasureBarShortDouble,
       MeasureBar.MeasureBarShortTheseos,
       MeasureBar.MeasureBarShortDouble,
@@ -146,7 +132,7 @@ describe('getBarStyleSample', () => {
       MeasureBar.MeasureBarDouble,
       MeasureBar.MeasureBarTheseos,
       MeasureBar.MeasureBarDouble,
-      MeasureBar.MeasureBarDouble,
+      MeasureBar.MeasureBarRight,
     ]);
   });
 

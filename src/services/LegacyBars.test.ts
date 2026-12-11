@@ -6,7 +6,6 @@ import {
   BarLineBreak,
   BarMartyriaPlacement,
   BarMeasureSides,
-  BarOddMeasureDoubleBars,
   BarRole,
   BarStylePreset,
   BarUnbarredStretch,
@@ -605,7 +604,6 @@ describe('bar serialization', () => {
     score.pageSetup.barUnbarredStretch = BarUnbarredStretch.Measure;
     score.pageSetup.barHeight = BarHeight.Full;
     score.pageSetup.barShowBeatNumbers = true;
-    score.pageSetup.barOddMeasureDoubleBars = BarOddMeasureDoubleBars.Never;
     score.pageSetup.barLineBreak = BarLineBreak.Start;
     score.pageSetup.barMeasureSides = BarMeasureSides.Both;
     score.pageSetup.barMartyriaPlacement = BarMartyriaPlacement.After;
@@ -617,7 +615,6 @@ describe('bar serialization', () => {
       barUnbarredStretch: BarUnbarredStretch.Measure,
       barHeight: BarHeight.Full,
       barShowBeatNumbers: true,
-      barOddMeasureDoubleBars: BarOddMeasureDoubleBars.Never,
       barLineBreak: BarLineBreak.Start,
       barMeasureSides: BarMeasureSides.Both,
       barMartyriaPlacement: BarMartyriaPlacement.After,

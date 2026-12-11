@@ -297,7 +297,6 @@ import { getLastBarAnalysis } from '@/services/LegacyBars';
 import type { Measure } from '@/services/MeasureDerivation';
 import {
   deriveMeasures,
-  isLongMeasure,
   MAX_MEASURE_BEATS,
 } from '@/services/MeasureDerivation';
 import type { MeasureFocus } from '@/services/MeasureFeedback';
@@ -1739,11 +1738,7 @@ const measureWarningAnchors = computed(() => {
 });
 
 function getMeasureWarningMessage(measure: Measure) {
-  // A long measure's beats are not counted, so it only says it is long.
-  const warnings = isLongMeasure(measure)
-    ? measure.warnings.filter((warning) => warning !== 'beatsMismatch')
-    : measure.warnings;
-  return warnings
+  return measure.warnings
     .map((warning) => {
       switch (warning) {
         case 'tooLong':
@@ -5439,14 +5434,14 @@ function onKeydownLyrics(event: KeyboardEvent) {
     case 'Tab':
       // The browser's Tab picks its target before the blur commits the
       // lyric, and the resulting layout can remount that target, which
-      // drops focus. Move like the arrow keys instead, which commit first.
-      // Past the first or last lyric, Tab keeps its default and leaves
-      // the score.
+      // drops focus. Move like the arrow keys instead, which commit first
+      // in both directions. Past the first or last lyric, Tab keeps its
+      // default and leaves the score.
       if (event.ctrlKey || event.metaKey || event.altKey) {
         return;
       }
       if (event.shiftKey) {
-        if (hasPreviousLyricBox()) {
+        if (getPreviousLyricBoxIndex() >= 0) {
           throttled.moveToPreviousLyricBox();
           handled = true;
         }
@@ -6436,14 +6431,19 @@ function getNextLyricBoxIndex() {
   return -1;
 }
 
-function hasPreviousLyricBox() {
-  const elements = activeElements.value;
-  for (let i = elements.indexOf(selectedLyrics.value!) - 1; i >= 0; i--) {
-    if (elements[i].elementType === ElementType.Note) {
-      return true;
+function getPreviousLyricBoxIndex() {
+  if (selectedLyrics.value) {
+    const currentIndex = activeElements.value.indexOf(selectedLyrics.value);
+
+    // Find the index of the previous note
+    for (let i = currentIndex - 1; i >= 0; i--) {
+      if (activeElements.value[i].elementType === ElementType.Note) {
+        return i;
+      }
     }
   }
-  return false;
+
+  return -1;
 }
 
 function moveToNextLyricBox(clearMelisma: boolean = false) {
@@ -6516,20 +6516,12 @@ function moveToPreviousLyricBox() {
     return false;
   }
 
-  const currentIndex = activeElements.value.indexOf(current);
-  for (let i = currentIndex - 1; i >= 0; i--) {
-    const destination = activeElements.value[i];
-    if (destination.elementType === ElementType.Note) {
-      const component = getLyricsComponentForElement(destination);
-      if (component !== undefined) {
-        component.focus(true);
-        return true;
-      }
-      return moveToLyricBox(current, destination);
-    }
+  const previousIndex = getPreviousLyricBoxIndex();
+  if (previousIndex < 0) {
+    return false;
   }
 
-  return false;
+  return moveToLyricBox(current, activeElements.value[previousIndex]);
 }
 
 function calculatePageNumber() {

@@ -434,6 +434,33 @@ async function runEdits(driver, rtl) {
   );
   await driver.evaluate('delete window.__layoutVerifyTabTarget');
 
+  // Shift+Tab commits and moves back. The re-layout can remount the previous
+  // lyric, so compare owners rather than nodes.
+  const previousNoteId = await editor(`
+    const elements = e.elements.value;
+    const index = elements.findIndex((x) => x.id === ${lyricNoteId});
+    return elements.slice(0, index).findLast((x) => x.elementType === 'Note').id;
+  `);
+  const shiftTabLyric = rtl ? 'نور' : 'ἀμήν';
+  await edit('commit lyrics with Shift+Tab', async () => {
+    await typeLyric(shiftTabLyric);
+    await key('Tab', { key: 'Tab', modifiers: SHIFT });
+  });
+  assert.equal(
+    await committedLyric(),
+    shiftTabLyric,
+    'Shift+Tab did not commit lyrics',
+  );
+  await eventually(async () =>
+    assert.equal(
+      await driver.evaluate(
+        `document.activeElement.matches('.lyrics') ? document.activeElement.closest('[id^=element-]')?.id : null`,
+      ),
+      `element-${previousNoteId}`,
+      'Focus did not move to the previous lyric after Shift+Tab',
+    ),
+  );
+
   const neumeId = await editor(
     `return e.elements.value[${noteIndex('() => 0')}].id;`,
   );

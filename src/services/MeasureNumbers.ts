@@ -62,7 +62,8 @@ function firstNoteIndex(elements: readonly ScoreElement[], measure: Measure) {
 }
 
 /**
- * The number each note draws, by the "Show beat numbers" option:
+ * The number each note in [from, to) draws (or more), by the "Show beat
+ * numbers" option:
  *
  * - None style: typed numbers are marks and draw as typed.
  * - Option off: no numbers are drawn. Typed numbers still start measures.
@@ -74,12 +75,15 @@ function firstNoteIndex(elements: readonly ScoreElement[], measure: Measure) {
  */
 export function getDrawnMeasureNumbers(
   elements: readonly ScoreElement[],
-  derivation: MeasureDerivation,
+  derivation: Pick<MeasureDerivation, 'measures'>,
   style: MeasureNumberStyle,
+  from = 0,
+  to = elements.length,
 ): Map<NoteElement, MeasureNumber> {
   const drawn = new Map<NoteElement, MeasureNumber>();
   const typed = () => {
-    for (const element of elements) {
+    for (let index = from; index < to; index++) {
+      const element = elements[index];
       if (isNote(element) && element.measureNumber != null) {
         drawn.set(element, element.measureNumber);
       }
@@ -116,7 +120,7 @@ export function getDrawnMeasureNumbers(
  */
 export function getTypedMeasureStarts(
   elements: readonly ScoreElement[],
-  derivation: MeasureDerivation,
+  derivation: Pick<MeasureDerivation, 'measures'>,
 ): Measure[] {
   return derivation.measures.filter(
     (measure) =>

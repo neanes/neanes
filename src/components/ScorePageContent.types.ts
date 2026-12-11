@@ -13,7 +13,7 @@ import type {
 } from '@/models/Element';
 import type { MeasureBar } from '@/models/Neumes';
 import type { Measure } from '@/services/MeasureDerivation';
-import type { MeasureSpan } from '@/services/MeasureFeedback';
+import type { MeasureSpanIndex } from '@/services/MeasureFeedback';
 
 // The caret is anchored to an element, the start of a page, or an empty footnote.
 export type InsertionCaret =
@@ -57,7 +57,7 @@ export interface BarWarningView {
 // Editor-only measure feedback; never printed or exported. The maps are
 // keyed by raw elements.
 export interface MeasureFeedbackView {
-  spans: readonly MeasureSpan[];
+  spans: MeasureSpanIndex;
   ghosts: ReadonlyMap<ScoreElement, GhostBarView>;
   warnings: ReadonlyMap<ScoreElement, BarWarningView>;
 }

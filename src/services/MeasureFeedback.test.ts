@@ -20,8 +20,10 @@ import type { BeatBoundary } from './BeatCounting';
 import { countBeats } from './BeatCounting';
 import type { BarStyle } from './MeasureDerivation';
 import { deriveMeasures } from './MeasureDerivation';
+import type { MeasureSpan } from './MeasureFeedback';
 import {
   findMeasureAtElement,
+  findMeasureSpans,
   findNextWarning,
   getBeatsLabel,
   getFitBarChanges,
@@ -30,6 +32,7 @@ import {
   getMeasureSpans,
   getMeasureStatus,
   getWarningAnchors,
+  indexMeasureSpans,
 } from './MeasureFeedback';
 
 const KARAS: BarStyle = {
@@ -401,5 +404,36 @@ describe('warning markers', () => {
     expect(getWarningAnchors(elements, derivation)).toMatchObject([
       { index: 13, position: 'after', onBar: false },
     ]);
+  });
+});
+
+describe('findMeasureSpans', () => {
+  const span = (
+    first: number,
+    last: number,
+    kind: MeasureSpan['kind'] = 'even',
+  ): MeasureSpan => ({
+    start: { index: first - 1, position: 'after' },
+    end: { index: last, position: 'after' },
+    first,
+    last,
+    kind,
+    open: false,
+  });
+
+  it('finds the spans holding elements of a line, in their order', () => {
+    const spans = [
+      span(0, 3),
+      span(4, 9, 'odd'),
+      span(10, 12),
+      span(13, 20, 'odd'),
+      // The current measure, drawn on top.
+      span(4, 9, 'current'),
+    ];
+    const index = indexMeasureSpans(spans);
+
+    expect(findMeasureSpans(index, 5, 11)).toEqual([1, 2, 4]);
+    expect(findMeasureSpans(index, 0, 0)).toEqual([0]);
+    expect(findMeasureSpans(index, 21, 30)).toEqual([]);
   });
 });

@@ -17,7 +17,11 @@ import { MeasureNumber, QuantitativeNeume, TimeNeume } from '@/models/Neumes';
 
 import type { BeatBoundary } from './BeatCounting';
 import type { BarStyle } from './MeasureDerivation';
-import { deriveMeasures } from './MeasureDerivation';
+import {
+  deriveMeasures,
+  getMeasureNumber,
+  getSectionMeasureCount,
+} from './MeasureDerivation';
 
 const KARAS: BarStyle = {
   barStylePreset: BarStylePreset.Karas,
@@ -91,13 +95,17 @@ function derive(elements: ScoreElement[], style: BarStyle) {
 
 describe('deriveMeasures, every stretch a measure', () => {
   it('counts a 2+2+2 measure and numbers measures', () => {
-    const { measures, sectionMeasureCounts } = derive(
-      notes('x x | x x : x x : x x | x x x |'),
-      KARAS,
-    );
+    const derivation = derive(notes('x x | x x : x x : x x | x x x |'), KARAS);
+    const { measures } = derivation;
 
     expect(
-      measures.map((m) => [m.number, m.beats, m.parts, m.startBar, m.endBar]),
+      measures.map((m) => [
+        getMeasureNumber(derivation, m),
+        m.beats,
+        m.parts,
+        m.startBar,
+        m.endBar,
+      ]),
     ).toEqual([
       [1, 2, [2], false, true],
       [2, 6, [2, 2, 2], true, true],
@@ -105,7 +113,7 @@ describe('deriveMeasures, every stretch a measure', () => {
     ]);
     expect(measures[1].subdivisions).toEqual([after(3), after(5)]);
     expect(measures[1]).toMatchObject({ start: after(1), end: after(7) });
-    expect(sectionMeasureCounts).toEqual([3]);
+    expect(getSectionMeasureCount(derivation, 1)).toBe(3);
   });
 
   it('leaves the last measure open until its bar is typed', () => {
@@ -153,18 +161,25 @@ describe('deriveMeasures, every stretch a measure', () => {
   });
 
   it('restarts numbering in each section', () => {
-    const { measures, sectionMeasureCounts } = derive(
+    const derivation = derive(
       [...notes('x | x |'), sectionMarker(), ...notes('x | x x |')],
       KARAS,
     );
 
-    expect(measures.map((m) => [m.section, m.number])).toEqual([
+    expect(
+      derivation.measures.map((m) => [
+        m.section,
+        getMeasureNumber(derivation, m),
+      ]),
+    ).toEqual([
       [1, 1],
       [1, 2],
       [2, 1],
       [2, 2],
     ]);
-    expect(sectionMeasureCounts).toEqual([2, 2]);
+    expect(
+      [1, 2].map((section) => getSectionMeasureCount(derivation, section)),
+    ).toEqual([2, 2]);
   });
 
   it('measures from a bar inside a split-point neume', () => {
@@ -185,13 +200,37 @@ describe('deriveMeasures, every stretch a measure', () => {
     ]);
   });
 
-  it('warns about measures longer than 12 beats', () => {
+  it('warns about measures longer than 12 beats and does not count them', () => {
     const { measures } = derive(
-      notes('x | x x x x x x x x x x x x x |'),
+      notes('x | x x x x x x x x x x x x : x |'),
       KARAS,
     );
 
-    expect(measures[1]).toMatchObject({ beats: 13, warnings: ['tooLong'] });
+    expect(measures[1]).toMatchObject({
+      beats: null,
+      parts: [],
+      subdivisions: [],
+      warnings: ['tooLong'],
+    });
+  });
+
+  it('counts known beats only for the 12-beat limit', () => {
+    const koronis = n();
+    koronis.koronis = true;
+    // 13 known beats and an unknown one.
+    const long = derive(
+      [...notes('x | x x x x x x x x x x x x'), koronis, ...notes('x |')],
+      KARAS,
+    ).measures[1];
+    // 12 known beats and an unknown one.
+    const notLong = derive(
+      [...notes('x | x x x x x x x x x x x'), koronis, ...notes('x |')],
+      KARAS,
+    ).measures[1];
+
+    expect(long.warnings).toEqual(['tooLong']);
+    expect(notLong).toMatchObject({ beats: null, warnings: [] });
+    expect(notLong.parts).toEqual([null]);
   });
 
   it('reports unknown beats without warning', () => {
@@ -216,13 +255,29 @@ describe('deriveMeasures, every stretch a measure', () => {
 
 describe('deriveMeasures, only unusual measures marked', () => {
   it('has no measures for unmarked stretches', () => {
-    const { measures, sectionMeasureCounts } = derive(
-      notes('x x | x x x |'),
-      SIMONOS_PETRAS,
-    );
+    const derivation = derive(notes('x x | x x x |'), SIMONOS_PETRAS);
 
-    expect(measures).toEqual([]);
-    expect(sectionMeasureCounts).toEqual([0]);
+    expect(derivation.measures).toEqual([]);
+    expect(getSectionMeasureCount(derivation, 1)).toBe(0);
+  });
+
+  it('measures from a number on a zero-beat neume with a bar', () => {
+    // The section start absorbs the bar after the breath, which lies after
+    // the typed number's start.
+    const elements = [
+      n({
+        neume: QuantitativeNeume.Breath,
+        number: MeasureNumber.Three,
+        after: '|',
+      }),
+      ...notes('x x x | x'),
+    ];
+
+    const { measures } = derive(elements, SIMONOS_PETRAS);
+
+    expect(measures.map((m) => [m.start, m.end, m.beats])).toEqual([
+      [after(-1), after(3), 3],
+    ]);
   });
 
   it('measures from a typed number to its bar', () => {
@@ -235,7 +290,6 @@ describe('deriveMeasures, only unusual measures marked', () => {
     const [measure] = derive(elements, SIMONOS_PETRAS).measures;
 
     expect(measure).toMatchObject({
-      number: null,
       start: after(1),
       end: after(4),
       startBar: false,

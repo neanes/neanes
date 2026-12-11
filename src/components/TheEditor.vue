@@ -297,6 +297,7 @@ import { getLastBarAnalysis } from '@/services/LegacyBars';
 import type { Measure } from '@/services/MeasureDerivation';
 import {
   deriveMeasures,
+  isLongMeasure,
   MAX_MEASURE_BEATS,
 } from '@/services/MeasureDerivation';
 import type { MeasureFocus } from '@/services/MeasureFeedback';
@@ -310,6 +311,7 @@ import {
   getMeasureSpans,
   getMeasureStatus,
   getWarningAnchors,
+  indexMeasureSpans,
 } from '@/services/MeasureFeedback';
 import { createParagraphStyleUpdateCommands } from '@/services/paragraphStyles';
 import {
@@ -1690,6 +1692,18 @@ const statusMeasureLabel = computed(() => {
             before: status.before ?? '-',
             after: status.after ?? '-',
           });
+    case 'long':
+      return status.number == null
+        ? t(($) => $.toolbar.status.measureLongUnnumbered, {
+            ns: 'toolbar',
+            max: MAX_MEASURE_BEATS,
+          })
+        : t(($) => $.toolbar.status.measureLong, {
+            ns: 'toolbar',
+            number: status.number,
+            total: status.count ?? '?',
+            max: MAX_MEASURE_BEATS,
+          });
     case 'inProgress':
       return t(($) => $.toolbar.status.measureInProgress, {
         ns: 'toolbar',
@@ -1725,13 +1739,16 @@ const measureWarningAnchors = computed(() => {
 });
 
 function getMeasureWarningMessage(measure: Measure) {
-  return measure.warnings
+  // A long measure's beats are not counted, so it only says it is long.
+  const warnings = isLongMeasure(measure)
+    ? measure.warnings.filter((warning) => warning !== 'beatsMismatch')
+    : measure.warnings;
+  return warnings
     .map((warning) => {
       switch (warning) {
         case 'tooLong':
           return t(($) => $.toolbar.measureFeedback.tooLong, {
             ns: 'toolbar',
-            beats: formatBeats(measure.beats),
             max: MAX_MEASURE_BEATS,
           });
         case 'beatsMismatch':
@@ -1804,11 +1821,13 @@ const measureMarks = computed(() => {
 const measureFeedback = computed((): MeasureFeedbackView => {
   const { elements, derivation } = measureAnalysis.value;
   return {
-    spans: getMeasureSpans(
-      elements,
-      derivation,
-      showCurrentMeasure.value ? currentMeasures.value : [],
-      measuresAreVisible.value,
+    spans: indexMeasureSpans(
+      getMeasureSpans(
+        elements,
+        derivation,
+        showCurrentMeasure.value ? currentMeasures.value : [],
+        measuresAreVisible.value,
+      ),
     ),
     ...measureMarks.value,
   };

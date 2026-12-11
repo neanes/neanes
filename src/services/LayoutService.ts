@@ -128,7 +128,7 @@ import {
   elementFootnoteIds,
   orderedFootnotes,
 } from '@/services/FootnoteService';
-import { applyLegacyBarFields } from '@/services/LegacyBars';
+import { applyStaffBarFields, getBarGeneration } from '@/services/LegacyBars';
 import {
   NeumeMappingService,
   type SbmuflGlyphName,
@@ -504,6 +504,8 @@ interface PreviousLayout {
   // What preparation returned. Its per-setup constants serve a pass that
   // prepares nothing.
   content: PreparedContent;
+  // The bar pass over each staff after this layout (see BarChanges).
+  barGenerations: Map<readonly ScoreElement[], number | null>;
 }
 
 type PreparedContent = ReturnType<
@@ -968,23 +970,21 @@ export class LayoutService {
     // boundaries, measures and bar style first.
     // A bar's glyph depends on the measures around it, so an edit can change
     // bars on elements it did not touch; lay those out again too.
+    // The bar pass redoes only what changed since the previous layout's
+    // pass, if no other pass ran in between. Alternate lines draw the same
+    // slots; a change redraws their note.
+    const barChangeObjects = reusesAllParagraphs ? [] : incremental?.changes;
     const barChanges = new Set<ScoreElement>();
     score.staves.forEach((staff) => {
-      for (const element of applyLegacyBarFields(staff.elements, pageSetup)) {
+      const generation = previous?.barGenerations.get(staff.elements);
+      for (const element of applyStaffBarFields(
+        staff.elements,
+        pageSetup,
+        generation == null || barChangeObjects == null
+          ? undefined
+          : { generation, objects: barChangeObjects },
+      )) {
         barChanges.add(element);
-      }
-      // Alternate lines draw the same slots; a change redraws their note.
-      for (const element of staff.elements) {
-        if (element.elementType !== ElementType.Note) {
-          continue;
-        }
-        for (const alternateLine of (element as NoteElement).alternateLines) {
-          if (
-            applyLegacyBarFields(alternateLine.elements, pageSetup).size > 0
-          ) {
-            barChanges.add(element);
-          }
-        }
       }
     });
     score.staves.forEach((staff) =>
@@ -1673,6 +1673,12 @@ export class LayoutService {
         footnoteContexts: musicalContexts,
         footnoteObjects,
         content,
+        barGenerations: new Map(
+          score.staves.map((staff) => [
+            staff.elements,
+            getBarGeneration(staff.elements),
+          ]),
+        ),
       });
     }
     report?.({

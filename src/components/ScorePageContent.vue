@@ -808,8 +808,11 @@ import {
 } from '@/services/FootnoteLayout';
 import { LayoutService } from '@/services/LayoutService';
 import { getLyricsBaseline } from '@/services/LyricsLayout';
-import type { MeasureSpan } from '@/services/MeasureFeedback';
-import { getMeasureBand, isTintedElement } from '@/services/MeasureFeedback';
+import {
+  findMeasureSpans,
+  getMeasureBand,
+  isTintedElement,
+} from '@/services/MeasureFeedback';
 import type {
   MeasuredTextBox,
   TextBoxHeightMeasurement,
@@ -1474,7 +1477,7 @@ function getMeasureBands(line: Line) {
   if (
     props.printMode ||
     feedback == null ||
-    feedback.spans.length === 0 ||
+    feedback.spans.spans.length === 0 ||
     line.footnoteId != null ||
     line.elements.length === 0
   ) {
@@ -1501,10 +1504,8 @@ function getMeasureBands(line: Line) {
   const first = neumes[0].index;
   const last = neumes[neumes.length - 1].index;
 
-  return feedback.spans.flatMap((span: MeasureSpan, spanIndex) => {
-    if (span.last < first || span.first > last) {
-      return [];
-    }
+  return findMeasureSpans(feedback.spans, first, last).flatMap((spanIndex) => {
+    const span = feedback.spans.spans[spanIndex];
     const band = getMeasureBand(bandElements, span);
     if (band == null) {
       return [];

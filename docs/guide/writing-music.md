@@ -112,7 +112,7 @@ A subdivision (theseos) splits a measure into groups. Press <kbd>Ctrl</kbd>/<kbd
 
 To make several neumes one measure, select them and press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>B</kbd>. Neanes puts a bar at each end that does not already have one.
 
-Neanes chooses how each bar is drawn from the bar style in Page Setup and the measures on either side. A measure with a subdivision gets double bars, and a bar next to a martyria is drawn above it, unless the martyria is aligned right. When a line breaks at a bar, the bar is drawn at the end of the line. Deleting neumes never moves bars: deleting every neume of a measure leaves one bar, the stronger of the two.
+Neanes chooses how each bar is drawn from the bar style in Page Setup and the measures on either side. A measure with a subdivision gets double bars (unless it is longer than 12 beats), and a bar next to a martyria is drawn above it, unless the martyria is aligned right. When a line breaks at a bar, the bar is drawn at the end of the line. Deleting neumes never moves bars: deleting every neume of a measure leaves one bar, the stronger of the two.
 
 On a selected quantitative neume, the **Measure Number** control adds a number above the music; choose the same number again to remove it. In the Simonos Petras style, where only unusual measures are marked, a number starts a measure of that many beats at its neume, and the bar after its last beat ends it. If you delete the numbered neume, the number moves to the next neume. Whether numbers are printed follows **Show beat numbers** in the bar style.
 
@@ -121,7 +121,7 @@ On a selected quantitative neume, the **Measure Number** control adds a number a
 Neanes counts the beats of every measure as you write. Nothing described here is printed or exported.
 
 - **Current measure:** the measure around the selection has a light tint behind its neumes. Its edge is dashed until you type the bar that closes it. To tint every measure, alternating, choose `View > Show Measures`.
-- **Status bar:** shows the measure and beat, for example _Measure 12 of 40 · beat 3 of 2+2+2_. Numbers restart in each section. While a measure is still open, it shows how many beats it has so far.
+- **Status bar:** shows the measure and beat, for example _Measure 12 of 40 · beat 3 of 2+2+2_. Numbers restart in each section. While a measure is still open, it shows how many beats it has so far. A measure longer than 12 beats shows _more than 12 beats_: Neanes stops counting there.
 - **Ghost bars:** when a typed number's beats run out, a hollow bar appears where its measure should end. Click it, or select the neume before it and press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>B</kbd>, to make it a real bar.
 - **Warnings:** an amber triangle marks a measure longer than 12 beats, or a numbered measure whose beats do not match its number. Click it to read the warning; for a number mismatch, **Fit bar** moves the bar to where the number says. The status bar counts the warnings; click the count, or choose `Edit > Next Measure Warning`, to go to the next one.
 

@@ -28,12 +28,6 @@ export type BeatCountUnknownReason =
   'koronis' | 'approximateGorgon' | 'nonPositiveDuration';
 
 export interface ElementBeatCount {
-  /**
-   * Beats from the start of the sequence to this element's first beat. Null
-   * once any earlier element is unknown; use `beatsBetween` for spans that do
-   * not cross the unknown element.
-   */
-  start: Beats;
   /** Total beats of the element. Zero for elements that take no time. */
   duration: Beats;
   /**
@@ -95,7 +89,6 @@ export function countBeats(
   }
 
   const result: ElementBeatCount[] = [];
-  let start: Beats = 0;
 
   elements.forEach((element, position) => {
     const nodes = temporalNodes[position];
@@ -114,18 +107,19 @@ export function countBeats(
         unknownReasons.add('approximateGorgon');
         return null;
       }
+      // Snap first: gorgons can leave a note a rounding error above zero.
+      const duration = snap(node.duration);
       const isRest = node.nodeType === NodeType.RestNode;
-      if (isRest ? node.duration < 0 : node.duration <= 0) {
+      if (isRest ? duration < 0 : duration <= 0) {
         unknownReasons.add('nonPositiveDuration');
         return null;
       }
-      return snap(node.duration);
+      return duration;
     });
 
     const duration = sum(atoms);
 
     const count: ElementBeatCount = {
-      start,
       duration,
       atoms,
       unknownReasons: [...unknownReasons],
@@ -140,8 +134,6 @@ export function countBeats(
     }
 
     result.push(count);
-
-    start = start != null && duration != null ? snap(start + duration) : null;
   });
 
   return result;
@@ -197,12 +189,14 @@ export function beatsBetween(
  * element, or at a split point. A point at the end of an element is reported
  * as after that element, before any zero-beat elements that follow. Null when
  * the beats run out in the middle of a note, inside a neume without a split
- * point, past an unknown atom, or past the end of the sequence.
+ * point, past an unknown atom, or at or past element `end` (by default the
+ * end of the sequence).
  */
 export function findBoundaryAfterBeats(
   counts: readonly ElementBeatCount[],
   from: BeatBoundary,
   beats: number,
+  end = counts.length,
 ): BeatBoundary | null {
   const start = atomPosition(counts, from);
 
@@ -215,7 +209,7 @@ export function findBoundaryAfterBeats(
   }
 
   let total = 0;
-  for (let e = start.element; e < counts.length; e++) {
+  for (let e = start.element; e < end; e++) {
     const atoms = counts[e].atoms;
     for (let a = e === start.element ? start.atom : 0; a < atoms.length; a++) {
       const atom = atoms[a];
@@ -239,6 +233,245 @@ export function findBoundaryAfterBeats(
   }
 
   return null;
+}
+
+/**
+ * Cumulative atom totals for answering beatsBetween in constant time. Build
+ * once with getBeatTotals and query with beatsBetweenTotals while `counts` is
+ * unchanged.
+ */
+export interface BeatTotals {
+  counts: readonly ElementBeatCount[];
+  /** The first element covered; boundaries up to the end of `end - 1`. */
+  first: number;
+  end: number;
+  /** Offset of each covered element's first atom; one more for the end. */
+  firstAtom: Int32Array;
+  /** Twelfths of a beat before each atom offset (exact integers). */
+  twelfths: Float64Array;
+  /** Unknown atoms before each atom offset. */
+  unknown: Int32Array;
+}
+
+/**
+ * Totals for the elements in [first, end), which answer beatsBetweenTotals
+ * for boundaries from just before `first` to just after `end - 1`.
+ */
+export function getBeatTotals(
+  counts: readonly ElementBeatCount[],
+  first = 0,
+  end = counts.length,
+): BeatTotals {
+  const firstAtom = new Int32Array(end - first + 1);
+  let atoms = 0;
+  for (let e = first; e < end; e++) {
+    firstAtom[e - first] = atoms;
+    atoms += counts[e].atoms.length;
+  }
+  firstAtom[end - first] = atoms;
+
+  const twelfths = new Float64Array(atoms + 1);
+  const unknown = new Int32Array(atoms + 1);
+  let offset = 0;
+  for (let e = first; e < end; e++) {
+    for (const atom of counts[e].atoms) {
+      // Atoms are snapped to twelfths, so these totals stay exact.
+      twelfths[offset + 1] =
+        twelfths[offset] + (atom == null ? 0 : Math.round(atom * 12));
+      unknown[offset + 1] = unknown[offset] + (atom == null ? 1 : 0);
+      offset++;
+    }
+  }
+
+  return { counts, first, end, firstAtom, twelfths, unknown };
+}
+
+/** beatsBetween, answered from precomputed totals. */
+export function beatsBetweenTotals(
+  totals: BeatTotals,
+  from: BeatBoundary,
+  to: BeatBoundary,
+): Beats {
+  const fromAtom = atomPosition(totals.counts, from);
+  const toAtom = atomPosition(totals.counts, to);
+
+  if (fromAtom == null || toAtom == null) {
+    return null;
+  }
+
+  if (
+    fromAtom.element > toAtom.element ||
+    (fromAtom.element === toAtom.element && fromAtom.atom > toAtom.atom)
+  ) {
+    throw new Error('beatsBetween: from must not be after to');
+  }
+
+  if (fromAtom.element < totals.first || toAtom.element > totals.end) {
+    throw new Error('beatsBetweenTotals: boundary outside the totals');
+  }
+  const start =
+    totals.firstAtom[fromAtom.element - totals.first] + fromAtom.atom;
+  const end = totals.firstAtom[toAtom.element - totals.first] + toAtom.atom;
+  if (totals.unknown[end] !== totals.unknown[start]) {
+    return null;
+  }
+  return snap((totals.twelfths[end] - totals.twelfths[start]) / 12);
+}
+
+/** Whether beatsBetweenTotals can answer for `boundary`. */
+export function coversBoundary(totals: BeatTotals, boundary: BeatBoundary) {
+  return boundary.position === 'after'
+    ? boundary.index >= totals.first - 1 && boundary.index < totals.end
+    : boundary.index >= totals.first && boundary.index < totals.end;
+}
+
+// The first atom after a boundary for counting known beats. A boundary
+// inside an element without a split point counts from the element's start.
+function knownAtomPosition(
+  counts: readonly ElementBeatCount[],
+  boundary: BeatBoundary,
+) {
+  return atomPosition(counts, boundary) ?? { element: boundary.index, atom: 0 };
+}
+
+/**
+ * Known beats between two boundaries, `from` before or equal to `to`:
+ * unknown atoms count as zero. Answered from precomputed totals.
+ */
+export function knownBeatsTotals(
+  totals: BeatTotals,
+  from: BeatBoundary,
+  to: BeatBoundary,
+) {
+  const fromAtom = knownAtomPosition(totals.counts, from);
+  const toAtom = knownAtomPosition(totals.counts, to);
+  const start =
+    totals.firstAtom[fromAtom.element - totals.first] + fromAtom.atom;
+  const end = totals.firstAtom[toAtom.element - totals.first] + toAtom.atom;
+  return (totals.twelfths[end] - totals.twelfths[start]) / 12;
+}
+
+/**
+ * Known beats between two boundaries, like knownBeatsTotals, counted from
+ * `from` and stopping as soon as the count exceeds `limit`, so that the cost
+ * does not depend on how far apart the boundaries are.
+ */
+export function knownBeatsUpTo(
+  counts: readonly ElementBeatCount[],
+  from: BeatBoundary,
+  to: BeatBoundary,
+  limit: number,
+) {
+  const fromAtom = knownAtomPosition(counts, from);
+  const toAtom = knownAtomPosition(counts, to);
+  const limitTwelfths = limit * 12;
+  let twelfths = 0;
+  const lastElement = Math.min(toAtom.element, counts.length - 1);
+  for (let e = fromAtom.element; e <= lastElement; e++) {
+    const atoms = counts[e].atoms;
+    const last = Math.min(
+      e === toAtom.element ? toAtom.atom : atoms.length,
+      atoms.length,
+    );
+    for (let a = e === fromAtom.element ? fromAtom.atom : 0; a < last; a++) {
+      const atom = atoms[a];
+      if (atom != null) {
+        twelfths += Math.round(atom * 12);
+      }
+    }
+    if (twelfths > limitTwelfths) {
+      break;
+    }
+  }
+  return twelfths / 12;
+}
+
+/** Known beats of an element, in twelfths: unknown atoms count as zero. */
+export function knownTwelfths(count: ElementBeatCount) {
+  let twelfths = 0;
+  for (const atom of count.atoms) {
+    if (atom != null) {
+      twelfths += Math.round(atom * 12);
+    }
+  }
+  return twelfths;
+}
+
+/** Whether two counts are the same. */
+export function sameBeatCount(a: ElementBeatCount, b: ElementBeatCount) {
+  return (
+    a.duration === b.duration &&
+    a.splitOffset === b.splitOffset &&
+    a.atoms.length === b.atoms.length &&
+    a.atoms.every((atom, i) => atom === b.atoms[i])
+  );
+}
+
+// How many atoms a gorgon can reach: it shortens the atom before it and up
+// to three after it (see AnalysisService.processGorgons). Doubled for safety.
+const GORGON_REACH_ATOMS = 8;
+
+/** Counts after an edit, and the elements whose counts may differ. */
+export interface Recount {
+  counts: ElementBeatCount[];
+  /** Counts differ from the previous ones only within [from, to). */
+  from: number;
+  to: number;
+}
+
+/**
+ * Counts beats again after an edit, reusing `previous` (the counts before the
+ * edit) away from it. Elements before `first` and from `end` on must be the
+ * elements, with unchanged beat inputs, of `previous` before `first` and from
+ * `previousEnd` on. Gives the same counts as countBeats(elements): a gorgon
+ * reaches only a few atoms, so only a window around the edit is counted again,
+ * with a margin so that the window's own edges do not change the result.
+ *
+ * Sets `index` to the position of each element it counts again.
+ */
+export function recountBeats(
+  elements: readonly ScoreElement[],
+  previous: readonly ElementBeatCount[],
+  first: number,
+  end: number,
+  previousEnd: number,
+): Recount {
+  const old = (position: number) =>
+    previous[position < end ? position : position - end + previousEnd];
+  const back = (position: number) => {
+    let atoms = 0;
+    while (position > 0 && atoms < GORGON_REACH_ATOMS) {
+      position--;
+      atoms += old(position).atoms.length;
+    }
+    return position;
+  };
+  const forward = (position: number) => {
+    let atoms = 0;
+    while (position < elements.length && atoms < GORGON_REACH_ATOMS) {
+      atoms += old(position).atoms.length;
+      position++;
+    }
+    return position;
+  };
+
+  // Only the middle [from, to) of the window [windowFrom, windowTo) is kept.
+  const from = back(first);
+  const windowFrom = back(from);
+  const to = forward(end);
+  const windowTo = forward(to);
+  const window = elements.slice(windowFrom, windowTo);
+  window.forEach((element, i) => (element.index = windowFrom + i));
+  const counted = countBeats(window);
+
+  const counts = previous
+    .slice(0, from)
+    .concat(
+      counted.slice(from - windowFrom, to - windowFrom),
+      previous.slice(to - end + previousEnd),
+    );
+
+  return { counts, from, to };
 }
 
 /**

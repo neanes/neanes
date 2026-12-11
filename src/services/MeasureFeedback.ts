@@ -5,9 +5,16 @@ import { ElementType } from '@/models/Element';
 
 import type { BarChange } from './BarEditing';
 import type { BeatBoundary, Beats, ElementBeatCount } from './BeatCounting';
-import { beatsBetween } from './BeatCounting';
+import { beatsBetween, knownBeatsUpTo } from './BeatCounting';
 import type { Measure, MeasureDerivation } from './MeasureDerivation';
-import { compare } from './MeasureDerivation';
+import {
+  compare,
+  getMeasureNumber,
+  getSectionMeasureCount,
+  isLongMeasure,
+  lowerBound,
+  MAX_MEASURE_BEATS,
+} from './MeasureDerivation';
 
 // Editor-only feedback about measures: the current measure, the status bar
 // text, tint spans, ghost bars, warning markers and the Fit bar quick fix.
@@ -24,12 +31,11 @@ export function findMeasureAtElement(
   index: number,
 ): Measure | null {
   const start = after(index - 1);
-  return (
-    measures.find(
-      (measure) =>
-        compare(measure.start, start) <= 0 && compare(start, measure.end) < 0,
-    ) ?? null
-  );
+  const measure =
+    measures[lowerBound(measures, (m) => compare(m.start, start) <= 0) - 1];
+  return measure !== undefined && compare(start, measure.end) < 0
+    ? measure
+    : null;
 }
 
 /** The positions of every stored bar merged into the boundary at `bar`. */
@@ -37,10 +43,17 @@ function getBoundaryPositions(
   derivation: MeasureDerivation,
   bar: BeatBoundary,
 ): BeatBoundary[] {
-  const boundary = derivation.boundaries.find((candidate) =>
-    candidate.bars.some((entry) => compare(entry.position, bar) === 0),
-  );
-  return boundary == null
+  // Merged boundaries do not overlap: the one holding `bar` is the first
+  // whose last bar is not before it.
+  const boundary =
+    derivation.boundaries[
+      lowerBound(
+        derivation.boundaries,
+        (candidate) => compare(candidate.bars.at(-1)!.position, bar) < 0,
+      )
+    ];
+  return boundary === undefined ||
+    !boundary.bars.some((entry) => compare(entry.position, bar) === 0)
     ? [bar]
     : [boundary.position, ...boundary.bars.map((entry) => entry.position)];
 }
@@ -50,14 +63,22 @@ export function findMeasuresAroundBar(
   derivation: MeasureDerivation,
   index: number,
 ): { before: Measure | null; after: Measure | null } {
+  const { measures } = derivation;
   const positions = getBoundaryPositions(derivation, after(index));
-  const at = (point: BeatBoundary) =>
-    positions.some((position) => compare(point, position) === 0);
-
-  return {
-    before: derivation.measures.find((measure) => at(measure.end)) ?? null,
-    after: derivation.measures.find((measure) => at(measure.start)) ?? null,
+  // Measures are in order and do not overlap, so starts and ends are both
+  // in order.
+  const find = (key: (measure: Measure) => BeatBoundary) => {
+    for (const position of positions) {
+      const measure =
+        measures[lowerBound(measures, (m) => compare(key(m), position) < 0)];
+      if (measure !== undefined && compare(key(measure), position) === 0) {
+        return measure;
+      }
+    }
+    return null;
   };
+
+  return { before: find((m) => m.end), after: find((m) => m.start) };
 }
 
 /** Formats a beat count for display; unknown beats are "?". */
@@ -68,7 +89,10 @@ export function formatBeats(beats: Beats) {
   return `${Math.round(beats * 100) / 100}`;
 }
 
-/** A measure's beats, as "4", "2+2+2" with subdivisions, or "?". */
+/**
+ * A measure's beats, as "4", "2+2+2" with subdivisions, or "?". Not for a
+ * long measure, whose beats are not counted.
+ */
 export function getBeatsLabel(measure: Measure) {
   return measure.parts.length > 1
     ? measure.parts.map(formatBeats).join('+')
@@ -90,6 +114,11 @@ export type MeasureStatus =
     }
   /** `Measure 41 . 3 beats so far`: a measure without its closing bar. */
   | { kind: 'inProgress'; number: number | null; beats: Beats }
+  /**
+   * `Measure 12 of 40 . more than 12 beats`, or without the numbers: a long
+   * measure.
+   */
+  | { kind: 'long'; number: number | null; count: number | null }
   /** `Bar . measures 11 | 12`. */
   | { kind: 'bar'; before: number | null; after: number | null };
 
@@ -108,6 +137,9 @@ export function getMeasureStatus(
   counts: readonly ElementBeatCount[],
   focus: MeasureFocus,
 ): MeasureStatus | null {
+  const numberOf = (measure: Measure | null) =>
+    measure == null ? null : getMeasureNumber(derivation, measure);
+
   if (focus.kind === 'bar') {
     const around = findMeasuresAroundBar(derivation, focus.index);
     if (around.before == null && around.after == null) {
@@ -115,8 +147,8 @@ export function getMeasureStatus(
     }
     return {
       kind: 'bar',
-      before: around.before?.number ?? null,
-      after: around.after?.number ?? null,
+      before: numberOf(around.before),
+      after: numberOf(around.after),
     };
   }
 
@@ -124,18 +156,22 @@ export function getMeasureStatus(
   if (measure == null) {
     return null;
   }
+  const number = numberOf(measure);
+  const count =
+    number == null ? null : getSectionMeasureCount(derivation, measure.section);
+
+  if (isLongMeasure(measure)) {
+    return { kind: 'long', number, count };
+  }
 
   if (!measure.endBar && measure.expectedBeats == null) {
-    return { kind: 'inProgress', number: measure.number, beats: measure.beats };
+    return { kind: 'inProgress', number, beats: measure.beats };
   }
 
   return {
     kind: 'measure',
-    number: measure.number,
-    count:
-      measure.number == null
-        ? null
-        : (derivation.sectionMeasureCounts[measure.section - 1] ?? null),
+    number,
+    count,
     beat: getBeatNumber(measure, counts, focus.index),
     of:
       measure.expectedBeats != null
@@ -146,14 +182,23 @@ export function getMeasureStatus(
 
 /**
  * The 1-based beat an element starts on within its measure. An element that
- * takes no time reports the beat it follows. Null when uncountable.
+ * takes no time reports the beat it follows. Null when uncountable, or past
+ * MAX_MEASURE_BEATS known beats into a long measure.
  */
 export function getBeatNumber(
   measure: Measure,
   counts: readonly ElementBeatCount[],
   index: number,
 ) {
-  const elapsed = beatsBetween(counts, measure.start, after(index - 1));
+  const start = after(index - 1);
+  if (
+    isLongMeasure(measure) &&
+    knownBeatsUpTo(counts, measure.start, start, MAX_MEASURE_BEATS) >
+      MAX_MEASURE_BEATS
+  ) {
+    return null;
+  }
+  const elapsed = beatsBetween(counts, measure.start, start);
   if (elapsed == null) {
     return null;
   }
@@ -196,17 +241,19 @@ function toSpan(
     measure.start.position === 'inside'
       ? measure.start.index
       : measure.start.index + 1;
-  let first = -1;
-  let last = -1;
-  for (let index = from; index <= measure.end.index; index++) {
-    if (isTintedElement(elements[index])) {
-      first = first < 0 ? index : first;
-      last = index;
-    }
+  // From each end, so that a long measure is not walked.
+  let first = from;
+  while (first <= measure.end.index && !isTintedElement(elements[first])) {
+    first++;
   }
-  return first < 0
-    ? null
-    : { start: measure.start, end: measure.end, first, last, kind, open };
+  if (first > measure.end.index) {
+    return null;
+  }
+  let last = measure.end.index;
+  while (!isTintedElement(elements[last])) {
+    last--;
+  }
+  return { start: measure.start, end: measure.end, first, last, kind, open };
 }
 
 /**
@@ -232,6 +279,63 @@ export function getMeasureSpans(
     spans.push(toSpan(elements, measure, 'current', !measure.endBar));
   }
   return spans.filter((span) => span != null);
+}
+
+/**
+ * The spans indexed by their tinted elements, so that each line finds the
+ * spans it shows without visiting the rest.
+ */
+export interface MeasureSpanIndex {
+  spans: readonly MeasureSpan[];
+  /** Span positions in `spans`, ordered by first element. */
+  order: number[];
+  /** The largest last element among order[0..i]. */
+  reach: number[];
+}
+
+export function indexMeasureSpans(
+  spans: readonly MeasureSpan[],
+): MeasureSpanIndex {
+  const order = spans
+    .map((_, i) => i)
+    .sort((a, b) => spans[a].first - spans[b].first);
+  const reach: number[] = [];
+  order.forEach((spanIndex, i) => {
+    reach.push(Math.max(reach[i - 1] ?? -1, spans[spanIndex].last));
+  });
+  return { spans, order, reach };
+}
+
+/**
+ * The positions in `index.spans` of the spans holding any tinted element in
+ * [first, last], in their order there (later spans draw on top).
+ */
+export function findMeasureSpans(
+  index: MeasureSpanIndex,
+  first: number,
+  last: number,
+): number[] {
+  const { spans, order, reach } = index;
+  // Spans from `end` on start after `last`.
+  let low = 0;
+  let end = order.length;
+  while (low < end) {
+    const middle = (low + end) >>> 1;
+    if (spans[order[middle]].first <= last) {
+      low = middle + 1;
+    } else {
+      end = middle;
+    }
+  }
+  const found: number[] = [];
+  // Measures do not overlap, so this stops after the spans on the line and
+  // the current measures among them.
+  for (let i = end - 1; i >= 0 && reach[i] >= first; i--) {
+    if (spans[order[i]].last >= first) {
+      found.push(order[i]);
+    }
+  }
+  return found.sort((a, b) => a - b);
 }
 
 /** An element on a line, for tint geometry. */

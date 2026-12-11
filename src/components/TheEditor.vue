@@ -1617,6 +1617,9 @@ const measureAnalysis = computed(() => {
   if (analysis != null) {
     return { elements, ...analysis };
   }
+  // Before the first layout, indices are not yet assigned, and beat
+  // counting identifies elements by index.
+  elements.forEach((element, index) => (element.index = index));
   const counts = countBeats(elements);
   const derivation = deriveMeasures(
     elements,
@@ -3840,36 +3843,45 @@ function scrollInsertionCaretIntoView() {
   });
 }
 
+// Neumes inserted or pasted after a selected neume go inside its measure, so
+// the bar after that neume moves after the last new one. With the bar
+// selected, the new neumes go after the bar instead.
+function barMoveCommandsForInsertion(
+  insertAtIndex: number,
+  inserted: readonly ScoreElement[],
+): Command[] {
+  const previous = activeElements.value[insertAtIndex - 1];
+  const bar = previous?.barAfter;
+  const last = inserted.at(-1);
+  if (
+    bar == null ||
+    previous !== selectedElement.value ||
+    last === undefined ||
+    last.barAfter != null ||
+    (last.elementType !== ElementType.Note &&
+      last.elementType !== ElementType.Martyria)
+  ) {
+    return [];
+  }
+  return barChangeCommands([
+    { element: previous, key: 'barAfter', value: null },
+    { element: last, key: 'barAfter', value: bar },
+  ]);
+}
+
 function insertScoreElement(
   element: ScoreElement,
   insertAtIndex = insertionIndexAfterSelection(),
 ) {
-  // A neume inserted after a selected neume goes inside its measure, so the
-  // bar after that neume moves after the new one. With the bar selected, the
-  // new neume goes after the bar instead.
-  const previous = activeElements.value[insertAtIndex - 1];
-  const bar = previous?.barAfter;
-  if (
-    bar != null &&
-    previous === selectedElement.value &&
-    (element.elementType === ElementType.Note ||
-      element.elementType === ElementType.Martyria)
-  ) {
-    commandService.value.executeAsBatch([
-      ...barChangeCommands([
-        { element: previous, key: 'barAfter', value: null },
-        { element, key: 'barAfter', value: bar },
-      ]),
-      scoreElementCommandFactory.create('add-to-collection', {
-        elements: [element],
-        collection: activeElements.value,
-        insertAtIndex,
-      }),
-    ]);
-    refreshStaffLyrics();
-  } else {
-    addScoreElement(element, insertAtIndex);
-  }
+  commandService.value.executeAsBatch([
+    ...barMoveCommandsForInsertion(insertAtIndex, [element]),
+    scoreElementCommandFactory.create('add-to-collection', {
+      elements: [element],
+      collection: activeElements.value,
+      insertAtIndex,
+    }),
+  ]);
+  refreshStaffLyrics();
   selectedElement.value = element;
   scrollElementIntoView(element);
 }
@@ -5897,6 +5909,7 @@ function onPasteScoreElementsInsert(includeLyrics: boolean) {
   }
 
   commands.push(
+    ...barMoveCommandsForInsertion(insertAtIndex, newElements),
     scoreElementCommandFactory.create('add-to-collection', {
       elements: newElements,
       collection: activeElements.value,

@@ -6782,7 +6782,7 @@ export class LayoutService {
   }
 
   // The start-of-line glyph a note's left bar draws when the note starts a
-  // line at that bar: null when bars do not repeat at line breaks.
+  // line at that bar: null when the style draws it only at the line end.
   private static getLineStartBar(noteElement: NoteElement) {
     return noteElement.lineBreakBarStart;
   }

@@ -381,7 +381,17 @@
     "barOddAlways": "Πάντα",
     "barOddWithSubdivision": "Μόνο με υποδιαίρεση",
     "barOddNever": "Ποτέ",
-    "barRepeatAtLineBreak": "Επανάληψη της διαστολής και στα δύο άκρα μιας αλλαγής γραμμής"
+    "barMeasureSides": "Διαστολές στο",
+    "barSidesEnd": "Τέλος του μέτρου",
+    "barSidesBoth": "Και στις δύο πλευρές του μέτρου",
+    "barShowBeatNumbers": "Εμφάνιση αριθμών χρόνων",
+    "barMartyriaPlacement": "Διαστολή δίπλα σε μαρτυρία",
+    "barMartyriaAbove": "Πάνω από τη μαρτυρία",
+    "barMartyriaAfter": "Μετά τη μαρτυρία",
+    "barLineBreak": "Διαστολή σε αλλαγή γραμμής",
+    "barLineBreakEnd": "Τέλος της γραμμής",
+    "barLineBreakStart": "Αρχή της επόμενης γραμμής",
+    "barLineBreakBoth": "Και τα δύο"
   },
   "playbackSettings": {
     "root": "Ρυθμίσεις Εκτέλεσης",

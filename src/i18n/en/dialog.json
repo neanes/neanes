@@ -381,7 +381,17 @@
     "barOddAlways": "Always",
     "barOddWithSubdivision": "Only with a subdivision",
     "barOddNever": "Never",
-    "barRepeatAtLineBreak": "Repeat the bar at both ends of a line break"
+    "barMeasureSides": "Bars on",
+    "barSidesEnd": "End of a measure",
+    "barSidesBoth": "Both sides of a measure",
+    "barShowBeatNumbers": "Show beat numbers",
+    "barMartyriaPlacement": "Bar beside a martyria",
+    "barMartyriaAbove": "Above the martyria",
+    "barMartyriaAfter": "After the martyria",
+    "barLineBreak": "Bar at a line break",
+    "barLineBreakEnd": "End of the line",
+    "barLineBreakStart": "Start of the next line",
+    "barLineBreakBoth": "Both"
   },
   "playbackSettings": {
     "root": "Playback Settings",

@@ -381,7 +381,17 @@
     "barOddAlways": "Selalu",
     "barOddWithSubdivision": "Hanya dengan subdivisi",
     "barOddNever": "Tidak pernah",
-    "barRepeatAtLineBreak": "Ulangi garis di kedua ujung pemisah baris"
+    "barMeasureSides": "Garis pada",
+    "barSidesEnd": "Akhir birama",
+    "barSidesBoth": "Kedua sisi birama",
+    "barShowBeatNumbers": "Tampilkan angka ketukan",
+    "barMartyriaPlacement": "Garis di samping martiria",
+    "barMartyriaAbove": "Di atas martiria",
+    "barMartyriaAfter": "Setelah martiria",
+    "barLineBreak": "Garis pada pemisah baris",
+    "barLineBreakEnd": "Akhir baris",
+    "barLineBreakStart": "Awal baris berikutnya",
+    "barLineBreakBoth": "Keduanya"
   },
   "playbackSettings": {
     "root": "Pengaturan Pemutaran",

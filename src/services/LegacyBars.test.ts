@@ -3,6 +3,9 @@ import { describe, expect, it } from 'vitest';
 import type { Bar } from '@/models/Bar';
 import {
   BarHeight,
+  BarLineBreak,
+  BarMartyriaPlacement,
+  BarMeasureSides,
   BarOddMeasureDoubleBars,
   BarRole,
   BarStylePreset,
@@ -245,6 +248,41 @@ describe('applyLegacyBarFields', () => {
     expect(slots(elements)[1]).toEqual([MeasureBarShortDoubleAbove, null]);
   });
 
+  it('draws bars on either side of a martyria after it when asked', () => {
+    const elements = [note(), martyria(), note()];
+    elements[0].barAfter = bar(MeasureBarTop);
+    const pageSetup = style(BarHeight.Half);
+    pageSetup.barMartyriaPlacement = BarMartyriaPlacement.After;
+
+    applyLegacyBarFields(elements, pageSetup);
+
+    expect(slots(elements)).toEqual([
+      [null, null],
+      [null, null],
+      [MeasureBarTop, null],
+    ]);
+
+    // Bars on both sides merge after the martyria, keeping the stronger.
+    elements[1].barAfter = bar(MeasureBarShortDouble);
+    applyLegacyBarFields(elements, pageSetup);
+
+    expect(slots(elements)[2]).toEqual([MeasureBarShortDouble, null]);
+  });
+
+  it('draws a bar after a martyria at the end of a staff on its right', () => {
+    const elements = [note(), martyria()];
+    elements[0].barAfter = bar(MeasureBarTop);
+    const pageSetup = style(BarHeight.Half);
+    pageSetup.barMartyriaPlacement = BarMartyriaPlacement.After;
+
+    applyLegacyBarFields(elements, pageSetup);
+
+    expect(slots(elements)).toEqual([
+      [null, null],
+      [null, MeasureBarTop],
+    ]);
+  });
+
   it('draws bars beside a right-aligned martyria, not above it', () => {
     const elements = [note(), martyria(), note()];
     (elements[1] as MartyriaElement).alignRight = true;
@@ -397,7 +435,7 @@ describe('applyLegacyBarFields', () => {
 
 describe('line-break glyphs', () => {
   // Measures 2 | 2:2 | 2 in the Karas style, with half-height bars.
-  function measures(repeat: boolean) {
+  function measures(lineBreakMode: BarLineBreak) {
     const elements = [note(), note(), note(), note(), note(), note(), note()];
     elements[1].barAfter = createBar(BarRole.MeasureEdge);
     elements[3].barAfter = createBar(BarRole.Subdivision);
@@ -405,7 +443,7 @@ describe('line-break glyphs', () => {
     const pageSetup = style(BarHeight.Half);
     pageSetup.barStylePreset = BarStylePreset.Karas;
     pageSetup.barUnbarredStretch = BarUnbarredStretch.Measure;
-    pageSetup.barRepeatAtLineBreak = repeat;
+    pageSetup.barLineBreak = lineBreakMode;
     return { elements, pageSetup };
   }
 
@@ -415,7 +453,7 @@ describe('line-break glyphs', () => {
   };
 
   it('gives each side of a break the glyph of the measure on that side', () => {
-    const { elements, pageSetup } = measures(true);
+    const { elements, pageSetup } = measures(BarLineBreak.Both);
 
     applyLegacyBarFields(elements, pageSetup);
 
@@ -443,16 +481,24 @@ describe('line-break glyphs', () => {
     expect(lineBreak(elements[0])).toEqual([null, null]);
   });
 
-  it('draws nothing at the start of a line unless bars repeat', () => {
-    const { elements, pageSetup } = measures(false);
+  it('draws a bar at a break only at the end of the line', () => {
+    const { elements, pageSetup } = measures(BarLineBreak.End);
 
     applyLegacyBarFields(elements, pageSetup);
 
     expect(lineBreak(elements[2])).toEqual([MeasureBarTop, null]);
   });
 
+  it('draws a bar at a break only at the start of the next line', () => {
+    const { elements, pageSetup } = measures(BarLineBreak.Start);
+
+    applyLegacyBarFields(elements, pageSetup);
+
+    expect(lineBreak(elements[2])).toEqual([null, MeasureBarShortDouble]);
+  });
+
   it('reports the elements whose drawn bars changed', () => {
-    const { elements, pageSetup } = measures(true);
+    const { elements, pageSetup } = measures(BarLineBreak.Both);
 
     expect(applyLegacyBarFields(elements, pageSetup).size).toBe(3);
     expect(applyLegacyBarFields(elements, pageSetup).size).toBe(0);
@@ -545,11 +591,10 @@ describe('bar serialization', () => {
       null,
     ]);
     // Legacy bars were drawn at both ends of a line break.
-    expect(loaded.pageSetup.barRepeatAtLineBreak).toBe(true);
+    expect(loaded.pageSetup.barLineBreak).toBe(BarLineBreak.Both);
     expect(
-      SaveService.LoadScoreFromJson(save(new Score())).pageSetup
-        .barRepeatAtLineBreak,
-    ).toBe(false);
+      SaveService.LoadScoreFromJson(save(new Score())).pageSetup.barLineBreak,
+    ).toBe(BarLineBreak.End);
   });
 
   it('round-trips the bar style and omits defaults', () => {
@@ -561,7 +606,9 @@ describe('bar serialization', () => {
     score.pageSetup.barHeight = BarHeight.Full;
     score.pageSetup.barShowBeatNumbers = true;
     score.pageSetup.barOddMeasureDoubleBars = BarOddMeasureDoubleBars.Never;
-    score.pageSetup.barRepeatAtLineBreak = true;
+    score.pageSetup.barLineBreak = BarLineBreak.Start;
+    score.pageSetup.barMeasureSides = BarMeasureSides.Both;
+    score.pageSetup.barMartyriaPlacement = BarMartyriaPlacement.After;
 
     const loaded = SaveService.LoadScoreFromJson(save(score));
 
@@ -571,7 +618,9 @@ describe('bar serialization', () => {
       barHeight: BarHeight.Full,
       barShowBeatNumbers: true,
       barOddMeasureDoubleBars: BarOddMeasureDoubleBars.Never,
-      barRepeatAtLineBreak: true,
+      barLineBreak: BarLineBreak.Start,
+      barMeasureSides: BarMeasureSides.Both,
+      barMartyriaPlacement: BarMartyriaPlacement.After,
     });
   });
 });

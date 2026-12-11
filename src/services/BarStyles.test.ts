@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import {
   BarHeight,
+  BarLineBreak,
+  BarMartyriaPlacement,
+  BarMeasureSides,
   BarOddMeasureDoubleBars,
   BarStylePreset,
   BarUnbarredStretch,
@@ -36,7 +39,22 @@ describe('applyBarStylePreset', () => {
 
     expect(karas.barUnbarredStretch).toBe(BarUnbarredStretch.Measure);
     expect(karas.barOddMeasureDoubleBars).toBe(BarOddMeasureDoubleBars.Always);
-    expect(karas.barRepeatAtLineBreak).toBe(true);
+    expect(karas.barLineBreak).toBe(BarLineBreak.Both);
+    expect(karas.barMeasureSides).toBe(BarMeasureSides.Both);
+    expect(karas.barMartyriaPlacement).toBe(BarMartyriaPlacement.Above);
+    expect(karas.barHeight).toBe(BarHeight.Half);
+    expect(karas.barShowBeatNumbers).toBe(false);
+  });
+
+  it('sets the Simonos Petras options', () => {
+    expect(style(BarStylePreset.SimonosPetras)).toMatchObject({
+      barUnbarredStretch: BarUnbarredStretch.Unmarked,
+      barHeight: BarHeight.Full,
+      barMeasureSides: BarMeasureSides.End,
+      barShowBeatNumbers: true,
+      barMartyriaPlacement: BarMartyriaPlacement.After,
+      barLineBreak: BarLineBreak.End,
+    });
   });
 
   it('keeps the options when switching to Custom', () => {
@@ -92,7 +110,7 @@ describe('parseBarStyle', () => {
     const karas = style(BarStylePreset.Karas);
 
     expect(parseBarStyle({ ...karas, barHeight: 'Tall' })).toBeNull();
-    expect(parseBarStyle({ ...karas, barRepeatAtLineBreak: 1 })).toBeNull();
+    expect(parseBarStyle({ ...karas, barLineBreak: true })).toBeNull();
     expect(parseBarStyle(null)).toBeNull();
     expect(parseBarStyle('Karas')).toBeNull();
   });

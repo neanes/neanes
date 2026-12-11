@@ -1519,9 +1519,16 @@
                     </div>
                   </div>
                   <Field orientation="horizontal">
-                    <FieldLabel for="page-setup-bar-style">{{
-                      $t(($) => $.dialog.pageSetup.barStyle, { ns: 'dialog' })
-                    }}</FieldLabel>
+                    <FieldContent>
+                      <FieldLabel for="page-setup-bar-style">{{
+                        $t(($) => $.dialog.pageSetup.barStyle, { ns: 'dialog' })
+                      }}</FieldLabel>
+                      <FieldDescription>{{
+                        $t(barStylePresetDescriptions[form.barStylePreset], {
+                          ns: 'dialog',
+                        })
+                      }}</FieldDescription>
+                    </FieldContent>
                     <Select
                       :model-value="form.barStylePreset"
                       @update:model-value="
@@ -2231,7 +2238,7 @@ const directionOptions = new Map<PageDirection, DialogSelector>([
 ]);
 
 const barStylePresetOptions = new Map<BarStylePreset, DialogSelector>([
-  [BarStylePreset.None, ($) => $.dialog.pageSetup.barStyleNone],
+  [BarStylePreset.None, ($) => $.dialog.pageSetup.barStyleBarsOnly],
   [
     BarStylePreset.SimonosPetras,
     ($) => $.dialog.pageSetup.barStyleSimonosPetras,
@@ -2239,6 +2246,14 @@ const barStylePresetOptions = new Map<BarStylePreset, DialogSelector>([
   [BarStylePreset.Karas, ($) => $.dialog.pageSetup.barStyleKaras],
   [BarStylePreset.Custom, ($) => $.dialog.pageSetup.barStyleCustom],
 ]);
+
+const barStylePresetDescriptions: Record<BarStylePreset, DialogSelector> = {
+  [BarStylePreset.None]: ($) => $.dialog.pageSetup.barStyleBarsOnlyDescription,
+  [BarStylePreset.SimonosPetras]: ($) =>
+    $.dialog.pageSetup.barStyleSimonosPetrasDescription,
+  [BarStylePreset.Karas]: ($) => $.dialog.pageSetup.barStyleKarasDescription,
+  [BarStylePreset.Custom]: ($) => $.dialog.pageSetup.barStyleCustomDescription,
+};
 
 const barUnbarredStretchOptions = new Map<BarUnbarredStretch, DialogSelector>([
   [

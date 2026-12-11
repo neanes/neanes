@@ -235,6 +235,37 @@ describe('getMeasureNumberMovesForRemoval', () => {
     ]);
   });
 
+  it('drops the number when its measure is removed up to its bar', () => {
+    const elements = [
+      n({ bar: true }),
+      n({ number: MeasureNumber.Two }),
+      n({ bar: true }),
+      n(),
+    ];
+
+    expect(
+      getMeasureNumberMovesForRemoval(
+        elements,
+        new Set([elements[1], elements[2]]),
+        SIMONOS_PETRAS,
+      ),
+    ).toEqual([]);
+    expect(
+      getMeasureNumberMovesForRemoval(
+        elements,
+        new Set([elements[1]]),
+        SIMONOS_PETRAS,
+      ),
+    ).toEqual([
+      {
+        note: elements[2],
+        measureNumber: MeasureNumber.Two,
+        offsetX: null,
+        offsetY: null,
+      },
+    ]);
+  });
+
   it('drops the number when the next neume has one or none follows', () => {
     const elements = [
       n({ number: MeasureNumber.Three }),

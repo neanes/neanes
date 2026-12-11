@@ -1,4 +1,5 @@
 import {
+  BarRole,
   BarStylePreset,
   BarUnbarredStretch,
   measureNumberBeats,
@@ -28,6 +29,14 @@ const beatsToNumber = new Map(
 
 function isNote(element: ScoreElement | undefined): element is NoteElement {
   return element?.elementType === ElementType.Note;
+}
+
+// Whether a measure edge follows the element or sits inside it.
+function endsMeasure(element: ScoreElement) {
+  return (
+    element.barAfter?.role === BarRole.MeasureEdge ||
+    (isNote(element) && element.barInside?.role === BarRole.MeasureEdge)
+  );
 }
 
 /** Whether typed numbers start measures in this style. */
@@ -155,26 +164,32 @@ export function getMeasureNumberMovesForRemoval(
       return;
     }
 
+    // The number stays inside its measure: a measure edge between the
+    // removed neume and the candidate ends it, so the number goes with it.
+    if (endsMeasure(element)) {
+      return;
+    }
     for (let next = index + 1; next < elements.length; next++) {
       const candidate = elements[next];
-      if (removed.has(candidate)) {
+      if (isSectionMarker(candidate) && !removed.has(candidate)) {
+        return;
+      }
+      if (removed.has(candidate) || !isNote(candidate)) {
+        if (endsMeasure(candidate)) {
+          return;
+        }
         continue;
       }
-      if (isSectionMarker(candidate)) {
-        return;
+      if (candidate.measureNumber == null && !taken.has(candidate)) {
+        taken.add(candidate);
+        moves.push({
+          note: candidate,
+          measureNumber: element.measureNumber,
+          offsetX: element.measureNumberOffsetX,
+          offsetY: element.measureNumberOffsetY,
+        });
       }
-      if (isNote(candidate)) {
-        if (candidate.measureNumber == null && !taken.has(candidate)) {
-          taken.add(candidate);
-          moves.push({
-            note: candidate,
-            measureNumber: element.measureNumber,
-            offsetX: element.measureNumberOffsetX,
-            offsetY: element.measureNumberOffsetY,
-          });
-        }
-        return;
-      }
+      return;
     }
   });
 

@@ -5750,7 +5750,11 @@ function onCutScoreElements() {
 
     clipboard.value = createClipboardState(elementsToCut);
 
-    commandService.value.executeAsBatch(removalCommands(elementsToCut));
+    commandService.value.executeAsBatch(
+      removalCommands(elementsToCut, activeElements.value, {
+        moveMeasureNumbers: false,
+      }),
+    );
 
     refreshStaffLyrics();
 
@@ -7573,7 +7577,10 @@ function jumpToBar(forward: boolean) {
   } else if (selectedElement.value != null) {
     position = selectedElementIndex.value;
   } else if (selectionRange.value != null) {
-    position = selectionRange.value.end;
+    // From the range's edge in the direction of travel; a range selected
+    // backward has its end before its start.
+    const { start, end } = selectionRange.value;
+    position = forward ? Math.max(start, end) : Math.min(start, end);
   } else {
     position = selectedWorkspace.value.insertAtStart ? -1 : elements.length;
   }
@@ -7700,19 +7707,19 @@ function replaceScoreElement(element: ScoreElement, replaceAtIndex: number) {
   refreshStaffLyrics();
 }
 
+// A cut keeps typed measure numbers on the cut neumes, so that pasting them
+// back does not leave a second copy on the next neume.
 function removalCommands(
   removed: ScoreElement[],
   collection: ScoreElement[] = activeElements.value,
+  { moveMeasureNumbers = true } = {},
 ): Command[] {
   // Deleting neumes never moves bars; a typed measure number moves to the
   // next neume (Simonos Petras).
-  const { bars, numbers } = getRemovalChanges(
-    collection,
-    removed,
-    score.value.pageSetup,
-  );
+  const changes = getRemovalChanges(collection, removed, score.value.pageSetup);
+  const numbers = moveMeasureNumbers ? changes.numbers : [];
   return [
-    ...barChangeCommands(bars),
+    ...barChangeCommands(changes.bars),
     ...numbers.map(({ note, values }) =>
       noteElementCommandFactory.create('update-properties', {
         target: note,
@@ -7757,7 +7764,11 @@ function updateNote(element: NoteElement, newValues: Partial<NoteElement>) {
     newValues.quantitativeNeume === undefined
       ? []
       : getBarChangesForNeumeChange(
-          activeElements.value,
+          // The note's own list: the inspector can edit a note outside the
+          // active staff, and alternate-line notes are in no staff.
+          staffForElement(element)?.elements ??
+            selectedWorkspace.value.selectedAlternateLineElement?.elements ??
+            activeElements.value,
           element,
           newValues.quantitativeNeume,
         );
@@ -8627,18 +8638,23 @@ function runWithResizableParagraphStyleRecalc(operation: () => void) {
   }
 }
 
+// New scores start with the last bar style chosen in Page Setup. Other page
+// setup updates (Insert Header, say) carry the score's style unchanged and
+// do not count as a choice.
+function updatePageSetupFromDialog(pageSetup: PageSetup) {
+  const style = JSON.stringify(getBarStyle(pageSetup));
+  if (style !== JSON.stringify(getBarStyle(score.value.pageSetup))) {
+    try {
+      localStorage.setItem(barStyleLastUsedKey, style);
+    } catch (error) {
+      console.error(error);
+    }
+  }
+  updatePageSetup(pageSetup);
+}
+
 function updatePageSetup(pageSetup: PageSetup) {
   const currentPageSetup = score.value.pageSetup;
-
-  // New scores start with the last bar style chosen.
-  try {
-    localStorage.setItem(
-      barStyleLastUsedKey,
-      JSON.stringify(getBarStyle(pageSetup)),
-    );
-  } catch (error) {
-    console.error(error);
-  }
 
   const updateCommands: Command[] = [
     pageSetupCommandFactory.create('update-properties', {
@@ -12226,7 +12242,7 @@ function renderTabLabel(tab: Tab) {
       :page-setup="score.pageSetup"
       :paragraph-styles="score.paragraphStyles"
       :fonts="fonts"
-      @update="updatePageSetup($event)"
+      @update="updatePageSetupFromDialog($event)"
     />
     <component :is="'style'">{{ richTextParagraphStyleCss }}</component>
     <ParagraphStylesDialog

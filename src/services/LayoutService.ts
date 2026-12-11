@@ -973,6 +973,19 @@ export class LayoutService {
       for (const element of applyLegacyBarFields(staff.elements, pageSetup)) {
         barChanges.add(element);
       }
+      // Alternate lines draw the same slots; a change redraws their note.
+      for (const element of staff.elements) {
+        if (element.elementType !== ElementType.Note) {
+          continue;
+        }
+        for (const alternateLine of (element as NoteElement).alternateLines) {
+          if (
+            applyLegacyBarFields(alternateLine.elements, pageSetup).size > 0
+          ) {
+            barChanges.add(element);
+          }
+        }
+      }
     });
     score.staves.forEach((staff) =>
       staff.elements.forEach((element, index) => {

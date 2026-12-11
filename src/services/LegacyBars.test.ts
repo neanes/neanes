@@ -13,6 +13,7 @@ import {
 } from '@/models/Bar';
 import type { ScoreElement } from '@/models/Element';
 import {
+  AlternateLineElement,
   DropCapElement,
   MartyriaElement,
   NoteElement,
@@ -20,10 +21,12 @@ import {
 } from '@/models/Element';
 import { MeasureBar, QuantitativeNeume } from '@/models/Neumes';
 import { PageSetup } from '@/models/PageSetup';
+import type { Bar as Bar_v1 } from '@/models/save/v1/Bar';
 import type {
   MartyriaElement as MartyriaElement_v1,
   NoteElement as NoteElement_v1,
 } from '@/models/save/v1/Element';
+import type { Footnote as Footnote_v1 } from '@/models/save/v1/Footnote';
 import { Score } from '@/models/Score';
 
 import { applyLegacyBarFields, migrateLegacyBars } from './LegacyBars';
@@ -594,6 +597,61 @@ describe('bar serialization', () => {
     expect(
       SaveService.LoadScoreFromJson(save(new Score())).pageSetup.barLineBreak,
     ).toBe(BarLineBreak.End);
+  });
+
+  it('keeps the line-break style when only a footnote has legacy bars', () => {
+    const score = new Score();
+    score.staff.elements = [note(), note()];
+    const saved = save(score);
+    (saved.staff.elements[1] as NoteElement_v1).measureBarLeft = MeasureBarTop;
+    const pageSetup = new PageSetup();
+
+    const footnote = SaveService.LoadFootnote_v1(
+      { id: 'f1', staff: saved.staff } as Footnote_v1,
+      pageSetup,
+    );
+
+    expect(footnote.staff.elements[0].barAfter).toEqual(bar(MeasureBarTop));
+    expect(pageSetup.barLineBreak).toBe(BarLineBreak.End);
+  });
+
+  it('migrates and keeps bars on alternate lines', () => {
+    const score = new Score();
+    const owner = note();
+    const alternateLine = new AlternateLineElement();
+    alternateLine.elements = [note(), note()];
+    owner.alternateLines = [alternateLine];
+    score.staff.elements = [owner];
+    const saved = save(score);
+    const savedLine = (saved.staff.elements[0] as NoteElement_v1)
+      .alternateLines![0];
+    (savedLine.elements[0] as NoteElement_v1).measureBarRight =
+      MeasureBarShortDouble;
+
+    const loaded = SaveService.LoadScoreFromJson(saved);
+    const loadedLine = (loaded.staff.elements[0] as NoteElement)
+      .alternateLines[0];
+    expect(loadedLine.elements[0].barAfter).toEqual(bar(MeasureBarShortDouble));
+
+    const reloaded = SaveService.LoadScoreFromJson(
+      JSON.parse(JSON.stringify(save(loaded))),
+    );
+    const reloadedLine = (reloaded.staff.elements[0] as NoteElement)
+      .alternateLines[0];
+    expect(reloadedLine.elements[0].barAfter).toEqual(
+      bar(MeasureBarShortDouble),
+    );
+  });
+
+  it('loads only inline bar glyphs', () => {
+    const load = (glyph: string) =>
+      SaveService.LoadBar_v1({
+        role: 'MeasureEdge',
+        glyph,
+      } as Bar_v1)?.glyph;
+
+    expect(load(MeasureBarTopAbove)).toBe(MeasureBarTop);
+    expect(load('NotAGlyph')).toBeNull();
   });
 
   it('round-trips the bar style and omits defaults', () => {

@@ -51,7 +51,8 @@ import {
 } from '@/models/InitialMartyriaStyle';
 import { LyricSetup } from '@/models/LyricSetup';
 import { modeKeyTemplates } from '@/models/ModeKeys';
-import { QuantitativeNeume } from '@/models/Neumes';
+import { toInlineMeasureBar } from '@/models/NeumeReplacements';
+import { MeasureBar, QuantitativeNeume } from '@/models/Neumes';
 import { PageSetup, pageSizes } from '@/models/PageSetup';
 import {
   BUILT_IN_PARAGRAPH_STYLE_IDS,
@@ -1913,6 +1914,7 @@ export class SaveService {
             .map((x) => {
               const e = new NoteElement_v1();
               this.SaveNote(e, x as NoteElement);
+              e.barAfter = this.SaveBar(x.barAfter);
               return e;
             });
           return alternateLine;
@@ -2132,6 +2134,7 @@ export class SaveService {
       s.staff.elements,
       score.pageSetup,
       score.initialMartyriaStyles,
+      true,
     );
     score.footnotes = (s.footnotes ?? []).map((saved) =>
       this.LoadFootnote_v1(saved, score.pageSetup, score.initialMartyriaStyles),
@@ -2157,10 +2160,13 @@ export class SaveService {
     return footnote;
   }
 
+  // isMainStaff: legacy bars here set the score's line-break bar style.
+  // Footnotes follow the main staff and leave it alone.
   public static LoadElements_v1(
     elements: ScoreElement_v1[],
     pageSetup: PageSetup,
     initialMartyriaStyles: InitialMartyriaStyle[] = [],
+    isMainStaff = false,
   ): ScoreElement[] {
     const result: ScoreElement[] = [];
     for (let i = 0; i < elements.length; i++) {
@@ -2274,7 +2280,7 @@ export class SaveService {
     }
 
     // Legacy bars were drawn at both ends of a line break.
-    if (migrateLegacyBars(result)) {
+    if (migrateLegacyBars(result) && isMainStaff) {
       pageSetup.barLineBreak = BarLineBreak.Both;
     }
 
@@ -2303,7 +2309,10 @@ export class SaveService {
         ? BarRole.Subdivision
         : BarRole.MeasureEdge,
       {
-        glyph: saved.glyph ?? null,
+        // Overrides are inline glyphs; anything else is not a bar glyph.
+        glyph: isEnumValue(MeasureBar, saved.glyph)
+          ? toInlineMeasureBar(saved.glyph)
+          : null,
         hidden: saved.hidden === true,
         offsetX: saved.offsetX ?? null,
         offsetY: saved.offsetY ?? null,
@@ -3087,8 +3096,12 @@ export class SaveService {
             .map((x) => {
               const e = new NoteElement();
               this.LoadNote_v1(e, x as NoteElement_v1);
+              e.barAfter = this.LoadBar_v1(x.barAfter);
               return e;
             });
+          // Alternate lines never break, so their legacy bars need no
+          // line-break style.
+          migrateLegacyBars(alternateLine.elements);
 
           return alternateLine;
         });

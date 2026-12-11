@@ -1,5 +1,14 @@
 import { toRaw } from 'vue';
 
+import type { Bar } from '@/models/Bar';
+import {
+  BarHeight,
+  BarOddMeasureDoubleBars,
+  BarRole,
+  BarStylePreset,
+  BarUnbarredStretch,
+  createBar,
+} from '@/models/Bar';
 import type { ScoreElement } from '@/models/Element';
 import {
   AcceptsLyricsOption,
@@ -52,6 +61,13 @@ import {
   type ResolvedParagraphStyle,
   resolveParagraphStyle,
 } from '@/models/ParagraphStyle';
+import type {
+  BarHeight as BarHeight_v1,
+  BarOddMeasureDoubleBars as BarOddMeasureDoubleBars_v1,
+  BarStylePreset as BarStylePreset_v1,
+  BarUnbarredStretch as BarUnbarredStretch_v1,
+} from '@/models/save/v1/Bar';
+import { Bar as Bar_v1, BarRole as BarRole_v1 } from '@/models/save/v1/Bar';
 import type { ScoreElement as ScoreElement_v1 } from '@/models/save/v1/Element';
 import {
   AlternateLineElement as AlternateLineElement_v1,
@@ -89,6 +105,7 @@ import { DocumentProperties, Score } from '@/models/Score';
 import { Staff } from '@/models/Staff';
 import { fontCatalog } from '@/services/FontCatalog';
 import { repairFootnoteReferences } from '@/services/FootnoteReferences';
+import { migrateLegacyBars } from '@/services/LegacyBars';
 import { removeRichTextFootnoteFillers } from '@/services/RichTextFootnotes';
 import { DEFAULT_FONT_STYLE } from '@/utils/fontConstants';
 import { applyLegacyStyle, normalizeFontStyle } from '@/utils/fontStyle';
@@ -1403,6 +1420,7 @@ export class SaveService {
       }
 
       element.pageBreak = e.pageBreak || undefined;
+      element.barAfter = this.SaveBar(e.barAfter);
 
       result.push(element);
     }
@@ -1526,6 +1544,7 @@ export class SaveService {
     pageSetup.measureNumberDefaultColor = p.measureNumberDefaultColor;
     pageSetup.measureNumberDefaultStrokeWidth =
       p.measureNumberDefaultStrokeWidth;
+    this.SaveBarStyle(pageSetup, p);
     pageSetup.noteIndicatorDefaultColor = p.noteIndicatorDefaultColor;
     pageSetup.noteIndicatorDefaultStrokeWidth =
       p.noteIndicatorDefaultStrokeWidth;
@@ -1690,8 +1709,6 @@ export class SaveService {
     element.tempo = e.tempo || undefined;
     element.tempoRight = e.tempoRight || undefined;
     element.quantitativeNeume = e.quantitativeNeume || undefined;
-    element.measureBarLeft = e.measureBarLeft || undefined;
-    element.measureBarRight = e.measureBarRight || undefined;
     element.alignRight = e.alignRight || undefined;
 
     if (e.tempo != null || e.tempoLeft != null || e.tempoRight != null) {
@@ -1794,17 +1811,7 @@ export class SaveService {
         e.vocalExpressionNeumeOffsetY || undefined;
     }
 
-    if (e.measureBarLeft != null) {
-      element.measureBarLeft = e.measureBarLeft;
-      element.measureBarLeftOffsetX = e.measureBarLeftOffsetX || undefined;
-      element.measureBarLeftOffsetY = e.measureBarLeftOffsetY || undefined;
-    }
-
-    if (e.measureBarRight != null) {
-      element.measureBarRight = e.measureBarRight;
-      element.measureBarRightOffsetX = e.measureBarRightOffsetX || undefined;
-      element.measureBarRightOffsetY = e.measureBarRightOffsetY || undefined;
-    }
+    element.barInside = this.SaveBar(e.barInside);
 
     if (e.measureNumber != null) {
       element.measureNumber = e.measureNumber;
@@ -2242,6 +2249,7 @@ export class SaveService {
           ? LineBreakType.Center
           : null;
       element.pageBreak = e.pageBreak === true;
+      element.barAfter = this.LoadBar_v1(e.barAfter);
 
       // Product decision: a retired justified break is dropped, and the
       // element that followed it keeps with its own successor instead.
@@ -2260,7 +2268,92 @@ export class SaveService {
       result.push(element);
     }
 
+    migrateLegacyBars(result);
+
     return result;
+  }
+
+  public static SaveBar(bar: Bar | null): Bar_v1 | undefined {
+    if (bar == null) {
+      return undefined;
+    }
+    const saved = new Bar_v1();
+    saved.role = bar.role as unknown as BarRole_v1;
+    saved.glyph = bar.glyph ?? undefined;
+    saved.hidden = bar.hidden || undefined;
+    saved.offsetX = bar.offsetX ?? undefined;
+    saved.offsetY = bar.offsetY ?? undefined;
+    return saved;
+  }
+
+  public static LoadBar_v1(saved: Bar_v1 | undefined): Bar | null {
+    if (saved == null) {
+      return null;
+    }
+    return createBar(
+      saved.role === BarRole_v1.Subdivision
+        ? BarRole.Subdivision
+        : BarRole.MeasureEdge,
+      {
+        glyph: saved.glyph ?? null,
+        hidden: saved.hidden === true,
+        offsetX: saved.offsetX ?? null,
+        offsetY: saved.offsetY ?? null,
+      },
+    );
+  }
+
+  public static SaveBarStyle(pageSetup: PageSetup_v1, p: PageSetup) {
+    const defaults = new PageSetup();
+    const ifChanged = <T>(value: T, defaultValue: T) =>
+      value !== defaultValue ? value : undefined;
+
+    pageSetup.barStylePreset = ifChanged(
+      p.barStylePreset,
+      defaults.barStylePreset,
+    ) as BarStylePreset_v1 | undefined;
+    pageSetup.barUnbarredStretch = ifChanged(
+      p.barUnbarredStretch,
+      defaults.barUnbarredStretch,
+    ) as BarUnbarredStretch_v1 | undefined;
+    pageSetup.barHeight = ifChanged(p.barHeight, defaults.barHeight) as
+      BarHeight_v1 | undefined;
+    pageSetup.barShowBeatNumbers = p.barShowBeatNumbers || undefined;
+    pageSetup.barOddMeasureDoubleBars = ifChanged(
+      p.barOddMeasureDoubleBars,
+      defaults.barOddMeasureDoubleBars,
+    ) as BarOddMeasureDoubleBars_v1 | undefined;
+    pageSetup.barRepeatAtLineBreak = p.barRepeatAtLineBreak || undefined;
+  }
+
+  public static LoadBarStyle_v1(pageSetup: PageSetup, p: PageSetup_v1) {
+    const pick = <T extends string>(
+      value: string | undefined,
+      values: Record<string, T>,
+      fallback: T,
+    ) =>
+      (Object.values(values) as string[]).includes(value ?? '')
+        ? (value as T)
+        : fallback;
+
+    pageSetup.barStylePreset = pick(
+      p.barStylePreset,
+      BarStylePreset,
+      pageSetup.barStylePreset,
+    );
+    pageSetup.barUnbarredStretch = pick(
+      p.barUnbarredStretch,
+      BarUnbarredStretch,
+      pageSetup.barUnbarredStretch,
+    );
+    pageSetup.barHeight = pick(p.barHeight, BarHeight, pageSetup.barHeight);
+    pageSetup.barShowBeatNumbers = p.barShowBeatNumbers === true;
+    pageSetup.barOddMeasureDoubleBars = pick(
+      p.barOddMeasureDoubleBars,
+      BarOddMeasureDoubleBars,
+      pageSetup.barOddMeasureDoubleBars,
+    );
+    pageSetup.barRepeatAtLineBreak = p.barRepeatAtLineBreak === true;
   }
 
   public static LoadPageSetup_v1(pageSetup: PageSetup, p: PageSetup_v1) {
@@ -2421,6 +2514,7 @@ export class SaveService {
     pageSetup.measureNumberDefaultStrokeWidth =
       p.measureNumberDefaultStrokeWidth ??
       pageSetup.measureNumberDefaultStrokeWidth;
+    this.LoadBarStyle_v1(pageSetup, p);
     pageSetup.noteIndicatorDefaultColor =
       p.noteIndicatorDefaultColor ?? pageSetup.noteIndicatorDefaultColor;
     pageSetup.noteIndicatorDefaultStrokeWidth =
@@ -2871,6 +2965,8 @@ export class SaveService {
       element.measureNumberOffsetX = e.measureNumberOffsetX ?? null;
       element.measureNumberOffsetY = e.measureNumberOffsetY ?? null;
     }
+
+    element.barInside = this.LoadBar_v1(e.barInside);
 
     // For backwards compatibility, noteIndicator used to be a string | undefined
     element.noteIndicator =

@@ -17,6 +17,7 @@ import {
   TempoSign,
 } from '@/models/save/v1/Neumes';
 
+import type { Bar } from './Bar';
 import { Scale, ScaleNote } from './Scales';
 
 export enum ElementType {
@@ -46,6 +47,7 @@ export abstract class ScoreElement {
   public lineBreak: boolean | undefined = undefined;
   public pageBreak: boolean | undefined = undefined;
   public lineBreakType: LineBreakType | undefined = undefined;
+  public barAfter: Bar | undefined = undefined;
 }
 
 export enum AcceptsLyricsOption {
@@ -63,6 +65,7 @@ export class NoteElement extends ScoreElement {
   public readonly elementType: ElementType = ElementType.Note;
   public keepWithNext: boolean | undefined = undefined;
   public quantitativeNeume: QuantitativeNeume = QuantitativeNeume.Ison;
+  public barInside: Bar | undefined = undefined;
   public timeNeume: TimeNeume | undefined = undefined;
   public gorgonNeume: GorgonNeume | undefined = undefined;
   public secondaryGorgonNeume: GorgonNeume | undefined = undefined;
@@ -76,6 +79,8 @@ export class NoteElement extends ScoreElement {
   public accidental: Accidental | undefined = undefined;
   public secondaryAccidental: Accidental | undefined = undefined;
   public tertiaryAccidental: Accidental | undefined = undefined;
+  // Legacy bar slots, read on load and migrated to barAfter / barInside.
+  // No longer written.
   public measureBarLeft: MeasureBar | undefined = undefined;
   public measureBarRight: MeasureBar | undefined = undefined;
   // Deprecated
@@ -178,6 +183,8 @@ export class MartyriaElement extends ScoreElement {
   public tempo: TempoSign | undefined = undefined;
   public tempoRight: TempoSign | undefined = undefined;
   public quantitativeNeume: QuantitativeNeume | undefined = undefined;
+  // Legacy bar slots, read on load and migrated to barAfter / barInside.
+  // No longer written.
   public measureBarLeft: MeasureBar | undefined = undefined;
   public measureBarRight: MeasureBar | undefined = undefined;
   // Deprecated

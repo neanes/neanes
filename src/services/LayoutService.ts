@@ -129,6 +129,7 @@ import {
   elementFootnoteIds,
   orderedFootnotes,
 } from '@/services/FootnoteService';
+import { applyLegacyBarFields } from '@/services/LegacyBars';
 import {
   NeumeMappingService,
   type SbmuflGlyphName,
@@ -964,6 +965,11 @@ export class LayoutService {
 
     let endPhase = startSpan('processPages.saveElementState');
     assignMissingElementIds(workspace);
+    // Temporary (Barlines v2): layout still reads the legacy bar slots, so
+    // derive them from the boundaries first.
+    score.staves.forEach((staff) =>
+      applyLegacyBarFields(staff.elements, pageSetup.barHeight),
+    );
     score.staves.forEach((staff) =>
       staff.elements.forEach((element, index) => {
         element.index = index;

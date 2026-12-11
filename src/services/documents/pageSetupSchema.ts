@@ -1,5 +1,11 @@
 import { z } from 'zod';
 
+import {
+  BarHeight,
+  BarOddMeasureDoubleBars,
+  BarStylePreset,
+  BarUnbarredStretch,
+} from '@/models/Bar';
 import { footnoteSymbolSequences } from '@/models/FootnoteNumbering';
 import { type PageSize, pageSizes, pageSizeUnits } from '@/models/PageSetup';
 import { MAX_FOOTNOTE_START_NUMBER } from '@/services/FootnoteMarker';
@@ -64,6 +70,12 @@ export const pageSetupSchema = z.strictObject({
   measureBarDefaultStrokeWidth: z.number().nonnegative(),
   measureNumberDefaultColor: z.string(),
   measureNumberDefaultStrokeWidth: z.number().nonnegative(),
+  barStylePreset: z.enum(BarStylePreset),
+  barUnbarredStretch: z.enum(BarUnbarredStretch),
+  barHeight: z.enum(BarHeight),
+  barShowBeatNumbers: z.boolean(),
+  barOddMeasureDoubleBars: z.enum(BarOddMeasureDoubleBars),
+  barRepeatAtLineBreak: z.boolean(),
   noteIndicatorDefaultColor: z.string(),
   noteIndicatorDefaultStrokeWidth: z.number().nonnegative(),
   isonDefaultColor: z.string(),

@@ -21,6 +21,8 @@ import {
 import { isFontVariantNormal } from '@/utils/fontVariants';
 import { Unit } from '@/utils/Unit';
 
+import type { Bar } from './Bar';
+import { cloneBar } from './Bar';
 import type { InitialMartyriaLayout } from './InitialMartyriaLayout';
 import type { ModeKeyTemplate } from './ModeKeys';
 import {
@@ -109,6 +111,17 @@ export abstract class ScoreElement {
     this.pageBreak = source.pageBreak;
     this.lineBreak = source.lineBreak;
     this.lineBreakType = source.lineBreakType;
+    this.barAfter = cloneBar(source.barAfter);
+  }
+
+  /**
+   * The boundary after this element (see Bar). Bars belong to the position
+   * between neumes, so replacing an element keeps it.
+   */
+  public barAfter: Bar | null = null;
+
+  public copyBarsTo(target: ScoreElement) {
+    target.barAfter = cloneBar(this.barAfter);
   }
 
   public static isShort(measureBar: MeasureBar): boolean {
@@ -257,6 +270,17 @@ export class NoteElement extends FootnoteAnchorElement {
   public secondaryFthoraCarry: Fthora | null = null;
   public tertiaryFthoraCarry: Fthora | null = null;
 
+  /**
+   * The boundary at this neume's split point. Only neumes with a split point
+   * (isMeasureBarAbove) hold one.
+   */
+  public barInside: Bar | null = null;
+
+  public override copyBarsTo(target: NoteElement) {
+    super.copyBarsTo(target);
+    target.barInside = cloneBar(this.barInside);
+  }
+
   public clone(args?: ElementCloneArgs) {
     const clone = new NoteElement();
 
@@ -264,6 +288,7 @@ export class NoteElement extends FootnoteAnchorElement {
       clone,
       this.getClipboardProperties(args?.includeLyrics ?? true),
     );
+    this.copyBarsTo(clone);
 
     return clone;
   }
@@ -969,6 +994,7 @@ export class MartyriaElement extends FootnoteAnchorElement {
     const clone = new MartyriaElement();
 
     Object.assign(clone, this.getClipboardProperties());
+    this.copyBarsTo(clone);
 
     return clone;
   }
@@ -1012,6 +1038,7 @@ export class TempoElement extends ScoreElement {
     const clone = new TempoElement();
 
     Object.assign(clone, this.getClipboardProperties());
+    this.copyBarsTo(clone);
 
     return clone;
   }
@@ -1125,6 +1152,7 @@ export class TextBoxElement extends ScoreElement {
     const clone = new TextBoxElement();
 
     Object.assign(clone, this.getClipboardProperties());
+    this.copyBarsTo(clone);
 
     return clone;
   }
@@ -1247,6 +1275,7 @@ export class RichTextBoxElement extends ScoreElement {
     const clone = new RichTextBoxElement();
 
     Object.assign(clone, this.getClipboardProperties());
+    this.copyBarsTo(clone);
 
     return clone;
   }
@@ -1407,6 +1436,7 @@ export class ModeKeyElement extends ScoreElement {
     const clone = new ModeKeyElement();
 
     Object.assign(clone, this.getClipboardProperties());
+    this.copyBarsTo(clone);
 
     return clone;
   }
@@ -1464,6 +1494,7 @@ export class AnnotationElement extends ScoreElement {
     const clone = new AnnotationElement();
 
     Object.assign(clone, this.getClipboardProperties());
+    this.copyBarsTo(clone);
 
     return clone;
   }
@@ -1487,6 +1518,7 @@ export class AlternateLineElement extends ScoreElement {
     const clone = new AlternateLineElement();
 
     Object.assign(clone, this.getClipboardProperties());
+    this.copyBarsTo(clone);
 
     return clone;
   }
@@ -1561,6 +1593,7 @@ export class DropCapElement extends ScoreElement {
     const clone = new DropCapElement();
 
     Object.assign(clone, this.getClipboardProperties());
+    this.copyBarsTo(clone);
 
     return clone;
   }
@@ -1621,6 +1654,7 @@ export class ImageBoxElement extends ScoreElement {
     const clone = new ImageBoxElement();
 
     Object.assign(clone, this.getClipboardProperties());
+    this.copyBarsTo(clone);
 
     return clone;
   }

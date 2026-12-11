@@ -1,4 +1,10 @@
 import { Unit } from '../utils/Unit';
+import {
+  BarHeight,
+  BarOddMeasureDoubleBars,
+  BarStylePreset,
+  BarUnbarredStretch,
+} from './Bar';
 import type {
   FootnoteFormat,
   FootnoteLocation,
@@ -186,6 +192,17 @@ export class PageSetup {
   public measureBarDefaultStrokeWidth = 0;
   public measureNumberDefaultColor = '#000000';
   public measureNumberDefaultStrokeWidth = 0;
+
+  // Bar style (Barlines v2). Glyphs for bars without an override are derived
+  // from these. Legacy scores load with the None preset; their bars keep the
+  // glyphs they were drawn with as overrides.
+  public barStylePreset: BarStylePreset = BarStylePreset.None;
+  public barUnbarredStretch: BarUnbarredStretch = BarUnbarredStretch.Unmarked;
+  public barHeight: BarHeight = BarHeight.Half;
+  public barShowBeatNumbers = false;
+  public barOddMeasureDoubleBars: BarOddMeasureDoubleBars =
+    BarOddMeasureDoubleBars.WithSubdivision;
+  public barRepeatAtLineBreak = false;
   public noteIndicatorDefaultColor = '#ED0000';
   public noteIndicatorDefaultStrokeWidth = 0;
   public isonDefaultColor = '#ED0000';

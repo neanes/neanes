@@ -189,18 +189,27 @@ describe('getCountedMeasureNumbers', () => {
     return { elements, alternate };
   }
 
+  // The changes as [note, number] pairs.
+  function pairs(changes: ReturnType<typeof getCountedMeasureNumbers>) {
+    return changes.map(({ note, measureNumber }) => [note, measureNumber]);
+  }
+
   it('writes each counted number onto its neume when counting stops', () => {
     const { elements, alternate } = karasScore();
 
     // The 4 draws 2 and the alternate line's 2 draws 3; the 3 is right; the
-    // last 2 draws nothing (a single beat) and keeps its value.
-    expect(getCountedMeasureNumbers(elements, KARAS, NUMBERED_ONLY)).toEqual([
-      { note: elements[0], measureNumber: MeasureNumber.Two },
-      { note: alternate.elements[0], measureNumber: MeasureNumber.Three },
-    ]);
+    // last 2 draws nothing (a single beat) and is removed.
+    const expected = [
+      [elements[0], MeasureNumber.Two],
+      [elements[5], null],
+      [alternate.elements[0], MeasureNumber.Three],
+    ];
     expect(
-      getCountedMeasureNumbers(elements, KARAS, NONE).map(({ note }) => note),
-    ).toEqual([elements[0], alternate.elements[0]]);
+      pairs(getCountedMeasureNumbers(elements, KARAS, NUMBERED_ONLY)),
+    ).toEqual(expected);
+    expect(pairs(getCountedMeasureNumbers(elements, KARAS, NONE))).toEqual(
+      expected,
+    );
   });
 
   // Lays out `elements` in each style and compares the drawn numbers and
@@ -237,10 +246,10 @@ describe('getCountedMeasureNumbers', () => {
     // The 7 and 2 sit mid-measure in a 4-beat measure: one 4 goes on its
     // first neume and the rest are removed.
     const changes = getCountedMeasureNumbers(elements, KARAS, SIMONOS_PETRAS);
-    expect(changes).toEqual([
-      { note: elements[1], measureNumber: null },
-      { note: elements[2], measureNumber: null },
-      { note: elements[0], measureNumber: MeasureNumber.Four },
+    expect(pairs(changes)).toEqual([
+      [elements[0], MeasureNumber.Four],
+      [elements[1], null],
+      [elements[2], null],
     ]);
     apply(changes);
 
@@ -307,7 +316,7 @@ describe('getCountedMeasureNumbers', () => {
     expect(counted.measures[1].start).toBe(1);
     expect(counted.numbers[2]).not.toBeNull();
     const changes = getCountedMeasureNumbers(elements, style, SIMONOS_PETRAS);
-    expect(changes).toEqual([{ note: elements[3], measureNumber: null }]);
+    expect(pairs(changes)).toEqual([[elements[3], null]]);
     apply(changes);
     expect(layout(elements, SIMONOS_PETRAS).numbers).toEqual([
       null,
@@ -325,9 +334,63 @@ describe('getCountedMeasureNumbers', () => {
       n({ bar: true }),
     ];
 
-    expect(getCountedMeasureNumbers(elements, KARAS, NONE)).toEqual([
-      { note: elements[1], measureNumber: MeasureNumber.Three },
+    expect(pairs(getCountedMeasureNumbers(elements, KARAS, NONE))).toEqual([
+      [elements[1], MeasureNumber.Three],
     ]);
+  });
+
+  it('removes typed numbers that draw nothing while counted', () => {
+    // A section without bars has no measures, so its number draws nothing.
+    const score = () => [n(), n({ number: MeasureNumber.Three }), n()];
+
+    for (const next of [SIMONOS_PETRAS, NONE]) {
+      const elements = score();
+      apply(getCountedMeasureNumbers(elements, KARAS, next));
+      expect(layout(elements, next)).toEqual({
+        numbers: [null, null, null],
+        measures: [],
+      });
+    }
+  });
+
+  it('carries the offsets of a number moved to the start of its measure', () => {
+    const elements = [
+      n(),
+      n({ number: MeasureNumber.Seven }),
+      n({ number: MeasureNumber.Two }),
+      n({ bar: true }),
+    ];
+    elements[0].measureNumberOffsetX = 3;
+    elements[1].measureNumberOffsetX = 5;
+    elements[1].measureNumberOffsetY = -10;
+    elements[2].measureNumberOffsetY = 7;
+
+    // The first typed number's offsets move with it; the others are cleared.
+    expect(getCountedMeasureNumbers(elements, KARAS, SIMONOS_PETRAS)).toEqual([
+      {
+        note: elements[0],
+        measureNumber: MeasureNumber.Four,
+        offsetX: 5,
+        offsetY: -10,
+      },
+      { note: elements[1], measureNumber: null, offsetX: null, offsetY: null },
+      { note: elements[2], measureNumber: null, offsetX: null, offsetY: null },
+    ]);
+
+    // A number drawn on the first note by "Number every measure" keeps its
+    // place.
+    expect(
+      getCountedMeasureNumbers(
+        elements,
+        { ...KARAS, barNumberEveryMeasure: true },
+        SIMONOS_PETRAS,
+      )[0],
+    ).toEqual({
+      note: elements[0],
+      measureNumber: MeasureNumber.Four,
+      offsetX: 3,
+      offsetY: null,
+    });
   });
 
   it('changes nothing while numbers stay counted or were typed', () => {

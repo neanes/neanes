@@ -124,10 +124,21 @@ export function getDrawnMeasureNumbers(
   return drawn;
 }
 
-/** A typed number to write when counting stops, or null to remove one. */
+/**
+ * A typed number to write when counting stops (null removes it), with its
+ * offsets.
+ */
 export interface CountedMeasureNumber {
   note: NoteElement;
   measureNumber: MeasureNumber | null;
+  offsetX: number | null;
+  offsetY: number | null;
+}
+
+interface TargetNumber {
+  measureNumber: MeasureNumber;
+  // The note whose offsets the number keeps.
+  from: NoteElement;
 }
 
 /**
@@ -135,17 +146,18 @@ export interface CountedMeasureNumber {
  * beatNumbersAreCounted), so the score looks the same:
  *
  * - Where typed numbers start measures (see numbersStartMeasures), each
- *   measure that draws a number gets its count on its first note, and its
- *   other typed numbers are removed, so the measure keeps its length. A
- *   measure starting inside a neume is left unnumbered (see
- *   writeMeasureStarts).
+ *   measure that draws a number gets its count on its first note, keeping
+ *   the offsets of the number drawn there or else of its first typed number,
+ *   so the measure keeps its length. A measure starting inside a neume is
+ *   left unnumbered (see getMeasureStartNumbers).
  * - Otherwise (the None style) every drawn number is written where it is
  *   drawn.
  *
- * A number that draws nothing keeps its typed value. Covers the alternate
- * lines of the notes too. Derives each list that can draw a number once, so
- * call it only when counting stops; the change lays out the score again
- * anyway.
+ * Every other typed number is removed with its offsets: it draws nothing
+ * while counted, and would draw or start a measure once typed. Covers the
+ * alternate lines of the notes too. Derives each list that can draw a number
+ * once, so call it only when counting stops; the change lays out the score
+ * again anyway.
  */
 export function getCountedMeasureNumbers(
   elements: readonly ScoreElement[],
@@ -156,11 +168,6 @@ export function getCountedMeasureNumbers(
   if (!beatNumbersAreCounted(previous) || beatNumbersAreCounted(next)) {
     return result;
   }
-  const write = (note: NoteElement, measureNumber: MeasureNumber | null) => {
-    if (note.measureNumber !== measureNumber) {
-      result.push({ note, measureNumber });
-    }
-  };
   const startsMeasures = numbersStartMeasures(next);
 
   const visit = (list: readonly ScoreElement[]) => {
@@ -179,15 +186,23 @@ export function getCountedMeasureNumbers(
       // Beat counting identifies elements by index.
       list.forEach((element, index) => (element.index = index));
       const derivation = deriveMeasures(list, previous);
-      if (startsMeasures) {
-        writeMeasureStarts(list, derivation, previous, write);
-      } else {
-        for (const [note, number] of getDrawnMeasureNumbers(
-          list,
-          derivation,
-          previous,
-        )) {
-          write(note, number);
+      const targets = startsMeasures
+        ? getMeasureStartNumbers(list, derivation, previous)
+        : getDrawnTargets(list, derivation, previous);
+      for (const element of list) {
+        if (!isNote(element)) {
+          continue;
+        }
+        const target = targets.get(element);
+        if (target != null) {
+          write(
+            element,
+            target.measureNumber,
+            target.from.measureNumberOffsetX,
+            target.from.measureNumberOffsetY,
+          );
+        } else if (element.measureNumber != null) {
+          write(element, null, null, null);
         }
       }
     }
@@ -196,45 +211,86 @@ export function getCountedMeasureNumbers(
       note.alternateLines.forEach((line) => visit(line.elements));
     }
   };
+  const write = (
+    note: NoteElement,
+    measureNumber: MeasureNumber | null,
+    offsetX: number | null,
+    offsetY: number | null,
+  ) => {
+    if (
+      note.measureNumber !== measureNumber ||
+      note.measureNumberOffsetX !== offsetX ||
+      note.measureNumberOffsetY !== offsetY
+    ) {
+      result.push({ note, measureNumber, offsetX, offsetY });
+    }
+  };
   visit(elements);
   return result;
 }
 
-// Moves each counted measure's number to its first note (see
-// getCountedMeasureNumbers). Matches getDrawnMeasureNumbers: a measure draws
-// a number when a note starting in it has one, or when it is closed and
-// "Number every measure" is on. A typed number cannot start a measure inside
-// a neume, so a measure starting at a bar inside one is left unnumbered: its
-// typed numbers are removed rather than starting a measure of the wrong
-// length.
-function writeMeasureStarts(
+// Each drawn number, kept where it is drawn.
+function getDrawnTargets(
   elements: readonly ScoreElement[],
   derivation: MeasureDerivation,
   style: MeasureNumberStyle,
-  write: (note: NoteElement, measureNumber: MeasureNumber | null) => void,
 ) {
+  const targets = new Map<NoteElement, TargetNumber>();
+  for (const [note, measureNumber] of getDrawnMeasureNumbers(
+    elements,
+    derivation,
+    style,
+  )) {
+    targets.set(note, { measureNumber, from: note });
+  }
+  return targets;
+}
+
+// Each counted measure's number, on its first note (see
+// getCountedMeasureNumbers). Matches getDrawnMeasureNumbers: a measure draws
+// a number when a note starting in it has one, or when it is closed and
+// "Number every measure" is on. A typed number cannot start a measure inside
+// a neume, so a measure starting at a bar inside one gets no number rather
+// than one starting a measure of the wrong length.
+function getMeasureStartNumbers(
+  elements: readonly ScoreElement[],
+  derivation: MeasureDerivation,
+  style: MeasureNumberStyle,
+) {
+  const targets = new Map<NoteElement, TargetNumber>();
   for (const measure of derivation.measures) {
-    const number =
+    const measureNumber =
       measure.beats == null ? undefined : beatsToNumber.get(measure.beats);
-    const first = number == null ? null : firstNoteIndex(elements, measure);
-    if (number == null || first == null) {
+    if (measureNumber == null || measure.start.position === 'inside') {
       continue;
     }
-    const representable = measure.start.position !== 'inside';
-    let numbered = style.barNumberEveryMeasure && measure.endBar;
-    for (let index = first; index <= measure.end.index; index++) {
+    const first = firstNoteIndex(elements, measure);
+    if (first == null) {
+      continue;
+    }
+    // The number keeps the offsets of the one drawn on the first note, or
+    // else of the first typed number.
+    const firstNote = elements[first] as NoteElement;
+    let from =
+      firstNote.measureNumber != null ||
+      (style.barNumberEveryMeasure && measure.endBar)
+        ? firstNote
+        : null;
+    for (
+      let index = first + 1;
+      from == null && index <= measure.end.index;
+      index++
+    ) {
       const element = elements[index];
       if (isNote(element) && element.measureNumber != null) {
-        numbered = true;
-        if (index !== first || !representable) {
-          write(element, null);
-        }
+        from = element;
       }
     }
-    if (numbered && representable) {
-      write(elements[first] as NoteElement, number);
+    if (from != null) {
+      targets.set(firstNote, { measureNumber, from });
     }
   }
+  return targets;
 }
 
 /**

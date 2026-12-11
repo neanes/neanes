@@ -49,10 +49,14 @@ export function createCountedMeasureNumberCommands(
   const factory = new CommandFactory<NoteElement>();
   return score.staves.flatMap((staff) =>
     getCountedMeasureNumbers(staff.elements, score.pageSetup, next).map(
-      ({ note, measureNumber }) =>
+      ({ note, measureNumber, offsetX, offsetY }) =>
         factory.create('update-properties', {
           target: note,
-          newValues: { measureNumber },
+          newValues: {
+            measureNumber,
+            measureNumberOffsetX: offsetX,
+            measureNumberOffsetY: offsetY,
+          },
         }),
     ),
   );

@@ -1,0 +1,182 @@
+import { BarStylePreset, BarUnbarredStretch } from '@/models/Bar';
+import type { NoteElement, ScoreElement } from '@/models/Element';
+import { ElementType } from '@/models/Element';
+import { MeasureNumber } from '@/models/Neumes';
+import type { PageSetup } from '@/models/PageSetup';
+import { isSectionMarker } from '@/utils/runningMarkers';
+
+import type { Measure, MeasureDerivation } from './MeasureDerivation';
+
+// Typed measure numbers (Simonos Petras): a number on a neume starts a
+// measure of that many beats there. The number itself is the measure's start
+// boundary; no bar is stored for it.
+
+export type MeasureNumberStyle = Pick<
+  PageSetup,
+  'barStylePreset' | 'barUnbarredStretch' | 'barShowBeatNumbers'
+>;
+
+const beatsToNumber = new Map<number, MeasureNumber>([
+  [2, MeasureNumber.Two],
+  [3, MeasureNumber.Three],
+  [4, MeasureNumber.Four],
+  [5, MeasureNumber.Five],
+  [6, MeasureNumber.Six],
+  [7, MeasureNumber.Seven],
+  [8, MeasureNumber.Eight],
+]);
+
+function isNote(element: ScoreElement | undefined): element is NoteElement {
+  return element?.elementType === ElementType.Note;
+}
+
+/** Whether typed numbers start measures in this style. */
+export function numbersStartMeasures(style: MeasureNumberStyle) {
+  return (
+    style.barStylePreset !== BarStylePreset.None &&
+    style.barUnbarredStretch === BarUnbarredStretch.Unmarked
+  );
+}
+
+/** The first note that starts at or after the measure's start. */
+function firstNoteIndex(elements: readonly ScoreElement[], measure: Measure) {
+  for (
+    let index = measure.start.index + 1;
+    index <= measure.end.index;
+    index++
+  ) {
+    if (isNote(elements[index])) {
+      return index;
+    }
+  }
+  return null;
+}
+
+/**
+ * The number each note draws, by the "Show beat numbers" option:
+ *
+ * - None style: typed numbers are marks and draw as typed.
+ * - Option off: no numbers are drawn. Typed numbers still start measures.
+ * - Only unusual measures marked (Simonos Petras): typed numbers draw.
+ * - Every measure marked (Karas): each measure draws its beat count on its
+ *   first neume, when the measure is closed by a bar and its count is a
+ *   whole 2 to 8 (the numbers there are glyphs for). Typed numbers are not
+ *   drawn.
+ */
+export function getDrawnMeasureNumbers(
+  elements: readonly ScoreElement[],
+  derivation: MeasureDerivation,
+  style: MeasureNumberStyle,
+): Map<NoteElement, MeasureNumber> {
+  const drawn = new Map<NoteElement, MeasureNumber>();
+  const typed = () => {
+    for (const element of elements) {
+      if (isNote(element) && element.measureNumber != null) {
+        drawn.set(element, element.measureNumber);
+      }
+    }
+  };
+
+  if (style.barStylePreset === BarStylePreset.None) {
+    typed();
+  } else if (!style.barShowBeatNumbers) {
+    // Nothing is drawn.
+  } else if (style.barUnbarredStretch === BarUnbarredStretch.Unmarked) {
+    typed();
+  } else {
+    for (const measure of derivation.measures) {
+      // An open measure has no count yet: it would change while typing.
+      const number =
+        measure.beats == null || !measure.endBar
+          ? undefined
+          : beatsToNumber.get(measure.beats);
+      const index = firstNoteIndex(elements, measure);
+      if (number != null && index != null) {
+        drawn.set(elements[index] as NoteElement, number);
+      }
+    }
+  }
+
+  return drawn;
+}
+
+/**
+ * Measures that start at a typed number with no bar there, inside their
+ * section: with bars on both sides of a measure, a bar is drawn at their
+ * start. A measure at the very start of a section gets none.
+ */
+export function getTypedMeasureStarts(
+  elements: readonly ScoreElement[],
+  derivation: MeasureDerivation,
+): Measure[] {
+  return derivation.measures.filter(
+    (measure) =>
+      measure.expectedBeats != null &&
+      !measure.startBar &&
+      measure.start.position === 'after' &&
+      measure.start.index >= 0 &&
+      !isSectionMarker(elements[measure.start.index]),
+  );
+}
+
+/** A number moving to another note when its neume is deleted. */
+export interface MeasureNumberMove {
+  note: NoteElement;
+  measureNumber: MeasureNumber;
+  offsetX: number | null;
+  offsetY: number | null;
+}
+
+/**
+ * Deleting a numbered neume moves its number to the next neume that
+ * survives, so the measure keeps its start. The number (with its offsets) is
+ * dropped if that neume already has one, if a section marker comes first, or
+ * if no neume follows. Only where numbers start measures (see
+ * numbersStartMeasures); elsewhere a number is a mark and goes with its
+ * neume.
+ */
+export function getMeasureNumberMovesForRemoval(
+  elements: readonly ScoreElement[],
+  removed: ReadonlySet<ScoreElement>,
+  style: MeasureNumberStyle,
+): MeasureNumberMove[] {
+  if (!numbersStartMeasures(style)) {
+    return [];
+  }
+
+  const moves: MeasureNumberMove[] = [];
+  const taken = new Set<NoteElement>();
+
+  elements.forEach((element, index) => {
+    if (!removed.has(element) || !isNote(element)) {
+      return;
+    }
+    if (element.measureNumber == null) {
+      return;
+    }
+
+    for (let next = index + 1; next < elements.length; next++) {
+      const candidate = elements[next];
+      if (removed.has(candidate)) {
+        continue;
+      }
+      if (isSectionMarker(candidate)) {
+        return;
+      }
+      if (isNote(candidate)) {
+        if (candidate.measureNumber == null && !taken.has(candidate)) {
+          taken.add(candidate);
+          moves.push({
+            note: candidate,
+            measureNumber: element.measureNumber,
+            offsetX: element.measureNumberOffsetX,
+            offsetY: element.measureNumberOffsetY,
+          });
+        }
+        return;
+      }
+    }
+  });
+
+  return moves;
+}

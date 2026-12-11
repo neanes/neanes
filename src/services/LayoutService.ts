@@ -11732,7 +11732,7 @@ const noteMarkSlots: Array<{
     offsetY: (note) => note.computedIsonOffsetY,
   },
   {
-    neume: (note) => note.measureNumber,
+    neume: (note) => note.drawnMeasureNumber,
     offsetX: (note) => note.measureNumberOffsetX,
     offsetY: (note) => note.measureNumberOffsetY,
   },

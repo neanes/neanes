@@ -310,6 +310,7 @@ import {
   getMeasureStatus,
   getWarningAnchors,
 } from '@/services/MeasureFeedback';
+import { getMeasureNumberMovesForRemoval } from '@/services/MeasureNumbers';
 import { createParagraphStyleUpdateCommands } from '@/services/paragraphStyles';
 import {
   classifyRecoveryCandidates,
@@ -7675,9 +7676,25 @@ function removalCommands(
   removed: ScoreElement[],
   collection: ScoreElement[] = activeElements.value,
 ): Command[] {
+  const removedSet = new Set(removed);
   return [
     // Deleting neumes never moves bars.
-    ...barChangeCommands(getBarChangesForRemoval(collection, new Set(removed))),
+    ...barChangeCommands(getBarChangesForRemoval(collection, removedSet)),
+    // A typed measure number moves to the next neume (Simonos Petras).
+    ...getMeasureNumberMovesForRemoval(
+      collection,
+      removedSet,
+      score.value.pageSetup,
+    ).map((move) =>
+      noteElementCommandFactory.create('update-properties', {
+        target: move.note,
+        newValues: {
+          measureNumber: move.measureNumber,
+          measureNumberOffsetX: move.offsetX,
+          measureNumberOffsetY: move.offsetY,
+        },
+      }),
+    ),
     ...footnoteRemovalCommands(score.value, removed),
     ...removed.map((element) =>
       scoreElementCommandFactory.create('remove-from-collection', {

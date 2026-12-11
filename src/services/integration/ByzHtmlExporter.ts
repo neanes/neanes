@@ -965,7 +965,7 @@ export class ByzHtmlExporter {
       y: element.tertiaryAccidentalOffsetY,
     });
 
-    inner += this.exportNeume(element.measureNumber, indentation + 2, {
+    inner += this.exportNeume(element.drawnMeasureNumber, indentation + 2, {
       x: element.measureNumberOffsetX,
       y: element.measureNumberOffsetY,
     });

@@ -79,7 +79,7 @@
     <Neume v-if="hasIson" :neume="note.ison!" :style="isonStyle" />
     <Neume
       v-if="hasMeasureNumber"
-      :neume="note.measureNumber!"
+      :neume="note.drawnMeasureNumber!"
       :style="measureNumberStyle"
     />
     <Neume
@@ -287,7 +287,7 @@ const getMeasureBarRight = computed(() =>
 const isMeasureBarAbove = computed(() =>
   props.note.drawnMeasureBarLeft?.endsWith('Above'),
 );
-const hasMeasureNumber = computed(() => props.note.measureNumber != null);
+const hasMeasureNumber = computed(() => props.note.drawnMeasureNumber != null);
 const hasIson = computed(() => props.note.ison != null);
 const hasTie = computed(() => props.note.tie != null);
 

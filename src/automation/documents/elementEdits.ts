@@ -28,9 +28,15 @@ import { modeKeyTemplateFields, modeKeyTemplates } from '@/models/ModeKeys';
 import {
   getSecondaryNeume,
   getTertiaryNeume,
+  isMeasureBarAbove,
 } from '@/models/NeumeReplacements';
-import type { Fthora } from '@/models/Neumes';
+import type { Fthora, QuantitativeNeume } from '@/models/Neumes';
 import type { Workspace } from '@/models/Workspace';
+import {
+  applyBarChanges,
+  getBarChangesForNeumeChange,
+  getBarChangesForReplacement,
+} from '@/services/BarEditing';
 import {
   createMartyriaUpdateCommand,
   createNoteUpdateCommand,
@@ -67,6 +73,7 @@ import {
   type ElementEditBatch,
   elementEditPropertySchemas,
 } from '../contracts/elementEditSchema';
+import { applyBarProperties, removalBarEdits } from './barEdits';
 import type { ElementDiscovery } from './elementDiscovery';
 import {
   childCollections,
@@ -392,6 +399,8 @@ export function planElementEdits(
     if (element instanceof ImageBoxElement && typeof update.data === 'string') {
       element.data = update.data;
     }
+    // Bar fields edit one Bar value per slot (barAfter, barInside).
+    applyBarProperties(element, update);
     // Apply setters in model-schema order, regardless of JSON key order.
     for (const key of Object.keys(schema.shape)) {
       if (Object.hasOwn(update, key)) {
@@ -635,6 +644,23 @@ export function planElementEdits(
       ) {
         throw new Error('INVALID_ELEMENT_EDIT');
       }
+      // Like the editor: a new neume without a split point moves the bar
+      // inside it to before it, unless the patch sets that bar itself.
+      if (
+        element instanceof NoteElement &&
+        typeof action.properties.quantitativeNeume === 'string' &&
+        ![...Object.keys(action.properties), ...action.reset].some((key) =>
+          key.startsWith('barInside'),
+        )
+      ) {
+        applyBarChanges(
+          getBarChangesForNeumeChange(
+            location(element).collection,
+            element,
+            action.properties.quantitativeNeume as QuantitativeNeume,
+          ),
+        );
+      }
       applyProperties(element, action.properties, action.reset);
     } else if (action.action === 'replace' || action.action === 'remove') {
       const element = resolve(action.elementRef);
@@ -654,6 +680,16 @@ export function planElementEdits(
           action.element.properties,
         );
       }
+      if (replacement === null) {
+        removalBarEdits(collection, [element], workspace.score.pageSetup);
+      } else if (
+        !(replacement instanceof NoteElement) ||
+        replacement.barInside == null
+      ) {
+        applyBarChanges(
+          getBarChangesForReplacement(collection, element, replacement),
+        );
+      }
       collection.splice(
         index,
         1,
@@ -662,6 +698,7 @@ export function planElementEdits(
     } else if (action.action === 'remove_range') {
       const collection = resolveCollection(action.collection);
       const removed = range(collection, action.start, action.end);
+      removalBarEdits(collection, removed, workspace.score.pageSetup);
       collection.splice(action.start, removed.length);
     } else if (action.action === 'set_staff_lyrics') {
       const collection = resolveCollection(action.collection);
@@ -751,6 +788,14 @@ export function planElementEdits(
           (note.tertiaryAccidental != null || note.tertiaryFthora != null)
         ) {
           throw new Error('INVALID_NEUME_COMBINATION');
+        }
+        if (
+          note.barInside != null &&
+          !isMeasureBarAbove(note.quantitativeNeume)
+        ) {
+          throw new Error(
+            'INVALID_ELEMENT_EDIT: barInside needs a neume with a split point, such as RunningElaphron; use barAfter on the previous element instead.',
+          );
         }
         validate(note.annotations, [ElementType.Annotation], depth + 1);
         validate(note.alternateLines, [ElementType.AlternateLine], depth + 1);

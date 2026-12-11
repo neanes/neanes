@@ -87,6 +87,16 @@ The **Miscellaneous** section contains score-wide notation and layout choices:
 - **Melkite RTL** lays out the music from right to left and uses the specialized RTL neume font for Melkite scores in Arabic.
 - **Disable Greek Melismata** prevents Neanes from applying the Greek melismatic convention automatically.
 
+### Choose a bar style
+
+The **Bar Lines** section chooses how bars are drawn throughout the score. You place bars where measures start and end; the style decides their glyphs. Pick a style, then adjust its options; changing an option of a named style makes it **Custom**. The sample shows the result.
+
+- **None:** bars are drawn as you typed them, and Neanes does not count measures.
+- **Simonos Petras:** only unusual measures are marked, with a number on their first neume and a full bar after their last beat.
+- **Karas:** every measure is marked, with half-height bars on both sides.
+
+A measure with a subdivision always gets double bars around it. The options choose which stretches count as measures, the bar height, whether bars go at the end or on both sides of a measure, whether beat numbers are shown, where a bar beside a martyria goes, and where a bar at a line break is drawn.
+
 ### Choose how accidentals are interpreted
 
 Byzantine accidentals can be interpreted using either of two systems. Chrysanthos's system determines an accidental's effect in proportion to the next interval, while the system formalized by the Patriarchal Committee of 1881 assigns each accidental a fixed value. Neanes supports both systems.

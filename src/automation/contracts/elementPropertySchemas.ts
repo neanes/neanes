@@ -10,6 +10,7 @@ import * as Neumes from '@/models/Neumes';
 import { TextBoxAlignment } from '@/models/ParagraphStyle';
 import { Scale, ScaleNote } from '@/models/Scales';
 
+import { barAfterProperties, barInsideProperties } from './barProperties';
 import { dropCapLyricsDescription } from './lyricSyntax';
 
 // Read-only live content projections. These are not edit validation schemas.
@@ -82,6 +83,8 @@ export const elementPropertySchemas = {
     footnoteMarker: z.string().optional(),
     ...footnotePosition,
     ...breaks,
+    ...barAfterProperties,
+    ...barInsideProperties,
     lyrics: z.string(),
     isHyphen: z.boolean(),
     isMelismaStart: z.boolean(),
@@ -114,13 +117,12 @@ export const elementPropertySchemas = {
         'Compound mark targets: get_element_catalog includeNeumeComponents:true. Roles follow the application mapping, not the order of names in this enum.',
       ),
     acceptsLyrics: z.enum(AcceptsLyricsOption),
-    measureBarLeft: z.enum(Neumes.MeasureBar).optional(),
-    measureBarLeftOffsetX: z.number().optional(),
-    measureBarLeftOffsetY: z.number().optional(),
-    measureBarRight: z.enum(Neumes.MeasureBar).optional(),
-    measureBarRightOffsetX: z.number().optional(),
-    measureBarRightOffsetY: z.number().optional(),
-    measureNumber: z.enum(Neumes.MeasureNumber).optional(),
+    measureNumber: z
+      .enum(Neumes.MeasureNumber)
+      .optional()
+      .describe(
+        'Typed beat count. In the Simonos Petras style (page setup barUnbarredStretch Unmarked) it starts a measure of that many beats here, ended by a MeasureEdge bar; removing this note moves the number to the next note. Whether it is drawn follows barShowBeatNumbers.',
+      ),
     measureNumberOffsetX: z.number().optional(),
     measureNumberOffsetY: z.number().optional(),
     noteIndicator: z.boolean(),
@@ -289,6 +291,7 @@ export const elementPropertySchemas = {
     footnoteMarker: z.string().optional(),
     ...footnotePosition,
     ...breaks,
+    ...barAfterProperties,
     auto: z
       .boolean()
       .describe(
@@ -320,8 +323,6 @@ export const elementPropertySchemas = {
       .describe(
         'Place at the end of the line. Changing this clears quantitativeNeume unless the same patch explicitly supplies it; an unchanged value preserves it.',
       ),
-    measureBarLeft: z.enum(Neumes.MeasureBar).optional(),
-    measureBarRight: z.enum(Neumes.MeasureBar).optional(),
     fthora: z.enum(Neumes.Fthora).optional(),
     chromaticFthoraNote: z.enum(ScaleNote).optional(),
     quantitativeNeume: z
@@ -341,12 +342,14 @@ export const elementPropertySchemas = {
   }),
   [ElementType.Tempo]: z.strictObject({
     ...breaks,
+    ...barAfterProperties,
     neume: z.enum(Neumes.TempoSign),
     bpm: z.number(),
     spaceAfter: z.number(),
   }),
   [ElementType.TextBox]: z.strictObject({
     ...breaks,
+    ...barAfterProperties,
     paragraphStyleId: z.string(),
     alignment: z.enum(TextBoxAlignment).optional(),
     color: z.string().optional(),
@@ -422,6 +425,7 @@ export const elementPropertySchemas = {
         'Read-only references in active panel and source order, without HTML. Omitted when none. Use footnoteId as the footnote collection selector.',
       ),
     ...breaks,
+    ...barAfterProperties,
     content: richTextContent,
     contentBottom: richTextContent,
     contentLeft: richTextContent,
@@ -482,6 +486,7 @@ export const elementPropertySchemas = {
   }),
   [ElementType.DropCap]: z.strictObject({
     ...breaks,
+    ...barAfterProperties,
     paragraphStyleId: z.string(),
     color: z.string().optional(),
     content: z.string().describe(dropCapLyricsDescription),
@@ -500,6 +505,7 @@ export const elementPropertySchemas = {
   }),
   [ElementType.ModeKey]: z.strictObject({
     ...breaks,
+    ...barAfterProperties,
     alignment: z.enum(TextBoxAlignment),
     color: z.string().optional(),
     templateId: z.number().optional(),
@@ -543,6 +549,7 @@ export const elementPropertySchemas = {
   }),
   [ElementType.ImageBox]: z.strictObject({
     ...breaks,
+    ...barAfterProperties,
     imageHeight: z.number(),
     imageWidth: z.number(),
     inline: z.boolean(),

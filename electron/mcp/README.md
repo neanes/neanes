@@ -162,8 +162,8 @@ process each privately, saving to a separate output path when copies are wanted.
   Search predicates have no not-equal operator. Font sizes use CSS pixels;
   36 pt is 48 CSS pixels. Update only differing drop caps' `fontSize` values.
   This changes the letter size; `lineSpan` controls Lines to Drop separately.
-- **Barlines:** find `Note` and `Martyria` elements where `measureBarLeft` or
-  `measureBarRight` is not null, then set both properties to null. Use document
+- **Barlines:** find elements where `barAfterRole` or (on notes)
+  `barInsideRole` is not null, then set those properties to null. Use document
   search scope to include alternate lines as well as the main staff.
 - **Ison indicators:** find `Note` elements with
   `where: { field: "ison", op: "isNotNull" }` and update each with
@@ -449,11 +449,11 @@ Dimensions, including font sizes, use CSS pixels.
   "elementTypes": ["Note", "Martyria"],
   "where": {
     "or": [
-      { "field": "measureBarLeft", "op": "isNotNull" },
-      { "field": "measureBarRight", "op": "isNotNull" }
+      { "field": "barAfterRole", "op": "isNotNull" },
+      { "field": "barInsideRole", "op": "isNotNull" }
     ]
   },
-  "properties": ["measureBarLeft", "measureBarRight"],
+  "properties": ["barAfterRole", "barInsideRole"],
   "limit": 100
 }
 ```

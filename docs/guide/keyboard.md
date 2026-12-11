@@ -295,7 +295,7 @@ Press <kbd>Q</kbd> to toggle the automatically calculated note indicator on the 
 
 ## Bars
 
-Press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>B</kbd> to put a bar after the selected neume. On a neume that can hold a bar inside it, such as Running Elaphron, press again to move the bar inside; press again to remove it. Press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd> for a subdivision, with the same cycle. With several neumes selected, <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>B</kbd> puts bars at both ends to make them one measure. The bar style in Page Setup chooses how bars are drawn.
+Press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>B</kbd> to put a bar after the selected neume. On a neume that can hold a bar inside it, such as Running Elaphron, press again to move the bar inside; press again to remove it. Press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd> for a subdivision, with the same cycle. With several neumes selected, <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>B</kbd> puts bars at both ends to make them one measure. The bar style in Page Setup chooses how bars are drawn. With a ghost bar after the selected neume, <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>B</kbd> confirms it.
 
 ## Measure Numbers
 
@@ -309,4 +309,5 @@ Press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>B</kbd> to put a bar after the selecte
 | <span class="neume" aria-hidden="true">&#xe000;&#xe225;</span> | Measure number seven | <kbd>7</kbd>      |
 | <span class="neume" aria-hidden="true">&#xe000;&#xe226;</span> | Measure number eight | <kbd>8</kbd>      |
 
+In the Simonos Petras style, a measure number starts a measure of that many beats at its neume.
 <!-- END GENERATED KEYBOARD REFERENCE -->

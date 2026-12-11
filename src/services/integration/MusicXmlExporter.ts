@@ -16,6 +16,7 @@ import {
   ScaleNote,
 } from '@/models/Scales';
 import type { Score } from '@/models/Score';
+import { applyLegacyBarFields } from '@/services/LegacyBars';
 import { getLastEmbeddedModeKey } from '@/utils/richTextModeKeys';
 
 import type {
@@ -222,6 +223,11 @@ export class MusicXmlExporter {
     );
 
     this.pitchOfThi = this.getAbsolutePitch(new MusicXmlPitch('G', 4));
+
+    // Measures follow the bars layout draws (measureBarLeft/Right), which
+    // derive from the stored boundaries and the bar style. Derive them here
+    // too, so the export does not depend on a layout having run.
+    applyLegacyBarFields(score.staff.elements, score.pageSetup);
 
     workspace.nodes = AnalysisService.analyze(
       score.staff.elements,

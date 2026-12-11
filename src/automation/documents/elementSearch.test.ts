@@ -5,6 +5,7 @@ import { z } from 'zod';
 
 import { snapshotElements } from '@/automation/__tests__/helpers';
 import { automationOutputSchema } from '@/automation/__tests__/helpers';
+import { BarRole, createBar } from '@/models/Bar';
 import {
   AlternateLineElement,
   AnnotationElement,
@@ -47,8 +48,10 @@ function fixture() {
   const score = new Score();
   const note = new NoteElement();
   const martyria = new MartyriaElement();
-  note.measureBarLeft = Object.values(MeasureBar)[0];
-  martyria.measureBarRight = Object.values(MeasureBar)[1];
+  note.barAfter = createBar(BarRole.MeasureEdge);
+  martyria.barAfter = createBar(BarRole.Subdivision, {
+    glyph: MeasureBar.MeasureBarTheseos,
+  });
   const box = new TextBoxElement();
   box.content = 'large content'.repeat(10000);
   const drop = new DropCapElement();
@@ -78,16 +81,15 @@ describe('element search and reference lookup', () => {
     const bars = reader.find(
       score,
       search({
-        where: {
-          or: [
-            { field: 'measureBarLeft', op: 'isNotNull' },
-            { field: 'measureBarRight', op: 'isNotNull' },
-          ],
-        },
-        properties: ['measureBarLeft', 'measureBarRight'],
+        where: { field: 'barAfterRole', op: 'isNotNull' },
+        properties: ['barAfterRole', 'barAfterGlyph'],
       }),
     );
     expect(bars.elements.map((e) => e.index)).toEqual([0, 1]);
+    expect(bars.elements.map((e) => e.properties)).toEqual([
+      { barAfterRole: 'MeasureEdge' },
+      { barAfterRole: 'Subdivision', barAfterGlyph: 'MeasureBarTheseos' },
+    ]);
     expect(bars.elements.every((e) => e.collection.kind === 'staff')).toBe(
       true,
     );
@@ -96,12 +98,7 @@ describe('element search and reference lookup', () => {
       search({
         where: {
           and: [
-            {
-              or: [
-                { field: 'measureBarLeft', op: 'isNotNull' },
-                { field: 'measureBarRight', op: 'isNotNull' },
-              ],
-            },
+            { field: 'barAfterRole', op: 'isNotNull' },
             { field: 'auto', op: 'eq', value: true },
           ],
         },

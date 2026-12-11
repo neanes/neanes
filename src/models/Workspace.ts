@@ -76,6 +76,9 @@ export class Workspace {
     this.contentChanges,
   );
   public selectedElement: ScoreElement | null = null;
+  // A selected bar: the element whose barAfter it is. Never set together
+  // with selectedElement or selectionRange.
+  public selectedBarElement: ScoreElement | null = null;
   public selectedAnnotationElement: AnnotationElement | null = null;
   public selectedAlternateLineElement: AlternateLineElement | null = null;
   public selectedHeaderFooterElement: ScoreElement | null = null;

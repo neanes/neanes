@@ -10,6 +10,8 @@
       :neume="getMeasureBarLeft!"
       :style="measureBarLeftStyle"
       class="measure-bar"
+      :class="{ 'selected-bar': isLeftBarSelected }"
+      @click.exact="onClickBar($event, measureBarLeftSource)"
     />
     <Neume
       v-if="note.vareia && !pageSetup.melkiteRtl"
@@ -84,12 +86,16 @@
       v-if="hasMeasureBarLeft && isMeasureBarAbove"
       :neume="getMeasureBarLeft!"
       :style="measureBarLeftStyle"
+      :class="{ 'selected-bar': isLeftBarSelected }"
+      @click.exact="onClickBar($event, measureBarLeftSource)"
     />
     <Neume
       v-if="hasMeasureBarRight"
       :neume="getMeasureBarRight!"
       :style="measureBarRightStyle"
       class="measure-bar"
+      :class="{ 'selected-bar': isRightBarSelected }"
+      @click.exact="onClickBar($event, measureBarRightSource)"
     />
     <Neume v-if="hasTie" :neume="note.tie!" :style="tieStyle" />
     <Neume
@@ -102,9 +108,10 @@
 
 <script setup lang="ts">
 import type { PropType, StyleValue } from 'vue';
-import { computed } from 'vue';
+import { computed, toRaw } from 'vue';
 
 import Neume from '@/components/NeumeGlyph.vue';
+import type { Bar } from '@/models/Bar';
 import type { NoteElement } from '@/models/Element';
 import {
   QuantitativeNeume,
@@ -127,9 +134,47 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  selectedBar: {
+    type: Object as PropType<Bar | null>,
+    default: null,
+  },
 });
 
-defineEmits(['select-single', 'select-range']);
+const emit = defineEmits<{
+  'select-single': [];
+  'select-range': [];
+  'select-bar': [bar: Bar];
+}>();
+
+// The bars drawn in each slot, for selecting a bar from its glyph. A bar the
+// layout draws at a line start for a martyria before it has no source.
+const measureBarLeftSource = computed(() =>
+  props.note.computedMeasureBarLeftAtLineStart ||
+  props.note.measureBarLeft != null
+    ? props.note.measureBarLeftSource
+    : null,
+);
+const measureBarRightSource = computed(() =>
+  props.note.measureBarRight != null
+    ? props.note.measureBarRightSource
+    : props.note.computedMeasureBarRightSource,
+);
+
+function isSameBar(bar: Bar | null) {
+  return bar != null && toRaw(bar) === toRaw(props.selectedBar);
+}
+
+const isLeftBarSelected = computed(() => isSameBar(measureBarLeftSource.value));
+const isRightBarSelected = computed(() =>
+  isSameBar(measureBarRightSource.value),
+);
+
+function onClickBar(event: MouseEvent, bar: Bar | null) {
+  if (bar != null) {
+    event.stopPropagation();
+    emit('select-bar', bar);
+  }
+}
 
 const hasVocalExpressionNeume = computed(
   () => props.note.vocalExpressionNeume != null,
@@ -471,6 +516,10 @@ const tieStyle = computed(() => {
 
 <!-- Add "scoped" attribute to limit CSS to this component only -->
 <style scoped>
+.selected-bar {
+  background-color: rgb(238, 232, 170, 0.7);
+}
+
 .neume {
   cursor: default;
   position: relative;

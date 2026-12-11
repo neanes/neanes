@@ -239,6 +239,7 @@ import {
   getBarChangesForRemoval,
   getBarChangesForReplacement,
   groupAsMeasure,
+  switchBarRole,
 } from '@/services/BarEditing';
 import {
   type DocumentSaveResult,
@@ -1059,10 +1060,25 @@ const selectedElement = computed({
       activateContent(element);
     }
     selectedWorkspace.value.selectedElement = element;
+    selectedWorkspace.value.selectedBarElement = null;
     selectedWorkspace.value.selectedAnnotationElement = null;
     selectedWorkspace.value.selectedAlternateLineElement = null;
   },
 });
+
+// The element whose bar is selected. A bar is a stop between neumes: arrows
+// stop on it, typing inserts after it, and Delete removes it.
+const selectedBarElement = computed(
+  () => selectedWorkspace.value.selectedBarElement,
+);
+
+function selectBar(element: ScoreElement) {
+  // Activates the element's staff and clears other selections.
+  selectedElement.value = element;
+  selectedWorkspace.value.selectedElement = null;
+  selectedWorkspace.value.selectedBarElement = element;
+  scrollElementIntoView(element);
+}
 const canCopyElementLink = computed(() => selectedElement.value?.id != null);
 
 const selectedElementForNeumeToolbar = computed(() => {
@@ -1402,6 +1418,9 @@ const selectionRange = computed({
   },
   set: (value: ScoreElementSelectionRange | null) => {
     selectedWorkspace.value.selectionRange = value;
+    if (value != null) {
+      selectedWorkspace.value.selectedBarElement = null;
+    }
   },
 });
 
@@ -1700,6 +1719,7 @@ const throttled = {
   setTimeNeume: throttle(keydownThrottleIntervalMs, setTimeNeume),
   setMeasureNumber: throttle(keydownThrottleIntervalMs, setMeasureNumber),
   toggleBar: throttle(keydownThrottleIntervalMs, toggleBar),
+  jumpToBar: throttle(keydownThrottleIntervalMs, jumpToBar),
   setIson: throttle(keydownThrottleIntervalMs, setIson),
   setTie: throttle(keydownThrottleIntervalMs, setTie),
   setVocalExpression: throttle(keydownThrottleIntervalMs, setVocalExpression),
@@ -2375,10 +2395,30 @@ const pageInteraction = computed(() => ({
   insertionCaret: insertionCaret.value,
   isLyricsLocked: (element: ScoreElement) =>
     staffForElement(element)?.lyrics.locked ?? true,
+  selectedBar: selectedBarElement.value?.barAfter ?? null,
 }));
 const pageHandlers: ScorePageHandlers = {
   selectElement: (element) => {
     selectedElement.value = element;
+  },
+  selectBar: (bar) => {
+    // A bar inside a neume is not a stop; clicking it selects the neume.
+    const raw = toRaw(bar);
+    for (const staff of score.value.staves) {
+      for (const element of staff.elements) {
+        if (toRaw(element.barAfter) === raw) {
+          selectBar(element);
+          return;
+        }
+        if (
+          element instanceof NoteElement &&
+          toRaw(element.barInside) === raw
+        ) {
+          selectedElement.value = element;
+          return;
+        }
+      }
+    }
   },
   activateFootnote: (id) => activateFootnote(id),
   returnToFootnoteReference: (element) => {
@@ -3396,6 +3436,7 @@ function isNothingSelected() {
   const workspace = selectedWorkspace.value;
   return (
     workspace.selectedElement == null &&
+    workspace.selectedBarElement == null &&
     workspace.selectionRange == null &&
     workspace.selectedLyrics == null &&
     workspace.selectedHeaderFooterElement == null &&
@@ -3405,7 +3446,16 @@ function isNothingSelected() {
 }
 
 function canInsertElement() {
-  return selectedElement.value != null || isNothingSelected();
+  return (
+    selectedElement.value != null ||
+    selectedBarElement.value != null ||
+    isNothingSelected()
+  );
+}
+
+// The index just after the selected bar.
+function indexAfterSelectedBar() {
+  return activeElements.value.indexOf(selectedBarElement.value!) + 1;
 }
 
 // With nothing selected, inserts go to the start or end of the active staff.
@@ -3418,6 +3468,9 @@ function insertionSlotIndex() {
 // Inserts go after the selected element, or into the insertion slot when
 // nothing is selected.
 function insertionIndexAfterSelection() {
+  if (selectedBarElement.value != null) {
+    return indexAfterSelectedBar();
+  }
   return selectedElement.value == null
     ? insertionSlotIndex()
     : selectedElementIndex.value + 1;
@@ -3425,6 +3478,9 @@ function insertionIndexAfterSelection() {
 
 // The selected element, or the insertion slot when nothing is selected.
 function insertionIndexOrSelection() {
+  if (selectedBarElement.value != null) {
+    return indexAfterSelectedBar();
+  }
   return selectedElement.value == null
     ? insertionSlotIndex()
     : selectedElementIndex.value;
@@ -3477,7 +3533,32 @@ function insertScoreElement(
   element: ScoreElement,
   insertAtIndex = insertionIndexAfterSelection(),
 ) {
-  addScoreElement(element, insertAtIndex);
+  // A neume inserted after a selected neume goes inside its measure, so the
+  // bar after that neume moves after the new one. With the bar selected, the
+  // new neume goes after the bar instead.
+  const previous = activeElements.value[insertAtIndex - 1];
+  const bar = previous?.barAfter;
+  if (
+    bar != null &&
+    previous === selectedElement.value &&
+    (element.elementType === ElementType.Note ||
+      element.elementType === ElementType.Martyria)
+  ) {
+    commandService.value.executeAsBatch([
+      ...barChangeCommands([
+        { element: previous, key: 'barAfter', value: null },
+        { element, key: 'barAfter', value: bar },
+      ]),
+      scoreElementCommandFactory.create('add-to-collection', {
+        elements: [element],
+        collection: activeElements.value,
+        insertAtIndex,
+      }),
+    ]);
+    refreshStaffLyrics();
+  } else {
+    addScoreElement(element, insertAtIndex);
+  }
   selectedElement.value = element;
   scrollElementIntoView(element);
 }
@@ -4605,6 +4686,12 @@ function onKeydownNeume(event: KeyboardEvent) {
         handled = true;
         break;
     }
+  } else if (
+    (event.ctrlKey || event.metaKey) &&
+    (event.code === 'ArrowLeft' || event.code === 'ArrowRight')
+  ) {
+    throttled.jumpToBar((event.code === 'ArrowRight') !== rtl.value);
+    handled = true;
   } else {
     switch (event.code) {
       case 'End':
@@ -5285,6 +5372,12 @@ function flushAndCloneForClipboard(
 
 function createClipboardState(elementsToCopy: ScoreElement[]): ClipboardState {
   const elements = flushAndCloneForClipboard(elementsToCopy);
+  // Interior bars are copied; the bar after the last element is an edge of
+  // the selection, not part of it.
+  const last = elements.at(-1);
+  if (last !== undefined) {
+    last.barAfter = null;
+  }
   const footnotes = captureFootnotes(score.value, elementsToCopy);
   const content = [
     ...elementsToCopy,
@@ -5750,6 +5843,12 @@ function isNavigableElement(element: ScoreElement) {
 }
 
 function moveLeft() {
+  // From a bar, to the neume before it.
+  if (selectedBarElement.value != null) {
+    selectElementByKeyboard(selectedBarElement.value);
+    return true;
+  }
+
   let index = -1;
 
   if (selectedElement.value) {
@@ -5767,6 +5866,18 @@ function moveLeft() {
     return true;
   }
 
+  // Stop on the bar before the selection or the insertion slot.
+  const previous = activeElements.value[index - 1];
+  if (
+    previous?.barAfter != null &&
+    selectionRange.value == null &&
+    !(index === 0 && selectedWorkspace.value.insertAtStart)
+  ) {
+    blurSelectedTextElement(index);
+    selectBar(previous);
+    return true;
+  }
+
   if (index - 1 >= 0 && isNavigableElement(activeElements.value[index - 1])) {
     blurSelectedTextElement(index);
     selectElementByKeyboard(activeElements.value[index - 1]);
@@ -5780,6 +5891,26 @@ function moveLeft() {
 // staff, this selects the first element. moveRight() is also used by entry
 // modes, so it never moves from the start.
 function moveForward() {
+  // From a bar, to the neume after it or the end of the staff.
+  const barElement = selectedBarElement.value;
+  if (barElement != null) {
+    const next = activeElements.value[indexAfterSelectedBar()];
+    if (next === undefined) {
+      clearSelection();
+      scrollInsertionCaretIntoView();
+    } else if (isNavigableElement(next)) {
+      selectElementByKeyboard(next);
+    }
+    return;
+  }
+
+  // Stop on the bar after the selected element.
+  if (selectedElement.value?.barAfter != null) {
+    blurSelectedTextElement(selectedElementIndex.value);
+    selectBar(selectedElement.value);
+    return;
+  }
+
   if (!selectedWorkspace.value.insertAtStart) {
     moveRight();
     return;
@@ -7073,9 +7204,64 @@ function toggleBar(role: BarRole) {
     return;
   }
 
+  const barElement = selectedBarElement.value;
+  if (barElement?.barAfter != null) {
+    // Subdivision switches the selected bar's role; Bar turns a subdivision
+    // into a bar.
+    if (
+      role === BarRole.Subdivision ||
+      barElement.barAfter.role !== BarRole.MeasureEdge
+    ) {
+      applyBarEdit(switchBarRole(barElement));
+    }
+    return;
+  }
+
   const element = selectedElement.value;
   if (element != null && isNavigableElement(element)) {
+    const added = element.barAfter == null;
     applyBarEdit(cycleBar(element, role));
+    // Select a new bar after the neume, so typing continues after it.
+    if (added && element.barAfter != null) {
+      selectBar(element);
+    }
+  }
+}
+
+// Removes the selected bar and selects the neume before it.
+function deleteSelectedBar() {
+  const element = selectedBarElement.value!;
+  if (element.barAfter != null) {
+    applyBarEdit([{ element, key: 'barAfter', value: null }]);
+  }
+  selectedElement.value = element;
+}
+
+// Ctrl/Cmd+Left/Right: select the previous or next bar, a measure at a time.
+function jumpToBar(forward: boolean) {
+  const elements = activeElements.value;
+  // Positions: element i at i, the bar after it at i + 0.5.
+  let position: number;
+  if (selectedBarElement.value != null) {
+    position = elements.indexOf(selectedBarElement.value) + 0.5;
+  } else if (selectedElement.value != null) {
+    position = selectedElementIndex.value;
+  } else if (selectionRange.value != null) {
+    position = selectionRange.value.end;
+  } else {
+    position = selectedWorkspace.value.insertAtStart ? -1 : elements.length;
+  }
+
+  const indexes = elements.keys();
+  const candidates = [...indexes].filter(
+    (index) =>
+      elements[index].barAfter != null &&
+      (forward ? index + 0.5 > position : index + 0.5 < position),
+  );
+  const target = forward ? candidates[0] : candidates.at(-1);
+  if (target !== undefined) {
+    blurSelectedTextElement(selectedElementIndex.value);
+    selectBar(elements[target]);
   }
 }
 
@@ -7933,6 +8119,11 @@ function deleteSelectedElement() {
     return;
   }
 
+  if (selectedBarElement.value != null) {
+    deleteSelectedBar();
+    return;
+  }
+
   if (selectedElement.value != null) {
     const index = selectedElementIndex.value;
 
@@ -7972,7 +8163,19 @@ function deletePreviousElement() {
     return;
   }
 
+  if (selectedBarElement.value != null) {
+    deleteSelectedBar();
+    return;
+  }
+
   const index = canInsertElement() ? insertionIndexOrSelection() : -1;
+
+  // Backspace right after a bar deletes the bar.
+  const previous = activeElements.value[index - 1];
+  if (index > 0 && previous.barAfter != null) {
+    applyBarEdit([{ element: previous, key: 'barAfter', value: null }]);
+    return;
+  }
 
   if (index > 0 && isNavigableElement(activeElements.value[index - 1])) {
     // Deleting the trailing page break removes the blank page the caret is
@@ -9893,6 +10096,19 @@ function reselectAfterHistoryReplay(previousIndex: number) {
   }
 }
 
+// Keep a selected bar only while it still exists.
+function reselectBarAfterHistoryReplay() {
+  const element = selectedBarElement.value;
+  if (element == null) {
+    return;
+  }
+  if (!activeElements.value.includes(element)) {
+    clearSelection();
+  } else if (element.barAfter == null) {
+    selectedElement.value = element;
+  }
+}
+
 function onFileMenuUndo() {
   replayHistory('undo');
 }
@@ -9925,6 +10141,7 @@ function replayHistory(action: 'undo' | 'redo') {
     refreshLyricsAfterHistoryReplay();
 
     reselectAfterHistoryReplay(currentIndex);
+    reselectBarAfterHistoryReplay();
   });
 
   save();

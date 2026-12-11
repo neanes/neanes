@@ -12,6 +12,8 @@
         :neume="neume.drawnMeasureBarLeft!"
         :style="measureBarLeftStyle"
         class="measure-bar"
+        :class="{ 'selected-bar': isSameBar(neume.measureBarLeftSource) }"
+        @click.exact="onClickBar($event, neume.measureBarLeftSource)"
       />
       <Neume
         v-if="hasTempoLeft"
@@ -26,6 +28,8 @@
         v-if="hasMeasureBarLeft && isMeasureBarAbove"
         :neume="neume.drawnMeasureBarLeft!"
         :style="measureBarStyle"
+        :class="{ 'selected-bar': isSameBar(neume.measureBarLeftSource) }"
+        @click.exact="onClickBar($event, neume.measureBarLeftSource)"
       />
       <Neume
         v-if="hasQuantitativeNeume"
@@ -47,6 +51,8 @@
         :neume="neume.measureBarRight!"
         :style="measureBarRightStyle"
         class="measure-bar"
+        :class="{ 'selected-bar': isSameBar(neume.measureBarRightSource) }"
+        @click.exact="onClickBar($event, neume.measureBarRightSource)"
       />
     </template>
   </div>
@@ -54,9 +60,10 @@
 
 <script setup lang="ts">
 import type { CSSProperties, PropType, StyleValue } from 'vue';
-import { computed } from 'vue';
+import { computed, toRaw } from 'vue';
 
 import Neume from '@/components/NeumeGlyph.vue';
+import type { Bar } from '@/models/Bar';
 import type { MartyriaElement } from '@/models/Element';
 import type { PageSetup } from '@/models/PageSetup';
 import { withZoom } from '@/utils/withZoom';
@@ -70,9 +77,28 @@ const props = defineProps({
     type: Object as PropType<PageSetup>,
     required: true,
   },
+  selectedBar: {
+    type: Object as PropType<Bar | null>,
+    default: null,
+  },
 });
 
-defineEmits(['select-single', 'select-range']);
+const emit = defineEmits<{
+  'select-single': [];
+  'select-range': [];
+  'select-bar': [bar: Bar];
+}>();
+
+function isSameBar(bar: Bar | null) {
+  return bar != null && toRaw(bar) === toRaw(props.selectedBar);
+}
+
+function onClickBar(event: MouseEvent, bar: Bar | null) {
+  if (bar != null) {
+    event.stopPropagation();
+    emit('select-bar', bar);
+  }
+}
 
 const hasFthora = computed(() => props.neume.fthora != null);
 const hasTempoLeft = computed(() => props.neume.tempoLeft != null);
@@ -179,6 +205,10 @@ const measureBarRightStyle = computed(() => {
 </script>
 
 <style scoped>
+.selected-bar {
+  background-color: rgb(238, 232, 170, 0.7);
+}
+
 .neume {
   cursor: default;
   user-select: none;

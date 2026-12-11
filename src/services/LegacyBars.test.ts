@@ -260,6 +260,25 @@ describe('applyLegacyBarFields', () => {
     ]);
   });
 
+  it('records which bar each slot draws', () => {
+    const elements = [note(), note(), new TextBoxElement()];
+    elements[0].barAfter = bar(MeasureBarShortDouble);
+    elements[1].barAfter = bar(MeasureBarTop);
+
+    applyLegacyBarFields(elements, style(BarHeight.Half));
+
+    const [first, second] = elements as NoteElement[];
+    expect(first.measureBarLeftSource).toBeNull();
+    expect(first.measureBarRightSource).toBeNull();
+    expect(second.measureBarLeftSource).toBe(first.barAfter);
+    expect(second.measureBarRightSource).toBe(second.barAfter);
+
+    first.barAfter = null;
+    applyLegacyBarFields(elements, style(BarHeight.Half));
+
+    expect(second.measureBarLeftSource).toBeNull();
+  });
+
   it('draws a boundary before text as a right bar', () => {
     const elements = [note(), new TextBoxElement()];
     elements[0].barAfter = bar(MeasureBarTop);

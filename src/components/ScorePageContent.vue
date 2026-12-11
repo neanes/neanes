@@ -350,6 +350,7 @@
             class="syllable-box"
             :note="element as NoteElement"
             :page-setup="score.pageSetup"
+            :selected-bar="interaction?.selectedBar ?? null"
             :class="[
               {
                 selected: isSelected(element),
@@ -357,6 +358,7 @@
               },
             ]"
             @select-single="emit('selectElement', element)"
+            @select-bar="emit('selectBar', $event)"
             @select-range="emit('setSelectionRange', element)"
             @dblclick="emit('openSyllablePositioningDialog')"
           />
@@ -484,12 +486,14 @@
             class="marytria-neume-box"
             :neume="element as MartyriaElement"
             :page-setup="score.pageSetup"
+            :selected-bar="interaction?.selectedBar ?? null"
             :class="[
               {
                 selected: isSelected(element),
               },
             ]"
             @select-single="emit('selectElement', element)"
+            @select-bar="emit('selectBar', $event)"
             @select-range="emit('setSelectionRange', element)"
           />
           <div class="lyrics"></div>

@@ -1,4 +1,4 @@
-import { MeasureBar } from './Neumes';
+import { MeasureBar, MeasureNumber } from './Neumes';
 
 /**
  * What a bar marks. A measure edge starts or ends a measure; a subdivision
@@ -45,19 +45,6 @@ export function createBar(role: BarRole, overrides: Partial<Bar> = {}): Bar {
 
 export function cloneBar(bar: Bar | null): Bar | null {
   return bar == null ? null : { ...bar };
-}
-
-export function barsEqual(a: Bar | null, b: Bar | null) {
-  if (a == null || b == null) {
-    return a == b;
-  }
-  return (
-    a.role === b.role &&
-    a.glyph === b.glyph &&
-    a.hidden === b.hidden &&
-    a.offsetX === b.offsetX &&
-    a.offsetY === b.offsetY
-  );
 }
 
 const theseosGlyphs: ReadonlySet<MeasureBar> = new Set([
@@ -134,3 +121,14 @@ export enum BarMartyriaPlacement {
   Above = 'Above',
   After = 'After',
 }
+
+/** The beats in a measure a typed number starts. */
+export const measureNumberBeats: Record<MeasureNumber, number> = {
+  [MeasureNumber.Two]: 2,
+  [MeasureNumber.Three]: 3,
+  [MeasureNumber.Four]: 4,
+  [MeasureNumber.Five]: 5,
+  [MeasureNumber.Six]: 6,
+  [MeasureNumber.Seven]: 7,
+  [MeasureNumber.Eight]: 8,
+};

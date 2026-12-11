@@ -1,7 +1,11 @@
-import { BarStylePreset, BarUnbarredStretch } from '@/models/Bar';
+import {
+  BarStylePreset,
+  BarUnbarredStretch,
+  measureNumberBeats,
+} from '@/models/Bar';
 import type { NoteElement, ScoreElement } from '@/models/Element';
 import { ElementType } from '@/models/Element';
-import { MeasureNumber } from '@/models/Neumes';
+import type { MeasureNumber } from '@/models/Neumes';
 import type { PageSetup } from '@/models/PageSetup';
 import { isSectionMarker } from '@/utils/runningMarkers';
 
@@ -16,15 +20,11 @@ export type MeasureNumberStyle = Pick<
   'barStylePreset' | 'barUnbarredStretch' | 'barShowBeatNumbers'
 >;
 
-const beatsToNumber = new Map<number, MeasureNumber>([
-  [2, MeasureNumber.Two],
-  [3, MeasureNumber.Three],
-  [4, MeasureNumber.Four],
-  [5, MeasureNumber.Five],
-  [6, MeasureNumber.Six],
-  [7, MeasureNumber.Seven],
-  [8, MeasureNumber.Eight],
-]);
+const beatsToNumber = new Map(
+  (Object.entries(measureNumberBeats) as [MeasureNumber, number][]).map(
+    ([number, beats]) => [beats, number],
+  ),
+);
 
 function isNote(element: ScoreElement | undefined): element is NoteElement {
   return element?.elementType === ElementType.Note;

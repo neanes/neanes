@@ -1,30 +1,26 @@
 import type { BarField } from '@/automation/contracts/barProperties';
-import { barFields, barSlots } from '@/automation/contracts/barProperties';
+import {
+  barFieldKeys,
+  barFields,
+  barSlots,
+} from '@/automation/contracts/barProperties';
 import type { Bar, BarRole } from '@/models/Bar';
 import { createBar } from '@/models/Bar';
 import type { ScoreElement } from '@/models/Element';
-import type { MeasureBar } from '@/models/Neumes';
 import {
   applyBarChanges,
-  getBarChangesForRemoval,
+  getRemovalChanges,
+  withRole,
 } from '@/services/BarEditing';
 import type { MeasureNumberStyle } from '@/services/MeasureNumbers';
-import { getMeasureNumberMovesForRemoval } from '@/services/MeasureNumbers';
 
 function withField(bar: Bar, field: BarField, value: unknown): Bar {
-  // Null (or a reset) restores the field's default.
-  switch (field) {
-    case 'Glyph':
-      return { ...bar, glyph: (value ?? null) as MeasureBar | null };
-    case 'Hidden':
-      return { ...bar, hidden: (value ?? false) as boolean };
-    case 'OffsetX':
-      return { ...bar, offsetX: (value ?? null) as number | null };
-    case 'OffsetY':
-      return { ...bar, offsetY: (value ?? null) as number | null };
-    case 'Role':
-      return bar;
+  if (field === 'Role') {
+    return bar;
   }
+  // Null (or a reset) restores the field's default.
+  const key = barFieldKeys[field];
+  return { ...bar, [key]: value ?? createBar(bar.role)[key] };
 }
 
 /**
@@ -54,7 +50,7 @@ export function applyBarProperties(
       } else if (bar == null) {
         bar = createBar(role);
       } else if (bar.role !== role) {
-        bar = { ...bar, role, glyph: null };
+        bar = withRole(bar, role);
       }
     }
     for (const field of keys) {
@@ -80,21 +76,15 @@ export function applyBarProperties(
   }
 }
 
-/**
- * The editor's removal rules: bars stay in place (see
- * getBarChangesForRemoval) and a typed measure number moves to the next
- * neume (see getMeasureNumberMovesForRemoval). Call before removing.
- */
+/** The editor's removal rules (see getRemovalChanges). Call before removing. */
 export function removalBarEdits(
   collection: readonly ScoreElement[],
   removed: readonly ScoreElement[],
   style: MeasureNumberStyle,
 ) {
-  const set = new Set(removed);
-  applyBarChanges(getBarChangesForRemoval(collection, set));
-  for (const move of getMeasureNumberMovesForRemoval(collection, set, style)) {
-    move.note.measureNumber = move.measureNumber;
-    move.note.measureNumberOffsetX = move.offsetX;
-    move.note.measureNumberOffsetY = move.offsetY;
+  const { bars, numbers } = getRemovalChanges(collection, removed, style);
+  applyBarChanges(bars);
+  for (const { note, values } of numbers) {
+    Object.assign(note, values);
   }
 }

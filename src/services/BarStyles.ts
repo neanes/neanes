@@ -117,7 +117,7 @@ export function setBarStyleOption<K extends keyof BarStyleOptions>(
   }
 }
 
-function isEnumValue<T extends Record<string, string>>(
+export function isEnumValue<T extends Record<string, string>>(
   values: T,
   value: unknown,
 ): value is T[keyof T] {

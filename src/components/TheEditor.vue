@@ -186,7 +186,7 @@ import {
   onlyTakesTopGorgon,
   onlyTakesTopKlasma,
 } from '@/models/NeumeReplacements';
-import { measureBarLeftToAbove } from '@/models/NeumeReplacements';
+import { toAboveMeasureBar } from '@/models/NeumeReplacements';
 import type {
   Fthora,
   Ison,
@@ -243,8 +243,8 @@ import type { BarChange } from '@/services/BarEditing';
 import {
   cycleBar,
   getBarChangesForNeumeChange,
-  getBarChangesForRemoval,
   getBarChangesForReplacement,
+  getRemovalChanges,
   groupAsMeasure,
   switchBarRole,
 } from '@/services/BarEditing';
@@ -293,6 +293,7 @@ import {
   LayoutService,
   type OverlayDiagnosticsContext,
 } from '@/services/LayoutService';
+import { getLastBarAnalysis } from '@/services/LegacyBars';
 import type { Measure } from '@/services/MeasureDerivation';
 import {
   deriveMeasures,
@@ -310,7 +311,6 @@ import {
   getMeasureStatus,
   getWarningAnchors,
 } from '@/services/MeasureFeedback';
-import { getMeasureNumberMovesForRemoval } from '@/services/MeasureNumbers';
 import { createParagraphStyleUpdateCommands } from '@/services/paragraphStyles';
 import {
   classifyRecoveryCandidates,
@@ -1607,12 +1607,16 @@ const statusNeumeNoteDisplay = computed(() => {
     .join(' - ');
 });
 
-// Measure feedback (editor only, never printed or exported). Measures are
-// derived from the main staff once per published layout, which replaces
-// `pages`, from the raw elements whose indexes the layout has just set.
+// Measure feedback (editor only, never printed or exported). Measures come
+// from the main staff once per published layout, which replaces `pages`.
+// Layout has just derived them for its bars, so reuse that.
 const measureAnalysis = computed(() => {
   void pages.value;
   const elements = toRaw(score.value.staff.elements);
+  const analysis = getLastBarAnalysis(elements);
+  if (analysis != null) {
+    return { elements, ...analysis };
+  }
   const counts = countBeats(elements);
   const derivation = deriveMeasures(
     elements,
@@ -1743,7 +1747,9 @@ function getMeasureWarningMessage(measure: Measure) {
     .join(' ');
 }
 
-const measureFeedback = computed((): MeasureFeedbackView => {
+// Ghost bars and warnings depend only on the layout, not the selection, so
+// they keep their identity while the selection moves.
+const measureMarks = computed(() => {
   const { elements, derivation } = measureAnalysis.value;
   const pageSetup = toRaw(score.value.pageSetup);
 
@@ -1763,7 +1769,7 @@ const measureFeedback = computed((): MeasureFeedbackView => {
     const glyph = getMeasureEdgeGlyph(ghost.measure, pageSetup);
     ghosts.set(element, {
       inside,
-      glyph: inside ? (measureBarLeftToAbove.get(glyph) ?? glyph) : glyph,
+      glyph: inside ? toAboveMeasureBar(glyph) : glyph,
       tooltip,
       measure: ghost.measure,
     });
@@ -1789,6 +1795,11 @@ const measureFeedback = computed((): MeasureFeedbackView => {
     });
   }
 
+  return { ghosts, warnings };
+});
+
+const measureFeedback = computed((): MeasureFeedbackView => {
+  const { elements, derivation } = measureAnalysis.value;
   return {
     spans: getMeasureSpans(
       elements,
@@ -1796,8 +1807,7 @@ const measureFeedback = computed((): MeasureFeedbackView => {
       showCurrentMeasure.value ? currentMeasures.value : [],
       measuresAreVisible.value,
     ),
-    ghosts,
-    warnings,
+    ...measureMarks.value,
   };
 });
 
@@ -7568,13 +7578,31 @@ function jumpToBar(forward: boolean) {
     position = selectedWorkspace.value.insertAtStart ? -1 : elements.length;
   }
 
-  const indexes = elements.keys();
-  const candidates = [...indexes].filter(
-    (index) =>
-      elements[index].barAfter != null &&
-      (forward ? index + 0.5 > position : index + 0.5 < position),
-  );
-  const target = forward ? candidates[0] : candidates.at(-1);
+  // The nearest bar past the position in the given direction.
+  let target: number | undefined;
+  if (forward) {
+    for (
+      let i = Math.max(Math.ceil(position - 0.5), 0);
+      i < elements.length;
+      i++
+    ) {
+      if (elements[i].barAfter != null && i + 0.5 > position) {
+        target = i;
+        break;
+      }
+    }
+  } else {
+    for (
+      let i = Math.min(Math.floor(position - 0.5), elements.length - 1);
+      i >= 0;
+      i--
+    ) {
+      if (elements[i].barAfter != null && i + 0.5 < position) {
+        target = i;
+        break;
+      }
+    }
+  }
   if (target !== undefined) {
     blurSelectedTextElement(selectedElementIndex.value);
     selectBar(elements[target]);
@@ -7676,23 +7704,19 @@ function removalCommands(
   removed: ScoreElement[],
   collection: ScoreElement[] = activeElements.value,
 ): Command[] {
-  const removedSet = new Set(removed);
+  // Deleting neumes never moves bars; a typed measure number moves to the
+  // next neume (Simonos Petras).
+  const { bars, numbers } = getRemovalChanges(
+    collection,
+    removed,
+    score.value.pageSetup,
+  );
   return [
-    // Deleting neumes never moves bars.
-    ...barChangeCommands(getBarChangesForRemoval(collection, removedSet)),
-    // A typed measure number moves to the next neume (Simonos Petras).
-    ...getMeasureNumberMovesForRemoval(
-      collection,
-      removedSet,
-      score.value.pageSetup,
-    ).map((move) =>
+    ...barChangeCommands(bars),
+    ...numbers.map(({ note, values }) =>
       noteElementCommandFactory.create('update-properties', {
-        target: move.note,
-        newValues: {
-          measureNumber: move.measureNumber,
-          measureNumberOffsetX: move.offsetX,
-          measureNumberOffsetY: move.offsetY,
-        },
+        target: note,
+        newValues: values,
       }),
     ),
     ...footnoteRemovalCommands(score.value, removed),

@@ -1,8 +1,12 @@
 import type { Bar } from '@/models/Bar';
-import { BarRole, BarStylePreset, BarUnbarredStretch } from '@/models/Bar';
+import {
+  BarRole,
+  BarStylePreset,
+  BarUnbarredStretch,
+  measureNumberBeats,
+} from '@/models/Bar';
 import type { NoteElement, ScoreElement } from '@/models/Element';
 import { ElementType } from '@/models/Element';
-import { MeasureNumber } from '@/models/Neumes';
 import type { PageSetup } from '@/models/PageSetup';
 import { isSectionMarker } from '@/utils/runningMarkers';
 
@@ -74,16 +78,6 @@ export interface MeasureDerivation {
 }
 
 export type BarStyle = Pick<PageSetup, 'barStylePreset' | 'barUnbarredStretch'>;
-
-const measureNumberBeats: Record<MeasureNumber, number> = {
-  [MeasureNumber.Two]: 2,
-  [MeasureNumber.Three]: 3,
-  [MeasureNumber.Four]: 4,
-  [MeasureNumber.Five]: 5,
-  [MeasureNumber.Six]: 6,
-  [MeasureNumber.Seven]: 7,
-  [MeasureNumber.Eight]: 8,
-};
 
 const START: BeatBoundary = { index: -1, position: 'after' };
 
@@ -420,13 +414,16 @@ function deriveUnusualOnly(
   }
 
   numbered.forEach(({ start, expected }, n) => {
-    // A bar at the start (with zero beats between) marks it.
-    const startItem = items.find(
-      (item) =>
-        isBarItem(item) &&
-        compare(item.position, start) <= 0 &&
-        beatsBetween(counts, item.position, start) === 0,
-    );
+    // A bar at the start (with zero beats between) marks it. Items with
+    // zero beats between them are merged, so only the last item at or
+    // before the start can be zero beats from it.
+    const last = items.findLast((item) => compare(item.position, start) <= 0);
+    const startItem =
+      last !== undefined &&
+      isBarItem(last) &&
+      beatsBetween(counts, last.position, start) === 0
+        ? last
+        : undefined;
 
     const nextNumbered = numbered[n + 1]?.start;
     const endIndex = items.findIndex(

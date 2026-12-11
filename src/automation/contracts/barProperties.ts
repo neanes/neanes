@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import type { Bar } from '@/models/Bar';
 import { BarRole } from '@/models/Bar';
 import { measureBarAboveToLeft } from '@/models/NeumeReplacements';
 import { MeasureBar } from '@/models/Neumes';
@@ -19,6 +20,15 @@ export const barFields = [
   'OffsetY',
 ] as const;
 export type BarField = (typeof barFields)[number];
+
+/** The Bar key each flat field reads and writes. */
+export const barFieldKeys = {
+  Role: 'role',
+  Glyph: 'glyph',
+  Hidden: 'hidden',
+  OffsetX: 'offsetX',
+  OffsetY: 'offsetY',
+} as const satisfies Record<BarField, keyof Bar>;
 
 // Overrides are stored in the inline form; layout picks the form above a
 // neume or martyria.

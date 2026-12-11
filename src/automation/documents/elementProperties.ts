@@ -1,4 +1,7 @@
-import { parseBarPropertyKey } from '@/automation/contracts/barProperties';
+import {
+  barFieldKeys,
+  parseBarPropertyKey,
+} from '@/automation/contracts/barProperties';
 import { locateModeKeysInHtml } from '@/ckeditor-plugins/insertmodekey/modekeydata';
 import type { Bar } from '@/models/Bar';
 import { RichTextBoxElement, type ScoreElement } from '@/models/Element';
@@ -28,18 +31,7 @@ export function readElementProperty(
     if (bar == null) {
       return undefined;
     }
-    switch (barKey.field) {
-      case 'Role':
-        return bar.role;
-      case 'Glyph':
-        return bar.glyph;
-      case 'Hidden':
-        return bar.hidden;
-      case 'OffsetX':
-        return bar.offsetX;
-      case 'OffsetY':
-        return bar.offsetY;
-    }
+    return bar[barFieldKeys[barKey.field]];
   }
   if (key === 'footnoteReferences' && element instanceof RichTextBoxElement) {
     const references = richFootnoteReferences(element);

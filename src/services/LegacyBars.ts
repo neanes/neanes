@@ -6,7 +6,6 @@ import {
   BarRole,
   createBar,
   getBarRoleForGlyph,
-  getBarStrength,
 } from '@/models/Bar';
 import type { MartyriaElement, NoteElement } from '@/models/Element';
 import {
@@ -17,19 +16,22 @@ import {
 import {
   isMeasureBarAbove,
   isMeasureBarAboveVariant,
-  measureBarAboveToLeft,
-  measureBarLeftToAbove,
+  toAboveMeasureBar,
+  toInlineMeasureBar,
 } from '@/models/NeumeReplacements';
 import type { MeasureBar } from '@/models/Neumes';
 import type { PageSetup } from '@/models/PageSetup';
 
+import { mergeBars } from './BarEditing';
 import type { BarGlyphStyle, BoundaryGlyphs } from './BarGlyphs';
 import {
   getMeasureEdgeGlyph,
   resolveBarGlyphs,
   strongerGlyph,
 } from './BarGlyphs';
-import type { BarStyle } from './MeasureDerivation';
+import type { ElementBeatCount } from './BeatCounting';
+import { countBeats } from './BeatCounting';
+import type { BarStyle, MeasureDerivation } from './MeasureDerivation';
 import { deriveMeasures } from './MeasureDerivation';
 import type { MeasureNumberStyle } from './MeasureNumbers';
 import {
@@ -56,29 +58,16 @@ function isBarHolder(element: ScoreElement | undefined): element is BarHolder {
   );
 }
 
-function toInlineGlyph(glyph: MeasureBar) {
-  return measureBarAboveToLeft.get(glyph) ?? glyph;
-}
-
 function barFromLegacyGlyph(
   glyph: MeasureBar,
   offsetX: number | null = null,
   offsetY: number | null = null,
 ) {
   return createBar(getBarRoleForGlyph(glyph), {
-    glyph: toInlineGlyph(glyph),
+    glyph: toInlineMeasureBar(glyph),
     offsetX,
     offsetY,
   });
-}
-
-// Two legacy bars that land on one boundary keep the stronger one. The first
-// one wins a tie.
-function mergeBar(existing: Bar | null, incoming: Bar) {
-  return existing != null &&
-    getBarStrength(existing) >= getBarStrength(incoming)
-    ? existing
-    : incoming;
 }
 
 /**
@@ -105,7 +94,7 @@ export function migrateLegacyBars(elements: readonly ScoreElement[]) {
   const addAfter = (index: number, bar: Bar) => {
     migrated = true;
     if (index >= 0) {
-      elements[index].barAfter = mergeBar(elements[index].barAfter, bar);
+      elements[index].barAfter = mergeBars(elements[index].barAfter, bar);
     }
   };
 
@@ -126,7 +115,7 @@ export function migrateLegacyBars(elements: readonly ScoreElement[]) {
           isMeasureBarAboveVariant(left) &&
           isMeasureBarAbove(note.quantitativeNeume)
         ) {
-          note.barInside = mergeBar(note.barInside, bar);
+          note.barInside = mergeBars(note.barInside, bar);
           migrated = true;
         } else {
           addAfter(index - 1, bar);
@@ -202,6 +191,26 @@ interface LegacySlots {
  * getDrawnMeasureNumbers) and returns the elements whose drawn bars or
  * numbers changed, so incremental layout can re-lay them out.
  */
+export interface BarAnalysis {
+  counts: readonly ElementBeatCount[];
+  derivation: MeasureDerivation;
+}
+
+// The analysis of the last applyLegacyBarFields pass over each staff, so the
+// editor's measure feedback can reuse what layout just derived.
+const lastAnalysis = new WeakMap<readonly ScoreElement[], BarAnalysis>();
+
+/**
+ * The beat counts and measures from the last applyLegacyBarFields pass over
+ * `elements` (null if none ran). Valid while the elements are unchanged since
+ * that pass, as they are right after a layout.
+ */
+export function getLastBarAnalysis(
+  elements: readonly ScoreElement[],
+): BarAnalysis | null {
+  return lastAnalysis.get(elements) ?? null;
+}
+
 export function applyLegacyBarFields(
   elements: readonly ScoreElement[],
   style: BarStyle &
@@ -215,7 +224,9 @@ export function applyLegacyBarFields(
   // Beat counting identifies elements by index.
   elements.forEach((element, index) => (element.index = index));
 
-  const derivation = deriveMeasures(elements, style);
+  const counts = countBeats(elements);
+  const derivation = deriveMeasures(elements, style, counts);
+  lastAnalysis.set(elements, { counts, derivation });
   const resolved = resolveBarGlyphs(derivation, style);
   const glyphs = new Map<Bar, MeasureBar | null>();
   const boundaryGlyphs = new Map<Bar, BoundaryGlyphs & { bars: number }>();
@@ -233,11 +244,11 @@ export function applyLegacyBarFields(
     // the end of a section and again after the next drop cap) draws its end
     // glyph at the first bar and its start glyph at the last.
     const bars = boundary.bars;
+    // A hidden boundary resolves every glyph to null.
     bars.forEach(({ bar }, i) => {
-      const hidden = inline == null;
       glyphs.set(
         bar,
-        hidden || bars.length === 1
+        bars.length === 1
           ? inline
           : i === 0
             ? end
@@ -283,7 +294,7 @@ export function applyLegacyBarFields(
     const glyph = bar == null ? null : glyphOf(bar);
     if (bar != null && glyph != null) {
       insideBars[index] = bar;
-      slots[index]!.left = measureBarLeftToAbove.get(glyph) ?? glyph;
+      slots[index]!.left = toAboveMeasureBar(glyph);
       slots[index]!.leftBar = bar;
     }
   });
@@ -358,20 +369,16 @@ export function applyLegacyBarFields(
     holder.measureBarLeftSource = slot.left == null ? null : slot.leftBar;
     holder.measureBarRightSource = slot.right == null ? null : slot.rightBar;
 
+    // The martyria setter draws a short left bar above the martyria, as
+    // legacy martyria bars were. Martyria bars carry no offsets.
+    setLegacySlots(holder, slot.left, slot.right);
     if (element.elementType === ElementType.Note) {
       const note = element as NoteElement;
       note.computedMeasureNumber = drawnNumbers.get(note) ?? null;
-      setLegacySlots(note, slot.left, slot.right);
       note.measureBarLeftOffsetX = slot.leftBar?.offsetX ?? null;
       note.measureBarLeftOffsetY = slot.leftBar?.offsetY ?? null;
       note.measureBarRightOffsetX = slot.rightBar?.offsetX ?? null;
       note.measureBarRightOffsetY = slot.rightBar?.offsetY ?? null;
-    } else {
-      // Martyria bars carry no offsets. The setter draws a short left bar
-      // above the martyria, as legacy martyria bars were.
-      const martyria = element as MartyriaElement;
-      martyria.measureBarLeft = slot.left;
-      martyria.measureBarRight = slot.right;
     }
 
     // The glyphs a line break before this element draws. A bar inside a

@@ -219,16 +219,11 @@ const ghostBarStyle = computed(
 
 // The bars drawn in each slot, for selecting a bar from its glyph. A bar the
 // layout draws at a line start for a martyria before it has no source.
-const measureBarLeftSource = computed(() =>
-  props.note.computedMeasureBarLeftAtLineStart ||
-  props.note.measureBarLeft != null
-    ? props.note.measureBarLeftSource
-    : null,
-);
-const measureBarRightSource = computed(() =>
-  props.note.measureBarRight != null
-    ? props.note.measureBarRightSource
-    : props.note.computedMeasureBarRightSource,
+const measureBarLeftSource = computed(() => props.note.measureBarLeftSource);
+const measureBarRightSource = computed(
+  () =>
+    props.note.measureBarRightSource ??
+    props.note.computedMeasureBarRightSource,
 );
 
 function isSameBar(bar: Bar | null) {

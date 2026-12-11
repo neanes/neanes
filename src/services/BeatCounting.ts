@@ -171,16 +171,25 @@ export function beatsBetween(
     throw new Error('beatsBetween: from must not be after to');
   }
 
-  const span: Beats[] = [];
+  let total = 0;
   const lastElement = Math.min(toAtom.element, counts.length - 1);
   for (let e = fromAtom.element; e <= lastElement; e++) {
     const atoms = counts[e].atoms;
     const first = e === fromAtom.element ? fromAtom.atom : 0;
-    const last = e === toAtom.element ? toAtom.atom : atoms.length;
-    span.push(...atoms.slice(first, last));
+    const last = Math.min(
+      e === toAtom.element ? toAtom.atom : atoms.length,
+      atoms.length,
+    );
+    for (let a = first; a < last; a++) {
+      const atom = atoms[a];
+      if (atom == null) {
+        return null;
+      }
+      total += atom;
+    }
   }
 
-  return sum(span);
+  return snap(total);
 }
 
 /**

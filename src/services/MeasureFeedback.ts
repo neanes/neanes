@@ -157,12 +157,11 @@ export function getBeatNumber(
   if (elapsed == null) {
     return null;
   }
-  // Durations are multiples of 1/12 beat; absorb rounding noise.
-  const whole = Math.round(elapsed * 12) / 12;
-  if (counts[index]?.duration === 0 && whole > 0) {
-    return Math.ceil(whole);
+  // beatsBetween snaps to 1/12 beat, so whole-number totals compare exactly.
+  if (counts[index]?.duration === 0 && elapsed > 0) {
+    return Math.ceil(elapsed);
   }
-  return Math.floor(whole) + 1;
+  return Math.floor(elapsed) + 1;
 }
 
 export type MeasureSpanKind = 'current' | 'even' | 'odd';

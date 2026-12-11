@@ -107,6 +107,7 @@ import {
 } from '@/models/save/v1/Style';
 import { DocumentProperties, Score } from '@/models/Score';
 import { Staff } from '@/models/Staff';
+import { isEnumValue } from '@/services/BarStyles';
 import { fontCatalog } from '@/services/FontCatalog';
 import { repairFootnoteReferences } from '@/services/FootnoteReferences';
 import { migrateLegacyBars } from '@/services/LegacyBars';
@@ -2341,14 +2342,11 @@ export class SaveService {
   }
 
   public static LoadBarStyle_v1(pageSetup: PageSetup, p: PageSetup_v1) {
-    const pick = <T extends string>(
+    const pick = <T extends Record<string, string>>(
       value: string | undefined,
-      values: Record<string, T>,
-      fallback: T,
-    ) =>
-      (Object.values(values) as string[]).includes(value ?? '')
-        ? (value as T)
-        : fallback;
+      values: T,
+      fallback: T[keyof T],
+    ) => (isEnumValue(values, value) ? value : fallback);
 
     pageSetup.barStylePreset = pick(
       p.barStylePreset,

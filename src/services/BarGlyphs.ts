@@ -1,5 +1,5 @@
 import { BarHeight, BarRole } from '@/models/Bar';
-import { measureBarAboveToLeft } from '@/models/NeumeReplacements';
+import { toInlineMeasureBar } from '@/models/NeumeReplacements';
 import { MeasureBar } from '@/models/Neumes';
 import type { PageSetup } from '@/models/PageSetup';
 
@@ -87,15 +87,8 @@ export function getMeasureEdgeGlyph(measure: Measure, style: BarGlyphStyle) {
     : SINGLE[style.barHeight];
 }
 
-/** The first and last positions a merged boundary covers. */
-export function getBoundaryRange(boundary: MeasureBoundary) {
-  const positions = boundary.bars.map((entry) => entry.position);
-  positions.sort(compare);
-  return { first: positions[0], last: positions[positions.length - 1] };
-}
-
-function sameBoundary(a: BeatBoundary, b: BeatBoundary) {
-  return compare(a, b) === 0;
+function positionKey({ index, position }: BeatBoundary) {
+  return `${index}:${position}`;
 }
 
 /**
@@ -118,10 +111,19 @@ export function resolveBarGlyphs(
   const result = new Map<MeasureBoundary, BoundaryGlyphs>();
   const height = style.barHeight;
 
-  const measureEndingAt = (position: BeatBoundary) =>
-    derivation.measures.find((m) => sameBoundary(m.end, position));
-  const measureStartingAt = (position: BeatBoundary) =>
-    derivation.measures.find((m) => sameBoundary(m.start, position));
+  // The first measure ending and starting at each position.
+  const measuresEnding = new Map<string, Measure>();
+  const measuresStarting = new Map<string, Measure>();
+  for (const measure of derivation.measures) {
+    const end = positionKey(measure.end);
+    const start = positionKey(measure.start);
+    if (!measuresEnding.has(end)) {
+      measuresEnding.set(end, measure);
+    }
+    if (!measuresStarting.has(start)) {
+      measuresStarting.set(start, measure);
+    }
+  }
 
   for (const boundary of derivation.boundaries) {
     if (boundary.bars.every(({ bar }) => bar.hidden)) {
@@ -137,25 +139,22 @@ export function resolveBarGlyphs(
     const endOverride = sorted[0].bar.glyph;
     const startOverride = sorted[sorted.length - 1].bar.glyph;
 
-    const styleGlyph = (measure: Measure | undefined) => {
-      if (boundary.role === BarRole.Subdivision) {
-        return THESEOS[height];
-      }
-      return measure != null && hasDoubleOuterBars(measure)
-        ? DOUBLE[height]
-        : SINGLE[height];
-    };
-    const inlineForm = (glyph: MeasureBar) =>
-      measureBarAboveToLeft.get(glyph) ?? glyph;
+    const styleGlyph = (measure: Measure | undefined) =>
+      boundary.role === BarRole.Subdivision
+        ? THESEOS[height]
+        : measure != null
+          ? getMeasureEdgeGlyph(measure, style)
+          : SINGLE[height];
 
+    const key = positionKey(boundary.position);
     const end =
       endOverride != null
-        ? inlineForm(endOverride)
-        : styleGlyph(measureEndingAt(boundary.position));
+        ? toInlineMeasureBar(endOverride)
+        : styleGlyph(measuresEnding.get(key));
     const start =
       startOverride != null
-        ? inlineForm(startOverride)
-        : styleGlyph(measureStartingAt(boundary.position));
+        ? toInlineMeasureBar(startOverride)
+        : styleGlyph(measuresStarting.get(key));
 
     result.set(boundary, { inline: strongerGlyph(end, start), end, start });
   }

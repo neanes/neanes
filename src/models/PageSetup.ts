@@ -1,6 +1,9 @@
 import { Unit } from '../utils/Unit';
 import {
   BarHeight,
+  BarLineBreak,
+  BarMartyriaPlacement,
+  BarMeasureSides,
   BarOddMeasureDoubleBars,
   BarStylePreset,
   BarUnbarredStretch,
@@ -202,7 +205,10 @@ export class PageSetup {
   public barShowBeatNumbers = false;
   public barOddMeasureDoubleBars: BarOddMeasureDoubleBars =
     BarOddMeasureDoubleBars.WithSubdivision;
-  public barRepeatAtLineBreak = false;
+  public barLineBreak: BarLineBreak = BarLineBreak.End;
+  public barMeasureSides: BarMeasureSides = BarMeasureSides.End;
+  public barMartyriaPlacement: BarMartyriaPlacement =
+    BarMartyriaPlacement.Above;
   public noteIndicatorDefaultColor = '#ED0000';
   public noteIndicatorDefaultStrokeWidth = 0;
   public isonDefaultColor = '#ED0000';

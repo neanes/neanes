@@ -381,7 +381,17 @@
     "barOddAlways": "Всегда",
     "barOddWithSubdivision": "Только с подразделением",
     "barOddNever": "Никогда",
-    "barRepeatAtLineBreak": "Повторять черту на обоих концах переноса строки"
+    "barMeasureSides": "Черты",
+    "barSidesEnd": "В конце такта",
+    "barSidesBoth": "С обеих сторон такта",
+    "barShowBeatNumbers": "Показывать число долей",
+    "barMartyriaPlacement": "Черта рядом с мартирией",
+    "barMartyriaAbove": "Над мартирией",
+    "barMartyriaAfter": "После мартирии",
+    "barLineBreak": "Черта при переносе строки",
+    "barLineBreakEnd": "В конце строки",
+    "barLineBreakStart": "В начале следующей строки",
+    "barLineBreakBoth": "В обоих местах"
   },
   "playbackSettings": {
     "root": "Настройки воспроизведения",

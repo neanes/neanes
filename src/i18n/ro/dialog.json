@@ -381,7 +381,17 @@
     "barOddAlways": "Întotdeauna",
     "barOddWithSubdivision": "Doar cu o subdiviziune",
     "barOddNever": "Niciodată",
-    "barRepeatAtLineBreak": "Repetă bara la ambele capete ale unui salt de rând"
+    "barMeasureSides": "Bare la",
+    "barSidesEnd": "Sfârșitul măsurii",
+    "barSidesBoth": "Ambele părți ale măsurii",
+    "barShowBeatNumbers": "Afișează numărul de timpi",
+    "barMartyriaPlacement": "Bara lângă o martirie",
+    "barMartyriaAbove": "Deasupra martiriei",
+    "barMartyriaAfter": "După martirie",
+    "barLineBreak": "Bara la un salt de rând",
+    "barLineBreakEnd": "Sfârșitul rândului",
+    "barLineBreakStart": "Începutul rândului următor",
+    "barLineBreakBoth": "Ambele"
   },
   "playbackSettings": {
     "root": "Setări de redare",

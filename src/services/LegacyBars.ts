@@ -1,5 +1,11 @@
 import type { Bar } from '@/models/Bar';
-import { createBar, getBarRoleForGlyph, getBarStrength } from '@/models/Bar';
+import {
+  BarLineBreak,
+  BarMartyriaPlacement,
+  createBar,
+  getBarRoleForGlyph,
+  getBarStrength,
+} from '@/models/Bar';
 import type { MartyriaElement, NoteElement } from '@/models/Element';
 import {
   ElementType,
@@ -182,7 +188,9 @@ interface LegacySlots {
  */
 export function applyLegacyBarFields(
   elements: readonly ScoreElement[],
-  style: BarStyle & BarGlyphStyle & Pick<PageSetup, 'barRepeatAtLineBreak'>,
+  style: BarStyle &
+    BarGlyphStyle &
+    Pick<PageSetup, 'barLineBreak' | 'barMartyriaPlacement'>,
 ): Set<ScoreElement> {
   // Beat counting identifies elements by index.
   elements.forEach((element, index) => (element.index = index));
@@ -242,19 +250,43 @@ export function applyLegacyBarFields(
     }
   });
 
-  elements.forEach((element, index) => {
-    const bar = element.barAfter;
+  const isInlineMartyria = (element: ScoreElement | undefined) =>
+    element?.elementType === ElementType.Martyria &&
+    !isRightAlignedMartyria(element);
+  const barsAfterMartyriae =
+    style.barMartyriaPlacement === BarMartyriaPlacement.After;
+
+  elements.forEach((barElement, barIndex) => {
+    const bar = barElement.barAfter;
     const glyph = bar == null ? null : glyphOf(bar);
     if (bar == null || glyph == null) {
       return;
     }
 
+    // With bars after martyriae, a bar before an inline martyria is drawn
+    // after it. A martyria has no beats, so the boundary is the same.
+    const index =
+      barsAfterMartyriae && isInlineMartyria(elements[barIndex + 1])
+        ? barIndex + 1
+        : barIndex;
+    const element = elements[index];
     const next = slots[index + 1];
     const current = slots[index];
 
-    if (
-      element.elementType === ElementType.Martyria &&
-      !isRightAlignedMartyria(element) &&
+    if (barsAfterMartyriae && isInlineMartyria(element)) {
+      // Bars on both sides of the martyria merge, keeping the stronger.
+      const target =
+        next != null && !isRightAlignedMartyria(elements[index + 1])
+          ? next
+          : current!;
+      const side = target === next ? 'left' : 'right';
+      if (strongerGlyph(target[side], glyph) === glyph) {
+        target[side] = glyph;
+        target[side === 'left' ? 'leftBar' : 'rightBar'] = bar;
+      }
+    } else if (
+      !barsAfterMartyriae &&
+      isInlineMartyria(element) &&
       ScoreElement.isShort(glyph)
     ) {
       if (strongerGlyph(current!.left, glyph) === glyph) {
@@ -315,10 +347,10 @@ export function applyLegacyBarFields(
       lineBreak.bars === 1 ||
       element.elementType === ElementType.Martyria
     ) {
-      holder.lineBreakBarEnd = lineBreak.end;
-      holder.lineBreakBarStart = style.barRepeatAtLineBreak
-        ? lineBreak.start
-        : null;
+      holder.lineBreakBarEnd =
+        style.barLineBreak === BarLineBreak.Start ? null : lineBreak.end;
+      holder.lineBreakBarStart =
+        style.barLineBreak === BarLineBreak.End ? null : lineBreak.start;
     } else {
       holder.lineBreakBarEnd = null;
       holder.lineBreakBarStart = glyphOf(slot.leftBar!);

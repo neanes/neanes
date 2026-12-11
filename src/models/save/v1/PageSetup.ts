@@ -8,6 +8,9 @@ import { Unit } from '@/utils/Unit';
 
 import type {
   BarHeight,
+  BarLineBreak,
+  BarMartyriaPlacement,
+  BarMeasureSides,
   BarOddMeasureDoubleBars,
   BarStylePreset,
   BarUnbarredStretch,
@@ -138,7 +141,9 @@ export class PageSetup {
   public barShowBeatNumbers: boolean | undefined = undefined;
   public barOddMeasureDoubleBars: BarOddMeasureDoubleBars | undefined =
     undefined;
-  public barRepeatAtLineBreak: boolean | undefined = undefined;
+  public barLineBreak: BarLineBreak | undefined = undefined;
+  public barMeasureSides: BarMeasureSides | undefined = undefined;
+  public barMartyriaPlacement: BarMartyriaPlacement | undefined = undefined;
   public noteIndicatorDefaultColor = '#ED0000';
   public noteIndicatorDefaultStrokeWidth = 0;
   public isonDefaultColor = '#ED0000';

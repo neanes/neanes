@@ -2,6 +2,9 @@ import { z } from 'zod';
 
 import {
   BarHeight,
+  BarLineBreak,
+  BarMartyriaPlacement,
+  BarMeasureSides,
   BarOddMeasureDoubleBars,
   BarStylePreset,
   BarUnbarredStretch,
@@ -75,7 +78,9 @@ export const pageSetupSchema = z.strictObject({
   barHeight: z.enum(BarHeight),
   barShowBeatNumbers: z.boolean(),
   barOddMeasureDoubleBars: z.enum(BarOddMeasureDoubleBars),
-  barRepeatAtLineBreak: z.boolean(),
+  barLineBreak: z.enum(BarLineBreak),
+  barMeasureSides: z.enum(BarMeasureSides),
+  barMartyriaPlacement: z.enum(BarMartyriaPlacement),
   noteIndicatorDefaultColor: z.string(),
   noteIndicatorDefaultStrokeWidth: z.number().nonnegative(),
   isonDefaultColor: z.string(),

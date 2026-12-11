@@ -607,7 +607,7 @@ export class NoteElement extends FootnoteAnchorElement {
   public scaleNotesVirtual: ScaleNote[] = [];
   // Barlines v2: the glyphs drawn at a line break at the bar in the left
   // slot, at the end of the previous line and at the start of this one
-  // (null unless bars repeat at line breaks). Set by applyLegacyBarFields.
+  // (null when the style draws bars at a break only at the end of the line). Set by applyLegacyBarFields.
   // The bars drawn in the legacy slots (set by applyLegacyBarFields), so the
   // editor can select and highlight a bar from its glyph.
   public measureBarLeftSource: Bar | null = null;
@@ -934,7 +934,7 @@ export class MartyriaElement extends FootnoteAnchorElement {
 
   /**
    * The left bar as drawn: an Above bar is hidden when the martyria starts a
-   * line and bars do not repeat at line breaks.
+   * line and the style draws bars at a break only at the end of the line.
    */
   public get drawnMeasureBarLeft() {
     return this.computedMeasureBarLeftAtLineStart ? null : this.measureBarLeft;
@@ -948,7 +948,7 @@ export class MartyriaElement extends FootnoteAnchorElement {
   public computedTempoLeftOffsetX: number = 0;
   // Barlines v2: the glyphs drawn at a line break at the bar in the left
   // slot, at the end of the previous line and at the start of this one
-  // (null unless bars repeat at line breaks). Set by applyLegacyBarFields.
+  // (null when the style draws bars at a break only at the end of the line). Set by applyLegacyBarFields.
   public computedMeasureBarLeftAtLineStart: boolean = false;
   public computedMeasureBarLeftAtLineStartPrevious: boolean = false;
   // The bars drawn in the legacy slots (set by applyLegacyBarFields), so the

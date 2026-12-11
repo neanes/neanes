@@ -1,5 +1,8 @@
 import {
   BarHeight,
+  BarLineBreak,
+  BarMartyriaPlacement,
+  BarMeasureSides,
   BarOddMeasureDoubleBars,
   BarRole,
   BarStylePreset,
@@ -19,9 +22,11 @@ export type BarStyleSettings = Pick<
   | 'barStylePreset'
   | 'barUnbarredStretch'
   | 'barHeight'
+  | 'barMeasureSides'
   | 'barShowBeatNumbers'
   | 'barOddMeasureDoubleBars'
-  | 'barRepeatAtLineBreak'
+  | 'barMartyriaPlacement'
+  | 'barLineBreak'
 >;
 
 /** The local storage key of the last bar style chosen, for new scores. */
@@ -29,17 +34,10 @@ export const barStyleLastUsedKey = 'barStyleLastUsed';
 
 export type BarStyleOptions = Omit<BarStyleSettings, 'barStylePreset'>;
 
-export const barStyleOptionKeys = [
-  'barUnbarredStretch',
-  'barHeight',
-  'barShowBeatNumbers',
-  'barOddMeasureDoubleBars',
-  'barRepeatAtLineBreak',
-] as const satisfies ReadonlyArray<keyof BarStyleOptions>;
-
 /**
  * The options each named preset sets. Custom keeps whatever options the
- * score has.
+ * score has. Simonos Petras and Karas follow the conventions in
+ * neanes/neanes#151.
  */
 export const barStylePresets: Record<
   Exclude<BarStylePreset, BarStylePreset.Custom>,
@@ -49,26 +47,33 @@ export const barStylePresets: Record<
   [BarStylePreset.None]: {
     barUnbarredStretch: BarUnbarredStretch.Unmarked,
     barHeight: BarHeight.Half,
+    barMeasureSides: BarMeasureSides.End,
     barShowBeatNumbers: false,
     barOddMeasureDoubleBars: BarOddMeasureDoubleBars.WithSubdivision,
-    barRepeatAtLineBreak: false,
+    barMartyriaPlacement: BarMartyriaPlacement.Above,
+    barLineBreak: BarLineBreak.End,
   },
-  // Only unusual measures are marked, with a typed beat count.
+  // Only unusual measures are marked, with a typed beat count and a full
+  // bar at the end. Double bars are a Karas convention, so none here.
   [BarStylePreset.SimonosPetras]: {
     barUnbarredStretch: BarUnbarredStretch.Unmarked,
-    barHeight: BarHeight.Half,
+    barHeight: BarHeight.Full,
+    barMeasureSides: BarMeasureSides.End,
     barShowBeatNumbers: true,
-    barOddMeasureDoubleBars: BarOddMeasureDoubleBars.WithSubdivision,
-    barRepeatAtLineBreak: false,
+    barOddMeasureDoubleBars: BarOddMeasureDoubleBars.Never,
+    barMartyriaPlacement: BarMartyriaPlacement.After,
+    barLineBreak: BarLineBreak.End,
   },
-  // Every measure is marked; odd measures are double-barred and bars repeat
-  // at both ends of a line break.
+  // Every measure is marked with half bars on both sides; odd measures are
+  // double-barred.
   [BarStylePreset.Karas]: {
     barUnbarredStretch: BarUnbarredStretch.Measure,
     barHeight: BarHeight.Half,
+    barMeasureSides: BarMeasureSides.Both,
     barShowBeatNumbers: false,
     barOddMeasureDoubleBars: BarOddMeasureDoubleBars.Always,
-    barRepeatAtLineBreak: true,
+    barMartyriaPlacement: BarMartyriaPlacement.Above,
+    barLineBreak: BarLineBreak.Both,
   },
 };
 
@@ -77,9 +82,11 @@ export function getBarStyle(pageSetup: BarStyleSettings): BarStyleSettings {
     barStylePreset: pageSetup.barStylePreset,
     barUnbarredStretch: pageSetup.barUnbarredStretch,
     barHeight: pageSetup.barHeight,
+    barMeasureSides: pageSetup.barMeasureSides,
     barShowBeatNumbers: pageSetup.barShowBeatNumbers,
     barOddMeasureDoubleBars: pageSetup.barOddMeasureDoubleBars,
-    barRepeatAtLineBreak: pageSetup.barRepeatAtLineBreak,
+    barMartyriaPlacement: pageSetup.barMartyriaPlacement,
+    barLineBreak: pageSetup.barLineBreak,
   };
 }
 
@@ -96,8 +103,8 @@ export function applyBarStylePreset(
 
 /**
  * Changes one option. A named preset whose option changes becomes Custom,
- * except None, whose bars are marks only and whose options are not offered
- * apart from the height and the line-break repeat.
+ * except None, whose bars are marks only and whose measure options are not
+ * offered.
  */
 export function setBarStyleOption<K extends keyof BarStyleOptions>(
   target: BarStyleSettings,
@@ -137,9 +144,11 @@ export function parseBarStyle(value: unknown): BarStyleSettings | null {
     !isEnumValue(BarStylePreset, style.barStylePreset) ||
     !isEnumValue(BarUnbarredStretch, style.barUnbarredStretch) ||
     !isEnumValue(BarHeight, style.barHeight) ||
+    !isEnumValue(BarMeasureSides, style.barMeasureSides) ||
     typeof style.barShowBeatNumbers !== 'boolean' ||
     !isEnumValue(BarOddMeasureDoubleBars, style.barOddMeasureDoubleBars) ||
-    typeof style.barRepeatAtLineBreak !== 'boolean'
+    !isEnumValue(BarMartyriaPlacement, style.barMartyriaPlacement) ||
+    !isEnumValue(BarLineBreak, style.barLineBreak)
   ) {
     return null;
   }

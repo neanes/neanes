@@ -1593,6 +1593,55 @@
                     </Select>
                   </Field>
                   <Field orientation="horizontal">
+                    <FieldLabel for="page-setup-bar-sides">{{
+                      $t(($) => $.dialog.pageSetup.barMeasureSides, {
+                        ns: 'dialog',
+                      })
+                    }}</FieldLabel>
+                    <Select
+                      :model-value="form.barMeasureSides"
+                      :disabled="barsAreMarksOnly"
+                      @update:model-value="
+                        setBarStyleOption(
+                          form,
+                          'barMeasureSides',
+                          $event as BarMeasureSides,
+                        )
+                      "
+                    >
+                      <SelectTrigger id="page-setup-bar-sides"
+                        ><SelectValue
+                      /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem
+                          v-for="[value, label] in barMeasureSidesOptions"
+                          :key="value"
+                          :value="value"
+                          >{{ $t(label, { ns: 'dialog' }) }}</SelectItem
+                        >
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                  <Field orientation="horizontal">
+                    <Checkbox
+                      id="page-setup-bar-beat-numbers"
+                      :model-value="form.barShowBeatNumbers"
+                      :disabled="barsAreMarksOnly"
+                      @update:model-value="
+                        setBarStyleOption(
+                          form,
+                          'barShowBeatNumbers',
+                          $event === true,
+                        )
+                      "
+                    />
+                    <FieldLabel for="page-setup-bar-beat-numbers">{{
+                      $t(($) => $.dialog.pageSetup.barShowBeatNumbers, {
+                        ns: 'dialog',
+                      })
+                    }}</FieldLabel>
+                  </Field>
+                  <Field orientation="horizontal">
                     <FieldLabel for="page-setup-bar-odd-measures">{{
                       $t(($) => $.dialog.pageSetup.barOddMeasureDoubleBars, {
                         ns: 'dialog',
@@ -1626,22 +1675,62 @@
                     </Select>
                   </Field>
                   <Field orientation="horizontal">
-                    <Checkbox
-                      id="page-setup-bar-repeat"
-                      :model-value="form.barRepeatAtLineBreak"
-                      @update:model-value="
-                        setBarStyleOption(
-                          form,
-                          'barRepeatAtLineBreak',
-                          $event === true,
-                        )
-                      "
-                    />
-                    <FieldLabel for="page-setup-bar-repeat">{{
-                      $t(($) => $.dialog.pageSetup.barRepeatAtLineBreak, {
+                    <FieldLabel for="page-setup-bar-martyria">{{
+                      $t(($) => $.dialog.pageSetup.barMartyriaPlacement, {
                         ns: 'dialog',
                       })
                     }}</FieldLabel>
+                    <Select
+                      :model-value="form.barMartyriaPlacement"
+                      @update:model-value="
+                        setBarStyleOption(
+                          form,
+                          'barMartyriaPlacement',
+                          $event as BarMartyriaPlacement,
+                        )
+                      "
+                    >
+                      <SelectTrigger id="page-setup-bar-martyria"
+                        ><SelectValue
+                      /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem
+                          v-for="[value, label] in barMartyriaPlacementOptions"
+                          :key="value"
+                          :value="value"
+                          >{{ $t(label, { ns: 'dialog' }) }}</SelectItem
+                        >
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                  <Field orientation="horizontal">
+                    <FieldLabel for="page-setup-bar-line-break">{{
+                      $t(($) => $.dialog.pageSetup.barLineBreak, {
+                        ns: 'dialog',
+                      })
+                    }}</FieldLabel>
+                    <Select
+                      :model-value="form.barLineBreak"
+                      @update:model-value="
+                        setBarStyleOption(
+                          form,
+                          'barLineBreak',
+                          $event as BarLineBreak,
+                        )
+                      "
+                    >
+                      <SelectTrigger id="page-setup-bar-line-break"
+                        ><SelectValue
+                      /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem
+                          v-for="[value, label] in barLineBreakOptions"
+                          :key="value"
+                          :value="value"
+                          >{{ $t(label, { ns: 'dialog' }) }}</SelectItem
+                        >
+                      </SelectContent>
+                    </Select>
                   </Field>
                 </template>
 
@@ -1874,6 +1963,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import {
   BarHeight,
+  BarLineBreak,
+  BarMartyriaPlacement,
+  BarMeasureSides,
   BarOddMeasureDoubleBars,
   BarStylePreset,
   BarUnbarredStretch,
@@ -2168,6 +2260,25 @@ const barUnbarredStretchOptions = new Map<BarUnbarredStretch, DialogSelector>([
 const barHeightOptions = new Map<BarHeight, DialogSelector>([
   [BarHeight.Half, ($) => $.dialog.pageSetup.barHeightHalf],
   [BarHeight.Full, ($) => $.dialog.pageSetup.barHeightFull],
+]);
+
+const barMeasureSidesOptions = new Map<BarMeasureSides, DialogSelector>([
+  [BarMeasureSides.End, ($) => $.dialog.pageSetup.barSidesEnd],
+  [BarMeasureSides.Both, ($) => $.dialog.pageSetup.barSidesBoth],
+]);
+
+const barMartyriaPlacementOptions = new Map<
+  BarMartyriaPlacement,
+  DialogSelector
+>([
+  [BarMartyriaPlacement.Above, ($) => $.dialog.pageSetup.barMartyriaAbove],
+  [BarMartyriaPlacement.After, ($) => $.dialog.pageSetup.barMartyriaAfter],
+]);
+
+const barLineBreakOptions = new Map<BarLineBreak, DialogSelector>([
+  [BarLineBreak.End, ($) => $.dialog.pageSetup.barLineBreakEnd],
+  [BarLineBreak.Start, ($) => $.dialog.pageSetup.barLineBreakStart],
+  [BarLineBreak.Both, ($) => $.dialog.pageSetup.barLineBreakBoth],
 ]);
 
 const barOddMeasureDoubleBarsOptions = new Map<

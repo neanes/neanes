@@ -3,6 +3,9 @@ import { toRaw } from 'vue';
 import type { Bar } from '@/models/Bar';
 import {
   BarHeight,
+  BarLineBreak,
+  BarMartyriaPlacement,
+  BarMeasureSides,
   BarOddMeasureDoubleBars,
   BarRole,
   BarStylePreset,
@@ -63,6 +66,9 @@ import {
 } from '@/models/ParagraphStyle';
 import type {
   BarHeight as BarHeight_v1,
+  BarLineBreak as BarLineBreak_v1,
+  BarMartyriaPlacement as BarMartyriaPlacement_v1,
+  BarMeasureSides as BarMeasureSides_v1,
   BarOddMeasureDoubleBars as BarOddMeasureDoubleBars_v1,
   BarStylePreset as BarStylePreset_v1,
   BarUnbarredStretch as BarUnbarredStretch_v1,
@@ -2270,7 +2276,7 @@ export class SaveService {
 
     // Legacy bars were drawn at both ends of a line break.
     if (migrateLegacyBars(result)) {
-      pageSetup.barRepeatAtLineBreak = true;
+      pageSetup.barLineBreak = BarLineBreak.Both;
     }
 
     return result;
@@ -2326,7 +2332,18 @@ export class SaveService {
       p.barOddMeasureDoubleBars,
       defaults.barOddMeasureDoubleBars,
     ) as BarOddMeasureDoubleBars_v1 | undefined;
-    pageSetup.barRepeatAtLineBreak = p.barRepeatAtLineBreak || undefined;
+    pageSetup.barLineBreak = ifChanged(
+      p.barLineBreak,
+      defaults.barLineBreak,
+    ) as BarLineBreak_v1 | undefined;
+    pageSetup.barMeasureSides = ifChanged(
+      p.barMeasureSides,
+      defaults.barMeasureSides,
+    ) as BarMeasureSides_v1 | undefined;
+    pageSetup.barMartyriaPlacement = ifChanged(
+      p.barMartyriaPlacement,
+      defaults.barMartyriaPlacement,
+    ) as BarMartyriaPlacement_v1 | undefined;
   }
 
   public static LoadBarStyle_v1(pageSetup: PageSetup, p: PageSetup_v1) {
@@ -2356,7 +2373,21 @@ export class SaveService {
       BarOddMeasureDoubleBars,
       pageSetup.barOddMeasureDoubleBars,
     );
-    pageSetup.barRepeatAtLineBreak = p.barRepeatAtLineBreak === true;
+    pageSetup.barLineBreak = pick(
+      p.barLineBreak,
+      BarLineBreak,
+      pageSetup.barLineBreak,
+    );
+    pageSetup.barMeasureSides = pick(
+      p.barMeasureSides,
+      BarMeasureSides,
+      pageSetup.barMeasureSides,
+    );
+    pageSetup.barMartyriaPlacement = pick(
+      p.barMartyriaPlacement,
+      BarMartyriaPlacement,
+      pageSetup.barMartyriaPlacement,
+    );
   }
 
   public static LoadPageSetup_v1(pageSetup: PageSetup, p: PageSetup_v1) {

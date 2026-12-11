@@ -1484,6 +1484,167 @@
                   </FieldSet>
                 </template>
 
+                <template v-else-if="section.value === 'bars'">
+                  <FieldDescription>
+                    {{
+                      $t(($) => $.dialog.pageSetup.barsDescription, {
+                        ns: 'dialog',
+                      })
+                    }}
+                  </FieldDescription>
+                  <div
+                    class="flex min-h-14 items-center justify-center overflow-hidden whitespace-nowrap rounded-md border bg-white px-3 py-2 text-black"
+                    :style="barSampleStyle"
+                    role="img"
+                    :aria-label="
+                      $t(($) => $.dialog.pageSetup.barSample, { ns: 'dialog' })
+                    "
+                  >
+                    <span
+                      v-for="(item, index) in barSample"
+                      :key="index"
+                      :class="item.kind === 'bar' ? 'px-[0.15em]' : ''"
+                      :style="
+                        item.kind === 'bar'
+                          ? { color: form.measureBarDefaultColor }
+                          : undefined
+                      "
+                      >{{ getGlyphText(item) }}</span
+                    >
+                  </div>
+                  <Field orientation="horizontal">
+                    <FieldLabel for="page-setup-bar-style">{{
+                      $t(($) => $.dialog.pageSetup.barStyle, { ns: 'dialog' })
+                    }}</FieldLabel>
+                    <Select
+                      :model-value="form.barStylePreset"
+                      @update:model-value="
+                        applyBarStylePreset(form, $event as BarStylePreset)
+                      "
+                    >
+                      <SelectTrigger id="page-setup-bar-style"
+                        ><SelectValue
+                      /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem
+                          v-for="[value, label] in barStylePresetOptions"
+                          :key="value"
+                          :value="value"
+                          >{{ $t(label, { ns: 'dialog' }) }}</SelectItem
+                        >
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                  <Field orientation="horizontal">
+                    <FieldLabel for="page-setup-bar-unbarred-stretch">{{
+                      $t(($) => $.dialog.pageSetup.barUnbarredStretch, {
+                        ns: 'dialog',
+                      })
+                    }}</FieldLabel>
+                    <Select
+                      :model-value="form.barUnbarredStretch"
+                      :disabled="barsAreMarksOnly"
+                      @update:model-value="
+                        setBarStyleOption(
+                          form,
+                          'barUnbarredStretch',
+                          $event as BarUnbarredStretch,
+                        )
+                      "
+                    >
+                      <SelectTrigger id="page-setup-bar-unbarred-stretch"
+                        ><SelectValue
+                      /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem
+                          v-for="[value, label] in barUnbarredStretchOptions"
+                          :key="value"
+                          :value="value"
+                          >{{ $t(label, { ns: 'dialog' }) }}</SelectItem
+                        >
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                  <Field orientation="horizontal">
+                    <FieldLabel for="page-setup-bar-height">{{
+                      $t(($) => $.dialog.pageSetup.barHeight, { ns: 'dialog' })
+                    }}</FieldLabel>
+                    <Select
+                      :model-value="form.barHeight"
+                      @update:model-value="
+                        setBarStyleOption(
+                          form,
+                          'barHeight',
+                          $event as BarHeight,
+                        )
+                      "
+                    >
+                      <SelectTrigger id="page-setup-bar-height"
+                        ><SelectValue
+                      /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem
+                          v-for="[value, label] in barHeightOptions"
+                          :key="value"
+                          :value="value"
+                          >{{ $t(label, { ns: 'dialog' }) }}</SelectItem
+                        >
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                  <Field orientation="horizontal">
+                    <FieldLabel for="page-setup-bar-odd-measures">{{
+                      $t(($) => $.dialog.pageSetup.barOddMeasureDoubleBars, {
+                        ns: 'dialog',
+                      })
+                    }}</FieldLabel>
+                    <Select
+                      :model-value="form.barOddMeasureDoubleBars"
+                      :disabled="barsAreMarksOnly"
+                      @update:model-value="
+                        setBarStyleOption(
+                          form,
+                          'barOddMeasureDoubleBars',
+                          $event as BarOddMeasureDoubleBars,
+                        )
+                      "
+                    >
+                      <SelectTrigger id="page-setup-bar-odd-measures"
+                        ><SelectValue
+                      /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem
+                          v-for="[
+                            value,
+                            label,
+                          ] in barOddMeasureDoubleBarsOptions"
+                          :key="value"
+                          :value="value"
+                          >{{ $t(label, { ns: 'dialog' }) }}</SelectItem
+                        >
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                  <Field orientation="horizontal">
+                    <Checkbox
+                      id="page-setup-bar-repeat"
+                      :model-value="form.barRepeatAtLineBreak"
+                      @update:model-value="
+                        setBarStyleOption(
+                          form,
+                          'barRepeatAtLineBreak',
+                          $event === true,
+                        )
+                      "
+                    />
+                    <FieldLabel for="page-setup-bar-repeat">{{
+                      $t(($) => $.dialog.pageSetup.barRepeatAtLineBreak, {
+                        ns: 'dialog',
+                      })
+                    }}</FieldLabel>
+                  </Field>
+                </template>
+
                 <template v-else-if="section.value === 'neumeStyles'">
                   <FieldSet>
                     <FieldLegend variant="label">
@@ -1658,6 +1819,7 @@ import {
   PhFile,
   PhFloppyDisk,
   PhGearFine,
+  PhLineVertical,
   PhMusicNotes,
   PhPaintBucket,
   PhPalette,
@@ -1710,6 +1872,12 @@ import {
 } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import {
+  BarHeight,
+  BarOddMeasureDoubleBars,
+  BarStylePreset,
+  BarUnbarredStretch,
+} from '@/models/Bar';
 import type { MartyriaElement, TempoElement } from '@/models/Element';
 import { ElementType, NoteElement } from '@/models/Element';
 import type { FootnoteSymbolSequence } from '@/models/FootnoteNumbering';
@@ -1735,6 +1903,12 @@ import {
   resolveParagraphStyle,
 } from '@/models/ParagraphStyle';
 import { PageSetup as PageSetup_v1 } from '@/models/save/v1/PageSetup';
+import type { BarStyleSampleItem } from '@/services/BarStyles';
+import {
+  applyBarStylePreset,
+  getBarStyleSample,
+  setBarStyleOption,
+} from '@/services/BarStyles';
 import { fontService } from '@/services/FontService';
 import {
   isValidFootnoteStart,
@@ -1942,6 +2116,11 @@ const sections = [
     icon: PhMusicNotes,
   },
   {
+    value: 'bars',
+    labelSelector: ($) => $.dialog.pageSetup.bars,
+    icon: PhLineVertical,
+  },
+  {
     value: 'neumeStyles',
     labelSelector: ($) => $.dialog.pageSetup.neumeStyles,
     icon: PhPalette,
@@ -1968,6 +2147,41 @@ const directionOptions = new Map<PageDirection, DialogSelector>([
   ['rtl', ($) => $.dialog.pageSetup.rightToLeft],
 ]);
 
+const barStylePresetOptions = new Map<BarStylePreset, DialogSelector>([
+  [BarStylePreset.None, ($) => $.dialog.pageSetup.barStyleNone],
+  [
+    BarStylePreset.SimonosPetras,
+    ($) => $.dialog.pageSetup.barStyleSimonosPetras,
+  ],
+  [BarStylePreset.Karas, ($) => $.dialog.pageSetup.barStyleKaras],
+  [BarStylePreset.Custom, ($) => $.dialog.pageSetup.barStyleCustom],
+]);
+
+const barUnbarredStretchOptions = new Map<BarUnbarredStretch, DialogSelector>([
+  [BarUnbarredStretch.Measure, ($) => $.dialog.pageSetup.barEveryMeasureMarked],
+  [
+    BarUnbarredStretch.Unmarked,
+    ($) => $.dialog.pageSetup.barUnusualMeasuresMarked,
+  ],
+]);
+
+const barHeightOptions = new Map<BarHeight, DialogSelector>([
+  [BarHeight.Half, ($) => $.dialog.pageSetup.barHeightHalf],
+  [BarHeight.Full, ($) => $.dialog.pageSetup.barHeightFull],
+]);
+
+const barOddMeasureDoubleBarsOptions = new Map<
+  BarOddMeasureDoubleBars,
+  DialogSelector
+>([
+  [BarOddMeasureDoubleBars.Always, ($) => $.dialog.pageSetup.barOddAlways],
+  [
+    BarOddMeasureDoubleBars.WithSubdivision,
+    ($) => $.dialog.pageSetup.barOddWithSubdivision,
+  ],
+  [BarOddMeasureDoubleBars.Never, ($) => $.dialog.pageSetup.barOddNever],
+]);
+
 const numeralsOptions = new Map<PageNumerals, DialogSelector>([
   ['westernArabic', ($) => $.dialog.pageSetup.westernArabic],
   ['easternArabic', ($) => $.dialog.pageSetup.easternArabic],
@@ -1975,6 +2189,21 @@ const numeralsOptions = new Map<PageNumerals, DialogSelector>([
 
 const form = ref(new PageSetup());
 const footnoteSymbolValid = ref(true);
+// With the None style, bars are marks only and no measures are derived.
+const barsAreMarksOnly = computed(
+  () => form.value.barStylePreset === BarStylePreset.None,
+);
+const barSample = computed(() => getBarStyleSample(form.value));
+const barSampleStyle = computed(() => ({
+  fontFamily: form.value.neumeDefaultFontFamily,
+  fontSize: '22px',
+}));
+
+function getGlyphText(item: BarStyleSampleItem) {
+  return NeumeMappingService.getMapping(
+    item.kind === 'bar' ? item.glyph : item.neume,
+  ).text;
+}
 const footnoteStartValid = computed(
   () =>
     isValidFootnoteStart(

@@ -242,6 +242,11 @@ import {
   switchBarRole,
 } from '@/services/BarEditing';
 import {
+  barStyleLastUsedKey,
+  getBarStyle,
+  parseBarStyle,
+} from '@/services/BarStyles';
+import {
   type DocumentSaveResult,
   saveDocument,
 } from '@/services/documentPersistence';
@@ -8320,6 +8325,16 @@ function runWithResizableParagraphStyleRecalc(operation: () => void) {
 function updatePageSetup(pageSetup: PageSetup) {
   const currentPageSetup = score.value.pageSetup;
 
+  // New scores start with the last bar style chosen.
+  try {
+    localStorage.setItem(
+      barStyleLastUsedKey,
+      JSON.stringify(getBarStyle(pageSetup)),
+    );
+  } catch (error) {
+    console.error(error);
+  }
+
   const updateCommands: Command[] = [
     pageSetupCommandFactory.create('update-properties', {
       target: currentPageSetup,
@@ -10611,6 +10626,17 @@ function createDefaultScore() {
     if (pageSetupDefault) {
       savedPageSetupDefault = JSON.parse(pageSetupDefault) as PageSetup_v1;
       SaveService.LoadPageSetup_v1(score.pageSetup, savedPageSetupDefault);
+    }
+  } catch (error) {
+    console.error(error);
+  }
+
+  try {
+    const barStyle = parseBarStyle(
+      JSON.parse(localStorage.getItem(barStyleLastUsedKey) ?? 'null'),
+    );
+    if (barStyle != null) {
+      Object.assign(score.pageSetup, barStyle);
     }
   } catch (error) {
     console.error(error);

@@ -1,0 +1,188 @@
+import {
+  BarHeight,
+  BarOddMeasureDoubleBars,
+  BarRole,
+  BarStylePreset,
+  BarUnbarredStretch,
+  createBar,
+} from '@/models/Bar';
+import { NoteElement } from '@/models/Element';
+import type { MeasureBar } from '@/models/Neumes';
+import { QuantitativeNeume } from '@/models/Neumes';
+import type { PageSetup } from '@/models/PageSetup';
+
+import { applyLegacyBarFields } from './LegacyBars';
+
+/** The page setup fields that make up a score's bar style. */
+export type BarStyleSettings = Pick<
+  PageSetup,
+  | 'barStylePreset'
+  | 'barUnbarredStretch'
+  | 'barHeight'
+  | 'barShowBeatNumbers'
+  | 'barOddMeasureDoubleBars'
+  | 'barRepeatAtLineBreak'
+>;
+
+/** The local storage key of the last bar style chosen, for new scores. */
+export const barStyleLastUsedKey = 'barStyleLastUsed';
+
+export type BarStyleOptions = Omit<BarStyleSettings, 'barStylePreset'>;
+
+export const barStyleOptionKeys = [
+  'barUnbarredStretch',
+  'barHeight',
+  'barShowBeatNumbers',
+  'barOddMeasureDoubleBars',
+  'barRepeatAtLineBreak',
+] as const satisfies ReadonlyArray<keyof BarStyleOptions>;
+
+/**
+ * The options each named preset sets. Custom keeps whatever options the
+ * score has.
+ */
+export const barStylePresets: Record<
+  Exclude<BarStylePreset, BarStylePreset.Custom>,
+  BarStyleOptions
+> = {
+  // Bars are marks only: no measures are derived.
+  [BarStylePreset.None]: {
+    barUnbarredStretch: BarUnbarredStretch.Unmarked,
+    barHeight: BarHeight.Half,
+    barShowBeatNumbers: false,
+    barOddMeasureDoubleBars: BarOddMeasureDoubleBars.WithSubdivision,
+    barRepeatAtLineBreak: false,
+  },
+  // Only unusual measures are marked, with a typed beat count.
+  [BarStylePreset.SimonosPetras]: {
+    barUnbarredStretch: BarUnbarredStretch.Unmarked,
+    barHeight: BarHeight.Half,
+    barShowBeatNumbers: true,
+    barOddMeasureDoubleBars: BarOddMeasureDoubleBars.WithSubdivision,
+    barRepeatAtLineBreak: false,
+  },
+  // Every measure is marked; odd measures are double-barred and bars repeat
+  // at both ends of a line break.
+  [BarStylePreset.Karas]: {
+    barUnbarredStretch: BarUnbarredStretch.Measure,
+    barHeight: BarHeight.Half,
+    barShowBeatNumbers: false,
+    barOddMeasureDoubleBars: BarOddMeasureDoubleBars.Always,
+    barRepeatAtLineBreak: true,
+  },
+};
+
+export function getBarStyle(pageSetup: BarStyleSettings): BarStyleSettings {
+  return {
+    barStylePreset: pageSetup.barStylePreset,
+    barUnbarredStretch: pageSetup.barUnbarredStretch,
+    barHeight: pageSetup.barHeight,
+    barShowBeatNumbers: pageSetup.barShowBeatNumbers,
+    barOddMeasureDoubleBars: pageSetup.barOddMeasureDoubleBars,
+    barRepeatAtLineBreak: pageSetup.barRepeatAtLineBreak,
+  };
+}
+
+/** Selects a preset, setting its options. Custom keeps the options. */
+export function applyBarStylePreset(
+  target: BarStyleSettings,
+  preset: BarStylePreset,
+) {
+  target.barStylePreset = preset;
+  if (preset !== BarStylePreset.Custom) {
+    Object.assign(target, barStylePresets[preset]);
+  }
+}
+
+/**
+ * Changes one option. A named preset whose option changes becomes Custom,
+ * except None, whose bars are marks only and whose options are not offered
+ * apart from the height and the line-break repeat.
+ */
+export function setBarStyleOption<K extends keyof BarStyleOptions>(
+  target: BarStyleSettings,
+  key: K,
+  value: BarStyleOptions[K],
+) {
+  const options: BarStyleOptions = target;
+  if (options[key] === value) {
+    return;
+  }
+  options[key] = value;
+  if (
+    target.barStylePreset !== BarStylePreset.None &&
+    target.barStylePreset !== BarStylePreset.Custom
+  ) {
+    target.barStylePreset = BarStylePreset.Custom;
+  }
+}
+
+function isEnumValue<T extends Record<string, string>>(
+  values: T,
+  value: unknown,
+): value is T[keyof T] {
+  return Object.values(values).includes(value as string);
+}
+
+/**
+ * Reads a stored bar style, such as the last used style. Returns null unless
+ * every field is valid.
+ */
+export function parseBarStyle(value: unknown): BarStyleSettings | null {
+  if (typeof value !== 'object' || value === null) {
+    return null;
+  }
+  const style = value as Record<string, unknown>;
+  if (
+    !isEnumValue(BarStylePreset, style.barStylePreset) ||
+    !isEnumValue(BarUnbarredStretch, style.barUnbarredStretch) ||
+    !isEnumValue(BarHeight, style.barHeight) ||
+    typeof style.barShowBeatNumbers !== 'boolean' ||
+    !isEnumValue(BarOddMeasureDoubleBars, style.barOddMeasureDoubleBars) ||
+    typeof style.barRepeatAtLineBreak !== 'boolean'
+  ) {
+    return null;
+  }
+  return getBarStyle(style as unknown as BarStyleSettings);
+}
+
+// Measures of 4, 2 + 2, 3 and 4 beats: a plain measure, a subdivided one, an
+// odd one, and a plain one to close.
+const sampleMeasures = [[4], [2, 2], [3], [4]];
+
+export type BarStyleSampleItem =
+  | { kind: 'neume'; neume: QuantitativeNeume }
+  | { kind: 'bar'; glyph: MeasureBar };
+
+/** A short line of one-beat neumes with bars drawn in the given style. */
+export function getBarStyleSample(
+  style: BarStyleSettings,
+): BarStyleSampleItem[] {
+  const notes: NoteElement[] = [];
+  for (const measure of sampleMeasures) {
+    measure.forEach((beats, part) => {
+      for (let beat = 0; beat < beats; beat++) {
+        const note = new NoteElement();
+        note.quantitativeNeume =
+          beat % 2 === 0 ? QuantitativeNeume.Ison : QuantitativeNeume.Oligon;
+        notes.push(note);
+      }
+      notes[notes.length - 1].barAfter = createBar(
+        part < measure.length - 1 ? BarRole.Subdivision : BarRole.MeasureEdge,
+      );
+    });
+  }
+  // The final bar is drawn before nothing, so the sample stops before it.
+  notes[notes.length - 1].barAfter = null;
+
+  applyLegacyBarFields(notes, style);
+
+  return notes.flatMap((note): BarStyleSampleItem[] => {
+    const items: BarStyleSampleItem[] = [];
+    if (note.measureBarLeft != null) {
+      items.push({ kind: 'bar', glyph: note.measureBarLeft });
+    }
+    items.push({ kind: 'neume', neume: note.quantitativeNeume });
+    return items;
+  });
+}

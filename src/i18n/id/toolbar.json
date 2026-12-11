@@ -32,7 +32,8 @@
     "none": "Tidak Ada",
     "mixed": "Campuran",
     "inline": "Sebaris",
-    "neume": "Neuma"
+    "neume": "Neuma",
+    "subdivision": "Subdivisi"
   },
   "main": {
     "auto": "Otomatis",

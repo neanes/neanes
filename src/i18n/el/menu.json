@@ -54,7 +54,9 @@
     "image": "Εικόνα",
     "headersAndFooters": "Κεφαλίδες και Υποσέλιδα",
     "header": "Κεφαλίδα",
-    "footer": "Υποσέλιδο"
+    "footer": "Υποσέλιδο",
+    "bar": "Διαστολή",
+    "subdivision": "Υποδιαίρεση"
   },
   "format": {
     "root": "Μορφή",

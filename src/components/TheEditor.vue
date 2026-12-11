@@ -135,6 +135,7 @@ import {
   IpcMainChannels,
   IpcRendererChannels,
 } from '@/ipc/ipcChannels';
+import { BarRole } from '@/models/Bar';
 import type { EditorPaneLayout } from '@/models/EditorEnvironment';
 import {
   DEFAULT_PANE_ACCORDION_STATE,
@@ -175,7 +176,6 @@ import {
   areVocalExpressionsEquivalent,
   getSecondaryGorgonNeume,
   getSecondaryNeume,
-  measureBarAboveToLeft,
   onlyTakesBottomKlasma,
   onlyTakesTopGorgon,
   onlyTakesTopKlasma,
@@ -183,7 +183,6 @@ import {
 import type {
   Fthora,
   Ison,
-  MeasureBar,
   MeasureNumber,
   Note,
   TempoSign,
@@ -233,6 +232,14 @@ import type {
   PlaybackOptions,
   PlaybackSequenceEvent,
 } from '@/services/audio/PlaybackService';
+import type { BarChange } from '@/services/BarEditing';
+import {
+  cycleBar,
+  getBarChangesForNeumeChange,
+  getBarChangesForRemoval,
+  getBarChangesForReplacement,
+  groupAsMeasure,
+} from '@/services/BarEditing';
 import {
   type DocumentSaveResult,
   saveDocument,
@@ -1692,11 +1699,7 @@ const throttled = {
   setAccidental: throttle(keydownThrottleIntervalMs, setAccidental),
   setTimeNeume: throttle(keydownThrottleIntervalMs, setTimeNeume),
   setMeasureNumber: throttle(keydownThrottleIntervalMs, setMeasureNumber),
-  setMeasureBarNote: throttle(keydownThrottleIntervalMs, setMeasureBarNote),
-  setMeasureBarMartyria: throttle(
-    keydownThrottleIntervalMs,
-    setMeasureBarMartyria,
-  ),
+  toggleBar: throttle(keydownThrottleIntervalMs, toggleBar),
   setIson: throttle(keydownThrottleIntervalMs, setIson),
   setTie: throttle(keydownThrottleIntervalMs, setTie),
   setVocalExpression: throttle(keydownThrottleIntervalMs, setVocalExpression),
@@ -2029,6 +2032,11 @@ onMounted(() => {
     IpcMainChannels.FileMenuInsertDropCapBefore,
     onFileMenuInsertDropCapBefore,
   );
+  EventBus.$on(IpcMainChannels.FileMenuInsertBar, onFileMenuInsertBar);
+  EventBus.$on(
+    IpcMainChannels.FileMenuInsertSubdivision,
+    onFileMenuInsertSubdivision,
+  );
   EventBus.$on(
     IpcMainChannels.FileMenuInsertDropCapAfter,
     onFileMenuInsertDropCapAfter,
@@ -2156,6 +2164,11 @@ onBeforeUnmount(() => {
     IpcMainChannels.FileMenuInsertDropCapBefore,
     onFileMenuInsertDropCapBefore,
   );
+  EventBus.$off(IpcMainChannels.FileMenuInsertBar, onFileMenuInsertBar);
+  EventBus.$off(
+    IpcMainChannels.FileMenuInsertSubdivision,
+    onFileMenuInsertSubdivision,
+  );
   EventBus.$off(
     IpcMainChannels.FileMenuInsertDropCapAfter,
     onFileMenuInsertDropCapAfter,
@@ -2239,7 +2252,9 @@ async function initialize() {
         updateModeKey,
         updateMartyria,
         setIson,
-        setMeasureBarNote,
+        cycleBarOn(element: ScoreElement, role: BarRole) {
+          applyBarEdit(cycleBar(element, role));
+        },
         toggleLineBreak,
         togglePageBreak,
         deleteSelectedElement,
@@ -4438,6 +4453,13 @@ function onKeydown(event: KeyboardEvent) {
       throttled.onSelectAllScoreElements();
       event.preventDefault();
       return;
+    } else if (event.code === 'KeyB') {
+      // Also keeps the browser's bookmark shortcuts out of the web build.
+      throttled.toggleBar(
+        event.shiftKey ? BarRole.Subdivision : BarRole.MeasureEdge,
+      );
+      event.preventDefault();
+      return;
     } else if (event.code === 'Home' && !event.shiftKey) {
       goToStartOfStaff();
       event.preventDefault();
@@ -4814,19 +4836,6 @@ function onKeydownNeume(event: KeyboardEvent) {
         );
       }
 
-      const measureBarMapping = neumeKeyboard.findMeasureBarMapping(
-        event,
-        keyboardModifier.value,
-      );
-
-      if (measureBarMapping != null) {
-        handled = true;
-        throttled.setMeasureBarNote(
-          noteElement,
-          measureBarMapping.neume as MeasureBar,
-        );
-      }
-
       const isonMapping = neumeKeyboard.findIsonMapping(
         event,
         keyboardModifier.value,
@@ -4879,19 +4888,6 @@ function onKeydownNeume(event: KeyboardEvent) {
         throttled.setMartyriaTempo(
           martyriaElement,
           tempoMapping.neume as TempoSign,
-        );
-      }
-
-      const measureBarMapping = neumeKeyboard.findMeasureBarMapping(
-        event,
-        keyboardModifier.value,
-      );
-
-      if (measureBarMapping != null) {
-        handled = true;
-        throttled.setMeasureBarMartyria(
-          martyriaElement,
-          measureBarMapping.neume as MeasureBar,
         );
       }
 
@@ -7033,67 +7029,53 @@ function setMeasureNumber(element: NoteElement, neume: MeasureNumber) {
   }
 }
 
-function setMeasureBarNote(element: NoteElement, neume: MeasureBar) {
-  // Cycle through
-  // Left
-  // Right
-  // Both Sides
-  // None
-  const normalizedMeasureBar = element.measureBarLeft?.endsWith('Above')
-    ? measureBarAboveToLeft.get(element.measureBarLeft)
-    : element.measureBarLeft;
-  if (neume === normalizedMeasureBar && neume === element.measureBarRight) {
-    updateNoteAndSave(element, {
-      measureBarLeft: null,
-      measureBarRight: null,
-    });
-  } else if (neume === normalizedMeasureBar) {
-    updateNoteAndSave(element, {
-      measureBarLeft: null,
-      measureBarRight: neume,
-    });
-  } else if (neume === element.measureBarRight) {
-    updateNoteAndSave(element, {
-      measureBarLeft: neume,
-      measureBarRight: neume,
-    });
-  } else {
-    updateNoteAndSave(element, {
-      measureBarLeft: neume,
-      measureBarRight: null,
-    });
-  }
+function barChangeCommands(changes: readonly BarChange[]): Command[] {
+  return changes.map((change) =>
+    change.key === 'barAfter'
+      ? scoreElementCommandFactory.create('update-properties', {
+          target: change.element,
+          newValues: { barAfter: change.value },
+        })
+      : noteElementCommandFactory.create('update-properties', {
+          target: change.element,
+          newValues: { barInside: change.value },
+        }),
+  );
 }
 
-function setMeasureBarMartyria(element: MartyriaElement, neume: MeasureBar) {
-  // Cycle through
-  // Left
-  // Right
-  // Both Sides
-  // None
-  const normalizedMeasureBar = element.measureBarLeft?.endsWith('Above')
-    ? measureBarAboveToLeft.get(element.measureBarLeft)
-    : element.measureBarLeft;
-  if (neume === normalizedMeasureBar && neume === element.measureBarRight) {
-    updateMartyria(element, {
-      measureBarLeft: null,
-      measureBarRight: null,
-    });
-  } else if (neume === normalizedMeasureBar) {
-    updateMartyria(element, {
-      measureBarLeft: null,
-      measureBarRight: neume,
-    });
-  } else if (neume === element.measureBarRight) {
-    updateMartyria(element, {
-      measureBarLeft: neume,
-      measureBarRight: neume,
-    });
-  } else {
-    updateMartyria(element, {
-      measureBarLeft: neume,
-      measureBarRight: null,
-    });
+// Each bar action is one undo step.
+function applyBarEdit(changes: readonly BarChange[]) {
+  if (changes.length === 0) {
+    return;
+  }
+  commandService.value.executeAsBatch(barChangeCommands(changes));
+  save();
+}
+
+// Bar (Ctrl/Cmd+B) and Subdivision (Ctrl/Cmd+Shift+B). With a range
+// selected, Bar makes the range a measure.
+function toggleBar(role: BarRole) {
+  if (selectedWorkspace.value.selectedAlternateLineElement != null) {
+    return;
+  }
+
+  if (selectionRange.value != null) {
+    if (role === BarRole.MeasureEdge) {
+      const { start, end } = selectionRange.value;
+      applyBarEdit(
+        groupAsMeasure(
+          activeElements.value,
+          Math.min(start, end),
+          Math.max(start, end),
+        ),
+      );
+    }
+    return;
+  }
+
+  const element = selectedElement.value;
+  if (element != null && isNavigableElement(element)) {
+    applyBarEdit(cycleBar(element, role));
   }
 }
 
@@ -7168,6 +7150,13 @@ function replaceScoreElement(element: ScoreElement, replaceAtIndex: number) {
     commands.push(...footnoteRemovalCommands(score.value, [previousElement]));
   }
   commands.push(
+    ...barChangeCommands(
+      getBarChangesForReplacement(
+        activeElements.value,
+        previousElement,
+        element,
+      ),
+    ),
     scoreElementCommandFactory.create('replace-element-in-collection', {
       element,
       collection: activeElements.value,
@@ -7186,6 +7175,8 @@ function removalCommands(
   collection: ScoreElement[] = activeElements.value,
 ): Command[] {
   return [
+    // Deleting neumes never moves bars.
+    ...barChangeCommands(getBarChangesForRemoval(collection, new Set(removed))),
     ...footnoteRemovalCommands(score.value, removed),
     ...removed.map((element) =>
       scoreElementCommandFactory.create('remove-from-collection', {
@@ -7220,12 +7211,21 @@ function updateNoteAndSave(
 function updateNote(element: NoteElement, newValues: Partial<NoteElement>) {
   const workspace = selectedWorkspace.value;
   const revision = workspace.contentRevision;
-  commandService.value.execute(
+  const barChanges =
+    newValues.quantitativeNeume === undefined
+      ? []
+      : getBarChangesForNeumeChange(
+          activeElements.value,
+          element,
+          newValues.quantitativeNeume,
+        );
+  commandService.value.executeAsBatch([
+    ...barChangeCommands(barChanges),
     noteElementCommandFactory.create('update-properties', {
       target: element,
       newValues: newValues,
     }),
-  );
+  ]);
 
   // History records no edit when the submitted values leave the note unchanged.
   // Return false so updateNoteAndSave() skips a full layout.
@@ -9717,6 +9717,14 @@ function onFileMenuInsertModeKey() {
   save();
 }
 
+function onFileMenuInsertBar() {
+  toggleBar(BarRole.MeasureEdge);
+}
+
+function onFileMenuInsertSubdivision() {
+  toggleBar(BarRole.Subdivision);
+}
+
 function onFileMenuInsertDropCapBefore() {
   addDropCap(false);
 }
@@ -11354,9 +11362,7 @@ function renderTabLabel(tab: Tab) {
           @update:expression="
             setVocalExpression(inspectorContext.element, $event)
           "
-          @update:measure-bar="
-            setMeasureBarNote(inspectorContext.element, $event)
-          "
+          @toggle-bar="toggleBar($event)"
           @update:measure-number="
             setMeasureNumber(inspectorContext.element, $event)
           "
@@ -11382,9 +11388,7 @@ function renderTabLabel(tab: Tab) {
           @update:tempo-right="
             setMartyriaTempoRight(inspectorContext.element, $event)
           "
-          @update:measure-bar="
-            setMeasureBarMartyria(inspectorContext.element, $event)
-          "
+          @toggle-bar="toggleBar($event)"
           @update:quantitative-neume="
             setMartyriaQuantitativeNeume(inspectorContext.element, $event)
           "

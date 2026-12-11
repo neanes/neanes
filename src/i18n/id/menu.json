@@ -54,7 +54,9 @@
     "image": "Gambar",
     "headersAndFooters": "Header dan Footer",
     "header": "Header",
-    "footer": "Footer"
+    "footer": "Footer",
+    "bar": "Garis Birama",
+    "subdivision": "Subdivisi"
   },
   "format": {
     "root": "Format",

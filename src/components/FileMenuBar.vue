@@ -199,6 +199,15 @@
             <PhNotePencil />
             {{ $t(($) => $.menu.insert.annotation, { ns: 'menu' }) }}
           </MenubarItem>
+          <MenubarItem @select="onClickInsertBar">
+            <PhLineVertical />
+            {{ $t(($) => $.menu.insert.bar, { ns: 'menu' }) }}
+          </MenubarItem>
+          <MenubarItem @select="onClickInsertSubdivision">
+            <PhDotsSixVertical />
+            {{ $t(($) => $.menu.insert.subdivision, { ns: 'menu' }) }}
+          </MenubarItem>
+          <MenubarSeparator />
           <MenubarItem @select="onClickAddDropCapBefore">
             <PhArticleNyTimes />
             {{ $t(($) => $.menu.insert.dropCapBefore, { ns: 'menu' }) }}
@@ -455,6 +464,7 @@ import {
   PhClipboardText,
   PhClockCounterClockwise,
   PhCopy,
+  PhDotsSixVertical,
   PhExport,
   PhFileCode,
   PhFileHtml,
@@ -469,6 +479,7 @@ import {
   PhImageSquare,
   PhInfo,
   PhLightbulb,
+  PhLineVertical,
   PhLinkSimple,
   PhMagnifyingGlass,
   PhMagnifyingGlassMinus,
@@ -1035,6 +1046,15 @@ function onClickAddAlternateLine() {
 
 function onClickAddAnnotation() {
   EventBus.$emit(IpcMainChannels.FileMenuInsertAnnotation);
+}
+
+// The editor handles the shortcut itself, so text fields keep Ctrl/Cmd+B.
+function onClickInsertBar() {
+  EventBus.$emit(IpcMainChannels.FileMenuInsertBar);
+}
+
+function onClickInsertSubdivision() {
+  EventBus.$emit(IpcMainChannels.FileMenuInsertSubdivision);
 }
 
 function onClickAddDropCapBefore() {

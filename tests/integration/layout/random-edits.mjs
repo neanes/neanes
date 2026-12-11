@@ -417,13 +417,13 @@ async function applyEdit(editor, { kind, target, value }) {
       test.setIson(element, 'Ison.Ni');
       break;
     case 'bar':
-      test.setMeasureBarNote(element, 'MeasureBarRight');
+      test.cycleBarOn(element, 'MeasureEdge');
       break;
     case 'barParagraph':
-      // Two commands: a line break before the note, then a left bar on it.
+      // Two commands: a line break before the note, then a bar before it.
       editor.selectedElement.value = editor.elements.value[target.index - 1];
       test.toggleLineBreak(null);
-      test.setMeasureBarNote(element, 'MeasureBarRight');
+      test.cycleBarOn(editor.elements.value[target.index - 1], 'MeasureEdge');
       break;
     case 'lineBreak':
       test.toggleLineBreak(null);

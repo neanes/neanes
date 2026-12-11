@@ -5,7 +5,6 @@ import {
   Fthora,
   GorgonNeume,
   Ison,
-  MeasureBar,
   MeasureNumber,
   Note,
   QuantitativeNeume,
@@ -48,7 +47,6 @@ export class NeumeKeyboard {
   private readonly hapliKey = 'KeyB';
 
   private readonly noteIndicatorKey = 'KeyQ';
-  private readonly measureBarKey = 'KeyW';
   private readonly accidentalKey = 'KeyE';
   private readonly kentimataKey = 'KeyR';
   private readonly fthoraKey = 'KeyT';
@@ -68,7 +66,6 @@ export class NeumeKeyboard {
     this.kentimataKey,
     this.martyriaConfigKey,
     this.martyriaScaleKey,
-    this.measureBarKey,
   ];
 
   private quantitativeNeumeKeyboardMap: KeyboardMapping[] = [];
@@ -82,7 +79,6 @@ export class NeumeKeyboard {
   private isonKeyboardMap: KeyboardMapping[] = [];
   private tempoKeyboardMap: KeyboardMapping[] = [];
   private martyriaTempoKeyboardMap: KeyboardMapping[] = [];
-  private measureBarKeyboardMap: KeyboardMapping[] = [];
   private martyriaConfigKeyboardMap: KeyboardMapping[] = [];
 
   constructor() {
@@ -97,7 +93,6 @@ export class NeumeKeyboard {
     this.initIsonKeyboardMap();
     this.initTempoKeyboardMap();
     this.initMartyriaTempoKeyboardMap();
-    this.initMeasureBarKeyboardMap();
     this.initMartyriaConfigKeyboardMap();
   }
 
@@ -1419,47 +1414,6 @@ export class NeumeKeyboard {
     });
   }
 
-  private initMeasureBarKeyboardMap() {
-    this.measureBarKeyboardMap.push({
-      code: 'KeyJ',
-      modifier: this.measureBarKey,
-      neume: MeasureBar.MeasureBarRight,
-    });
-
-    this.measureBarKeyboardMap.push({
-      code: 'KeyJ',
-      modifier: this.measureBarKey,
-      shiftKey: true,
-      neume: MeasureBar.MeasureBarTop,
-    });
-
-    this.measureBarKeyboardMap.push({
-      code: 'KeyK',
-      modifier: this.measureBarKey,
-      neume: MeasureBar.MeasureBarDouble,
-    });
-
-    this.measureBarKeyboardMap.push({
-      code: 'KeyK',
-      modifier: this.measureBarKey,
-      shiftKey: true,
-      neume: MeasureBar.MeasureBarShortDouble,
-    });
-
-    this.measureBarKeyboardMap.push({
-      code: 'KeyL',
-      modifier: this.measureBarKey,
-      neume: MeasureBar.MeasureBarTheseos,
-    });
-
-    this.measureBarKeyboardMap.push({
-      code: 'KeyL',
-      modifier: this.measureBarKey,
-      shiftKey: true,
-      neume: MeasureBar.MeasureBarShortTheseos,
-    });
-  }
-
   private findMapping(
     mapping: KeyboardMapping[],
     event: KeyboardEvent,
@@ -1491,7 +1445,6 @@ export class NeumeKeyboard {
     return {
       modifiers: [
         { code: this.noteIndicatorKey, description: 'Note Indicators' },
-        { code: this.measureBarKey, description: 'Measure Bars' },
         { code: this.accidentalKey, description: 'Signs of Alteration' },
         { code: this.kentimataKey, description: 'Kentemata' },
         { code: this.fthoraKey, description: 'Fthoras' },
@@ -1520,7 +1473,6 @@ export class NeumeKeyboard {
       fthoraMappings: this.fthoraKeyboardMap,
       accidentalMappings: this.accidentalKeyboardMap,
       isonMappings: this.isonKeyboardMap,
-      measureBarMappings: this.measureBarKeyboardMap,
       measureNumberMappings: this.measureNumberKeyboardMap,
     };
   }
@@ -1580,7 +1532,6 @@ export class NeumeKeyboard {
       this.tempoKeyboardMap.find((x) => x.neume === neume) ||
       this.martyriaTempoKeyboardMap.find((x) => x.neume === neume) ||
       this.fthoraKeyboardMap.find((x) => x.neumes?.includes(neume)) ||
-      this.measureBarKeyboardMap.find((x) => x.neume === neume) ||
       this.measureNumberKeyboardMap.find((x) => x.neume === neume) ||
       this.martyriaConfigKeyboardMap.find((x) => x.note === neume) ||
       this.vocalExpressionKeyboardMap.find((x) => x.neume === neume) ||
@@ -1653,13 +1604,6 @@ export class NeumeKeyboard {
       event,
       activeModifier,
     );
-  }
-
-  public findMeasureBarMapping(
-    event: KeyboardEvent,
-    activeModifier: string | null,
-  ) {
-    return this.findMapping(this.measureBarKeyboardMap, event, activeModifier);
   }
 
   public findMartyriaConfigMapping(

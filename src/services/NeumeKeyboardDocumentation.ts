@@ -45,7 +45,6 @@ export interface NeumeKeyboardDocumentationSource {
   fthoraMappings: readonly KeyboardMapping[];
   accidentalMappings: readonly KeyboardMapping[];
   isonMappings: readonly KeyboardMapping[];
-  measureBarMappings: readonly KeyboardMapping[];
   measureNumberMappings: readonly KeyboardMapping[];
 }
 
@@ -441,7 +440,10 @@ export function generateNeumeKeyboardDocumentation(
     '',
     `Press ${renderShortcutForCode(source.noteIndicatorKey)} to toggle the automatically calculated note indicator on the selected quantitative neume.`,
     '',
-    renderMappingTable('Measure Bars', source.measureBarMappings),
+    '## Bars',
+    '',
+    'Press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>B</kbd> to put a bar after the selected neume. On a neume that can hold a bar inside it, such as Running Elaphron, press again to move the bar inside; press again to remove it. Press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd> for a subdivision, with the same cycle. With several neumes selected, <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>B</kbd> puts bars at both ends to make them one measure. The bar style in Page Setup chooses how bars are drawn.',
+    '',
     renderMappingTable('Measure Numbers', source.measureNumberMappings),
   ];
 

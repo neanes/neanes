@@ -559,8 +559,13 @@ try {
     {
       action: 'update',
       elementType: 'Note',
-      elementRef: anchors[1].elementRef,
-      properties: { measureBarRight: 'MeasureBarRight' },
+      // Stored after the first anchor, the bar is drawn as the second
+      // anchor's left bar.
+      elementRef: anchors[0].elementRef,
+      properties: {
+        barAfterRole: 'MeasureEdge',
+        barAfterGlyph: 'MeasureBarRight',
+      },
     },
   ]);
   for (const [index, anchor] of anchors.entries()) {
@@ -610,8 +615,8 @@ try {
     {
       action: 'update',
       elementType: 'Note',
-      elementRef: anchors[1].elementRef,
-      properties: { measureBarRight: null },
+      elementRef: anchors[0].elementRef,
+      properties: { barAfterRole: null },
     },
   ]);
   await open(anchorSelector(anchors[2].properties.footnoteId));

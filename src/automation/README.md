@@ -66,6 +66,25 @@ Music-font lettering is available for supported Greek sign wordings. Style
 names are unique within the score. Styles retain their lettering when saved
 and copied.
 
+## Bars and measures
+
+Bars are boundaries, not glyph slots: `barAfter` on any staff element (a bar
+after it) and `barInside` on a neume with a split point such as Running
+Elaphron. MCP exposes each as flat fields: `barAfterRole` (`MeasureEdge` or
+`Subdivision`; null removes the bar), `barAfterGlyph` (an inline-form glyph
+override), `barAfterHidden`, `barAfterOffsetX` and `barAfterOffsetY`, and the
+same with `barInside`. The other fields need a bar; changing the role drops the
+glyph override. Measures, beat counts and drawn glyphs derive from bars and the
+page setup bar style (`barStylePreset` and its options), so the legacy
+`measureBarLeft`/`measureBarRight` fields are not exposed.
+
+Edits follow the editor's rules (`src/services/BarEditing.ts`,
+`src/services/MeasureNumbers.ts`): removing elements keeps bars in place,
+changing a neume to one without a split point moves the bar inside it to
+before it, and in the Simonos Petras style a removed note's `measureNumber`
+moves to the next note. A `barInside` on a neume without a split point is
+rejected.
+
 ## Footnotes
 
 Clients can request `get_rich_text_format` with `topics: ["footnotes"]` for the

@@ -170,20 +170,22 @@ export async function checkFootnoteMarkerCollisionSpacing(
 ) {
   for (const rtl of [false, true]) {
     for (const scenario of [
+      // The bar is stored after the first note (barAfter) and drawn
+      // between the two; the marker sits on the note before or after it.
       {
         bar: 'MeasureBarRight',
-        edge: 'measureBarRight',
+        role: 'MeasureEdge',
         anchor: 0,
         offsetY: 0.1,
       },
-      { bar: 'MeasureBarShortDouble', edge: 'measureBarRight', anchor: 0 },
-      { bar: 'MeasureBarShortDouble', edge: 'measureBarLeft', anchor: 1 },
-      { bar: 'MeasureBarShortTheseos', edge: 'measureBarRight', anchor: 0 },
-      { bar: 'MeasureBarShortTheseos', edge: 'measureBarRight', anchor: 1 },
+      { bar: 'MeasureBarShortDouble', role: 'MeasureEdge', anchor: 0 },
+      { bar: 'MeasureBarShortDouble', role: 'MeasureEdge', anchor: 1 },
+      { bar: 'MeasureBarShortTheseos', role: 'Subdivision', anchor: 0 },
+      { bar: 'MeasureBarShortTheseos', role: 'Subdivision', anchor: 1 },
     ]) {
       const doc = await call('create_document', {
         documentScope: 'editor',
-        title: `Marker barline clearance: ${scenario.edge}, ${scenario.anchor}, RTL=${rtl}`,
+        title: `Marker barline clearance: ${scenario.bar}, ${scenario.anchor}, RTL=${rtl}`,
       });
       const args = { documentScope: 'editor', documentId: doc.documentId };
       const edit = async (actions) =>
@@ -214,8 +216,8 @@ export async function checkFootnoteMarkerCollisionSpacing(
               ...(index === scenario.anchor
                 ? { footnoteOffsetY: scenario.offsetY ?? 0 }
                 : {}),
-              ...(index === (scenario.edge === 'measureBarRight' ? 0 : 1)
-                ? { [scenario.edge]: scenario.bar }
+              ...(index === 0
+                ? { barAfterRole: scenario.role, barAfterGlyph: scenario.bar }
                 : {}),
             },
           })),
@@ -251,7 +253,7 @@ export async function checkFootnoteMarkerCollisionSpacing(
       const clearDistance = await distance();
       assert.ok(
         Math.abs(collidingDistance - clearDistance) < 0.01,
-        `${scenario.bar}, ${scenario.edge}, anchor ${scenario.anchor}, RTL=${rtl}: marker placement preserves horizontal spacing (${collidingDistance}, ${clearDistance})`,
+        `${scenario.bar}, ${scenario.role}, anchor ${scenario.anchor}, RTL=${rtl}: marker placement preserves horizontal spacing (${collidingDistance}, ${clearDistance})`,
       );
       await edit([
         {
@@ -303,7 +305,7 @@ export async function checkFootnoteMarkerCollisionSpacing(
             action: 'update',
             elementType: 'Note',
             elementRef: notes[0].elementRef,
-            properties: { measureBarRight: null },
+            properties: { barAfterRole: null },
           },
           {
             action: 'update',

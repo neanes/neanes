@@ -1,0 +1,171 @@
+import { describe, expect, it } from 'vitest';
+import { reactive } from 'vue';
+import { z } from 'zod';
+
+import { elementEditBatchSchema } from '@/automation/contracts/elementEditSchema';
+import { elementSearchShape } from '@/automation/contracts/elementSearchSchema';
+import {
+  BarRole,
+  BarStylePreset,
+  BarUnbarredStretch,
+  createBar,
+} from '@/models/Bar';
+import type { NoteElement } from '@/models/Element';
+import { MeasureBar, MeasureNumber } from '@/models/Neumes';
+import { Workspace } from '@/models/Workspace';
+
+import { ElementDiscovery } from './elementDiscovery';
+import { applyElementEdits, planElementEdits } from './elementEdits';
+
+(globalThis as { APP_VERSION?: string }).APP_VERSION = 'test';
+
+function document(neumes: string[]) {
+  const workspace = reactive(new Workspace()) as Workspace;
+  const discovery = new ElementDiscovery();
+  const edit = (input: unknown) => {
+    const plan = planElementEdits(
+      workspace,
+      discovery,
+      elementEditBatchSchema.parse(input),
+      [],
+      new Map(),
+    );
+    applyElementEdits(workspace, plan);
+    return plan;
+  };
+  workspace.score.staff.elements.splice(0);
+  edit([
+    {
+      action: 'insert',
+      elements: neumes.map((quantitativeNeume) => ({
+        elementType: 'Note',
+        properties: { quantitativeNeume },
+      })),
+    },
+  ]);
+  const notes = () => workspace.score.staff.elements as NoteElement[];
+  const ref = (index: number) => discovery.reference(notes()[index]);
+  const update = (index: number, properties: object, reset: string[] = []) =>
+    edit([
+      {
+        action: 'update',
+        elementRef: ref(index),
+        elementType: 'Note',
+        properties,
+        reset,
+      },
+    ]);
+  return { workspace, discovery, edit, notes, ref, update };
+}
+
+describe('MCP bar edits', () => {
+  it('sets, overrides and removes a bar after a note', () => {
+    const { notes, update } = document(['Ison', 'Oligon']);
+
+    update(0, { barAfterRole: 'MeasureEdge', barAfterOffsetX: 0.5 });
+    expect(notes()[0].barAfter).toEqual(
+      createBar(BarRole.MeasureEdge, { offsetX: 0.5 }),
+    );
+
+    // A new role drops the glyph override but keeps the offsets.
+    update(0, { barAfterGlyph: 'MeasureBarDouble' });
+    update(0, { barAfterRole: 'Subdivision' });
+    expect(notes()[0].barAfter).toEqual(
+      createBar(BarRole.Subdivision, { offsetX: 0.5 }),
+    );
+
+    update(0, {}, ['barAfterOffsetX']);
+    expect(notes()[0].barAfter).toEqual(createBar(BarRole.Subdivision));
+
+    update(0, { barAfterRole: null });
+    expect(notes()[0].barAfter).toBeNull();
+  });
+
+  it('needs a bar before its other fields', () => {
+    const { update } = document(['Ison']);
+
+    expect(() => update(0, { barAfterHidden: true })).toThrow(
+      'INVALID_ELEMENT_EDIT',
+    );
+  });
+
+  it('rejects an above form as a glyph override', () => {
+    const { update } = document(['Ison']);
+
+    expect(() =>
+      update(0, {
+        barAfterRole: 'MeasureEdge',
+        barAfterGlyph: MeasureBar.MeasureBarTopAbove,
+      }),
+    ).toThrow();
+  });
+
+  it('puts a bar inside a neume only at a split point', () => {
+    const { notes, update } = document(['RunningElaphron', 'Ison']);
+
+    update(0, { barInsideRole: 'MeasureEdge' });
+    expect(notes()[0].barInside).toEqual(createBar(BarRole.MeasureEdge));
+    expect(() => update(1, { barInsideRole: 'MeasureEdge' })).toThrow(
+      'INVALID_ELEMENT_EDIT',
+    );
+  });
+
+  it('moves the bar inside a neume before it when the neume changes', () => {
+    const { notes, update } = document(['Ison', 'RunningElaphron']);
+    update(1, { barInsideRole: 'Subdivision' });
+
+    update(1, { quantitativeNeume: 'Oligon' });
+
+    expect(notes()[1].barInside).toBeNull();
+    expect(notes()[0].barAfter).toEqual(createBar(BarRole.Subdivision));
+  });
+
+  it('keeps bars in place when notes are removed', () => {
+    const { edit, notes, ref, update } = document([
+      'Ison',
+      'Oligon',
+      'Ison',
+      'Oligon',
+    ]);
+    update(2, { barAfterRole: 'MeasureEdge' });
+
+    edit([{ action: 'remove', elementRef: ref(2) }]);
+    expect(notes()[1].barAfter).toEqual(createBar(BarRole.MeasureEdge));
+
+    edit([{ action: 'remove_range', start: 0, end: 2 }]);
+    expect(notes().map((note) => note.barAfter)).toEqual([null]);
+  });
+
+  it('moves a typed measure number to the next note on removal', () => {
+    const { workspace, edit, notes, ref, update } = document([
+      'Ison',
+      'Oligon',
+      'Ison',
+    ]);
+    workspace.score.pageSetup.barStylePreset = BarStylePreset.SimonosPetras;
+    workspace.score.pageSetup.barUnbarredStretch = BarUnbarredStretch.Unmarked;
+    update(1, { measureNumber: 'Three', measureNumberOffsetY: -0.2 });
+
+    edit([{ action: 'remove', elementRef: ref(1) }]);
+
+    expect(notes()[1].measureNumber).toBe(MeasureNumber.Three);
+    expect(notes()[1].measureNumberOffsetY).toBe(-0.2);
+  });
+
+  it('reads bars as flat properties', () => {
+    const { discovery, workspace, update } = document(['Ison']);
+    update(0, { barAfterRole: 'MeasureEdge', barAfterHidden: true });
+
+    const read = discovery.find(
+      workspace.score,
+      z.strictObject(elementSearchShape).parse({
+        properties: ['barAfterRole', 'barAfterHidden', 'barAfterGlyph'],
+      }),
+    );
+
+    expect(read.elements[0].properties).toEqual({
+      barAfterRole: 'MeasureEdge',
+      barAfterHidden: true,
+    });
+  });
+});

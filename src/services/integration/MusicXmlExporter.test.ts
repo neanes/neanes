@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { modeKeyHtml } from '@/ckeditor-plugins/insertmodekey/modekeydata';
+import { BarRole, createBar } from '@/models/Bar';
 import {
   ModeKeyElement,
   NoteElement,
@@ -29,6 +30,24 @@ function exportWithModeKey(modeKeyElement: ModeKeyElement, embedded: boolean) {
 }
 
 describe('MusicXmlExporter', () => {
+  it('starts a new measure at each stored bar', () => {
+    const score = new Score();
+    score.staff.elements = Array.from({ length: 5 }, () => {
+      const note = new NoteElement();
+      note.quantitativeNeume = QuantitativeNeume.Ison;
+      return note;
+    });
+    score.staff.elements[1].barAfter = createBar(BarRole.MeasureEdge);
+    score.staff.elements[3].barAfter = createBar(BarRole.MeasureEdge);
+
+    const xml = new MusicXmlExporter().export(
+      score,
+      new MusicXmlExporterOptions(),
+    );
+
+    expect(xml.match(/<measure /g)).toHaveLength(3);
+  });
+
   it('keys an embedded mode key by its template like a standalone one', () => {
     const template = modeKeyTemplates.find(({ id }) => id === 804)!;
 

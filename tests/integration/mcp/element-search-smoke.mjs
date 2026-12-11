@@ -38,7 +38,10 @@ try {
             {
               elementType: 'Note',
               clientId: 'note',
-              properties: { measureBarLeft: 'MeasureBarRight' },
+              properties: {
+                barAfterRole: 'MeasureEdge',
+                barAfterGlyph: 'MeasureBarRight',
+              },
             },
             {
               elementType: 'TextBox',
@@ -94,12 +97,7 @@ try {
     const searchArgs = { ...args, expectedRevision: before.revision };
     const bars = await call('find_elements', {
       ...searchArgs,
-      where: {
-        or: [
-          { field: 'measureBarLeft', op: 'isNotNull' },
-          { field: 'measureBarRight', op: 'isNotNull' },
-        ],
-      },
+      where: { field: 'barAfterRole', op: 'isNotNull' },
     });
     assert.deepEqual(
       bars.elements.map((element) => element.elementRef),

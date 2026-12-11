@@ -1581,6 +1581,20 @@ function isMounted(instance: unknown) {
     ? instance.isConnected
     : !(instance as ComponentPublicInstance).$.isUnmounted;
 }
+// A child remounted under a new key (e.g. a lyric that moved to an earlier
+// line) can be mounted before its old instance is unmounted, and both share
+// its name. A null ref is then for the old instance, so entries are dropped
+// after the update, and only if the stored instance is really gone.
+const clearedRefs = new Set<string>();
+function dropUnmountedRefs() {
+  for (const name of clearedRefs) {
+    const stored = localRefs.get(name);
+    if (stored !== undefined && !isMounted(stored)) {
+      localRefs.delete(name);
+    }
+  }
+  clearedRefs.clear();
+}
 function setTemplateRef(name: string) {
   let setter = localSetters.get(name);
   if (setter == null) {
@@ -1589,16 +1603,10 @@ function setTemplateRef(name: string) {
         localRefs.set(name, instance);
         return;
       }
-      // A child remounted under a new key (e.g. a lyric that moved to an
-      // earlier line) can be mounted before its old instance is unmounted,
-      // and both share this name. The null is then for the old instance,
-      // so drop the entry only once the stored instance is really gone.
-      const stored = localRefs.get(name);
-      nextTick(() => {
-        if (localRefs.get(name) === stored && !isMounted(stored)) {
-          localRefs.delete(name);
-        }
-      });
+      if (clearedRefs.size === 0) {
+        nextTick(dropUnmountedRefs);
+      }
+      clearedRefs.add(name);
     };
     localSetters.set(name, setter);
   }

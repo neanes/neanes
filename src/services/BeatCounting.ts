@@ -275,9 +275,7 @@ export function getBeatTotals(
   let offset = 0;
   for (let e = first; e < end; e++) {
     for (const atom of counts[e].atoms) {
-      // Atoms are snapped to twelfths, so these totals stay exact.
-      twelfths[offset + 1] =
-        twelfths[offset] + (atom == null ? 0 : Math.round(atom * 12));
+      twelfths[offset + 1] = twelfths[offset] + atomTwelfths(atom);
       unknown[offset + 1] = unknown[offset] + (atom == null ? 1 : 0);
       offset++;
     }
@@ -374,10 +372,7 @@ export function knownBeatsUpTo(
       atoms.length,
     );
     for (let a = e === fromAtom.element ? fromAtom.atom : 0; a < last; a++) {
-      const atom = atoms[a];
-      if (atom != null) {
-        twelfths += Math.round(atom * 12);
-      }
+      twelfths += atomTwelfths(atoms[a]);
     }
     if (twelfths > limitTwelfths) {
       break;
@@ -386,13 +381,17 @@ export function knownBeatsUpTo(
   return twelfths / 12;
 }
 
+// An atom in twelfths, with unknown atoms as zero. Atoms are snapped to
+// twelfths, so sums of these stay exact.
+function atomTwelfths(atom: Beats) {
+  return atom == null ? 0 : Math.round(atom * 12);
+}
+
 /** Known beats of an element, in twelfths: unknown atoms count as zero. */
 export function knownTwelfths(count: ElementBeatCount) {
   let twelfths = 0;
   for (const atom of count.atoms) {
-    if (atom != null) {
-      twelfths += Math.round(atom * 12);
-    }
+    twelfths += atomTwelfths(atom);
   }
   return twelfths;
 }

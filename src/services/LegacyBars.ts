@@ -36,6 +36,7 @@ import type { BarStyle, Measure, MeasureDerivation } from './MeasureDerivation';
 import {
   deriveMeasures,
   findSectionMarkers,
+  lowerBound,
   rederiveMeasures,
 } from './MeasureDerivation';
 import type { MeasureNumberStyle } from './MeasureNumbers';
@@ -760,44 +761,19 @@ function barInputsChanged(element: ScoreElement) {
   return inputs.some((input, i) => input !== recorded[i]);
 }
 
-// Measures are in score order and do not overlap.
-function firstMeasureEndingAtOrAfter(
-  measures: readonly Measure[],
-  index: number,
-) {
-  let low = 0;
-  let high = measures.length;
-  while (low < high) {
-    const middle = (low + high) >>> 1;
-    if (measures[middle].end.index < index) {
-      low = middle + 1;
-    } else {
-      high = middle;
-    }
-  }
-  return low;
-}
-
 // The measures starting after element `from - 1` and before `to`.
 function measuresStartingIn(
   measures: readonly Measure[],
   from: number,
   to: number,
 ) {
-  const result: Measure[] = [];
-  for (
-    let i = firstMeasureEndingAtOrAfter(measures, from - 1);
-    i < measures.length && measures[i].start.index < to;
-    i++
-  ) {
-    if (measures[i].start.index >= from) {
-      result.push(measures[i]);
-    }
-  }
-  return result;
+  return measuresOverlapping(measures, from - 1, to).filter(
+    (m) => m.start.index >= from,
+  );
 }
 
-// The measures holding any element in [from, to).
+// The measures holding any element in [from, to). Measures are in score
+// order and do not overlap.
 function measuresOverlapping(
   measures: readonly Measure[],
   from: number,
@@ -805,7 +781,7 @@ function measuresOverlapping(
 ) {
   const result: Measure[] = [];
   for (
-    let i = firstMeasureEndingAtOrAfter(measures, from);
+    let i = lowerBound(measures, (m) => m.end.index < from);
     i < measures.length && measures[i].start.index < to;
     i++
   ) {

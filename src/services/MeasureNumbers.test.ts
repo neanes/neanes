@@ -203,6 +203,104 @@ describe('getCountedMeasureNumbers', () => {
     ).toEqual([elements[0], alternate.elements[0]]);
   });
 
+  // Lays out `elements` in each style and compares the drawn numbers and
+  // the measures.
+  function layout(elements: ScoreElement[], style: MeasureNumberStyle) {
+    elements.forEach((element, index) => (element.index = index));
+    const derivation = deriveMeasures(elements, style);
+    return {
+      numbers: drawn(elements, style),
+      measures: derivation.measures.map(({ start, end, beats }) => ({
+        start: start.index,
+        end: end.index,
+        beats,
+      })),
+    };
+  }
+
+  function apply(changes: ReturnType<typeof getCountedMeasureNumbers>) {
+    for (const { note, measureNumber } of changes) {
+      note.measureNumber = measureNumber;
+    }
+  }
+
+  it('moves numbers to the start of their measure where they start measures', () => {
+    const elements = [
+      n(),
+      n({ number: MeasureNumber.Seven }),
+      n({ number: MeasureNumber.Two }),
+      n({ bar: true }),
+      n(),
+      n({ bar: true }),
+    ];
+
+    // The 7 and 2 sit mid-measure in a 4-beat measure: one 4 goes on its
+    // first neume and the rest are removed.
+    const changes = getCountedMeasureNumbers(elements, KARAS, SIMONOS_PETRAS);
+    expect(changes).toEqual([
+      { note: elements[1], measureNumber: null },
+      { note: elements[2], measureNumber: null },
+      { note: elements[0], measureNumber: MeasureNumber.Four },
+    ]);
+    apply(changes);
+
+    const after = layout(elements, SIMONOS_PETRAS);
+    expect(after.numbers).toEqual([
+      MeasureNumber.Four,
+      null,
+      null,
+      null,
+      null,
+      null,
+    ]);
+    expect(after.measures).toEqual([{ start: -1, end: 3, beats: 4 }]);
+  });
+
+  it('writes the numbers of "Number every measure" when counting stops', () => {
+    const score = () => [
+      n(),
+      n({ bar: true }),
+      n(),
+      n(),
+      n({ bar: true }),
+      n(),
+    ];
+    const style = { ...KARAS, barNumberEveryMeasure: true };
+
+    for (const next of [SIMONOS_PETRAS, NONE]) {
+      const elements = score();
+      const before = layout(elements, style);
+      apply(getCountedMeasureNumbers(elements, style, next));
+      const after = layout(elements, next);
+
+      // 2 and 3 beats, then an open measure, which draws nothing.
+      expect(after.numbers).toEqual(before.numbers);
+      expect(after.numbers).toEqual([
+        MeasureNumber.Two,
+        null,
+        MeasureNumber.Three,
+        null,
+        null,
+        null,
+      ]);
+      if (next === SIMONOS_PETRAS) {
+        expect(after.measures).toEqual(before.measures.slice(0, 2));
+      }
+    }
+  });
+
+  it('keeps a mid-measure number in place with the None style', () => {
+    const elements = [
+      n(),
+      n({ number: MeasureNumber.Seven }),
+      n({ bar: true }),
+    ];
+
+    expect(getCountedMeasureNumbers(elements, KARAS, NONE)).toEqual([
+      { note: elements[1], measureNumber: MeasureNumber.Three },
+    ]);
+  });
+
   it('changes nothing while numbers stay counted or were typed', () => {
     const { elements } = karasScore();
 

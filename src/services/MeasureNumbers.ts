@@ -136,7 +136,9 @@ export interface CountedMeasureNumber {
  *
  * - Where typed numbers start measures (see numbersStartMeasures), each
  *   measure that draws a number gets its count on its first note, and its
- *   other typed numbers are removed, so the measure keeps its length.
+ *   other typed numbers are removed, so the measure keeps its length. A
+ *   measure starting inside a neume is left unnumbered (see
+ *   writeMeasureStarts).
  * - Otherwise (the None style) every drawn number is written where it is
  *   drawn.
  *
@@ -201,7 +203,10 @@ export function getCountedMeasureNumbers(
 // Moves each counted measure's number to its first note (see
 // getCountedMeasureNumbers). Matches getDrawnMeasureNumbers: a measure draws
 // a number when a note starting in it has one, or when it is closed and
-// "Number every measure" is on.
+// "Number every measure" is on. A typed number cannot start a measure inside
+// a neume, so a measure starting at a bar inside one is left unnumbered: its
+// typed numbers are removed rather than starting a measure of the wrong
+// length.
 function writeMeasureStarts(
   elements: readonly ScoreElement[],
   derivation: MeasureDerivation,
@@ -215,17 +220,18 @@ function writeMeasureStarts(
     if (number == null || first == null) {
       continue;
     }
+    const representable = measure.start.position !== 'inside';
     let numbered = style.barNumberEveryMeasure && measure.endBar;
     for (let index = first; index <= measure.end.index; index++) {
       const element = elements[index];
       if (isNote(element) && element.measureNumber != null) {
         numbered = true;
-        if (index !== first) {
+        if (index !== first || !representable) {
           write(element, null);
         }
       }
     }
-    if (numbered) {
+    if (numbered && representable) {
       write(elements[first] as NoteElement, number);
     }
   }

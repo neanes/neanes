@@ -289,6 +289,35 @@ describe('getCountedMeasureNumbers', () => {
     }
   });
 
+  it('leaves a measure starting inside a neume unnumbered', () => {
+    const elements = [
+      n(),
+      n(),
+      n(),
+      n({ number: MeasureNumber.Four }),
+      n({ bar: true }),
+    ];
+    elements[1].quantitativeNeume = QuantitativeNeume.RunningElaphron;
+    elements[1].barInside = createBar(BarRole.MeasureEdge);
+    const style = { ...KARAS, barNumberEveryMeasure: true };
+    const counted = layout(elements, style);
+
+    // The measure from inside the running elaphron draws its count, but no
+    // typed number can start it there.
+    expect(counted.measures[1].start).toBe(1);
+    expect(counted.numbers[2]).not.toBeNull();
+    const changes = getCountedMeasureNumbers(elements, style, SIMONOS_PETRAS);
+    expect(changes).toEqual([{ note: elements[3], measureNumber: null }]);
+    apply(changes);
+    expect(layout(elements, SIMONOS_PETRAS).numbers).toEqual([
+      null,
+      null,
+      null,
+      null,
+      null,
+    ]);
+  });
+
   it('keeps a mid-measure number in place with the None style', () => {
     const elements = [
       n(),

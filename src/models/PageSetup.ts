@@ -4,7 +4,6 @@ import {
   BarLineBreak,
   BarMartyriaPlacement,
   BarMeasureSides,
-  BarOddMeasureDoubleBars,
   BarStylePreset,
   BarUnbarredStretch,
 } from './Bar';
@@ -203,8 +202,6 @@ export class PageSetup {
   public barUnbarredStretch: BarUnbarredStretch = BarUnbarredStretch.Unmarked;
   public barHeight: BarHeight = BarHeight.Half;
   public barShowBeatNumbers = false;
-  public barOddMeasureDoubleBars: BarOddMeasureDoubleBars =
-    BarOddMeasureDoubleBars.WithSubdivision;
   public barLineBreak: BarLineBreak = BarLineBreak.End;
   public barMeasureSides: BarMeasureSides = BarMeasureSides.End;
   public barMartyriaPlacement: BarMartyriaPlacement =

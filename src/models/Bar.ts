@@ -113,13 +113,6 @@ export enum BarHeight {
   Half = 'Half',
 }
 
-/** When a measure with an odd number of beats gets double outer bars. */
-export enum BarOddMeasureDoubleBars {
-  Always = 'Always',
-  WithSubdivision = 'WithSubdivision',
-  Never = 'Never',
-}
-
 /** Where a bar at a line break is drawn. */
 export enum BarLineBreak {
   End = 'End',

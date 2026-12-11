@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import {
   BarHeight,
-  BarOddMeasureDoubleBars,
   BarRole,
   BarStylePreset,
   BarUnbarredStretch,
@@ -33,7 +32,6 @@ const KARAS_STYLE = {
 function glyphStyle(overrides: Partial<BarGlyphStyle> = {}): BarGlyphStyle {
   return {
     barHeight: BarHeight.Half,
-    barOddMeasureDoubleBars: BarOddMeasureDoubleBars.WithSubdivision,
     ...overrides,
   };
 }
@@ -90,30 +88,18 @@ describe('resolveBarGlyphs', () => {
     });
   });
 
-  it('applies the odd-measure option', () => {
+  it('doubles bars only around a subdivided measure, whatever its beats', () => {
     // Measures: 2 | 3 | 2, then 2 | 3:2 | 2
-    const plainOdd = 'x x | x x x | x x';
-    const subdividedOdd = 'x x | x x x : x x | x x';
-    const inline = (pattern: string, option: BarOddMeasureDoubleBars) =>
-      glyphs(score(pattern), glyphStyle({ barOddMeasureDoubleBars: option }))
+    const inline = (pattern: string) =>
+      glyphs(score(pattern), glyphStyle())
         .filter((g) => g.inline !== MeasureBarShortTheseos)
         .map((g) => g.inline);
 
-    expect(inline(plainOdd, BarOddMeasureDoubleBars.Always)).toEqual([
+    expect(inline('x x | x x x | x x')).toEqual([MeasureBarTop, MeasureBarTop]);
+    expect(inline('x x | x x x : x x | x x')).toEqual([
       MeasureBarShortDouble,
       MeasureBarShortDouble,
     ]);
-    expect(inline(plainOdd, BarOddMeasureDoubleBars.WithSubdivision)).toEqual([
-      MeasureBarTop,
-      MeasureBarTop,
-    ]);
-    expect(inline(subdividedOdd, BarOddMeasureDoubleBars.Never)).toEqual([
-      MeasureBarTop,
-      MeasureBarTop,
-    ]);
-    expect(
-      inline(subdividedOdd, BarOddMeasureDoubleBars.WithSubdivision),
-    ).toEqual([MeasureBarShortDouble, MeasureBarShortDouble]);
   });
 
   it('uses full-height glyphs for the full bar height', () => {

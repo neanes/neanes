@@ -1642,39 +1642,6 @@
                     }}</FieldLabel>
                   </Field>
                   <Field orientation="horizontal">
-                    <FieldLabel for="page-setup-bar-odd-measures">{{
-                      $t(($) => $.dialog.pageSetup.barOddMeasureDoubleBars, {
-                        ns: 'dialog',
-                      })
-                    }}</FieldLabel>
-                    <Select
-                      :model-value="form.barOddMeasureDoubleBars"
-                      :disabled="barsAreMarksOnly"
-                      @update:model-value="
-                        setBarStyleOption(
-                          form,
-                          'barOddMeasureDoubleBars',
-                          $event as BarOddMeasureDoubleBars,
-                        )
-                      "
-                    >
-                      <SelectTrigger id="page-setup-bar-odd-measures"
-                        ><SelectValue
-                      /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem
-                          v-for="[
-                            value,
-                            label,
-                          ] in barOddMeasureDoubleBarsOptions"
-                          :key="value"
-                          :value="value"
-                          >{{ $t(label, { ns: 'dialog' }) }}</SelectItem
-                        >
-                      </SelectContent>
-                    </Select>
-                  </Field>
-                  <Field orientation="horizontal">
                     <FieldLabel for="page-setup-bar-martyria">{{
                       $t(($) => $.dialog.pageSetup.barMartyriaPlacement, {
                         ns: 'dialog',
@@ -1966,7 +1933,6 @@ import {
   BarLineBreak,
   BarMartyriaPlacement,
   BarMeasureSides,
-  BarOddMeasureDoubleBars,
   BarStylePreset,
   BarUnbarredStretch,
 } from '@/models/Bar';
@@ -2279,18 +2245,6 @@ const barLineBreakOptions = new Map<BarLineBreak, DialogSelector>([
   [BarLineBreak.End, ($) => $.dialog.pageSetup.barLineBreakEnd],
   [BarLineBreak.Start, ($) => $.dialog.pageSetup.barLineBreakStart],
   [BarLineBreak.Both, ($) => $.dialog.pageSetup.barLineBreakBoth],
-]);
-
-const barOddMeasureDoubleBarsOptions = new Map<
-  BarOddMeasureDoubleBars,
-  DialogSelector
->([
-  [BarOddMeasureDoubleBars.Always, ($) => $.dialog.pageSetup.barOddAlways],
-  [
-    BarOddMeasureDoubleBars.WithSubdivision,
-    ($) => $.dialog.pageSetup.barOddWithSubdivision,
-  ],
-  [BarOddMeasureDoubleBars.Never, ($) => $.dialog.pageSetup.barOddNever],
 ]);
 
 const numeralsOptions = new Map<PageNumerals, DialogSelector>([

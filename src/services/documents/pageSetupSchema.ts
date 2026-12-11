@@ -5,7 +5,6 @@ import {
   BarLineBreak,
   BarMartyriaPlacement,
   BarMeasureSides,
-  BarOddMeasureDoubleBars,
   BarStylePreset,
   BarUnbarredStretch,
 } from '@/models/Bar';
@@ -77,7 +76,6 @@ export const pageSetupSchema = z.strictObject({
   barUnbarredStretch: z.enum(BarUnbarredStretch),
   barHeight: z.enum(BarHeight),
   barShowBeatNumbers: z.boolean(),
-  barOddMeasureDoubleBars: z.enum(BarOddMeasureDoubleBars),
   barLineBreak: z.enum(BarLineBreak),
   barMeasureSides: z.enum(BarMeasureSides),
   barMartyriaPlacement: z.enum(BarMartyriaPlacement),

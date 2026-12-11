@@ -6,7 +6,6 @@ import {
   BarLineBreak,
   BarMartyriaPlacement,
   BarMeasureSides,
-  BarOddMeasureDoubleBars,
   BarRole,
   BarStylePreset,
   BarUnbarredStretch,
@@ -69,7 +68,6 @@ import type {
   BarLineBreak as BarLineBreak_v1,
   BarMartyriaPlacement as BarMartyriaPlacement_v1,
   BarMeasureSides as BarMeasureSides_v1,
-  BarOddMeasureDoubleBars as BarOddMeasureDoubleBars_v1,
   BarStylePreset as BarStylePreset_v1,
   BarUnbarredStretch as BarUnbarredStretch_v1,
 } from '@/models/save/v1/Bar';
@@ -2328,10 +2326,6 @@ export class SaveService {
     pageSetup.barHeight = ifChanged(p.barHeight, defaults.barHeight) as
       BarHeight_v1 | undefined;
     pageSetup.barShowBeatNumbers = p.barShowBeatNumbers || undefined;
-    pageSetup.barOddMeasureDoubleBars = ifChanged(
-      p.barOddMeasureDoubleBars,
-      defaults.barOddMeasureDoubleBars,
-    ) as BarOddMeasureDoubleBars_v1 | undefined;
     pageSetup.barLineBreak = ifChanged(
       p.barLineBreak,
       defaults.barLineBreak,
@@ -2368,11 +2362,6 @@ export class SaveService {
     );
     pageSetup.barHeight = pick(p.barHeight, BarHeight, pageSetup.barHeight);
     pageSetup.barShowBeatNumbers = p.barShowBeatNumbers === true;
-    pageSetup.barOddMeasureDoubleBars = pick(
-      p.barOddMeasureDoubleBars,
-      BarOddMeasureDoubleBars,
-      pageSetup.barOddMeasureDoubleBars,
-    );
     pageSetup.barLineBreak = pick(
       p.barLineBreak,
       BarLineBreak,

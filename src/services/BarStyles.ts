@@ -3,7 +3,6 @@ import {
   BarLineBreak,
   BarMartyriaPlacement,
   BarMeasureSides,
-  BarOddMeasureDoubleBars,
   BarRole,
   BarStylePreset,
   BarUnbarredStretch,
@@ -24,7 +23,6 @@ export type BarStyleSettings = Pick<
   | 'barHeight'
   | 'barMeasureSides'
   | 'barShowBeatNumbers'
-  | 'barOddMeasureDoubleBars'
   | 'barMartyriaPlacement'
   | 'barLineBreak'
 >;
@@ -49,29 +47,25 @@ export const barStylePresets: Record<
     barHeight: BarHeight.Half,
     barMeasureSides: BarMeasureSides.End,
     barShowBeatNumbers: false,
-    barOddMeasureDoubleBars: BarOddMeasureDoubleBars.WithSubdivision,
     barMartyriaPlacement: BarMartyriaPlacement.Above,
     barLineBreak: BarLineBreak.End,
   },
   // Only unusual measures are marked, with a typed beat count and a full
-  // bar at the end. Double bars are a Karas convention, so none here.
+  // bar at the end.
   [BarStylePreset.SimonosPetras]: {
     barUnbarredStretch: BarUnbarredStretch.Unmarked,
     barHeight: BarHeight.Full,
     barMeasureSides: BarMeasureSides.End,
     barShowBeatNumbers: true,
-    barOddMeasureDoubleBars: BarOddMeasureDoubleBars.Never,
     barMartyriaPlacement: BarMartyriaPlacement.After,
     barLineBreak: BarLineBreak.End,
   },
-  // Every measure is marked with half bars on both sides; odd measures are
-  // double-barred.
+  // Every measure is marked with half bars on both sides.
   [BarStylePreset.Karas]: {
     barUnbarredStretch: BarUnbarredStretch.Measure,
     barHeight: BarHeight.Half,
     barMeasureSides: BarMeasureSides.Both,
     barShowBeatNumbers: false,
-    barOddMeasureDoubleBars: BarOddMeasureDoubleBars.Always,
     barMartyriaPlacement: BarMartyriaPlacement.Above,
     barLineBreak: BarLineBreak.Both,
   },
@@ -84,7 +78,6 @@ export function getBarStyle(pageSetup: BarStyleSettings): BarStyleSettings {
     barHeight: pageSetup.barHeight,
     barMeasureSides: pageSetup.barMeasureSides,
     barShowBeatNumbers: pageSetup.barShowBeatNumbers,
-    barOddMeasureDoubleBars: pageSetup.barOddMeasureDoubleBars,
     barMartyriaPlacement: pageSetup.barMartyriaPlacement,
     barLineBreak: pageSetup.barLineBreak,
   };
@@ -146,7 +139,6 @@ export function parseBarStyle(value: unknown): BarStyleSettings | null {
     !isEnumValue(BarHeight, style.barHeight) ||
     !isEnumValue(BarMeasureSides, style.barMeasureSides) ||
     typeof style.barShowBeatNumbers !== 'boolean' ||
-    !isEnumValue(BarOddMeasureDoubleBars, style.barOddMeasureDoubleBars) ||
     !isEnumValue(BarMartyriaPlacement, style.barMartyriaPlacement) ||
     !isEnumValue(BarLineBreak, style.barLineBreak)
   ) {

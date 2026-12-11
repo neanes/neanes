@@ -570,6 +570,13 @@ export class NoteElement extends FootnoteAnchorElement {
     this.replaceNeumes();
   }
 
+  /** The left bar as drawn, after layout's line-start choice. */
+  public get drawnMeasureBarLeft() {
+    return this.computedMeasureBarLeftAtLineStart
+      ? this.computedMeasureBarLeft
+      : (this.measureBarLeft ?? this.computedMeasureBarLeft);
+  }
+
   // Used for display
   public melismaText: string = '';
   public lyricsFontHeight: number = 0;
@@ -605,6 +612,12 @@ export class NoteElement extends FootnoteAnchorElement {
   public lineBreakBarStart: MeasureBar | null = null;
   public computedMeasureBarLeft: MeasureBar | null = null;
   public computedMeasureBarRight: MeasureBar | null = null;
+  // Set by layout when the note starts a line at its left bar: the bar then
+  // draws computedMeasureBarLeft, its start-of-line glyph or nothing.
+  public computedMeasureBarLeftAtLineStart: boolean = false;
+  public computedMeasureBarLeftAtLineStartPrevious: boolean = false;
+  // How much narrower the left bar is at a line start (see LayoutService).
+  public computedLineStartBarReduction: number = 0;
   public computedMeasureBarLeftOffsetX: number = 0;
   public computedMeasureBarRightOffsetX: number = 0;
   public computedMeasureBarLeftLeadingSpacing: number = 0;
@@ -913,6 +926,14 @@ export class MartyriaElement extends FootnoteAnchorElement {
     this.replaceMeasureBars();
   }
 
+  /**
+   * The left bar as drawn: an Above bar is hidden when the martyria starts a
+   * line and bars do not repeat at line breaks.
+   */
+  public get drawnMeasureBarLeft() {
+    return this.computedMeasureBarLeftAtLineStart ? null : this.measureBarLeft;
+  }
+
   // Used for display
   public neumeWidth: number = 0;
   public quantitativeNeumeSpacing: number = 0;
@@ -922,6 +943,8 @@ export class MartyriaElement extends FootnoteAnchorElement {
   // Barlines v2: the glyphs drawn at a line break at the bar in the left
   // slot, at the end of the previous line and at the start of this one
   // (null unless bars repeat at line breaks). Set by applyLegacyBarFields.
+  public computedMeasureBarLeftAtLineStart: boolean = false;
+  public computedMeasureBarLeftAtLineStartPrevious: boolean = false;
   public lineBreakBarEnd: MeasureBar | null = null;
   public lineBreakBarStart: MeasureBar | null = null;
   public computedMeasureBarLeftOffsetX: number = 0;

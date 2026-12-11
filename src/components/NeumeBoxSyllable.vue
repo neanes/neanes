@@ -150,9 +150,7 @@ const hasTertiaryAccidental = computed(
   () => props.note.tertiaryAccidental != null,
 );
 const hasMeasureBarLeft = computed(
-  () =>
-    props.note.measureBarLeft != null ||
-    props.note.computedMeasureBarLeft != null,
+  () => props.note.drawnMeasureBarLeft != null,
 );
 const hasMeasureBarRight = computed(
   () =>
@@ -164,21 +162,14 @@ const hasTransferredMeasureBarRight = computed(
     props.note.measureBarRight == null &&
     props.note.computedMeasureBarRight != null,
 );
-const getMeasureBarLeft = computed(() =>
-  props.note.measureBarLeft
-    ? props.note.measureBarLeft
-    : props.note.computedMeasureBarLeft,
-);
+const getMeasureBarLeft = computed(() => props.note.drawnMeasureBarLeft);
 const getMeasureBarRight = computed(() =>
   props.note.measureBarRight
     ? props.note.measureBarRight
     : props.note.computedMeasureBarRight,
 );
 const isMeasureBarAbove = computed(() =>
-  (props.note.measureBarLeft
-    ? props.note.measureBarLeft
-    : props.note.computedMeasureBarLeft
-  )?.endsWith('Above'),
+  props.note.drawnMeasureBarLeft?.endsWith('Above'),
 );
 const hasMeasureNumber = computed(() => props.note.measureNumber != null);
 const hasIson = computed(() => props.note.ison != null);

@@ -9,7 +9,7 @@
     <template v-else>
       <Neume
         v-if="hasMeasureBarLeft && !isMeasureBarAbove"
-        :neume="neume.measureBarLeft!"
+        :neume="neume.drawnMeasureBarLeft!"
         :style="measureBarLeftStyle"
         class="measure-bar"
       />
@@ -24,7 +24,7 @@
       <Neume v-if="hasTempo" :neume="neume.tempo!" :style="tempoStyle" />
       <Neume
         v-if="hasMeasureBarLeft && isMeasureBarAbove"
-        :neume="neume.measureBarLeft!"
+        :neume="neume.drawnMeasureBarLeft!"
         :style="measureBarStyle"
       />
       <Neume
@@ -78,7 +78,9 @@ const hasFthora = computed(() => props.neume.fthora != null);
 const hasTempoLeft = computed(() => props.neume.tempoLeft != null);
 const hasTempo = computed(() => props.neume.tempo != null);
 const hasTempoRight = computed(() => props.neume.tempoRight != null);
-const hasMeasureBarLeft = computed(() => props.neume.measureBarLeft != null);
+const hasMeasureBarLeft = computed(
+  () => props.neume.drawnMeasureBarLeft != null,
+);
 const hasMeasureBarRight = computed(() => props.neume.measureBarRight != null);
 const hasQuantitativeNeume = computed(
   () => props.neume.quantitativeNeume != null && props.neume.alignRight,
@@ -88,7 +90,7 @@ const hasQuantitativeNeumeFthora = computed(
     hasQuantitativeNeume.value && props.neume.quantitativeNeumeFthora != null,
 );
 const isMeasureBarAbove = computed(() =>
-  props.neume.measureBarLeft?.endsWith('Above'),
+  props.neume.drawnMeasureBarLeft?.endsWith('Above'),
 );
 
 const style = computed(() => {

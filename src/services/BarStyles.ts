@@ -22,7 +22,7 @@ export type BarStyleSettings = Pick<
   | 'barUnbarredStretch'
   | 'barHeight'
   | 'barMeasureSides'
-  | 'barShowBeatNumbers'
+  | 'barNumberEveryMeasure'
   | 'barMartyriaPlacement'
   | 'barLineBreak'
 >;
@@ -46,7 +46,7 @@ export const barStylePresets: Record<
     barUnbarredStretch: BarUnbarredStretch.Unmarked,
     barHeight: BarHeight.Half,
     barMeasureSides: BarMeasureSides.End,
-    barShowBeatNumbers: false,
+    barNumberEveryMeasure: false,
     barMartyriaPlacement: BarMartyriaPlacement.Above,
     barLineBreak: BarLineBreak.End,
   },
@@ -56,7 +56,7 @@ export const barStylePresets: Record<
     barUnbarredStretch: BarUnbarredStretch.Unmarked,
     barHeight: BarHeight.Full,
     barMeasureSides: BarMeasureSides.End,
-    barShowBeatNumbers: true,
+    barNumberEveryMeasure: false,
     barMartyriaPlacement: BarMartyriaPlacement.After,
     barLineBreak: BarLineBreak.End,
   },
@@ -65,7 +65,7 @@ export const barStylePresets: Record<
     barUnbarredStretch: BarUnbarredStretch.Measure,
     barHeight: BarHeight.Half,
     barMeasureSides: BarMeasureSides.Both,
-    barShowBeatNumbers: false,
+    barNumberEveryMeasure: false,
     barMartyriaPlacement: BarMartyriaPlacement.Above,
     barLineBreak: BarLineBreak.Both,
   },
@@ -77,7 +77,7 @@ export function getBarStyle(pageSetup: BarStyleSettings): BarStyleSettings {
     barUnbarredStretch: pageSetup.barUnbarredStretch,
     barHeight: pageSetup.barHeight,
     barMeasureSides: pageSetup.barMeasureSides,
-    barShowBeatNumbers: pageSetup.barShowBeatNumbers,
+    barNumberEveryMeasure: pageSetup.barNumberEveryMeasure,
     barMartyriaPlacement: pageSetup.barMartyriaPlacement,
     barLineBreak: pageSetup.barLineBreak,
   };
@@ -138,7 +138,7 @@ export function parseBarStyle(value: unknown): BarStyleSettings | null {
     !isEnumValue(BarUnbarredStretch, style.barUnbarredStretch) ||
     !isEnumValue(BarHeight, style.barHeight) ||
     !isEnumValue(BarMeasureSides, style.barMeasureSides) ||
-    typeof style.barShowBeatNumbers !== 'boolean' ||
+    typeof style.barNumberEveryMeasure !== 'boolean' ||
     !isEnumValue(BarMartyriaPlacement, style.barMartyriaPlacement) ||
     !isEnumValue(BarLineBreak, style.barLineBreak)
   ) {

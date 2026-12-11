@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
+import {
+  BarRole,
+  BarStylePreset,
+  BarUnbarredStretch,
+  createBar,
+} from '@/models/Bar';
+import { NoteElement } from '@/models/Element';
+import { MeasureNumber, QuantitativeNeume } from '@/models/Neumes';
 import { PageSetup } from '@/models/PageSetup';
 import { Workspace } from '@/models/Workspace';
 import { fontService } from '@/services/FontService';
@@ -297,5 +305,36 @@ describe('focused page and header/footer settings', () => {
     expect(readHeaderFooterSettings(loaded.pageSetup)).toEqual(
       readHeaderFooterSettings(workspace.score.pageSetup),
     );
+  });
+});
+
+describe('counted beat numbers', () => {
+  it('keeps counted numbers in one undo step when counting stops', () => {
+    const workspace = new Workspace();
+    const setup = workspace.score.pageSetup;
+    setup.barStylePreset = BarStylePreset.Karas;
+    setup.barUnbarredStretch = BarUnbarredStretch.Measure;
+    const notes = [0, 1].map(() => {
+      const note = new NoteElement();
+      note.quantitativeNeume = QuantitativeNeume.Ison;
+      return note;
+    });
+    notes[0].measureNumber = MeasureNumber.Five;
+    notes[1].barAfter = createBar(BarRole.MeasureEdge);
+    workspace.score.staff.elements.unshift(...notes);
+
+    updatePageSetup(
+      workspace,
+      { barUnbarredStretch: BarUnbarredStretch.Unmarked },
+      'page',
+    );
+
+    expect(notes[0].measureNumber).toBe(MeasureNumber.Two);
+    expect(setup.barUnbarredStretch).toBe(BarUnbarredStretch.Unmarked);
+
+    workspace.commandService.undo();
+
+    expect(notes[0].measureNumber).toBe(MeasureNumber.Five);
+    expect(setup.barUnbarredStretch).toBe(BarUnbarredStretch.Measure);
   });
 });

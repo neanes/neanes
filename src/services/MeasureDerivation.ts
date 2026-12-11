@@ -204,7 +204,7 @@ export function deriveMeasures(
     boundaries: [],
     edges: [],
     measures: [],
-    numbered: isNumbered(style),
+    numbered: beatNumbersAreCounted(style),
   };
   const source = totalsSource(getBeatTotals(counts));
 
@@ -238,7 +238,12 @@ export function deriveMeasures(
   return result;
 }
 
-function isNumbered(style: BarStyle) {
+/**
+ * Whether beat numbers are counted from the bars in this style: every
+ * stretch between bars is a measure (as in Karas). Otherwise a number is
+ * drawn as typed.
+ */
+export function beatNumbersAreCounted(style: BarStyle) {
   return (
     style.barStylePreset !== BarStylePreset.None &&
     style.barUnbarredStretch === BarUnbarredStretch.Measure
@@ -728,7 +733,7 @@ export function rederiveMeasures(
     return null;
   }
   const none = style.barStylePreset === BarStylePreset.None;
-  const everyStretch = isNumbered(style);
+  const everyStretch = beatNumbersAreCounted(style);
   const limit = none ? -1 : MAX_MEASURE_BEATS * 12;
 
   // A window edge must keep the bars on its two sides from merging, and

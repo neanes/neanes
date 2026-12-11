@@ -1536,11 +1536,21 @@
                     </Select>
                   </Field>
                   <Field orientation="horizontal">
-                    <FieldLabel for="page-setup-bar-unbarred-stretch">{{
-                      $t(($) => $.dialog.pageSetup.barUnbarredStretch, {
-                        ns: 'dialog',
-                      })
-                    }}</FieldLabel>
+                    <FieldContent>
+                      <FieldLabel for="page-setup-bar-unbarred-stretch">{{
+                        $t(($) => $.dialog.pageSetup.barUnbarredStretch, {
+                          ns: 'dialog',
+                        })
+                      }}</FieldLabel>
+                      <FieldDescription v-if="!barsAreMarksOnly">{{
+                        $t(
+                          beatNumbersCounted
+                            ? ($) => $.dialog.pageSetup.barBeatNumbersCounted
+                            : ($) => $.dialog.pageSetup.barBeatNumbersTyped,
+                          { ns: 'dialog' },
+                        )
+                      }}</FieldDescription>
+                    </FieldContent>
                     <Select
                       :model-value="form.barUnbarredStretch"
                       :disabled="barsAreMarksOnly"
@@ -1624,19 +1634,19 @@
                   </Field>
                   <Field orientation="horizontal">
                     <Checkbox
-                      id="page-setup-bar-beat-numbers"
-                      :model-value="form.barShowBeatNumbers"
-                      :disabled="barsAreMarksOnly"
+                      id="page-setup-bar-number-every-measure"
+                      :model-value="form.barNumberEveryMeasure"
+                      :disabled="!beatNumbersCounted"
                       @update:model-value="
                         setBarStyleOption(
                           form,
-                          'barShowBeatNumbers',
+                          'barNumberEveryMeasure',
                           $event === true,
                         )
                       "
                     />
-                    <FieldLabel for="page-setup-bar-beat-numbers">{{
-                      $t(($) => $.dialog.pageSetup.barShowBeatNumbers, {
+                    <FieldLabel for="page-setup-bar-number-every-measure">{{
+                      $t(($) => $.dialog.pageSetup.barNumberEveryMeasure, {
                         ns: 'dialog',
                       })
                     }}</FieldLabel>
@@ -1972,6 +1982,7 @@ import {
   isValidFootnoteStart,
   MAX_FOOTNOTE_START_NUMBER,
 } from '@/services/FootnoteMarker';
+import { beatNumbersAreCounted } from '@/services/MeasureDerivation';
 import { NeumeMappingService } from '@/services/NeumeMappingService';
 import { SaveService } from '@/services/SaveService';
 import {
@@ -2216,10 +2227,13 @@ const barStylePresetOptions = new Map<BarStylePreset, DialogSelector>([
 ]);
 
 const barUnbarredStretchOptions = new Map<BarUnbarredStretch, DialogSelector>([
-  [BarUnbarredStretch.Measure, ($) => $.dialog.pageSetup.barEveryMeasureMarked],
+  [
+    BarUnbarredStretch.Measure,
+    ($) => $.dialog.pageSetup.barEveryStretchMeasure,
+  ],
   [
     BarUnbarredStretch.Unmarked,
-    ($) => $.dialog.pageSetup.barUnusualMeasuresMarked,
+    ($) => $.dialog.pageSetup.barNumberedStretchesMeasures,
   ],
 ]);
 
@@ -2258,6 +2272,9 @@ const footnoteSymbolValid = ref(true);
 const barsAreMarksOnly = computed(
   () => form.value.barStylePreset === BarStylePreset.None,
 );
+// Whether beat numbers are counted from the bars, which "Number every
+// measure" needs.
+const beatNumbersCounted = computed(() => beatNumbersAreCounted(form.value));
 const barSample = computed(() => getBarStyleSample(form.value));
 const barSampleStyle = computed(() => ({
   fontFamily: form.value.neumeDefaultFontFamily,

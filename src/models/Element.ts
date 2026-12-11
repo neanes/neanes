@@ -615,8 +615,8 @@ export class NoteElement extends FootnoteAnchorElement {
   // line). Set by applyLegacyBarFields.
   public lineBreakBarEnd: MeasureBar | null = null;
   public lineBreakBarStart: MeasureBar | null = null;
-  // The measure number drawn above the note, by the bar style's "Show beat
-  // numbers" option (set by applyLegacyBarFields; see getDrawnMeasureNumbers).
+  // The measure number drawn above the note: typed or counted, by the bar
+  // style (set by applyLegacyBarFields; see getDrawnMeasureNumbers).
   // Undefined until set: notes that layout never sees (previews) draw their
   // typed number.
   public computedMeasureNumber: MeasureNumber | null | undefined = undefined;

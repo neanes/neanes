@@ -222,13 +222,13 @@ const styles = [
   {
     barStylePreset: BarStylePreset.Karas,
     barUnbarredStretch: BarUnbarredStretch.Measure,
-    barShowBeatNumbers: true,
+    barNumberEveryMeasure: true,
   },
   {
     barStylePreset: BarStylePreset.SimonosPetras,
     barUnbarredStretch: BarUnbarredStretch.Unmarked,
     barMeasureSides: BarMeasureSides.Both,
-    barShowBeatNumbers: true,
+    barNumberEveryMeasure: true,
   },
   {
     barStylePreset: BarStylePreset.Karas,
@@ -240,6 +240,11 @@ const styles = [
     barStylePreset: BarStylePreset.None,
     barUnbarredStretch: BarUnbarredStretch.Unmarked,
     barMartyriaPlacement: BarMartyriaPlacement.After,
+  }, // Counted numbers on typed neumes only.
+  {
+    barStylePreset: BarStylePreset.Karas,
+    barUnbarredStretch: BarUnbarredStretch.Measure,
+    barNumberEveryMeasure: false,
   },
 ];
 

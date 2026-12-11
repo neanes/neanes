@@ -241,7 +241,7 @@ export type LegacyBarStyle = BarStyle &
 const styleKeys = [
   'barStylePreset',
   'barUnbarredStretch',
-  'barShowBeatNumbers',
+  'barNumberEveryMeasure',
   'barHeight',
   'barLineBreak',
   'barMartyriaPlacement',

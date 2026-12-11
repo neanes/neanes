@@ -41,7 +41,7 @@ describe('applyBarStylePreset', () => {
     expect(karas.barMeasureSides).toBe(BarMeasureSides.Both);
     expect(karas.barMartyriaPlacement).toBe(BarMartyriaPlacement.Above);
     expect(karas.barHeight).toBe(BarHeight.Half);
-    expect(karas.barShowBeatNumbers).toBe(false);
+    expect(karas.barNumberEveryMeasure).toBe(false);
   });
 
   it('sets the Simonos Petras options', () => {
@@ -49,7 +49,7 @@ describe('applyBarStylePreset', () => {
       barUnbarredStretch: BarUnbarredStretch.Unmarked,
       barHeight: BarHeight.Full,
       barMeasureSides: BarMeasureSides.End,
-      barShowBeatNumbers: true,
+      barNumberEveryMeasure: false,
       barMartyriaPlacement: BarMartyriaPlacement.After,
       barLineBreak: BarLineBreak.End,
     });

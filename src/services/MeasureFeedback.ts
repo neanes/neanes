@@ -8,6 +8,7 @@ import type { BeatBoundary, Beats, ElementBeatCount } from './BeatCounting';
 import { beatsBetween, knownBeatsUpTo } from './BeatCounting';
 import type { Measure, MeasureDerivation } from './MeasureDerivation';
 import {
+  after,
   compare,
   getMeasureNumber,
   getSectionMeasureCount,
@@ -19,8 +20,6 @@ import {
 // Editor-only feedback about measures: the current measure, the status bar
 // text, tint spans, ghost bars, warning markers and the Fit bar quick fix.
 // Nothing here is printed or exported.
-
-const after = (index: number): BeatBoundary => ({ index, position: 'after' });
 
 /**
  * The measure an element belongs to: the one its start falls in. A neume with
@@ -317,16 +316,7 @@ export function findMeasureSpans(
 ): number[] {
   const { spans, order, reach } = index;
   // Spans from `end` on start after `last`.
-  let low = 0;
-  let end = order.length;
-  while (low < end) {
-    const middle = (low + end) >>> 1;
-    if (spans[order[middle]].first <= last) {
-      low = middle + 1;
-    } else {
-      end = middle;
-    }
-  }
+  const end = lowerBound(order, (i) => spans[i].first <= last);
   const found: number[] = [];
   // Measures do not overlap, so this stops after the spans on the line and
   // the current measures among them.
@@ -395,10 +385,13 @@ export interface GhostBar {
   position: BeatBoundary;
 }
 
+// A long measure's beats are not counted, so a typed number on it cannot be
+// confirmed either.
 function hasNumberWarning(measure: Measure) {
   return (
     measure.warnings.includes('unconfirmedNumber') ||
-    measure.warnings.includes('beatsMismatch')
+    measure.warnings.includes('beatsMismatch') ||
+    (measure.expectedBeats != null && isLongMeasure(measure))
   );
 }
 

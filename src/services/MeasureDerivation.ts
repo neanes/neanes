@@ -140,7 +140,10 @@ export function getSectionMeasureCount(
 
 const START: BeatBoundary = { index: -1, position: 'after' };
 
-const after = (index: number): BeatBoundary => ({ index, position: 'after' });
+export const after = (index: number): BeatBoundary => ({
+  index,
+  position: 'after',
+});
 
 // A boundary while merging. Section edges have no role of their own.
 interface Item {
@@ -445,7 +448,7 @@ function buildMeasure(
   if (expectedBeats != null) {
     if (!endBar) {
       warnings.push('unconfirmedNumber');
-    } else if (long || (beats != null && beats !== expectedBeats)) {
+    } else if (beats != null && beats !== expectedBeats) {
       warnings.push('beatsMismatch');
     }
   }
@@ -558,8 +561,6 @@ function deriveUnusualOnly(
   { numbered, pickup, endNumber }: UnusualOptions,
 ) {
   const measures: Measure[] = [];
-  const between = (from: BeatBoundary, to: BeatBoundary) =>
-    source.between(from, to);
 
   // A pick-up: the first edge bar comes after a single neume.
   const firstEdge = pickup
@@ -578,7 +579,7 @@ function deriveUnusualOnly(
       const beats =
         compare(n.start, items[0].position) <= 0
           ? 0
-          : between(items[0].position, n.start);
+          : source.between(items[0].position, n.start);
       if (beats === 0) {
         startsNumbered = true;
         break;
@@ -609,28 +610,34 @@ function deriveUnusualOnly(
   }
 
   // The first item after the current typed number's start.
-  let after = 0;
+  let nextItem = 0;
   numbered.forEach(({ start, expected, startItem: given }, n) => {
-    while (after < items.length && compare(items[after].position, start) <= 0) {
-      after++;
+    while (
+      nextItem < items.length &&
+      compare(items[nextItem].position, start) <= 0
+    ) {
+      nextItem++;
     }
 
     // A bar at the start (with zero beats between) marks it. Items with
     // zero beats between them are merged, so only the last item at or
     // before the start can be zero beats from it.
-    const last = after > 0 ? items[after - 1] : undefined;
+    const last = nextItem > 0 ? items[nextItem - 1] : undefined;
     const startItem =
       given !== undefined
         ? (given ?? undefined)
         : last !== undefined &&
             isBarItem(last) &&
-            between(last.position, start) === 0
+            source.between(last.position, start) === 0
           ? last
           : undefined;
 
     // The first edge after the start that is not zero beats from it.
-    let endIndex = nextEdge[after];
-    while (endIndex >= 0 && between(start, items[endIndex].position) === 0) {
+    let endIndex = nextEdge[nextItem];
+    while (
+      endIndex >= 0 &&
+      source.between(start, items[endIndex].position) === 0
+    ) {
       endIndex = nextEdge[endIndex + 1];
     }
     // The section end item always qualifies unless the measure is empty.
@@ -641,7 +648,7 @@ function deriveUnusualOnly(
     if (nextNumbered != null && compare(nextNumbered, end.position) < 0) {
       // The next typed number ends this measure without a bar.
       end = { position: nextNumbered, role: 'sectionEdge', bars: [] };
-      innerEnd = after;
+      innerEnd = nextItem;
       while (
         innerEnd < items.length &&
         compare(items[innerEnd].position, nextNumbered) < 0
@@ -650,7 +657,7 @@ function deriveUnusualOnly(
       }
     }
 
-    const innerStart = after;
+    const innerStart = nextItem;
     const measure = buildMeasure(
       section,
       startItem ?? { position: start, bars: [] },

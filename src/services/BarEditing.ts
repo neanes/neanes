@@ -5,6 +5,9 @@ import { ElementType, NoteElement } from '@/models/Element';
 import { isMeasureBarAbove } from '@/models/NeumeReplacements';
 import type { QuantitativeNeume } from '@/models/Neumes';
 
+import type { MeasureNumberStyle } from './MeasureNumbers';
+import { getMeasureNumberMovesForRemoval } from './MeasureNumbers';
+
 /**
  * One bar edit: the new value of an element's `barAfter` or a note's
  * `barInside`. Bars are values, so every edit replaces the whole bar.
@@ -24,7 +27,7 @@ export function applyBarChanges(changes: readonly BarChange[]) {
   }
 }
 
-function hasSplitPoint(element: ScoreElement): element is NoteElement {
+export function hasSplitPoint(element: ScoreElement): element is NoteElement {
   return (
     element.elementType === ElementType.Note &&
     isMeasureBarAbove((element as NoteElement).quantitativeNeume)
@@ -33,7 +36,7 @@ function hasSplitPoint(element: ScoreElement): element is NoteElement {
 
 // A bar with the other role. A glyph override belongs to the old role, so it
 // is dropped.
-function withRole(bar: Bar, role: BarRole): Bar {
+export function withRole(bar: Bar, role: BarRole): Bar {
   return { ...bar, role, glyph: null };
 }
 
@@ -192,17 +195,27 @@ export function getBarChangesForNeumeChange(
     return [];
   }
 
-  const changes: BarChange[] = [
+  return [
     { element: note, key: 'barInside', value: null },
+    ...moveBarBefore(elements, note, inside),
   ];
-  const previous = elements[elements.indexOf(note) - 1];
-  if (previous !== undefined) {
-    const merged = mergeBars(previous.barAfter, inside);
-    if (merged !== previous.barAfter) {
-      changes.push({ element: previous, key: 'barAfter', value: merged });
-    }
+}
+
+// Merges a bar into the bar before `element`. At the start of the staff the
+// bar is dropped.
+function moveBarBefore(
+  elements: readonly ScoreElement[],
+  element: ScoreElement,
+  bar: Bar,
+): BarChange[] {
+  const previous = elements[elements.indexOf(element) - 1];
+  if (previous === undefined) {
+    return [];
   }
-  return changes;
+  const merged = mergeBars(previous.barAfter, bar);
+  return merged === previous.barAfter
+    ? []
+    : [{ element: previous, key: 'barAfter', value: merged }];
 }
 
 /**
@@ -224,12 +237,31 @@ export function getBarChangesForReplacement(
       { element: replacement, key: 'barInside', value: replaced.barInside },
     ];
   }
-  const previous = elements[elements.indexOf(replaced) - 1];
-  if (previous === undefined) {
-    return [];
-  }
-  const merged = mergeBars(previous.barAfter, replaced.barInside);
-  return merged === previous.barAfter
-    ? []
-    : [{ element: previous, key: 'barAfter', value: merged }];
+  return moveBarBefore(elements, replaced, replaced.barInside);
+}
+
+/**
+ * What removing elements does to bars and typed measure numbers: bars stay
+ * in place (see getBarChangesForRemoval) and a typed number moves to the next
+ * neume (see getMeasureNumberMovesForRemoval). Compute before removing.
+ */
+export function getRemovalChanges(
+  collection: readonly ScoreElement[],
+  removed: readonly ScoreElement[],
+  style: MeasureNumberStyle,
+) {
+  const removedSet = new Set(removed);
+  return {
+    bars: getBarChangesForRemoval(collection, removedSet),
+    numbers: getMeasureNumberMovesForRemoval(collection, removedSet, style).map(
+      (move) => ({
+        note: move.note,
+        values: {
+          measureNumber: move.measureNumber,
+          measureNumberOffsetX: move.offsetX,
+          measureNumberOffsetY: move.offsetY,
+        },
+      }),
+    ),
+  };
 }

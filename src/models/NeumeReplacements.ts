@@ -673,6 +673,16 @@ for (const [key, value] of measureBarLeftToAbove) {
   measureBarAboveToLeft.set(value, key);
 }
 
+/** The inline form of a bar glyph ("Above" variants map to inline). */
+export function toInlineMeasureBar(glyph: MeasureBar) {
+  return measureBarAboveToLeft.get(glyph) ?? glyph;
+}
+
+/** The "Above" form of a bar glyph, where it has one. */
+export function toAboveMeasureBar(glyph: MeasureBar) {
+  return measureBarLeftToAbove.get(glyph) ?? glyph;
+}
+
 export function isMeasureBarAboveVariant(
   measureBar: MeasureBar | null | undefined,
 ): measureBar is MeasureBar {

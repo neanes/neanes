@@ -1963,7 +1963,7 @@ export class LayoutService {
           // to where that bar begins.
           const noteElement = element as NoteElement;
           const reduction = noteElement.computedLineStartBarReduction;
-          const start = this.getLineStartBar(noteElement);
+          const start = noteElement.lineBreakBarStart;
           noteElement.computedMeasureBarLeft = start;
           noteElement.computedMeasureBarLeftAtLineStart = true;
           noteElement.computedMeasureBarLeftLeadingSpacing =
@@ -6781,14 +6781,9 @@ export class LayoutService {
     return penaltyWidth;
   }
 
-  // The start-of-line glyph a note's left bar draws when the note starts a
-  // line at that bar: null when the style draws it only at the line end.
-  private static getLineStartBar(noteElement: NoteElement) {
-    return noteElement.lineBreakBarStart;
-  }
-
   // How much less room a note's left bar takes when the note starts a line
-  // at that bar (see getLineStartBar) than it takes mid-line.
+  // at that bar (lineBreakBarStart, null when the style draws it only at the
+  // line end) than it takes mid-line.
   private static getLineStartBarReduction(
     noteElement: NoteElement,
     pageSetup: PageSetup,
@@ -6799,7 +6794,7 @@ export class LayoutService {
       return 0;
     }
 
-    const start = this.getLineStartBar(noteElement);
+    const start = noteElement.lineBreakBarStart;
     if (start === inline) {
       return 0;
     }

@@ -396,6 +396,14 @@ function hasNumberWarning(measure: Measure) {
 }
 
 /**
+ * Whether "Fit bar" applies: the measure's typed number is not confirmed by
+ * a bar where its beats run out, and a bar can go there.
+ */
+export function canFitBar(measure: Measure) {
+  return measure.fitPosition != null && hasNumberWarning(measure);
+}
+
+/**
  * Ghost bars: for each measure with a typed number whose bar is missing or
  * misplaced, the point where the number's beats run out. A measure without
  * its bar shows a ghost only within its own extent, so a ghost never lands in

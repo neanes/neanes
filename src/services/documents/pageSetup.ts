@@ -1,9 +1,14 @@
 import type { z } from 'zod';
 
+import type { NoteElement } from '@/models/Element';
 import { type PageSetup, resolvePageDimensions } from '@/models/PageSetup';
+import type { Score } from '@/models/Score';
 import type { Workspace } from '@/models/Workspace';
 import { isValidFootnoteStart } from '@/services/FootnoteMarker';
+import type { Command } from '@/services/history/CommandService';
 import { CommandFactory } from '@/services/history/CommandService';
+import type { BarStyle } from '@/services/MeasureDerivation';
+import { getCountedMeasureNumbers } from '@/services/MeasureNumbers';
 
 import {
   type HeaderFooterChanges,
@@ -31,6 +36,26 @@ export function readPageSetup(setup: PageSetup) {
 
 export function readHeaderFooterSettings(setup: PageSetup) {
   return readSettings(headerFooterSettingsSchema, setup);
+}
+
+/**
+ * Commands that keep counted beat numbers when a page setup change stops
+ * counting them (see getCountedMeasureNumbers). Empty unless counting stops.
+ */
+export function createCountedMeasureNumberCommands(
+  score: Score,
+  next: BarStyle,
+): Command[] {
+  const factory = new CommandFactory<NoteElement>();
+  return score.staves.flatMap((staff) =>
+    getCountedMeasureNumbers(staff.elements, score.pageSetup, next).map(
+      ({ note, measureNumber }) =>
+        factory.create('update-properties', {
+          target: note,
+          newValues: { measureNumber },
+        }),
+    ),
+  );
 }
 
 // Both settings tools update the same live PageSetup object in one undo step.
@@ -86,6 +111,7 @@ export function updatePageSetup(
     return false;
   }
   workspace.commandService.executeAsBatch([
+    ...createCountedMeasureNumberCommands(workspace.score, next),
     new CommandFactory<PageSetup>().create('update-properties', {
       target: setup,
       newValues: values,

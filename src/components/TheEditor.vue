@@ -263,6 +263,7 @@ import {
   type InitialMartyriaStyleUpdate,
   replaceInitialMartyriaStyles,
 } from '@/services/documents/initialMartyriaStyles';
+import { createCountedMeasureNumberCommands } from '@/services/documents/pageSetup';
 import {
   createMartyriaUpdateCommand,
   createNoteUpdateCommand,
@@ -296,6 +297,7 @@ import {
 import { getLastBarAnalysis } from '@/services/LegacyBars';
 import type { Measure } from '@/services/MeasureDerivation';
 import {
+  beatNumbersAreCounted,
   deriveMeasures,
   MAX_MEASURE_BEATS,
 } from '@/services/MeasureDerivation';
@@ -7517,8 +7519,14 @@ function setTimeNeume(element: NoteElement, neume: TimeNeume) {
   }
 }
 
+// Where beat numbers are counted, any number asks for the count, so choosing
+// a number on a neume that has one removes it.
 function setMeasureNumber(element: NoteElement, neume: MeasureNumber) {
-  if (neume === element.measureNumber) {
+  if (
+    neume === element.measureNumber ||
+    (element.measureNumber != null &&
+      beatNumbersAreCounted(score.value.pageSetup))
+  ) {
     updateNoteAndSave(element, { measureNumber: null });
   } else {
     updateNoteAndSave(element, { measureNumber: neume });
@@ -8706,7 +8714,9 @@ function updatePageSetupFromDialog(pageSetup: PageSetup) {
 function updatePageSetup(pageSetup: PageSetup) {
   const currentPageSetup = score.value.pageSetup;
 
+  // Counted beat numbers are rewritten before the style stops counting them.
   const updateCommands: Command[] = [
+    ...createCountedMeasureNumberCommands(toRaw(score.value), pageSetup),
     pageSetupCommandFactory.create('update-properties', {
       target: currentPageSetup,
       newValues: pageSetup,

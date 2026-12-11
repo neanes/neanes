@@ -10,7 +10,8 @@ import type { MeasureNumber } from '@/models/Neumes';
 import type { PageSetup } from '@/models/PageSetup';
 import { isSectionMarker } from '@/utils/runningMarkers';
 
-import type { Measure, MeasureDerivation } from './MeasureDerivation';
+import type { BarStyle, Measure, MeasureDerivation } from './MeasureDerivation';
+import { beatNumbersAreCounted, deriveMeasures } from './MeasureDerivation';
 
 // Typed measure numbers (Simonos Petras): a number on a neume starts a
 // measure of that many beats there. The number itself is the measure's start
@@ -18,7 +19,7 @@ import type { Measure, MeasureDerivation } from './MeasureDerivation';
 
 export type MeasureNumberStyle = Pick<
   PageSetup,
-  'barStylePreset' | 'barUnbarredStretch' | 'barShowBeatNumbers'
+  'barStylePreset' | 'barUnbarredStretch' | 'barNumberEveryMeasure'
 >;
 
 const beatsToNumber = new Map(
@@ -62,16 +63,20 @@ function firstNoteIndex(elements: readonly ScoreElement[], measure: Measure) {
 }
 
 /**
- * The number each note in [from, to) draws (or more), by the "Show beat
- * numbers" option:
+ * The number each note in [from, to) draws (or more):
  *
- * - None style: typed numbers are marks and draw as typed.
- * - Option off: no numbers are drawn. Typed numbers still start measures.
- * - Only unusual measures marked (Simonos Petras): typed numbers draw.
- * - Every measure marked (Karas): each measure draws its beat count on its
- *   first neume, when the measure is closed by a bar and its count is a
- *   whole 2 to 8 (the numbers there are glyphs for). Typed numbers are not
- *   drawn.
+ * - Where numbers are typed (see beatNumbersAreCounted), a typed number draws
+ *   as typed.
+ * - Where they are counted, a typed number asks for its measure's count: it
+ *   draws the beats of the measure the note starts in, whatever was typed,
+ *   when the count is a whole 2 to 8 (the numbers there are glyphs for). An
+ *   open measure draws its count so far.
+ * - With "Number every measure" on as well, each closed measure draws its
+ *   count on its first neume too. An open measure is skipped: its count
+ *   would change while typing.
+ *
+ * Only the measures holding notes in [from, to) are read, so incremental
+ * layout pays for the notes it redoes.
  */
 export function getDrawnMeasureNumbers(
   elements: readonly ScoreElement[],
@@ -81,36 +86,89 @@ export function getDrawnMeasureNumbers(
   to = elements.length,
 ): Map<NoteElement, MeasureNumber> {
   const drawn = new Map<NoteElement, MeasureNumber>();
-  const typed = () => {
+
+  if (!beatNumbersAreCounted(style)) {
     for (let index = from; index < to; index++) {
       const element = elements[index];
       if (isNote(element) && element.measureNumber != null) {
         drawn.set(element, element.measureNumber);
       }
     }
-  };
+    return drawn;
+  }
 
-  if (style.barStylePreset === BarStylePreset.None) {
-    typed();
-  } else if (!style.barShowBeatNumbers) {
-    // Nothing is drawn.
-  } else if (style.barUnbarredStretch === BarUnbarredStretch.Unmarked) {
-    typed();
-  } else {
-    for (const measure of derivation.measures) {
-      // An open measure has no count yet: it would change while typing.
-      const number =
-        measure.beats == null || !measure.endBar
-          ? undefined
-          : beatsToNumber.get(measure.beats);
+  for (const measure of derivation.measures) {
+    const number =
+      measure.beats == null ? undefined : beatsToNumber.get(measure.beats);
+    if (number == null) {
+      continue;
+    }
+    // A note starts in the measure when it lies in (start.index, end.index]:
+    // a note split by the start boundary starts in the measure before.
+    const first = Math.max(from, measure.start.index + 1);
+    const last = Math.min(to - 1, measure.end.index);
+    for (let index = first; index <= last; index++) {
+      const element = elements[index];
+      if (isNote(element) && element.measureNumber != null) {
+        drawn.set(element, number);
+      }
+    }
+    if (style.barNumberEveryMeasure && measure.endBar) {
       const index = firstNoteIndex(elements, measure);
-      if (number != null && index != null) {
+      if (index != null && index >= from && index < to) {
         drawn.set(elements[index] as NoteElement, number);
       }
     }
   }
 
   return drawn;
+}
+
+/** A typed number replaced by the count it draws. */
+export interface CountedMeasureNumber {
+  note: NoteElement;
+  measureNumber: MeasureNumber;
+}
+
+/**
+ * The typed numbers to rewrite when a style change stops counting them (see
+ * beatNumbersAreCounted): each takes the count it draws before the change,
+ * so the score looks the same and, with Simonos Petras, starts a measure of
+ * the right length. A number that draws nothing keeps its typed value.
+ * Covers the alternate lines of the notes too. Derives every list once, so
+ * call it only when counting stops; the change lays out the score again
+ * anyway.
+ */
+export function getCountedMeasureNumbers(
+  elements: readonly ScoreElement[],
+  previous: BarStyle,
+  next: BarStyle,
+): CountedMeasureNumber[] {
+  const result: CountedMeasureNumber[] = [];
+  if (!beatNumbersAreCounted(previous) || beatNumbersAreCounted(next)) {
+    return result;
+  }
+  const visit = (list: readonly ScoreElement[]) => {
+    let drawn: Map<NoteElement, MeasureNumber> | undefined;
+    if (list.some((element) => isNote(element) && element.measureNumber)) {
+      // Beat counting identifies elements by index.
+      list.forEach((element, index) => (element.index = index));
+      const style = { ...previous, barNumberEveryMeasure: false };
+      drawn = getDrawnMeasureNumbers(list, deriveMeasures(list, style), style);
+    }
+    for (const element of list) {
+      if (!isNote(element)) {
+        continue;
+      }
+      const number = drawn?.get(element);
+      if (number != null && number !== element.measureNumber) {
+        result.push({ note: element, measureNumber: number });
+      }
+      element.alternateLines.forEach((line) => visit(line.elements));
+    }
+  };
+  visit(elements);
+  return result;
 }
 
 /**

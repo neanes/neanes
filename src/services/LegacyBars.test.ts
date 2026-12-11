@@ -661,7 +661,7 @@ describe('bar serialization', () => {
     score.pageSetup.barStylePreset = BarStylePreset.Karas;
     score.pageSetup.barUnbarredStretch = BarUnbarredStretch.Measure;
     score.pageSetup.barHeight = BarHeight.Full;
-    score.pageSetup.barShowBeatNumbers = true;
+    score.pageSetup.barNumberEveryMeasure = true;
     score.pageSetup.barLineBreak = BarLineBreak.Start;
     score.pageSetup.barMeasureSides = BarMeasureSides.Both;
     score.pageSetup.barMartyriaPlacement = BarMartyriaPlacement.After;
@@ -672,7 +672,7 @@ describe('bar serialization', () => {
       barStylePreset: BarStylePreset.Karas,
       barUnbarredStretch: BarUnbarredStretch.Measure,
       barHeight: BarHeight.Full,
-      barShowBeatNumbers: true,
+      barNumberEveryMeasure: true,
       barLineBreak: BarLineBreak.Start,
       barMeasureSides: BarMeasureSides.Both,
       barMartyriaPlacement: BarMartyriaPlacement.After,

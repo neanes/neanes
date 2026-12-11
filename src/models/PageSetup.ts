@@ -201,7 +201,7 @@ export class PageSetup {
   public barStylePreset: BarStylePreset = BarStylePreset.None;
   public barUnbarredStretch: BarUnbarredStretch = BarUnbarredStretch.Unmarked;
   public barHeight: BarHeight = BarHeight.Half;
-  public barShowBeatNumbers = false;
+  public barNumberEveryMeasure = false;
   public barLineBreak: BarLineBreak = BarLineBreak.End;
   public barMeasureSides: BarMeasureSides = BarMeasureSides.End;
   public barMartyriaPlacement: BarMartyriaPlacement =

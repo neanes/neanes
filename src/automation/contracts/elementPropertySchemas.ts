@@ -121,7 +121,7 @@ export const elementPropertySchemas = {
       .enum(Neumes.MeasureNumber)
       .optional()
       .describe(
-        'Typed beat count. In the Simonos Petras style (page setup barUnbarredStretch Unmarked) it starts a measure of that many beats here, ended by a MeasureEdge bar; removing this note moves the number to the next note. Whether it is drawn follows barShowBeatNumbers.',
+        'Beat count. With page setup barUnbarredStretch Unmarked (Simonos Petras) it is drawn as typed and starts a measure of that many beats here, ended by a MeasureEdge bar; removing this note moves the number to the next note. With barUnbarredStretch Measure (Karas) any value asks for a number here, and the drawn value is the counted beats of the measure the note starts in; barNumberEveryMeasure also numbers every closed measure. With the None preset it is drawn as typed.',
       ),
     measureNumberOffsetX: z.number().optional(),
     measureNumberOffsetY: z.number().optional(),

@@ -9,7 +9,11 @@ import {
   createBar,
 } from '@/models/Bar';
 import type { ScoreElement } from '@/models/Element';
-import { NoteElement, TextBoxElement } from '@/models/Element';
+import {
+  AlternateLineElement,
+  NoteElement,
+  TextBoxElement,
+} from '@/models/Element';
 import { MeasureBar, MeasureNumber, QuantitativeNeume } from '@/models/Neumes';
 import { PageSetup } from '@/models/PageSetup';
 
@@ -17,6 +21,7 @@ import { applyLegacyBarFields } from './LegacyBars';
 import { deriveMeasures } from './MeasureDerivation';
 import type { MeasureNumberStyle } from './MeasureNumbers';
 import {
+  getCountedMeasureNumbers,
   getDrawnMeasureNumbers,
   getMeasureNumberMovesForRemoval,
   getTypedMeasureStarts,
@@ -44,19 +49,19 @@ function pageSetup(overrides: Partial<PageSetup>) {
 const SIMONOS_PETRAS = {
   barStylePreset: BarStylePreset.SimonosPetras,
   barUnbarredStretch: BarUnbarredStretch.Unmarked,
-  barShowBeatNumbers: true,
+  barNumberEveryMeasure: false,
 };
 
 const KARAS = {
   barStylePreset: BarStylePreset.Karas,
   barUnbarredStretch: BarUnbarredStretch.Measure,
-  barShowBeatNumbers: true,
+  barNumberEveryMeasure: false,
 };
 
 const NONE = {
   barStylePreset: BarStylePreset.None,
   barUnbarredStretch: BarUnbarredStretch.Unmarked,
-  barShowBeatNumbers: false,
+  barNumberEveryMeasure: false,
 };
 
 function drawn(elements: ScoreElement[], style: MeasureNumberStyle) {
@@ -88,10 +93,10 @@ describe('getDrawnMeasureNumbers', () => {
     ]);
   });
 
-  it('hides numbers when the style does not show them', () => {
+  it('draws typed numbers whatever "Number every measure" says', () => {
     expect(
-      drawn(typed(), { ...SIMONOS_PETRAS, barShowBeatNumbers: false }),
-    ).toEqual([null, null, null, null]);
+      drawn(typed(), { ...SIMONOS_PETRAS, barNumberEveryMeasure: true }),
+    ).toEqual([null, MeasureNumber.Three, null, null]);
   });
 
   it('draws typed numbers as marks with the None style', () => {
@@ -103,7 +108,7 @@ describe('getDrawnMeasureNumbers', () => {
     ]);
   });
 
-  it('numbers every measure by its beats in the Karas style', () => {
+  it('numbers every closed measure with "Number every measure"', () => {
     const elements = [
       n(),
       n({ bar: true }),
@@ -115,9 +120,9 @@ describe('getDrawnMeasureNumbers', () => {
       n(),
     ];
 
-    // 2 beats, 3 beats, a single beat (no glyph for 1), then an open
-    // measure.
-    expect(drawn(elements, KARAS)).toEqual([
+    // 2 beats, 3 beats (the typed 2 draws the count), a single beat (no
+    // glyph for 1), then an open measure.
+    expect(drawn(elements, { ...KARAS, barNumberEveryMeasure: true })).toEqual([
       MeasureNumber.Two,
       null,
       MeasureNumber.Three,
@@ -127,6 +132,89 @@ describe('getDrawnMeasureNumbers', () => {
       null,
       null,
     ]);
+  });
+
+  it('draws the counted beats for typed numbers only by default', () => {
+    const elements = [
+      n(),
+      n({ bar: true }),
+      n(),
+      n({ number: MeasureNumber.Seven }),
+      n(),
+      n({ bar: true }),
+      n({ number: MeasureNumber.Two, bar: true }),
+      n({ number: MeasureNumber.Five }),
+      n(),
+    ];
+
+    // The 7 sits mid-measure and draws its measure's 4 beats; the 2 is in a
+    // single-beat measure, which has no glyph; the 5 is in an open measure
+    // and draws its 2 beats so far.
+    expect(drawn(elements, KARAS)).toEqual([
+      null,
+      null,
+      null,
+      MeasureNumber.Four,
+      null,
+      null,
+      null,
+      MeasureNumber.Two,
+      null,
+    ]);
+  });
+});
+
+describe('getCountedMeasureNumbers', () => {
+  const NUMBERED_ONLY = {
+    barStylePreset: BarStylePreset.Custom,
+    barUnbarredStretch: BarUnbarredStretch.Unmarked,
+  };
+
+  function karasScore() {
+    const alternate = new AlternateLineElement();
+    alternate.elements = [
+      n({ number: MeasureNumber.Two }),
+      n(),
+      n({ bar: true }),
+    ];
+    const elements = [
+      n({ number: MeasureNumber.Four }),
+      n({ bar: true }),
+      n({ number: MeasureNumber.Three }),
+      n(),
+      n({ bar: true }),
+      n({ number: MeasureNumber.Two, bar: true }),
+    ];
+    elements[3].alternateLines = [alternate];
+    return { elements, alternate };
+  }
+
+  it('writes each counted number onto its neume when counting stops', () => {
+    const { elements, alternate } = karasScore();
+
+    // The 4 draws 2 and the alternate line's 2 draws 3; the 3 is right; the
+    // last 2 draws nothing (a single beat) and keeps its value.
+    expect(getCountedMeasureNumbers(elements, KARAS, NUMBERED_ONLY)).toEqual([
+      { note: elements[0], measureNumber: MeasureNumber.Two },
+      { note: alternate.elements[0], measureNumber: MeasureNumber.Three },
+    ]);
+    expect(
+      getCountedMeasureNumbers(elements, KARAS, NONE).map(({ note }) => note),
+    ).toEqual([elements[0], alternate.elements[0]]);
+  });
+
+  it('changes nothing while numbers stay counted or were typed', () => {
+    const { elements } = karasScore();
+
+    expect(
+      getCountedMeasureNumbers(elements, KARAS, {
+        ...KARAS,
+        barStylePreset: BarStylePreset.Custom,
+      }),
+    ).toEqual([]);
+    expect(getCountedMeasureNumbers(elements, SIMONOS_PETRAS, NONE)).toEqual(
+      [],
+    );
   });
 });
 
@@ -194,17 +282,16 @@ describe('bars on both sides of a typed measure', () => {
   });
 
   it('reports notes whose drawn number changed', () => {
-    const elements = [n({ number: MeasureNumber.Three }), n(), n()];
-    const style = pageSetup(SIMONOS_PETRAS);
-    applyLegacyBarFields(elements, style);
+    const elements = [n(), n(), n({ bar: true })];
+    applyLegacyBarFields(elements, pageSetup(KARAS));
 
     const changed = applyLegacyBarFields(
       elements,
-      pageSetup({ ...SIMONOS_PETRAS, barShowBeatNumbers: false }),
+      pageSetup({ ...KARAS, barNumberEveryMeasure: true }),
     );
 
     expect([...changed]).toEqual([elements[0]]);
-    expect(elements[0].drawnMeasureNumber).toBeNull();
+    expect(elements[0].drawnMeasureNumber).toBe(MeasureNumber.Three);
   });
 
   it('draws the typed number of a note outside a staff', () => {

@@ -2335,7 +2335,7 @@ export class SaveService {
     ) as BarUnbarredStretch_v1 | undefined;
     pageSetup.barHeight = ifChanged(p.barHeight, defaults.barHeight) as
       BarHeight_v1 | undefined;
-    pageSetup.barShowBeatNumbers = p.barShowBeatNumbers || undefined;
+    pageSetup.barNumberEveryMeasure = p.barNumberEveryMeasure || undefined;
     pageSetup.barLineBreak = ifChanged(
       p.barLineBreak,
       defaults.barLineBreak,
@@ -2368,7 +2368,7 @@ export class SaveService {
       pageSetup.barUnbarredStretch,
     );
     pageSetup.barHeight = pick(p.barHeight, BarHeight, pageSetup.barHeight);
-    pageSetup.barShowBeatNumbers = p.barShowBeatNumbers === true;
+    pageSetup.barNumberEveryMeasure = p.barNumberEveryMeasure === true;
     pageSetup.barLineBreak = pick(
       p.barLineBreak,
       BarLineBreak,

@@ -184,6 +184,55 @@ export function beatsBetween(
 }
 
 /**
+ * The first boundary exactly `beats` after `from` where a bar can go: after an
+ * element, or at a split point. A point at the end of an element is reported
+ * as after that element, before any zero-beat elements that follow. Null when
+ * the beats run out in the middle of a note, inside a neume without a split
+ * point, past an unknown atom, or past the end of the sequence.
+ */
+export function findBoundaryAfterBeats(
+  counts: readonly ElementBeatCount[],
+  from: BeatBoundary,
+  beats: number,
+): BeatBoundary | null {
+  const start = atomPosition(counts, from);
+
+  if (start == null) {
+    return null;
+  }
+
+  if (beats === 0) {
+    return from;
+  }
+
+  let total = 0;
+  for (let e = start.element; e < counts.length; e++) {
+    const atoms = counts[e].atoms;
+    for (let a = e === start.element ? start.atom : 0; a < atoms.length; a++) {
+      const atom = atoms[a];
+      if (atom == null) {
+        return null;
+      }
+      total = snap(total + atom);
+      if (total > beats) {
+        return null;
+      }
+      if (total === beats) {
+        if (a === atoms.length - 1) {
+          return { index: e, position: 'after' };
+        }
+        if (a + 1 === SPLIT_ATOM_INDEX && counts[e].splitOffset !== undefined) {
+          return { index: e, position: 'inside' };
+        }
+        return null;
+      }
+    }
+  }
+
+  return null;
+}
+
+/**
  * Converts a boundary to the (element, atom) position of the first atom
  * after it. Null if the boundary is inside an element without a split point.
  */

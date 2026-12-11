@@ -1,7 +1,11 @@
 import type { Bar } from '@/models/Bar';
 import { createBar, getBarRoleForGlyph, getBarStrength } from '@/models/Bar';
 import type { MartyriaElement, NoteElement } from '@/models/Element';
-import { ElementType, ScoreElement } from '@/models/Element';
+import {
+  ElementType,
+  isRightAlignedMartyria,
+  ScoreElement,
+} from '@/models/Element';
 import {
   isMeasureBarAbove,
   isMeasureBarAboveVariant,
@@ -164,6 +168,8 @@ interface LegacySlots {
  *    merge into the stronger;
  * 2. the left slot of K + 1 if K + 1 is a note, or a martyria (where a short
  *    glyph is drawn above it);
+ * A right-aligned martyria takes neither: a bar before it is drawn after the
+ * last neume (rule 3), and a bar after it on the next element (rule 2).
  * 3. otherwise the right slot of K, if K is a note or martyria;
  * 4. otherwise nowhere: there is no slot to draw it in (for example a bar
  *    after a drop cap followed by a text box).
@@ -248,13 +254,18 @@ export function applyLegacyBarFields(
 
     if (
       element.elementType === ElementType.Martyria &&
+      !isRightAlignedMartyria(element) &&
       ScoreElement.isShort(glyph)
     ) {
       if (strongerGlyph(current!.left, glyph) === glyph) {
         current!.left = glyph;
         current!.leftBar = bar;
       }
-    } else if (next != null && next.left == null) {
+    } else if (
+      next != null &&
+      next.left == null &&
+      !isRightAlignedMartyria(elements[index + 1])
+    ) {
       next.left = glyph;
       next.leftBar = bar;
     } else if (current != null && current.right == null) {

@@ -245,6 +245,21 @@ describe('applyLegacyBarFields', () => {
     expect(slots(elements)[1]).toEqual([MeasureBarShortDoubleAbove, null]);
   });
 
+  it('draws bars beside a right-aligned martyria, not above it', () => {
+    const elements = [note(), martyria(), note()];
+    (elements[1] as MartyriaElement).alignRight = true;
+    elements[0].barAfter = bar(MeasureBarTop);
+    elements[1].barAfter = bar(MeasureBarShortDouble);
+
+    applyLegacyBarFields(elements, style(BarHeight.Half));
+
+    expect(slots(elements)).toEqual([
+      [null, MeasureBarTop],
+      [null, null],
+      [MeasureBarShortDouble, null],
+    ]);
+  });
+
   it('draws a boundary before text as a right bar', () => {
     const elements = [note(), new TextBoxElement()];
     elements[0].barAfter = bar(MeasureBarTop);

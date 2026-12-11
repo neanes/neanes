@@ -9,7 +9,7 @@ import {
   createBar,
 } from '@/models/Bar';
 import type { ScoreElement } from '@/models/Element';
-import { NoteElement } from '@/models/Element';
+import { MartyriaElement, NoteElement } from '@/models/Element';
 import { MeasureBar } from '@/models/Neumes';
 
 import type { BarGlyphStyle } from './BarGlyphs';
@@ -34,7 +34,6 @@ function glyphStyle(overrides: Partial<BarGlyphStyle> = {}): BarGlyphStyle {
   return {
     barHeight: BarHeight.Half,
     barOddMeasureDoubleBars: BarOddMeasureDoubleBars.WithSubdivision,
-    barRepeatAtLineBreak: true,
     ...overrides,
   };
 }
@@ -125,17 +124,27 @@ describe('resolveBarGlyphs', () => {
     ).toEqual([MeasureBarDouble, MeasureBarTheseos, MeasureBarDouble]);
   });
 
-  it('draws nothing at the start of a line unless bars repeat', () => {
-    const [bar] = glyphs(
-      score('x x | x x'),
-      glyphStyle({ barRepeatAtLineBreak: false }),
-    );
-
-    expect(bar).toEqual({
-      inline: MeasureBarTop,
-      end: MeasureBarTop,
-      start: null,
+  it('keeps a different override on each side of a merged boundary', () => {
+    const elements: ScoreElement[] = [
+      ...score('x x'),
+      new MartyriaElement(),
+      ...score('x x'),
+    ];
+    elements[1].barAfter = createBar(BarRole.MeasureEdge, {
+      glyph: MeasureBarShortDouble,
     });
+    elements[2].barAfter = createBar(BarRole.MeasureEdge, {
+      glyph: MeasureBarTop,
+    });
+    elements.forEach((element, index) => (element.index = index));
+
+    expect(glyphs(elements)).toEqual([
+      {
+        inline: MeasureBarShortDouble,
+        end: MeasureBarShortDouble,
+        start: MeasureBarTop,
+      },
+    ]);
   });
 
   it('draws a glyph override everywhere', () => {

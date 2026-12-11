@@ -1,24 +1,19 @@
 import type { Bar } from '@/models/Bar';
-import {
-  BarHeight,
-  BarRole,
-  createBar,
-  getBarRoleForGlyph,
-  getBarStrength,
-} from '@/models/Bar';
-import type {
-  MartyriaElement,
-  NoteElement,
-  ScoreElement,
-} from '@/models/Element';
-import { ElementType } from '@/models/Element';
+import { createBar, getBarRoleForGlyph, getBarStrength } from '@/models/Bar';
+import type { MartyriaElement, NoteElement } from '@/models/Element';
+import { ElementType, ScoreElement } from '@/models/Element';
 import {
   isMeasureBarAbove,
   isMeasureBarAboveVariant,
   measureBarAboveToLeft,
   measureBarLeftToAbove,
 } from '@/models/NeumeReplacements';
-import { MeasureBar } from '@/models/Neumes';
+import type { MeasureBar } from '@/models/Neumes';
+
+import type { BarGlyphStyle } from './BarGlyphs';
+import { resolveBarGlyphs, strongerGlyph } from './BarGlyphs';
+import type { BarStyle } from './MeasureDerivation';
+import { deriveMeasures } from './MeasureDerivation';
 
 // Barlines v2 keeps bars as boundaries (Bar) on the element they follow
 // (barAfter) or at a neume's split point (barInside). Older files and the
@@ -143,19 +138,6 @@ export function migrateLegacyBars(elements: readonly ScoreElement[]) {
   });
 }
 
-/** The glyph a bar without an override gets until layout reads the style. */
-function getDefaultGlyph(bar: Bar, barHeight: BarHeight) {
-  const half = barHeight === BarHeight.Half;
-
-  if (bar.role === BarRole.Subdivision) {
-    return half
-      ? MeasureBar.MeasureBarShortTheseos
-      : MeasureBar.MeasureBarTheseos;
-  }
-
-  return half ? MeasureBar.MeasureBarTop : MeasureBar.MeasureBarRight;
-}
-
 interface LegacySlots {
   left: MeasureBar | null;
   right: MeasureBar | null;
@@ -165,16 +147,17 @@ interface LegacySlots {
 
 /**
  * Derives the legacy left and right bar slots of every note and martyria from
- * the boundaries. The inverse of migrateLegacyBars for every placement the
- * corpus uses, except that a bar between a note and a following martyria is
- * always drawn above the martyria (the Barlines v2 placement rule), whichever
- * side it was stored on.
+ * the boundaries, with glyphs resolved from the measures and the score's bar
+ * style (see resolveBarGlyphs). Layout, rendering and export draw these slots.
  *
  * A boundary after element K goes to
- * 1. the left slot of K + 1 if K + 1 is a note, or a martyria (where a short
+ * 1. the "Above" slot of K if K is a martyria and the glyph is short: a bar
+ *    next to a martyria, on either side, is drawn above it, and two such bars
+ *    merge into the stronger;
+ * 2. the left slot of K + 1 if K + 1 is a note, or a martyria (where a short
  *    glyph is drawn above it);
- * 2. otherwise the right slot of K, if K is a note or martyria;
- * 3. otherwise nowhere: there is no slot to draw it in (for example a bar
+ * 3. otherwise the right slot of K, if K is a note or martyria;
+ * 4. otherwise nowhere: there is no slot to draw it in (for example a bar
  *    after a drop cap followed by a text box).
  * A boundary inside a neume goes to its left slot as the "Above" glyph and
  * takes precedence over a boundary before the neume, which then falls back to
@@ -182,23 +165,50 @@ interface LegacySlots {
  */
 export function applyLegacyBarFields(
   elements: readonly ScoreElement[],
-  barHeight: BarHeight,
+  style: BarStyle & BarGlyphStyle,
 ) {
+  // Beat counting identifies elements by index.
+  elements.forEach((element, index) => (element.index = index));
+
+  const derivation = deriveMeasures(elements, style);
+  const resolved = resolveBarGlyphs(derivation, style);
+  const glyphs = new Map<Bar, MeasureBar | null>();
+  for (const boundary of derivation.boundaries) {
+    const { inline, end, start } = resolved.get(boundary)!;
+    // A boundary written as several bars across zero-beat elements (a bar at
+    // the end of a section and again after the next drop cap) draws its end
+    // glyph at the first bar and its start glyph at the last.
+    const bars = boundary.bars;
+    bars.forEach(({ bar }, i) => {
+      const hidden = inline == null;
+      glyphs.set(
+        bar,
+        hidden || bars.length === 1
+          ? inline
+          : i === 0
+            ? end
+            : i === bars.length - 1
+              ? start
+              : inline,
+      );
+    });
+  }
+
   const slots: (LegacySlots | null)[] = elements.map((element) =>
     isBarHolder(element)
       ? { left: null, right: null, leftBar: null, rightBar: null }
       : null,
   );
 
-  const glyphOf = (bar: Bar) => bar.glyph ?? getDefaultGlyph(bar, barHeight);
+  const glyphOf = (bar: Bar) => glyphs.get(bar) ?? null;
 
   elements.forEach((element, index) => {
     if (element.elementType !== ElementType.Note) {
       return;
     }
     const bar = (element as NoteElement).barInside;
-    if (bar != null && !bar.hidden) {
-      const glyph = glyphOf(bar);
+    const glyph = bar == null ? null : glyphOf(bar);
+    if (bar != null && glyph != null) {
       slots[index]!.left = measureBarLeftToAbove.get(glyph) ?? glyph;
       slots[index]!.leftBar = bar;
     }
@@ -206,15 +216,23 @@ export function applyLegacyBarFields(
 
   elements.forEach((element, index) => {
     const bar = element.barAfter;
-    if (bar == null || bar.hidden) {
+    const glyph = bar == null ? null : glyphOf(bar);
+    if (bar == null || glyph == null) {
       return;
     }
 
-    const glyph = glyphOf(bar);
     const next = slots[index + 1];
     const current = slots[index];
 
-    if (next != null && next.left == null) {
+    if (
+      element.elementType === ElementType.Martyria &&
+      ScoreElement.isShort(glyph)
+    ) {
+      if (strongerGlyph(current!.left, glyph) === glyph) {
+        current!.left = glyph;
+        current!.leftBar = bar;
+      }
+    } else if (next != null && next.left == null) {
       next.left = glyph;
       next.leftBar = bar;
     } else if (current != null && current.right == null) {

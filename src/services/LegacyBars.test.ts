@@ -17,6 +17,7 @@ import {
   TextBoxElement,
 } from '@/models/Element';
 import { MeasureBar, QuantitativeNeume } from '@/models/Neumes';
+import { PageSetup } from '@/models/PageSetup';
 import type {
   MartyriaElement as MartyriaElement_v1,
   NoteElement as NoteElement_v1,
@@ -62,6 +63,12 @@ function bar(glyph: MeasureBar, overrides: Partial<Bar> = {}) {
       ? BarRole.Subdivision
       : BarRole.MeasureEdge;
   return createBar(role, { glyph, ...overrides });
+}
+
+function style(barHeight: BarHeight) {
+  const pageSetup = new PageSetup();
+  pageSetup.barHeight = barHeight;
+  return pageSetup;
 }
 
 function slots(elements: ScoreElement[]) {
@@ -195,7 +202,7 @@ describe('applyLegacyBarFields', () => {
     const elements = [note(), note()];
     elements[0].barAfter = bar(MeasureBarShortDouble);
 
-    applyLegacyBarFields(elements, BarHeight.Half);
+    applyLegacyBarFields(elements, style(BarHeight.Half));
 
     expect(slots(elements)).toEqual([
       [null, null],
@@ -207,7 +214,7 @@ describe('applyLegacyBarFields', () => {
     const elements = [note(), martyria()];
     elements[0].barAfter = bar(MeasureBarTop);
 
-    applyLegacyBarFields(elements, BarHeight.Half);
+    applyLegacyBarFields(elements, style(BarHeight.Half));
 
     expect(slots(elements)).toEqual([
       [null, null],
@@ -215,11 +222,34 @@ describe('applyLegacyBarFields', () => {
     ]);
   });
 
+  it('draws a boundary after a martyria above the martyria', () => {
+    const elements = [note(), martyria(), note()];
+    elements[1].barAfter = bar(MeasureBarTop);
+
+    applyLegacyBarFields(elements, style(BarHeight.Half));
+
+    expect(slots(elements)).toEqual([
+      [null, null],
+      [MeasureBarTopAbove, null],
+      [null, null],
+    ]);
+  });
+
+  it('merges bars on both sides of a martyria into the stronger', () => {
+    const elements = [note(), martyria(), note()];
+    elements[0].barAfter = bar(MeasureBarShortTheseos);
+    elements[1].barAfter = bar(MeasureBarShortDouble);
+
+    applyLegacyBarFields(elements, style(BarHeight.Half));
+
+    expect(slots(elements)[1]).toEqual([MeasureBarShortDoubleAbove, null]);
+  });
+
   it('draws a boundary before text as a right bar', () => {
     const elements = [note(), new TextBoxElement()];
     elements[0].barAfter = bar(MeasureBarTop);
 
-    applyLegacyBarFields(elements, BarHeight.Half);
+    applyLegacyBarFields(elements, style(BarHeight.Half));
 
     expect(slots(elements)).toEqual([[null, MeasureBarTop], null]);
   });
@@ -228,7 +258,7 @@ describe('applyLegacyBarFields', () => {
     const elements = [new DropCapElement(), note()];
     elements[0].barAfter = bar(MeasureBarShortTheseos);
 
-    applyLegacyBarFields(elements, BarHeight.Half);
+    applyLegacyBarFields(elements, style(BarHeight.Half));
 
     expect(slots(elements)).toEqual([null, [MeasureBarShortTheseos, null]]);
   });
@@ -237,7 +267,7 @@ describe('applyLegacyBarFields', () => {
     const elements = [note(QuantitativeNeume.RunningElaphron)];
     (elements[0] as NoteElement).barInside = bar(MeasureBarShortTheseos);
 
-    applyLegacyBarFields(elements, BarHeight.Half);
+    applyLegacyBarFields(elements, style(BarHeight.Half));
 
     expect(slots(elements)).toEqual([[MeasureBarShortTheseosAbove, null]]);
   });
@@ -246,7 +276,7 @@ describe('applyLegacyBarFields', () => {
     const elements = [note(), note(QuantitativeNeume.RunningElaphron)];
     elements[0].barAfter = bar(MeasureBarShortDouble);
 
-    applyLegacyBarFields(elements, BarHeight.Half);
+    applyLegacyBarFields(elements, style(BarHeight.Half));
 
     expect(slots(elements)[1]).toEqual([MeasureBarShortDouble, null]);
   });
@@ -256,7 +286,7 @@ describe('applyLegacyBarFields', () => {
     elements[0].barAfter = bar(MeasureBarShortDouble);
     (elements[1] as NoteElement).barInside = bar(MeasureBarShortTheseos);
 
-    applyLegacyBarFields(elements, BarHeight.Half);
+    applyLegacyBarFields(elements, style(BarHeight.Half));
 
     expect(slots(elements)).toEqual([
       [null, MeasureBarShortDouble],
@@ -269,7 +299,7 @@ describe('applyLegacyBarFields', () => {
     elements[0].barAfter = bar(MeasureBarTop, { offsetX: 1, offsetY: 2 });
     elements[1].barAfter = bar(MeasureBarTop, { hidden: true });
 
-    applyLegacyBarFields(elements, BarHeight.Half);
+    applyLegacyBarFields(elements, style(BarHeight.Half));
 
     const second = elements[1] as NoteElement;
     expect([
@@ -284,14 +314,14 @@ describe('applyLegacyBarFields', () => {
     elements[0].barAfter = createBar(BarRole.MeasureEdge);
     elements[1].barAfter = createBar(BarRole.Subdivision);
 
-    applyLegacyBarFields(elements, BarHeight.Full);
+    applyLegacyBarFields(elements, style(BarHeight.Full));
     expect(slots(elements).map((s) => s![0])).toEqual([
       null,
       MeasureBarRight,
       MeasureBarTheseos,
     ]);
 
-    applyLegacyBarFields(elements, BarHeight.Half);
+    applyLegacyBarFields(elements, style(BarHeight.Half));
     expect(slots(elements).map((s) => s![0])).toEqual([
       null,
       MeasureBarTop,
@@ -302,10 +332,10 @@ describe('applyLegacyBarFields', () => {
   it('clears slots whose boundary was removed', () => {
     const elements = [note(), note()];
     elements[0].barAfter = bar(MeasureBarTop);
-    applyLegacyBarFields(elements, BarHeight.Half);
+    applyLegacyBarFields(elements, style(BarHeight.Half));
 
     elements[0].barAfter = null;
-    applyLegacyBarFields(elements, BarHeight.Half);
+    applyLegacyBarFields(elements, style(BarHeight.Half));
 
     expect(slots(elements)[1]).toEqual([null, null]);
   });
@@ -325,7 +355,7 @@ describe('applyLegacyBarFields', () => {
     const elements = build();
 
     migrateLegacyBars(elements);
-    applyLegacyBarFields(elements, BarHeight.Half);
+    applyLegacyBarFields(elements, style(BarHeight.Half));
 
     expect(slots(elements)).toEqual(slots(build()));
   });

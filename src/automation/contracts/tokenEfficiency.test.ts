@@ -53,7 +53,7 @@ describe('MCP token efficiency contracts', () => {
     // Detailed authoring guides remain opt-in, outside tools/list.
     // Includes initial martyria style schemas and the embedded key action.
     expect(sizes.inventory).toBeLessThan(168000);
-    expect(sizes.inputs).toBeLessThan(56000);
+    expect(sizes.inputs).toBeLessThan(56500);
     expect(sizes.outputs).toBeLessThan(86500);
     expect(sizes.inputView).toBeLessThan(79000);
     expect(sizes.elementOutput).toBeLessThan(4800);

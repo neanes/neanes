@@ -6,6 +6,13 @@ import type {
 } from '@/models/FootnoteNumbering';
 import { Unit } from '@/utils/Unit';
 
+import type {
+  BarHeight,
+  BarOddMeasureDoubleBars,
+  BarStylePreset,
+  BarUnbarredStretch,
+} from './Bar';
+
 export type PageSize =
   | 'A3'
   | 'A4'
@@ -124,6 +131,14 @@ export class PageSetup {
   public measureBarDefaultStrokeWidth = 0;
   public measureNumberDefaultColor = '#000000';
   public measureNumberDefaultStrokeWidth = 0;
+  // Bar style; omitted at the defaults.
+  public barStylePreset: BarStylePreset | undefined = undefined;
+  public barUnbarredStretch: BarUnbarredStretch | undefined = undefined;
+  public barHeight: BarHeight | undefined = undefined;
+  public barShowBeatNumbers: boolean | undefined = undefined;
+  public barOddMeasureDoubleBars: BarOddMeasureDoubleBars | undefined =
+    undefined;
+  public barRepeatAtLineBreak: boolean | undefined = undefined;
   public noteIndicatorDefaultColor = '#ED0000';
   public noteIndicatorDefaultStrokeWidth = 0;
   public isonDefaultColor = '#ED0000';

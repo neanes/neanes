@@ -35,6 +35,7 @@ export type PersistedEditorEnvironment = Partial<{
   defaultZoom: number;
   defaultZoomFitMode: ZoomFitMode;
   statusBarIsVisible: false;
+  measuresAreVisible: true;
   paneLayout: EditorPaneLayout;
   paneAccordionState: PaneAccordionState;
 }>;
@@ -43,6 +44,8 @@ export class EditorEnvironment {
   defaultZoom = 1;
   defaultZoomFitMode: ZoomFitMode | null = null;
   statusBarIsVisible = true;
+  /** View > Show Measures: alternating measure tint. */
+  measuresAreVisible = false;
   paneLayout: EditorPaneLayout | null = null;
   paneAccordionState: PaneAccordionState = {};
 
@@ -54,6 +57,7 @@ export class EditorEnvironment {
     return {
       ...persistZoom(this.defaultZoom, this.defaultZoomFitMode),
       ...(this.statusBarIsVisible ? {} : { statusBarIsVisible: false }),
+      ...(this.measuresAreVisible ? { measuresAreVisible: true } : {}),
       ...persistPaneLayout(this.paneLayout),
       ...persistPaneAccordionState(this.paneAccordionState),
     };

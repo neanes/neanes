@@ -37,6 +37,7 @@
     "find": "Cari",
     "goToStart": "Pergi ke awal",
     "goToEnd": "Pergi ke akhir",
+    "goToNextMeasureWarning": "Peringatan Birama Berikutnya",
     "copyElementLink": "Salin Tautan Elemen",
     "preferences": "Preferensi"
   },
@@ -71,6 +72,7 @@
     "properties": "Properti",
     "lyrics": "Lirik",
     "statusBar": "Bilah Status",
+    "showMeasures": "Tampilkan Birama",
     "showDeveloperPanels": "Tampilkan Panel Pengembang",
     "zoom": {
       "root": "Zoom",

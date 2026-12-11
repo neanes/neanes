@@ -37,6 +37,7 @@
     "find": "Αναζήτηση",
     "goToStart": "Μετάβαση στην αρχή",
     "goToEnd": "Μετάβαση στο τέλος",
+    "goToNextMeasureWarning": "Επόμενη Προειδοποίηση Μέτρου",
     "copyElementLink": "Αντιγραφή Συνδέσμου Στοιχείου",
     "preferences": "Προτιμήσεις"
   },
@@ -71,6 +72,7 @@
     "properties": "Ιδιότητες",
     "lyrics": "Στίχοι",
     "statusBar": "Γραμμή Κατάστασης",
+    "showMeasures": "Εμφάνιση Μέτρων",
     "showDeveloperPanels": "Εμφάνιση Πινάκων Προγραμματιστή",
     "zoom": {
       "root": "Ζουμ",

@@ -43,6 +43,7 @@ import type {
   FileMenuInsertTextboxArgs,
   FileMenuOpenImageArgs,
   FileMenuOpenScoreArgs,
+  FileMenuViewMeasuresVisibilityArgs,
   FileMenuViewPaneVisibilityArgs,
   FileMenuViewStatusBarVisibilityArgs,
   FileMenuViewZoomArgs,
@@ -178,6 +179,7 @@ let developerPaneEnabled = false;
 let copyElementLinkMenuEnabled = false;
 let paneMenuVisibility = createDefaultPaneVisibility();
 let statusBarMenuVisible = true;
+let measuresMenuVisible = false;
 let workspaceTabNavigationMenuEnabled = false;
 let zoomMenuState: WorkspaceZoomState = {
   zoom: 1,
@@ -201,6 +203,7 @@ const zoomFitMenuItemIds: Record<ZoomFitMode, string> = {
 };
 const copyElementLinkMenuItemId = 'edit-copy-element-link';
 const statusBarMenuItemId = 'view-status-bar';
+const measuresMenuItemId = 'view-measures';
 const workspaceTabNavigationMenuItemIds = [
   'window-previous-tab',
   'window-next-tab',
@@ -1607,6 +1610,16 @@ function syncStatusBarMenuItem(isVisible: boolean) {
   }
 }
 
+function syncMeasuresMenuItem(isVisible: boolean) {
+  measuresMenuVisible = isVisible;
+
+  const item = Menu.getApplicationMenu()?.getMenuItemById(measuresMenuItemId);
+
+  if (item != null) {
+    item.checked = isVisible;
+  }
+}
+
 function syncCopyElementLinkMenuItemEnabled(isEnabled: boolean) {
   copyElementLinkMenuEnabled = isEnabled;
 
@@ -1787,6 +1800,23 @@ function createStatusBarMenuItem(label: string): MenuItemConstructorOptions {
       win?.webContents.send(IpcMainChannels.FileMenuViewStatusBarVisibility, {
         visible: requestedVisibility,
       } as FileMenuViewStatusBarVisibilityArgs);
+    },
+  };
+}
+
+function createMeasuresMenuItem(label: string): MenuItemConstructorOptions {
+  return {
+    checked: measuresMenuVisible,
+    id: measuresMenuItemId,
+    label,
+    type: 'checkbox',
+    click(menuItem) {
+      const requestedVisibility = menuItem.checked;
+
+      menuItem.checked = measuresMenuVisible;
+      win?.webContents.send(IpcMainChannels.FileMenuViewMeasuresVisibility, {
+        visible: requestedVisibility,
+      } as FileMenuViewMeasuresVisibilityArgs);
     },
   };
 }
@@ -2172,6 +2202,14 @@ function createMenu() {
             }
           },
         },
+        {
+          label: i18next.t(($) => $.menu.edit.goToNextMeasureWarning),
+          click() {
+            win?.webContents.send(
+              IpcMainChannels.FileMenuGoToNextMeasureWarning,
+            );
+          },
+        },
         { type: 'separator' },
         {
           label: i18next.t(($) => $.menu.edit.copyFormat),
@@ -2399,6 +2437,7 @@ function createMenu() {
         ),
         { type: 'separator' },
         createStatusBarMenuItem(i18next.t(($) => $.menu.view.statusBar)),
+        createMeasuresMenuItem(i18next.t(($) => $.menu.view.showMeasures)),
         { type: 'separator' },
         {
           label: i18next.t(($) => $.menu.view.resetLayout),
@@ -2681,6 +2720,13 @@ ipcMain.on(
   IpcRendererChannels.SetStatusBarVisibility,
   (event, isVisible: boolean) => {
     syncStatusBarMenuItem(isVisible);
+  },
+);
+
+ipcMain.on(
+  IpcRendererChannels.SetMeasuresVisibility,
+  (event, isVisible: boolean) => {
+    syncMeasuresMenuItem(isVisible);
   },
 );
 

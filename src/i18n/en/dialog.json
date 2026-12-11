@@ -465,6 +465,9 @@
     "enableDeveloperPanel": "Enable Developer Panel",
     "tempoDefaults": "Tempo Defaults",
     "bpm": "BPM",
+    "measures": "Measures",
+    "showCurrentMeasure": "Highlight the current measure",
+    "showMeasureWarnings": "Show measure warnings",
     "sections": {
       "general": "General",
       "appearance": "Appearance",

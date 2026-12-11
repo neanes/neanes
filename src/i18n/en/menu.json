@@ -37,6 +37,7 @@
     "find": "Find",
     "goToStart": "Go to Start",
     "goToEnd": "Go to End",
+    "goToNextMeasureWarning": "Next Measure Warning",
     "copyElementLink": "Copy Element Link",
     "preferences": "Preferences"
   },
@@ -71,6 +72,7 @@
     "properties": "Properties",
     "lyrics": "Lyrics",
     "statusBar": "Status Bar",
+    "showMeasures": "Show Measures",
     "showDeveloperPanels": "Show Developer Panels",
     "zoom": {
       "root": "Zoom",

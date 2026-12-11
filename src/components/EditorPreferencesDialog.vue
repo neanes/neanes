@@ -235,6 +235,48 @@
                   </Select>
                 </Field>
 
+                <FieldSet v-if="section === 'editing'" class="gap-2">
+                  <FieldLegend variant="label" class="mb-0">
+                    {{
+                      $t(($) => $.dialog.preferences.measures, {
+                        ns: 'dialog',
+                      })
+                    }}
+                  </FieldLegend>
+                  <Field orientation="horizontal">
+                    <Switch
+                      id="editor-preferences-show-current-measure"
+                      :model-value="form.showCurrentMeasure"
+                      @update:model-value="
+                        form.showCurrentMeasure = $event === true
+                      "
+                    />
+                    <FieldLabel for="editor-preferences-show-current-measure">
+                      {{
+                        $t(($) => $.dialog.preferences.showCurrentMeasure, {
+                          ns: 'dialog',
+                        })
+                      }}
+                    </FieldLabel>
+                  </Field>
+                  <Field orientation="horizontal">
+                    <Switch
+                      id="editor-preferences-show-measure-warnings"
+                      :model-value="form.showMeasureWarnings"
+                      @update:model-value="
+                        form.showMeasureWarnings = $event === true
+                      "
+                    />
+                    <FieldLabel for="editor-preferences-show-measure-warnings">
+                      {{
+                        $t(($) => $.dialog.preferences.showMeasureWarnings, {
+                          ns: 'dialog',
+                        })
+                      }}
+                    </FieldLabel>
+                  </Field>
+                </FieldSet>
+
                 <Field v-if="section === 'advanced'" orientation="horizontal">
                   <Switch
                     id="editor-preferences-enable-developer-panel"
@@ -477,6 +519,8 @@ function resetToSystemDefaults() {
     colorModeValue.value = 'auto';
   } else if (section.value === 'editing') {
     form.value.tempoDefaults = defaults.tempoDefaults;
+    form.value.showCurrentMeasure = defaults.showCurrentMeasure;
+    form.value.showMeasureWarnings = defaults.showMeasureWarnings;
   } else if (section.value === 'advanced') {
     form.value.showDeveloperPanels = defaults.showDeveloperPanels;
   }

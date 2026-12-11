@@ -465,6 +465,9 @@
     "enableDeveloperPanel": "Activează panoul pentru dezvoltatori",
     "tempoDefaults": "Tempouri implicite",
     "bpm": "BPM",
+    "measures": "Măsuri",
+    "showCurrentMeasure": "Evidențiază măsura curentă",
+    "showMeasureWarnings": "Afișează avertismentele de măsură",
     "sections": {
       "general": "General",
       "appearance": "Aspect",

@@ -2067,9 +2067,13 @@ export class LayoutService {
   private static transferLineStartBar(previousLine: Line | null, line: Line) {
     const last = previousLine?.elements.at(-1);
     if (last?.elementType === ElementType.Note) {
-      const bar = this.getLineBreakBarEnd(line.elements[0] ?? null);
+      const first = line.elements[0] ?? null;
+      const bar = this.getLineBreakBarEnd(first);
       if (bar !== null) {
         (last as NoteElement).computedMeasureBarRight = bar;
+        (last as NoteElement).computedMeasureBarRightSource = (
+          first as NoteElement | MartyriaElement
+        ).measureBarLeftSource;
       }
     }
   }
@@ -5256,6 +5260,7 @@ export class LayoutService {
       // recompute transferred barlines from the chosen breakpoints.
       noteElement.computedMeasureBarLeft = null;
       noteElement.computedMeasureBarRight = null;
+      noteElement.computedMeasureBarRightSource = null;
       noteElement.computedMeasureBarLeftOffsetX = 0;
       noteElement.computedMeasureBarRightOffsetX = 0;
       noteElement.computedMeasureBarLeftLeadingSpacing = 0;

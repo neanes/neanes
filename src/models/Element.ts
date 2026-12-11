@@ -608,6 +608,10 @@ export class NoteElement extends FootnoteAnchorElement {
   // Barlines v2: the glyphs drawn at a line break at the bar in the left
   // slot, at the end of the previous line and at the start of this one
   // (null unless bars repeat at line breaks). Set by applyLegacyBarFields.
+  // The bars drawn in the legacy slots (set by applyLegacyBarFields), so the
+  // editor can select and highlight a bar from its glyph.
+  public measureBarLeftSource: Bar | null = null;
+  public measureBarRightSource: Bar | null = null;
   public lineBreakBarEnd: MeasureBar | null = null;
   public lineBreakBarStart: MeasureBar | null = null;
   public computedMeasureBarLeft: MeasureBar | null = null;
@@ -616,6 +620,8 @@ export class NoteElement extends FootnoteAnchorElement {
   // draws computedMeasureBarLeft, its start-of-line glyph or nothing.
   public computedMeasureBarLeftAtLineStart: boolean = false;
   public computedMeasureBarLeftAtLineStartPrevious: boolean = false;
+  // The bar computedMeasureBarRight draws for the line that follows.
+  public computedMeasureBarRightSource: Bar | null = null;
   // How much narrower the left bar is at a line start (see LayoutService).
   public computedLineStartBarReduction: number = 0;
   public computedMeasureBarLeftOffsetX: number = 0;
@@ -945,6 +951,10 @@ export class MartyriaElement extends FootnoteAnchorElement {
   // (null unless bars repeat at line breaks). Set by applyLegacyBarFields.
   public computedMeasureBarLeftAtLineStart: boolean = false;
   public computedMeasureBarLeftAtLineStartPrevious: boolean = false;
+  // The bars drawn in the legacy slots (set by applyLegacyBarFields), so the
+  // editor can select and highlight a bar from its glyph.
+  public measureBarLeftSource: Bar | null = null;
+  public measureBarRightSource: Bar | null = null;
   public lineBreakBarEnd: MeasureBar | null = null;
   public lineBreakBarStart: MeasureBar | null = null;
   public computedMeasureBarLeftOffsetX: number = 0;

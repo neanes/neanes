@@ -1,4 +1,5 @@
 import type InlineEditor from '@/customEditor';
+import type { Bar } from '@/models/Bar';
 import type {
   AlternateLineElement,
   AnnotationElement,
@@ -27,6 +28,8 @@ export interface ScorePageInteraction {
   // With nothing selected, the insertion caret of the active staff.
   insertionCaret: InsertionCaret | null;
   isLyricsLocked(element: ScoreElement): boolean;
+  // The selected bar, highlighted where its glyph is drawn.
+  selectedBar: Bar | null;
 }
 
 // Explicit events preserve the editor's existing mutation and focus operations.
@@ -34,6 +37,7 @@ export interface ScorePageEvents {
   selectElement: [element: ScoreElement];
   pressNeume: [element: ScoreElement];
   pressNeumeRange: [element: ScoreElement];
+  selectBar: [bar: Bar];
   returnToFootnoteReference: [element: ScoreElement];
   activateFootnote: [id: string];
   selectLyrics: [element: NoteElement];

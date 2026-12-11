@@ -283,6 +283,8 @@ export function applyLegacyBarFields(
 
     const holder = element as BarHolder;
     const before = getDrawnBarState(holder);
+    holder.measureBarLeftSource = slot.left == null ? null : slot.leftBar;
+    holder.measureBarRightSource = slot.right == null ? null : slot.rightBar;
 
     if (element.elementType === ElementType.Note) {
       const note = element as NoteElement;

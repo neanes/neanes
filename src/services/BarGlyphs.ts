@@ -1,4 +1,3 @@
-import type { Bar } from '@/models/Bar';
 import { BarHeight, BarOddMeasureDoubleBars, BarRole } from '@/models/Bar';
 import { measureBarAboveToLeft } from '@/models/NeumeReplacements';
 import { MeasureBar } from '@/models/Neumes';
@@ -23,15 +22,15 @@ export interface BoundaryGlyphs {
   /** Drawn at the end of a line that breaks at the boundary. */
   end: MeasureBar | null;
   /**
-   * Drawn at the start of a line that breaks at the boundary. Null unless
-   * the style repeats bars at both ends of a break.
+   * The start side's glyph, drawn at the start of a line that breaks at the
+   * boundary when the style repeats bars at both ends of a break.
    */
   start: MeasureBar | null;
 }
 
 export type BarGlyphStyle = Pick<
   PageSetup,
-  'barHeight' | 'barOddMeasureDoubleBars' | 'barRepeatAtLineBreak'
+  'barHeight' | 'barOddMeasureDoubleBars'
 >;
 
 const SINGLE = {
@@ -96,16 +95,6 @@ export function hasDoubleOuterBars(
   }
 }
 
-// The bar whose overrides speak for a merged boundary: the strongest one,
-// the first on a tie.
-function getLeadBar(boundary: MeasureBoundary): Bar {
-  const rank = (bar: Bar) => (bar.role === BarRole.MeasureEdge ? 1 : 0);
-  return boundary.bars.reduce(
-    (lead, { bar }) => (rank(bar) > rank(lead) ? bar : lead),
-    boundary.bars[0].bar,
-  );
-}
-
 /** The first and last positions a merged boundary covers. */
 export function getBoundaryRange(boundary: MeasureBoundary) {
   const positions = boundary.bars.map((entry) => entry.position);
@@ -121,7 +110,8 @@ function sameBoundary(a: BeatBoundary, b: BeatBoundary) {
  * Resolves the glyphs of every merged boundary from its bars' overrides, the
  * measures on each side, and the score's bar style.
  *
- * - A bar with a glyph override draws that glyph everywhere.
+ * - A bar with a glyph override draws that glyph. Where bars were merged, the
+ *   end side uses the first bar's override and the start side the last's.
  * - A boundary whose bars are all hidden draws nothing.
  * - A subdivision draws a theseos.
  * - A measure edge draws, on each side, a double bar if the measure on that
@@ -147,29 +137,36 @@ export function resolveBarGlyphs(
       continue;
     }
 
-    const lead = getLeadBar(boundary);
-    let end: MeasureBar;
-    let start: MeasureBar;
+    // Each side takes its override from the bar on that side: a bar written
+    // at the end of one line and again at the start of the next keeps both.
+    const sorted = [...boundary.bars].sort((a, b) =>
+      compare(a.position, b.position),
+    );
+    const endOverride = sorted[0].bar.glyph;
+    const startOverride = sorted[sorted.length - 1].bar.glyph;
 
-    if (lead.glyph != null) {
-      end = start = measureBarAboveToLeft.get(lead.glyph) ?? lead.glyph;
-    } else if (boundary.role === BarRole.Subdivision) {
-      end = start = THESEOS[height];
-    } else {
-      const sideGlyph = (measure: Measure | undefined) =>
-        measure != null &&
+    const styleGlyph = (measure: Measure | undefined) => {
+      if (boundary.role === BarRole.Subdivision) {
+        return THESEOS[height];
+      }
+      return measure != null &&
         hasDoubleOuterBars(measure, style.barOddMeasureDoubleBars)
-          ? DOUBLE[height]
-          : SINGLE[height];
-      end = sideGlyph(measureEndingAt(boundary.position));
-      start = sideGlyph(measureStartingAt(boundary.position));
-    }
+        ? DOUBLE[height]
+        : SINGLE[height];
+    };
+    const inlineForm = (glyph: MeasureBar) =>
+      measureBarAboveToLeft.get(glyph) ?? glyph;
 
-    result.set(boundary, {
-      inline: strongerGlyph(end, start),
-      end,
-      start: style.barRepeatAtLineBreak ? start : null,
-    });
+    const end =
+      endOverride != null
+        ? inlineForm(endOverride)
+        : styleGlyph(measureEndingAt(boundary.position));
+    const start =
+      startOverride != null
+        ? inlineForm(startOverride)
+        : styleGlyph(measureStartingAt(boundary.position));
+
+    result.set(boundary, { inline: strongerGlyph(end, start), end, start });
   }
 
   return result;

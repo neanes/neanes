@@ -70,6 +70,8 @@ export enum IpcMainChannels {
   FileMenuInsertTextBox = 'FileMenuInsertTextBox',
   FileMenuInsertRichTextBox = 'FileMenuInsertRichTextBox',
   FileMenuInsertModeKey = 'FileMenuInsertModeKey',
+  FileMenuInsertBar = 'FileMenuInsertBar',
+  FileMenuInsertSubdivision = 'FileMenuInsertSubdivision',
   FileMenuInsertDropCapBefore = 'FileMenuInsertDropCapBefore',
   FileMenuInsertDropCapAfter = 'FileMenuInsertDropCapAfter',
   FileMenuInsertImage = 'FileMenuInsertImage',

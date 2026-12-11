@@ -210,11 +210,7 @@
         </ToolbarButton>
       </AppTooltip>
       <ToolbarSeparator />
-      <ButtonWithMenu
-        :options="barlineMenuOptions"
-        :tooltip="tooltip(MeasureBar.MeasureBarRight)"
-        @select="$emit('update:measureBar', $event)"
-      />
+      <ToolbarBarButtons @toggle-bar="$emit('toggle-bar', $event)" />
       <ButtonWithMenu
         :options="measureNumberMenuOptions"
         :tooltip="tooltip(MeasureNumber.Two)"
@@ -563,6 +559,7 @@ import type { AppTooltipValue } from '@/components/AppTooltip.types';
 import AppTooltip from '@/components/AppTooltip.vue';
 import type { ButtonWithMenuOption } from '@/components/ButtonWithMenu.types';
 import ButtonWithMenu from '@/components/ButtonWithMenu.vue';
+import ToolbarBarButtons from '@/components/ToolbarBarButtons.vue';
 import {
   Toolbar,
   ToolbarButton,
@@ -764,33 +761,6 @@ const sharpMenuOptions: ButtonWithMenuOption[] = [
   },
 ];
 
-const barlineMenuOptions: ButtonWithMenuOption[] = [
-  {
-    neume: MeasureBar.MeasureBarShortTheseos,
-    icon: 'barline-short-theseos',
-  },
-  {
-    neume: MeasureBar.MeasureBarShortDouble,
-    icon: 'barline-short-double',
-  },
-  {
-    neume: MeasureBar.MeasureBarTop,
-    icon: 'barline-short-single',
-  },
-  {
-    neume: MeasureBar.MeasureBarTheseos,
-    icon: 'barline-theseos',
-  },
-  {
-    neume: MeasureBar.MeasureBarDouble,
-    icon: 'barline-double',
-  },
-  {
-    neume: MeasureBar.MeasureBarRight,
-    icon: 'barline-single',
-  },
-];
-
 const measureNumberMenuOptions: ButtonWithMenuOption[] = [
   {
     neume: MeasureNumber.Eight,
@@ -901,7 +871,7 @@ const emit = defineEmits([
   'update:innerNeume',
   'update:ison',
   'update:klasma',
-  'update:measureBar',
+  'toggle-bar',
   'update:measureNumber',
   'update:secondaryAccidental',
   'update:secondaryFthora',

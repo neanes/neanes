@@ -32,7 +32,8 @@
     "none": "None",
     "mixed": "Mixed",
     "inline": "Inline",
-    "neume": "Neume"
+    "neume": "Neume",
+    "subdivision": "Subdivision"
   },
   "main": {
     "auto": "Auto",

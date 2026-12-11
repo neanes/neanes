@@ -54,7 +54,9 @@
     "image": "Imagine",
     "headersAndFooters": "Antete și subsoluri",
     "header": "Antet",
-    "footer": "Subsol"
+    "footer": "Subsol",
+    "bar": "Bară de măsură",
+    "subdivision": "Subdiviziune"
   },
   "format": {
     "root": "Format",

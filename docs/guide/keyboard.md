@@ -25,7 +25,6 @@ Hold a modifier with your left hand, then press the shortcut key with your right
 |     Key      | Category              |
 | :----------: | --------------------- |
 | <kbd>Q</kbd> | Note Indicators       |
-| <kbd>W</kbd> | Measure Bars          |
 | <kbd>E</kbd> | Signs of Alteration   |
 | <kbd>R</kbd> | Kentemata             |
 | <kbd>T</kbd> | Fthoras               |
@@ -294,16 +293,9 @@ Press <kbd>Y</kbd> to insert an auto-calculated martyria. Hold <kbd>Shift</kbd> 
 
 Press <kbd>Q</kbd> to toggle the automatically calculated note indicator on the selected quantitative neume.
 
-## Measure Bars
+## Bars
 
-|                         Symbol                         | Name                       | Keyboard shortcut                              |
-| :----------------------------------------------------: | -------------------------- | ---------------------------------------------- |
-| <span class="neume" aria-hidden="true">&#xe210;</span> | Measure bar: Right         | <kbd>W</kbd> + <kbd>J</kbd>                    |
-| <span class="neume" aria-hidden="true">&#xe213;</span> | Measure bar: Top           | <kbd>Shift</kbd> + <kbd>W</kbd> + <kbd>J</kbd> |
-| <span class="neume" aria-hidden="true">&#xe211;</span> | Measure bar: Double        | <kbd>W</kbd> + <kbd>K</kbd>                    |
-| <span class="neume" aria-hidden="true">&#xe214;</span> | Measure bar: Short Double  | <kbd>Shift</kbd> + <kbd>W</kbd> + <kbd>K</kbd> |
-| <span class="neume" aria-hidden="true">&#xe212;</span> | Measure bar: Theseos       | <kbd>W</kbd> + <kbd>L</kbd>                    |
-| <span class="neume" aria-hidden="true">&#xe215;</span> | Measure bar: Short Theseos | <kbd>Shift</kbd> + <kbd>W</kbd> + <kbd>L</kbd> |
+Press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>B</kbd> to put a bar after the selected neume. On a neume that can hold a bar inside it, such as Running Elaphron, press again to move the bar inside; press again to remove it. Press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd> for a subdivision, with the same cycle. With several neumes selected, <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>B</kbd> puts bars at both ends to make them one measure. The bar style in Page Setup chooses how bars are drawn.
 
 ## Measure Numbers
 

@@ -2213,6 +2213,27 @@ function createMenu() {
           },
         },
         {
+          label: i18next.t(($) => $.menu.insert.bar),
+          accelerator: 'CmdOrCtrl+B',
+          click(menuItem, browserWindow, event) {
+            // The renderer handles the accelerator so that text fields keep
+            // their own Ctrl/Cmd+B (bold) behavior.
+            if (!event.triggeredByAccelerator) {
+              win?.webContents.send(IpcMainChannels.FileMenuInsertBar);
+            }
+          },
+        },
+        {
+          label: i18next.t(($) => $.menu.insert.subdivision),
+          accelerator: 'CmdOrCtrl+Shift+B',
+          click(menuItem, browserWindow, event) {
+            if (!event.triggeredByAccelerator) {
+              win?.webContents.send(IpcMainChannels.FileMenuInsertSubdivision);
+            }
+          },
+        },
+        { type: 'separator' },
+        {
           label: i18next.t(($) => $.menu.insert.dropCapBefore),
           accelerator: 'CmdOrCtrl+D',
           click() {

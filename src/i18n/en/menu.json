@@ -54,7 +54,9 @@
     "image": "Image",
     "headersAndFooters": "Headers and Footers",
     "header": "Header",
-    "footer": "Footer"
+    "footer": "Footer",
+    "bar": "Bar",
+    "subdivision": "Subdivision"
   },
   "format": {
     "root": "Format",

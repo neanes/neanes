@@ -173,11 +173,7 @@
       </ToolbarButton>
     </AppTooltip>
     <ToolbarSeparator />
-    <ButtonWithMenu
-      :options="barlineMenuOptions"
-      :tooltip="tooltip(MeasureBar.MeasureBarRight)"
-      @select="$emit('update:measureBar', $event)"
-    />
+    <ToolbarBarButtons @toggle-bar="$emit('toggle-bar', $event)" />
     <ToolbarSeparator />
     <ButtonWithMenu
       class="btnMenuTempoLeft"
@@ -295,6 +291,7 @@ import type { ButtonWithMenuOption } from './ButtonWithMenu.types';
 import ButtonWithMenu from './ButtonWithMenu.vue';
 import Neume from './NeumeGlyph.vue';
 import NeumeIcon from './NeumeIcon.vue';
+import ToolbarBarButtons from './ToolbarBarButtons.vue';
 
 const quantitativeNeumeOptionsList = [
   QuantitativeNeume.Hamili,
@@ -385,33 +382,6 @@ const tempoMenuOptionsAbove: ButtonWithMenuOption[] = [
   },
 ];
 
-const barlineMenuOptions: ButtonWithMenuOption[] = [
-  {
-    neume: MeasureBar.MeasureBarShortTheseos,
-    icon: 'barline-short-theseos',
-  },
-  {
-    neume: MeasureBar.MeasureBarShortDouble,
-    icon: 'barline-short-double',
-  },
-  {
-    neume: MeasureBar.MeasureBarTop,
-    icon: 'barline-short-single',
-  },
-  {
-    neume: MeasureBar.MeasureBarTheseos,
-    icon: 'barline-theseos',
-  },
-  {
-    neume: MeasureBar.MeasureBarDouble,
-    icon: 'barline-double',
-  },
-  {
-    neume: MeasureBar.MeasureBarRight,
-    icon: 'barline-single',
-  },
-];
-
 const props = defineProps({
   element: {
     type: Object as PropType<MartyriaElement>,
@@ -439,7 +409,7 @@ const emit = defineEmits([
   'update',
   'update:fthora',
   'update:innerNeume',
-  'update:measureBar',
+  'toggle-bar',
   'update:quantitativeNeume',
   'update:tempoLeft',
   'update:tempo',

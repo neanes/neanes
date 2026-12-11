@@ -90,7 +90,7 @@ Choose the martyria manually when it needs to introduce what follows instead. Fo
 
 Select the martyria and open `View > Properties`. Turn off **Auto**, then choose its **Note** and **Scale**. Use **Martyria Sign Override** when the displayed martyria sign itself needs a different form.
 
-The bottom toolbar for a selected martyria also lets you add a fthora, barline, or tempo sign. These signs belong to that martyria rather than becoming separate score elements.
+The bottom toolbar for a selected martyria also lets you add a fthora or tempo sign, which belong to that martyria rather than becoming separate score elements, or a bar after it.
 
 To end a line with the martyria against the right margin, select it and choose **Align Right** <PhAlignRight class="guide-action-icon" weight="duotone" aria-hidden="true" /> in its bottom toolbar. You can also right-click the martyria and enable **Align Right**. Neanes moves the martyria to the right edge and begins the following material on a new line.
 
@@ -106,11 +106,15 @@ To attach a tempo sign to a martyria instead, select the martyria and use its bo
 
 ### Add barlines and measure numbers
 
-Select a quantitative neume or martyria, then use the barline control in its bottom toolbar. Open the control's menu to choose a long, short, double, or theseos barline.
+Select a quantitative neume or martyria and press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>B</kbd>, choose `Insert > Bar`, or choose **Bar** in its bottom toolbar to put a bar after it. On a neume that can hold a bar inside it, such as Running Elaphron or Kentemata with Oligon, choose **Bar** again to move the bar inside the neume, and again to remove it. Elsewhere, choosing **Bar** again removes it.
 
-Choosing the same barline repeatedly cycles it through the left side, right side, both sides, and then removes it. For a barline that must stay before a particular element when the score reflows, attach it to the left side of that element.
+A subdivision (theseos) splits a measure into groups. Press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd>, choose `Insert > Subdivision`, or choose **Subdivision** in the bottom toolbar; it follows the same cycle. Using **Bar** on a subdivision turns it into a bar, and the other way around.
 
-Short barlines appear above a multi-neume group or martyria. On a selected quantitative neume, the neighboring **Measure Number** control adds a number above the music; choose the same number again to remove it.
+To make several neumes one measure, select them and press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>B</kbd>. Neanes puts a bar at each end that does not already have one.
+
+Neanes chooses how each bar is drawn from the bar style in Page Setup and the measures on either side. A measure with a subdivision gets double bars, and a bar next to a martyria is drawn above it, unless the martyria is aligned right. When a line breaks at a bar, the bar is drawn at the end of the line. Deleting neumes never moves bars: deleting every neume of a measure leaves one bar, the stronger of the two.
+
+On a selected quantitative neume, the **Measure Number** control adds a number above the music; choose the same number again to remove it.
 
 ## Control line and page breaks
 

@@ -2268,7 +2268,10 @@ export class SaveService {
       result.push(element);
     }
 
-    migrateLegacyBars(result);
+    // Legacy bars were drawn at both ends of a line break.
+    if (migrateLegacyBars(result)) {
+      pageSetup.barRepeatAtLineBreak = true;
+    }
 
     return result;
   }

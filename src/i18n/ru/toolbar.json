@@ -67,6 +67,8 @@
     "measureInProgress_few": "Такт {{number}} · пока {{beats}} доли",
     "measureInProgress_many": "Такт {{number}} · пока {{beats}} долей",
     "measureInProgress_other": "Такт {{number}} · пока {{beats}} доли",
+    "measureLong": "Такт {{number}} из {{total}} · больше {{max}} долей",
+    "measureLongUnnumbered": "Такт · больше {{max}} долей",
     "bar": "Тактовая черта · такты {{before}} | {{after}}",
     "barUnnumbered": "Тактовая черта",
     "measureWarnings": "Предупреждений о тактах: {{count}}",
@@ -81,7 +83,7 @@
     "endOfFootnote": "Конец сноски {{number}}"
   },
   "measureFeedback": {
-    "tooLong": "В этом такте {{beats}} долей, больше {{max}}.",
+    "tooLong": "В этом такте больше {{max}} долей.",
     "beatsMismatch": "В этом такте {{beats}} долей, но его номер указывает {{expected}}.",
     "unconfirmedNumber": "Тактовая черта, закрывающая этот такт из {{expected}} долей, ещё не подтверждена.",
     "fitBar": "Подогнать черту к {{count}} долям",

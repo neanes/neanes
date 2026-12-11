@@ -67,6 +67,8 @@
     "measureInProgress_few": "Măsura {{number}} · {{beats}} timpi până acum",
     "measureInProgress_many": "Măsura {{number}} · {{beats}} de timpi până acum",
     "measureInProgress_other": "Măsura {{number}} · {{beats}} de timpi până acum",
+    "measureLong": "Măsura {{number}} din {{total}} · mai mult de {{max}} timpi",
+    "measureLongUnnumbered": "Măsura · mai mult de {{max}} timpi",
     "bar": "Bară · măsurile {{before}} | {{after}}",
     "barUnnumbered": "Bară",
     "measureWarnings": "{{count}} avertismente de măsură",
@@ -81,7 +83,7 @@
     "endOfFootnote": "Sfârșitul notei de subsol {{number}}"
   },
   "measureFeedback": {
-    "tooLong": "Această măsură are {{beats}} timpi, mai mult de {{max}}.",
+    "tooLong": "Această măsură are mai mult de {{max}} timpi.",
     "beatsMismatch": "Această măsură are {{beats}} timpi, dar numărul ei indică {{expected}}.",
     "unconfirmedNumber": "Bara care încheie această măsură de {{expected}} timpi nu este încă confirmată.",
     "fitBar": "Potrivește bara la {{count}} timpi",

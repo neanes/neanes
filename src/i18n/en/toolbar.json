@@ -67,6 +67,8 @@
     "measureInProgress_few": "Measure {{number}} · {{beats}} beats so far",
     "measureInProgress_many": "Measure {{number}} · {{beats}} beats so far",
     "measureInProgress_other": "Measure {{number}} · {{beats}} beats so far",
+    "measureLong": "Measure {{number}} of {{total}} · more than {{max}} beats",
+    "measureLongUnnumbered": "Measure · more than {{max}} beats",
     "bar": "Bar · measures {{before}} | {{after}}",
     "barUnnumbered": "Bar",
     "measureWarnings": "{{count}} measure warnings",
@@ -81,7 +83,7 @@
     "endOfFootnote": "End of footnote {{number}}"
   },
   "measureFeedback": {
-    "tooLong": "This measure has {{beats}} beats, more than {{max}}.",
+    "tooLong": "This measure has more than {{max}} beats.",
     "beatsMismatch": "This measure has {{beats}} beats, but its number says {{expected}}.",
     "unconfirmedNumber": "The bar ending this {{expected}}-beat measure is not confirmed yet.",
     "fitBar": "Fit bar to {{count}} beats",

@@ -67,6 +67,8 @@
     "measureInProgress_few": "Μέτρο {{number}} · {{beats}} χρόνοι μέχρι στιγμής",
     "measureInProgress_many": "Μέτρο {{number}} · {{beats}} χρόνοι μέχρι στιγμής",
     "measureInProgress_other": "Μέτρο {{number}} · {{beats}} χρόνοι μέχρι στιγμής",
+    "measureLong": "Μέτρο {{number}} από {{total}} · περισσότεροι από {{max}} χρόνοι",
+    "measureLongUnnumbered": "Μέτρο · περισσότεροι από {{max}} χρόνοι",
     "bar": "Διαστολή · μέτρα {{before}} | {{after}}",
     "barUnnumbered": "Διαστολή",
     "measureWarnings": "{{count}} προειδοποιήσεις μέτρων",
@@ -81,7 +83,7 @@
     "endOfFootnote": "Τέλος υποσημείωσης {{number}}"
   },
   "measureFeedback": {
-    "tooLong": "Αυτό το μέτρο έχει {{beats}} χρόνους, περισσότερους από {{max}}.",
+    "tooLong": "Αυτό το μέτρο έχει περισσότερους από {{max}} χρόνους.",
     "beatsMismatch": "Αυτό το μέτρο έχει {{beats}} χρόνους, αλλά ο αριθμός του δηλώνει {{expected}}.",
     "unconfirmedNumber": "Η διαστολή που κλείνει αυτό το μέτρο των {{expected}} χρόνων δεν έχει επιβεβαιωθεί ακόμη.",
     "fitBar": "Προσαρμογή διαστολής σε {{count}} χρόνους",

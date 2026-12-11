@@ -20,6 +20,15 @@ import {
 import type { BeatBoundary, ElementBeatCount } from './BeatCounting';
 import { beatsBetween, countBeats } from './BeatCounting';
 
+// Beats from the start of the sequence to element `index`.
+function startOf(counts: readonly ElementBeatCount[], index: number) {
+  return beatsBetween(
+    counts,
+    { index: -1, position: 'after' },
+    { index: index - 1, position: 'after' },
+  );
+}
+
 interface NoteOptions {
   time?: TimeNeume;
   gorgon?: GorgonNeume;
@@ -83,7 +92,7 @@ describe('countBeats plain neumes', () => {
   it('gives every simple neume one beat', () => {
     const counts = count([note(Ison), note(Oligon), note(Apostrophos)]);
 
-    expect(counts.map((c) => c.start)).toEqual([0, 1, 2]);
+    expect(counts.map((_, i) => startOf(counts, i))).toEqual([0, 1, 2]);
     expect(counts.map((c) => c.duration)).toEqual([1, 1, 1]);
     expect(counts.map((c) => c.atoms)).toEqual([[1], [1], [1]]);
     expect(counts.every((c) => c.unknownReasons.length === 0)).toBe(true);
@@ -103,7 +112,9 @@ describe('countBeats plain neumes', () => {
     ]);
 
     expect(counts.map((c) => c.duration)).toEqual([2, 2, 2, 3, 4, 5]);
-    expect(counts.map((c) => c.start)).toEqual([0, 2, 4, 6, 9, 13]);
+    expect(counts.map((_, i) => startOf(counts, i))).toEqual([
+      0, 2, 4, 6, 9, 13,
+    ]);
   });
 
   it('counts dotted vareia rests and gives breath marks zero beats', () => {
@@ -116,7 +127,7 @@ describe('countBeats plain neumes', () => {
     ]);
 
     expect(counts.map((c) => c.duration)).toEqual([1, 1, 2, 0, 1]);
-    expect(counts[4].start).toBe(4);
+    expect(startOf(counts, 4)).toBe(4);
   });
 });
 
@@ -138,7 +149,9 @@ describe('countBeats zero-beat elements', () => {
 
     expect(counts.map((c) => c.duration)).toEqual([0, 0, 1, 0, 0, 0, 0, 1]);
     expect(counts.map((c) => c.atoms.length)).toEqual([0, 0, 1, 0, 0, 0, 0, 1]);
-    expect(counts.map((c) => c.start)).toEqual([0, 0, 0, 1, 1, 1, 1, 1]);
+    expect(counts.map((_, i) => startOf(counts, i))).toEqual([
+      0, 0, 0, 1, 1, 1, 1, 1,
+    ]);
   });
 });
 
@@ -151,7 +164,7 @@ describe('countBeats gorgon family', () => {
     ]);
 
     expect(counts.map((c) => c.duration)).toEqual([0.5, 0.5, 1]);
-    expect(counts.map((c) => c.start)).toEqual([0, 0.5, 1]);
+    expect(counts.map((_, i) => startOf(counts, i))).toEqual([0, 0.5, 1]);
   });
 
   it('applies dotted gorgons unevenly', () => {
@@ -177,7 +190,7 @@ describe('countBeats gorgon family', () => {
     ]);
 
     expect(beatsBetween(counts, START, after(2))).toBe(1);
-    expect(counts[3].start).toBe(1);
+    expect(startOf(counts, 3)).toBe(1);
   });
 
   it('fits four notes into one beat with a trigorgon', () => {
@@ -286,13 +299,13 @@ describe('countBeats unknown cases', () => {
       note(Ison),
     ]);
 
+    expect(startOf(counts, 1)).toBe(1);
     expect(counts[1]).toMatchObject({
-      start: 1,
       duration: null,
       atoms: [null],
       unknownReasons: ['koronis'],
     });
-    expect(counts[2].start).toBeNull();
+    expect(startOf(counts, 2)).toBeNull();
     expect(beatsBetween(counts, START, after(1))).toBeNull();
     expect(beatsBetween(counts, after(1), after(3))).toBe(2);
   });
@@ -347,6 +360,20 @@ describe('countBeats unknown cases', () => {
       unknownReasons: ['nonPositiveDuration'],
     });
     expect(counts[2].duration).toBe(0.5);
+  });
+
+  it('treats a note left a rounding error above zero as unknown', () => {
+    // 1 - 2/3 - 1/3 is not exactly 0 in floating point.
+    const counts = count([
+      note(Ison),
+      note(Ison, { gorgon: GorgonNeume.GorgonDottedLeft }),
+      note(Ison, { gorgon: GorgonNeume.GorgonDottedLeft }),
+    ]);
+
+    expect(counts[1]).toMatchObject({
+      atoms: [null],
+      unknownReasons: ['nonPositiveDuration'],
+    });
   });
 
   it('treats gorgons on neighboring notes as unknown', () => {

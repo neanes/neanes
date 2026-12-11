@@ -69,8 +69,9 @@ export function strongerGlyph(a: MeasureBar | null, b: MeasureBar | null) {
 
 /**
  * Whether a measure gets double outer bars: only a measure with a
- * subdivision does. The beat count plays no part; a bar typed as a double
- * keeps its glyph as an override.
+ * subdivision does. A long measure (see isLongMeasure) lists no
+ * subdivisions, so it gets single bars. A bar typed as a double keeps its
+ * glyph as an override.
  */
 export function hasDoubleOuterBars(measure: Measure) {
   return measure.subdivisions.length > 0;
@@ -105,7 +106,7 @@ function positionKey({ index, position }: BeatBoundary) {
  * - The bar height option picks full or short glyphs.
  */
 export function resolveBarGlyphs(
-  derivation: MeasureDerivation,
+  derivation: Pick<MeasureDerivation, 'boundaries' | 'measures'>,
   style: BarGlyphStyle,
 ): Map<MeasureBoundary, BoundaryGlyphs> {
   const result = new Map<MeasureBoundary, BoundaryGlyphs>();

@@ -67,6 +67,8 @@
     "measureInProgress_few": "Birama {{number}} · sejauh ini {{beats}} ketukan",
     "measureInProgress_many": "Birama {{number}} · sejauh ini {{beats}} ketukan",
     "measureInProgress_other": "Birama {{number}} · sejauh ini {{beats}} ketukan",
+    "measureLong": "Birama {{number}} dari {{total}} · lebih dari {{max}} ketukan",
+    "measureLongUnnumbered": "Birama · lebih dari {{max}} ketukan",
     "bar": "Garis Birama · birama {{before}} | {{after}}",
     "barUnnumbered": "Garis Birama",
     "measureWarnings": "{{count}} peringatan birama",
@@ -81,7 +83,7 @@
     "endOfFootnote": "Akhir catatan kaki {{number}}"
   },
   "measureFeedback": {
-    "tooLong": "Birama ini memiliki {{beats}} ketukan, lebih dari {{max}}.",
+    "tooLong": "Birama ini memiliki lebih dari {{max}} ketukan.",
     "beatsMismatch": "Birama ini memiliki {{beats}} ketukan, tetapi angkanya menyatakan {{expected}}.",
     "unconfirmedNumber": "Garis birama yang menutup birama {{expected}} ketukan ini belum dikonfirmasi.",
     "fitBar": "Sesuaikan garis birama ke {{count}} ketukan",

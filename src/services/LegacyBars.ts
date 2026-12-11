@@ -21,6 +21,7 @@ import {
 } from '@/models/NeumeReplacements';
 import type { MeasureBar } from '@/models/Neumes';
 import type { PageSetup } from '@/models/PageSetup';
+import { isSectionMarker } from '@/utils/runningMarkers';
 
 import { mergeBars } from './BarEditing';
 import type { BarGlyphStyle, BoundaryGlyphs } from './BarGlyphs';
@@ -30,9 +31,13 @@ import {
   strongerGlyph,
 } from './BarGlyphs';
 import type { ElementBeatCount } from './BeatCounting';
-import { countBeats } from './BeatCounting';
-import type { BarStyle, MeasureDerivation } from './MeasureDerivation';
-import { deriveMeasures } from './MeasureDerivation';
+import { countBeats, recountBeats, sameBeatCount } from './BeatCounting';
+import type { BarStyle, Measure, MeasureDerivation } from './MeasureDerivation';
+import {
+  deriveMeasures,
+  findSectionMarkers,
+  rederiveMeasures,
+} from './MeasureDerivation';
 import type { MeasureNumberStyle } from './MeasureNumbers';
 import {
   getDrawnMeasureNumbers,
@@ -190,15 +195,115 @@ interface LegacySlots {
  * Also sets each element's line-break glyphs and drawn measure number (see
  * getDrawnMeasureNumbers) and returns the elements whose drawn bars or
  * numbers changed, so incremental layout can re-lay them out.
+ *
+ * Pass `changes` (see BarChanges) to redo only what an edit affects; a pass
+ * without them redoes everything.
  */
+export function applyLegacyBarFields(
+  elements: readonly ScoreElement[],
+  style: LegacyBarStyle,
+  changes?: BarChanges,
+): Set<ScoreElement> {
+  const styleValues = styleKeys.map((key) => style[key]);
+  const cache = caches.get(elements);
+  const reusable =
+    changes !== undefined &&
+    cache !== undefined &&
+    cache.generation === changes.generation &&
+    styleKeys.every((_, i) => cache.style[i] === styleValues[i]);
+  const result =
+    (reusable && applyEdit(elements, style, cache, changes.objects)) ||
+    applyAll(elements, style);
+  caches.set(elements, {
+    generation: nextGeneration++,
+    style: styleValues,
+    elements: elements.slice(),
+    ...result.state,
+  });
+  return result.changed;
+}
+
 export interface BarAnalysis {
   counts: readonly ElementBeatCount[];
   derivation: MeasureDerivation;
 }
 
-// The analysis of the last applyLegacyBarFields pass over each staff, so the
-// editor's measure feedback can reuse what layout just derived.
-const lastAnalysis = new WeakMap<readonly ScoreElement[], BarAnalysis>();
+export type LegacyBarStyle = BarStyle &
+  BarGlyphStyle &
+  MeasureNumberStyle &
+  Pick<PageSetup, 'barLineBreak' | 'barMartyriaPlacement' | 'barMeasureSides'>;
+
+// Every style field the pass reads.
+const styleKeys = [
+  'barStylePreset',
+  'barUnbarredStretch',
+  'barShowBeatNumbers',
+  'barHeight',
+  'barLineBreak',
+  'barMartyriaPlacement',
+  'barMeasureSides',
+] as const satisfies readonly (keyof LegacyBarStyle)[];
+
+/**
+ * What changed since the pass that `generation` names (see
+ * getBarGeneration): the objects edited since, as incremental layout collects
+ * them. Any other pass in between makes the pass redo everything.
+ */
+export interface BarChanges {
+  generation: number;
+  objects: Iterable<object>;
+}
+
+interface BarState {
+  analysis: BarAnalysis;
+  /** The positions of the section markers. */
+  markers: number[];
+  /** The notes with alternate lines. */
+  alternateNotes: Set<NoteElement>;
+}
+
+/**
+ * applyLegacyBarFields for a staff and the alternate lines of its notes.
+ * Returns the staff's elements whose drawn bars changed, counting a note
+ * whose alternate line changed.
+ */
+export function applyStaffBarFields(
+  elements: readonly ScoreElement[],
+  style: LegacyBarStyle,
+  changes?: BarChanges,
+): Set<ScoreElement> {
+  const changed = applyLegacyBarFields(elements, style, changes);
+  for (const note of caches.get(elements)!.alternateNotes) {
+    for (const alternateLine of note.alternateLines) {
+      if (applyLegacyBarFields(alternateLine.elements, style).size > 0) {
+        changed.add(note);
+      }
+    }
+  }
+  return changed;
+}
+
+function hasAlternateLines(element: ScoreElement): element is NoteElement {
+  return (
+    element.elementType === ElementType.Note &&
+    (element as NoteElement).alternateLines.length > 0
+  );
+}
+
+// The last pass over each element list, so that the next pass can redo only
+// what an edit affects.
+interface BarCache extends BarState {
+  generation: number;
+  style: unknown[];
+  elements: ScoreElement[];
+}
+const caches = new WeakMap<readonly ScoreElement[], BarCache>();
+let nextGeneration = 1;
+
+/** The generation of the last pass over `elements`, or null if none ran. */
+export function getBarGeneration(elements: readonly ScoreElement[]) {
+  return caches.get(elements)?.generation ?? null;
+}
 
 /**
  * The beat counts and measures from the last applyLegacyBarFields pass over
@@ -208,67 +313,250 @@ const lastAnalysis = new WeakMap<readonly ScoreElement[], BarAnalysis>();
 export function getLastBarAnalysis(
   elements: readonly ScoreElement[],
 ): BarAnalysis | null {
-  return lastAnalysis.get(elements) ?? null;
+  return caches.get(elements)?.analysis ?? null;
 }
 
-export function applyLegacyBarFields(
+// The glyphs each stored bar draws, from the pass that last resolved it.
+interface BarGlyphs extends BoundaryGlyphs {
+  /** The glyph drawn at this bar. */
+  glyph: MeasureBar | null;
+  /** How many bars the boundary was written as. */
+  bars: number;
+}
+const barGlyphs = new WeakMap<Bar, BarGlyphs>();
+
+interface PassResult {
+  changed: Set<ScoreElement>;
+  state: BarState;
+}
+
+function applyAll(
   elements: readonly ScoreElement[],
-  style: BarStyle &
-    BarGlyphStyle &
-    MeasureNumberStyle &
-    Pick<
-      PageSetup,
-      'barLineBreak' | 'barMartyriaPlacement' | 'barMeasureSides'
-    >,
-): Set<ScoreElement> {
+  style: LegacyBarStyle,
+): PassResult {
   // Beat counting identifies elements by index.
   elements.forEach((element, index) => (element.index = index));
 
   const counts = countBeats(elements);
-  const derivation = deriveMeasures(elements, style, counts);
-  lastAnalysis.set(elements, { counts, derivation });
+  const markers = findSectionMarkers(elements);
+  const derivation = deriveMeasures(elements, style, counts, markers);
+  resolveGlyphs(derivation, style);
+  const changed = new Set<ScoreElement>();
+  placeSlots(elements, 0, elements.length, derivation, style, changed);
+  return {
+    changed,
+    state: {
+      analysis: { counts, derivation },
+      markers,
+      alternateNotes: new Set(elements.filter(hasAlternateLines)),
+    },
+  };
+}
+
+// Redoes only what the edit affects, or returns null when it cannot.
+function applyEdit(
+  elements: readonly ScoreElement[],
+  style: LegacyBarStyle,
+  cache: BarCache,
+  objects: Iterable<object>,
+): PassResult | null {
+  // Elements before `first` and from `end` on are those of the last pass.
+  const previous = cache.elements;
+  const shorter = Math.min(previous.length, elements.length);
+  let first = 0;
+  while (first < shorter && previous[first] === elements[first]) {
+    first++;
+  }
+  let same = 0;
+  while (
+    same < shorter - first &&
+    previous[previous.length - 1 - same] ===
+      elements[elements.length - 1 - same]
+  ) {
+    same++;
+  }
+  const shift = elements.length - previous.length;
+  let end = elements.length - same;
+  if (first === end && shift === 0) {
+    // Nothing moved: only the edited elements below can widen the range.
+    first = elements.length;
+    end = 0;
+  }
+
+  // Edited elements still in the list whose bar inputs changed. Layout keeps
+  // indices current, so an element's index is its previous position.
+  for (const object of objects) {
+    if (!(object instanceof ScoreElement) || !barInputsChanged(object)) {
+      continue;
+    }
+    const index = object.index;
+    const position =
+      elements[index] === object
+        ? index
+        : elements[index + shift] === object
+          ? index + shift
+          : elements.indexOf(object);
+    if (position >= 0) {
+      first = Math.min(first, position);
+      end = Math.max(end, position + 1);
+    }
+  }
+
+  const { analysis } = cache;
+  if (first >= end && shift === 0) {
+    return { changed: new Set(), state: cache };
+  }
+
+  // Section markers move with the elements. Only an edit that makes or
+  // unmakes a section marker changes the sections, and redoes everything.
+  const previousEnd = end - shift;
+  const markers: number[] = [];
+  for (const marker of cache.markers) {
+    if (marker >= first && marker < previousEnd) {
+      return null;
+    }
+    markers.push(marker < first ? marker : marker + shift);
+  }
+  for (let index = first; index < end; index++) {
+    if (isSectionMarker(elements[index])) {
+      return null;
+    }
+  }
+
+  const recount = recountBeats(
+    elements,
+    analysis.counts,
+    first,
+    end,
+    previousEnd,
+  );
+  // Only elements whose counts differ widen the edit.
+  const recounted = (position: number) =>
+    !sameBeatCount(
+      recount.counts[position],
+      analysis.counts[position < first ? position : position - shift],
+    );
+  let from = first;
+  for (let position = recount.from; position < first; position++) {
+    if (recounted(position)) {
+      from = position;
+      break;
+    }
+  }
+  let to = end;
+  for (let position = recount.to - 1; position >= end; position--) {
+    if (recounted(position)) {
+      to = position + 1;
+      break;
+    }
+  }
+  const rederivation = rederiveMeasures(
+    elements,
+    style,
+    recount.counts,
+    analysis.derivation,
+    { from, to, shift },
+    markers,
+  );
+  if (rederivation === null) {
+    return null;
+  }
+
+  const alternateNotes = new Set(cache.alternateNotes);
+  for (let index = first; index < previousEnd; index++) {
+    alternateNotes.delete(previous[index] as NoteElement);
+  }
+  for (let index = first; index < end; index++) {
+    const element = elements[index];
+    if (hasAlternateLines(element)) {
+      alternateNotes.add(element);
+    }
+  }
+
+  const { derivation } = rederivation;
+  resolveGlyphs(rederivation.changed, style);
+  const changed = new Set<ScoreElement>();
+  // A bar after element K draws on K, K + 1 or K + 2 (see above).
+  placeSlots(
+    elements,
+    rederivation.first,
+    Math.min(elements.length, rederivation.end + 2),
+    derivation,
+    style,
+    changed,
+  );
+  return {
+    changed,
+    state: {
+      analysis: { counts: recount.counts, derivation },
+      markers,
+      alternateNotes,
+    },
+  };
+}
+
+// Records the glyphs of the boundaries' bars, using the measures on their
+// sides.
+function resolveGlyphs(
+  derivation: Pick<MeasureDerivation, 'boundaries' | 'measures'>,
+  style: LegacyBarStyle,
+) {
   const resolved = resolveBarGlyphs(derivation, style);
-  const glyphs = new Map<Bar, MeasureBar | null>();
-  const boundaryGlyphs = new Map<Bar, BoundaryGlyphs & { bars: number }>();
   for (const boundary of derivation.boundaries) {
     const { inline, end, start } = resolved.get(boundary)!;
-    for (const { bar } of boundary.bars) {
-      boundaryGlyphs.set(bar, {
+    // A boundary written as several bars across zero-beat elements (a bar at
+    // the end of a section and again after the next drop cap) draws its end
+    // glyph at the first bar and its start glyph at the last. A hidden
+    // boundary resolves every glyph to null.
+    const bars = boundary.bars;
+    bars.forEach(({ bar }, i) => {
+      barGlyphs.set(bar, {
         inline,
         end,
         start,
-        bars: boundary.bars.length,
+        bars: bars.length,
+        glyph:
+          bars.length === 1
+            ? inline
+            : i === 0
+              ? end
+              : i === bars.length - 1
+                ? start
+                : inline,
       });
-    }
-    // A boundary written as several bars across zero-beat elements (a bar at
-    // the end of a section and again after the next drop cap) draws its end
-    // glyph at the first bar and its start glyph at the last.
-    const bars = boundary.bars;
-    // A hidden boundary resolves every glyph to null.
-    bars.forEach(({ bar }, i) => {
-      glyphs.set(
-        bar,
-        bars.length === 1
-          ? inline
-          : i === 0
-            ? end
-            : i === bars.length - 1
-              ? start
-              : inline,
-      );
     });
   }
+}
+
+// Sets the slots of the bar holders in [from, to). A slot depends on the bars
+// of the two elements before it and the slot after it, so those are worked
+// out too but not set.
+function placeSlots(
+  elements: readonly ScoreElement[],
+  from: number,
+  to: number,
+  derivation: MeasureDerivation,
+  style: LegacyBarStyle,
+  changed: Set<ScoreElement>,
+) {
+  const sourceFrom = Math.max(0, from - 2);
+  const slotEnd = Math.min(elements.length, to + 1);
+  const startBarGlyphs = new Map<Bar, BarGlyphs>();
+  const infoOf = (bar: Bar) => startBarGlyphs.get(bar) ?? barGlyphs.get(bar);
+  const glyphOf = (bar: Bar) => infoOf(bar)?.glyph ?? null;
 
   // Bars drawn at the start of typed measures: one per measure, keyed by the
   // element it follows, like a stored barAfter.
   const startBars = new Map<number, Bar>();
   if (style.barMeasureSides === BarMeasureSides.Both) {
-    for (const measure of getTypedMeasureStarts(elements, derivation)) {
+    for (const measure of getTypedMeasureStarts(elements, {
+      measures: measuresStartingIn(derivation.measures, sourceFrom, to),
+    })) {
       const bar = createBar(BarRole.MeasureEdge);
       const glyph = getMeasureEdgeGlyph(measure, style);
       startBars.set(measure.start.index, bar);
-      glyphs.set(bar, glyph);
-      boundaryGlyphs.set(bar, {
+      startBarGlyphs.set(bar, {
+        glyph,
         inline: glyph,
         end: glyph,
         start: glyph,
@@ -277,27 +565,32 @@ export function applyLegacyBarFields(
     }
   }
 
-  const slots: (LegacySlots | null)[] = elements.map((element) =>
-    isBarHolder(element)
-      ? { left: null, right: null, leftBar: null, rightBar: null }
-      : null,
-  );
+  const slots: (LegacySlots | null)[] = [];
+  for (let index = sourceFrom; index < slotEnd; index++) {
+    slots.push(
+      isBarHolder(elements[index])
+        ? { left: null, right: null, leftBar: null, rightBar: null }
+        : null,
+    );
+  }
+  const slotAt = (index: number) =>
+    index < slotEnd ? slots[index - sourceFrom] : null;
 
-  const glyphOf = (bar: Bar) => glyphs.get(bar) ?? null;
-  const insideBars: (Bar | undefined)[] = [];
-
-  elements.forEach((element, index) => {
+  const insideBars = new Set<Bar>();
+  for (let index = sourceFrom; index < slotEnd; index++) {
+    const element = elements[index];
     if (element.elementType !== ElementType.Note) {
-      return;
+      continue;
     }
     const bar = (element as NoteElement).barInside;
     const glyph = bar == null ? null : glyphOf(bar);
+    const slot = slotAt(index)!;
     if (bar != null && glyph != null) {
-      insideBars[index] = bar;
-      slots[index]!.left = toAboveMeasureBar(glyph);
-      slots[index]!.leftBar = bar;
+      insideBars.add(bar);
+      slot.left = toAboveMeasureBar(glyph);
+      slot.leftBar = bar;
     }
-  });
+  }
 
   const isInlineMartyria = (element: ScoreElement | undefined) =>
     element?.elementType === ElementType.Martyria &&
@@ -305,11 +598,13 @@ export function applyLegacyBarFields(
   const barsAfterMartyriae =
     style.barMartyriaPlacement === BarMartyriaPlacement.After;
 
-  elements.forEach((barElement, barIndex) => {
+  // A slot past slotEnd is never set, so dropping a bar there is harmless.
+  for (let barIndex = sourceFrom; barIndex < to; barIndex++) {
+    const barElement = elements[barIndex];
     const bar = barElement.barAfter ?? startBars.get(barIndex) ?? null;
     const glyph = bar == null ? null : glyphOf(bar);
     if (bar == null || glyph == null) {
-      return;
+      continue;
     }
 
     // With bars after martyriae, a bar before an inline martyria is drawn
@@ -319,17 +614,17 @@ export function applyLegacyBarFields(
         ? barIndex + 1
         : barIndex;
     const element = elements[index];
-    const next = slots[index + 1];
-    const current = slots[index];
+    const next = slotAt(index + 1);
+    const current = slotAt(index);
 
     if (barsAfterMartyriae && isInlineMartyria(element)) {
       // Bars on both sides of the martyria merge, keeping the stronger.
       const target =
         next != null && !isRightAlignedMartyria(elements[index + 1])
           ? next
-          : current!;
+          : current;
       const side = target === next ? 'left' : 'right';
-      if (strongerGlyph(target[side], glyph) === glyph) {
+      if (target != null && strongerGlyph(target[side], glyph) === glyph) {
         target[side] = glyph;
         target[side === 'left' ? 'leftBar' : 'rightBar'] = bar;
       }
@@ -338,9 +633,9 @@ export function applyLegacyBarFields(
       isInlineMartyria(element) &&
       ScoreElement.isShort(glyph)
     ) {
-      if (strongerGlyph(current!.left, glyph) === glyph) {
-        current!.left = glyph;
-        current!.leftBar = bar;
+      if (current != null && strongerGlyph(current.left, glyph) === glyph) {
+        current.left = glyph;
+        current.leftBar = bar;
       }
     } else if (
       next != null &&
@@ -353,15 +648,21 @@ export function applyLegacyBarFields(
       current.right = glyph;
       current.rightBar = bar;
     }
-  });
+  }
 
-  const drawnNumbers = getDrawnMeasureNumbers(elements, derivation, style);
+  const drawnNumbers = getDrawnMeasureNumbers(
+    elements,
+    { measures: measuresOverlapping(derivation.measures, from, to) },
+    style,
+    from,
+    to,
+  );
 
-  const changed = new Set<ScoreElement>();
-  elements.forEach((element, index) => {
-    const slot = slots[index];
+  for (let index = from; index < to; index++) {
+    const element = elements[index];
+    const slot = slots[index - sourceFrom];
     if (slot == null) {
-      return;
+      continue;
     }
 
     const holder = element as BarHolder;
@@ -385,9 +686,9 @@ export function applyLegacyBarFields(
     // neume is not at a break. A boundary written as several bars draws each
     // on its own side, so only the start side's own glyph is left here.
     const lineBreak =
-      slot.leftBar == null || slot.leftBar === insideBars[index]
+      slot.leftBar == null || insideBars.has(slot.leftBar)
         ? null
-        : boundaryGlyphs.get(slot.leftBar)!;
+        : infoOf(slot.leftBar)!;
     if (lineBreak == null) {
       holder.lineBreakBarEnd = null;
       holder.lineBreakBarStart = null;
@@ -401,15 +702,116 @@ export function applyLegacyBarFields(
         style.barLineBreak === BarLineBreak.End ? null : lineBreak.start;
     } else {
       holder.lineBreakBarEnd = null;
-      holder.lineBreakBarStart = glyphOf(slot.leftBar!);
+      holder.lineBreakBarStart = lineBreak.glyph;
     }
 
     if (getDrawnBarState(holder) !== before) {
       changed.add(element);
     }
-  });
+  }
 
-  return changed;
+  for (let index = from; index < to; index++) {
+    recordBarInputs(elements[index]);
+  }
+}
+
+// What the pass reads from an element, and the slots it writes that undo
+// can restore (see restoreNotationState), as the last pass left them.
+const barInputs = new WeakMap<ScoreElement, unknown[]>();
+
+function getBarInputs(element: ScoreElement): unknown[] {
+  const inputs: unknown[] = [element.barAfter, isSectionMarker(element)];
+  if (element.elementType === ElementType.Note) {
+    const note = element as NoteElement;
+    inputs.push(
+      note.barInside,
+      note.measureNumber,
+      note.quantitativeNeume,
+      note.timeNeume,
+      note.gorgonNeume,
+      note.secondaryGorgonNeume,
+      note.koronis,
+      note.alternateLines.length > 0,
+      note.measureBarLeft,
+      note.measureBarRight,
+    );
+  } else if (element.elementType === ElementType.Martyria) {
+    const martyria = element as MartyriaElement;
+    inputs.push(
+      martyria.alignRight,
+      martyria.measureBarLeft,
+      martyria.measureBarRight,
+    );
+  }
+  return inputs;
+}
+
+function recordBarInputs(element: ScoreElement) {
+  barInputs.set(element, getBarInputs(element));
+}
+
+// Whether an element's bar inputs differ from what the last pass saw.
+function barInputsChanged(element: ScoreElement) {
+  const recorded = barInputs.get(element);
+  if (recorded === undefined) {
+    return true;
+  }
+  const inputs = getBarInputs(element);
+  return inputs.some((input, i) => input !== recorded[i]);
+}
+
+// Measures are in score order and do not overlap.
+function firstMeasureEndingAtOrAfter(
+  measures: readonly Measure[],
+  index: number,
+) {
+  let low = 0;
+  let high = measures.length;
+  while (low < high) {
+    const middle = (low + high) >>> 1;
+    if (measures[middle].end.index < index) {
+      low = middle + 1;
+    } else {
+      high = middle;
+    }
+  }
+  return low;
+}
+
+// The measures starting after element `from - 1` and before `to`.
+function measuresStartingIn(
+  measures: readonly Measure[],
+  from: number,
+  to: number,
+) {
+  const result: Measure[] = [];
+  for (
+    let i = firstMeasureEndingAtOrAfter(measures, from - 1);
+    i < measures.length && measures[i].start.index < to;
+    i++
+  ) {
+    if (measures[i].start.index >= from) {
+      result.push(measures[i]);
+    }
+  }
+  return result;
+}
+
+// The measures holding any element in [from, to).
+function measuresOverlapping(
+  measures: readonly Measure[],
+  from: number,
+  to: number,
+) {
+  const result: Measure[] = [];
+  for (
+    let i = firstMeasureEndingAtOrAfter(measures, from);
+    i < measures.length && measures[i].start.index < to;
+    i++
+  ) {
+    result.push(measures[i]);
+  }
+  return result;
 }
 
 function getDrawnBarState(holder: BarHolder) {

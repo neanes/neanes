@@ -95,7 +95,7 @@ The **Bar Lines** section chooses how bars are drawn throughout the score. You p
 - **Simonos Petras:** only unusual measures are marked, with a number on their first neume and a full bar after their last beat.
 - **Karas:** every measure is marked, with half-height bars on both sides.
 
-A measure with a subdivision always gets double bars around it. The options choose which stretches count as measures, the bar height, whether bars go at the end or on both sides of a measure, whether beat numbers are shown, where a bar beside a martyria goes, and where a bar at a line break is drawn.
+A measure with a subdivision always gets double bars around it, unless it is longer than 12 beats. The options choose which stretches count as measures, the bar height, whether bars go at the end or on both sides of a measure, whether beat numbers are shown, where a bar beside a martyria goes, and where a bar at a line break is drawn.
 
 ### Choose how accidentals are interpreted
 

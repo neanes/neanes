@@ -8,9 +8,14 @@ import {
   BarUnbarredStretch,
   createBar,
 } from '@/models/Bar';
-import { NoteElement } from '@/models/Element';
-import type { MeasureBar } from '@/models/Neumes';
-import { QuantitativeNeume } from '@/models/Neumes';
+import { MartyriaElement, NoteElement } from '@/models/Element';
+import {
+  MeasureNumber,
+  Note,
+  QuantitativeNeume,
+  RootSign,
+  TimeNeume,
+} from '@/models/Neumes';
 import type { PageSetup } from '@/models/PageSetup';
 
 import { applyLegacyBarFields } from './LegacyBars';
@@ -147,43 +152,82 @@ export function parseBarStyle(value: unknown): BarStyleSettings | null {
   return getBarStyle(style as unknown as BarStyleSettings);
 }
 
-// Measures of 4, 2 + 2, 3 and 4 beats: a plain measure, a subdivided one, an
-// odd one, and a plain one to close.
-const sampleMeasures = [[4], [2, 2], [3], [4]];
+// The neumes for a part of 2, 3 or 4 beats. Each part ends on the note before
+// it, so the martyria is always Di.
+const sampleNeumes: Record<number, [QuantitativeNeume, TimeNeume?][]> = {
+  2: [[QuantitativeNeume.Oligon], [QuantitativeNeume.Apostrophos]],
+  3: [
+    [QuantitativeNeume.Ison],
+    [QuantitativeNeume.Oligon],
+    [QuantitativeNeume.Apostrophos],
+  ],
+  4: [
+    [QuantitativeNeume.Ison],
+    [QuantitativeNeume.Oligon, TimeNeume.Klasma_Top],
+    [QuantitativeNeume.Apostrophos],
+  ],
+};
 
-export type BarStyleSampleItem =
-  | { kind: 'neume'; neume: QuantitativeNeume }
-  | { kind: 'bar'; glyph: MeasureBar };
-
-/** A short line of one-beat neumes with bars drawn in the given style. */
-export function getBarStyleSample(
-  style: BarStyleSettings,
-): BarStyleSampleItem[] {
-  const notes: NoteElement[] = [];
-  for (const measure of sampleMeasures) {
-    measure.forEach((beats, part) => {
-      for (let beat = 0; beat < beats; beat++) {
-        const note = new NoteElement();
-        note.quantitativeNeume =
-          beat % 2 === 0 ? QuantitativeNeume.Ison : QuantitativeNeume.Oligon;
-        notes.push(note);
-      }
-      notes[notes.length - 1].barAfter = createBar(
-        part < measure.length - 1 ? BarRole.Subdivision : BarRole.MeasureEdge,
-      );
-    });
-  }
-  // The final bar is drawn before nothing, so the sample stops before it.
-  notes[notes.length - 1].barAfter = null;
-
-  applyLegacyBarFields(notes, style);
-
-  return notes.flatMap((note): BarStyleSampleItem[] => {
-    const items: BarStyleSampleItem[] = [];
-    if (note.measureBarLeft != null) {
-      items.push({ kind: 'bar', glyph: note.measureBarLeft });
-    }
-    items.push({ kind: 'neume', neume: note.quantitativeNeume });
-    return items;
+function createSamplePart(
+  beats: number,
+  bar: BarRole | null = null,
+  number: MeasureNumber | null = null,
+) {
+  const notes = sampleNeumes[beats].map(([neume, timeNeume = null]) => {
+    const note = new NoteElement();
+    note.quantitativeNeume = neume;
+    note.timeNeume = timeNeume;
+    return note;
   });
+  notes[0].measureNumber = number;
+  if (bar != null) {
+    notes[notes.length - 1].barAfter = createBar(bar);
+  }
+  return notes;
+}
+
+function createSampleMartyria() {
+  const martyria = new MartyriaElement();
+  martyria.note = Note.Thi;
+  martyria.rootSign = RootSign.DeltaDotted;
+  return martyria;
+}
+
+// Apart from None, the sample follows the options, not the preset name, so
+// that Custom styles get the one that fits them.
+function createSampleElements(style: BarStyleSettings) {
+  // Bars are marks only.
+  if (style.barStylePreset === BarStylePreset.None) {
+    return [
+      ...createSamplePart(4, BarRole.MeasureEdge),
+      ...createSamplePart(4, BarRole.MeasureEdge),
+      createSampleMartyria(),
+    ];
+  }
+  // Every measure is marked: a plain measure, the most common subdivided one,
+  // a short one, and a plain one.
+  if (style.barUnbarredStretch === BarUnbarredStretch.Measure) {
+    return [
+      ...createSamplePart(4, BarRole.MeasureEdge),
+      ...createSamplePart(4, BarRole.Subdivision),
+      ...createSamplePart(2, BarRole.MeasureEdge),
+      ...createSamplePart(3, BarRole.MeasureEdge),
+      ...createSamplePart(4, BarRole.MeasureEdge),
+      createSampleMartyria(),
+    ];
+  }
+  // Only unusual measures are marked: one among measures without bars.
+  return [
+    ...createSamplePart(4),
+    ...createSamplePart(3, BarRole.MeasureEdge, MeasureNumber.Three),
+    createSampleMartyria(),
+    ...createSamplePart(4),
+  ];
+}
+
+/** A short line of music with its bars and beat numbers in the given style. */
+export function getBarStyleSample(style: BarStyleSettings) {
+  const elements = createSampleElements(style);
+  applyLegacyBarFields(elements, style);
+  return elements;
 }

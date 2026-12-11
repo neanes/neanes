@@ -8,7 +8,9 @@ import {
   BarStylePreset,
   BarUnbarredStretch,
 } from '@/models/Bar';
-import { MeasureBar } from '@/models/Neumes';
+import { NoteElement } from '@/models/Element';
+import { isMeasureBarAboveVariant } from '@/models/NeumeReplacements';
+import { MeasureBar, MeasureNumber, TimeNeume } from '@/models/Neumes';
 import { PageSetup } from '@/models/PageSetup';
 
 import type { BarStyleSettings } from './BarStyles';
@@ -26,10 +28,36 @@ function style(preset: BarStylePreset) {
   return getBarStyle(pageSetup);
 }
 
-function sampleBars(settings: BarStyleSettings) {
-  return getBarStyleSample(settings)
-    .filter((item) => item.kind === 'bar')
-    .map((item) => item.glyph);
+// The sample with each run of neumes as its beats (a klasma adds one), a
+// martyria as 'M', and bars and numbers as their glyphs, in drawing order.
+function sample(settings: BarStyleSettings) {
+  const result: (string | number)[] = [];
+  const addGlyph = (glyph: string | null) => {
+    if (glyph != null) {
+      result.push(glyph);
+    }
+  };
+  for (const element of getBarStyleSample(settings)) {
+    if (element instanceof NoteElement) {
+      addGlyph(element.measureBarLeft);
+      const beats = element.timeNeume === TimeNeume.Klasma_Top ? 2 : 1;
+      const last = result[result.length - 1];
+      if (typeof last === 'number') {
+        result[result.length - 1] = last + beats;
+      } else {
+        result.push(beats);
+      }
+      addGlyph(element.drawnMeasureNumber);
+    } else if (isMeasureBarAboveVariant(element.measureBarLeft)) {
+      result.push('M');
+      addGlyph(element.measureBarLeft);
+    } else {
+      addGlyph(element.measureBarLeft);
+      result.push('M');
+    }
+    addGlyph(element.measureBarRight);
+  }
+  return result;
 }
 
 describe('applyBarStylePreset', () => {
@@ -115,33 +143,91 @@ describe('parseBarStyle', () => {
 });
 
 describe('getBarStyleSample', () => {
-  it('draws Karas bars: doubles around subdivided measures only', () => {
-    expect(sampleBars(style(BarStylePreset.Karas))).toEqual([
+  it('marks every measure for Karas, with a subdivided 4 + 2', () => {
+    expect(sample(style(BarStylePreset.Karas))).toEqual([
+      4,
       MeasureBar.MeasureBarShortDouble,
+      4,
       MeasureBar.MeasureBarShortTheseos,
+      2,
       MeasureBar.MeasureBarShortDouble,
+      3,
       MeasureBar.MeasureBarTop,
+      4,
+      'M',
+      MeasureBar.MeasureBarTopAbove,
     ]);
   });
 
-  it('draws full-height glyphs for full height', () => {
-    const settings = style(BarStylePreset.Karas);
-    settings.barHeight = BarHeight.Full;
+  it('marks only a numbered measure for Simonos Petras', () => {
+    // The number follows the first neume of its measure.
+    expect(sample(style(BarStylePreset.SimonosPetras))).toEqual([
+      5,
+      MeasureNumber.Three,
+      2,
+      'M',
+      MeasureBar.MeasureBarRight,
+      4,
+    ]);
+  });
 
-    expect(sampleBars(settings)).toEqual([
+  it('draws plain bars and no subdivision for None', () => {
+    expect(sample(style(BarStylePreset.None))).toEqual([
+      4,
+      MeasureBar.MeasureBarTop,
+      4,
+      'M',
+      MeasureBar.MeasureBarTopAbove,
+    ]);
+  });
+
+  it('follows the options of a Custom style', () => {
+    const settings = style(BarStylePreset.Karas);
+    setBarStyleOption(settings, 'barHeight', BarHeight.Full);
+    setBarStyleOption(
+      settings,
+      'barMartyriaPlacement',
+      BarMartyriaPlacement.After,
+    );
+    setBarStyleOption(settings, 'barNumberEveryMeasure', true);
+
+    expect(settings.barStylePreset).toBe(BarStylePreset.Custom);
+    expect(sample(settings)).toEqual([
+      1,
+      MeasureNumber.Four,
+      3,
       MeasureBar.MeasureBarDouble,
+      1,
+      MeasureNumber.Six,
+      3,
       MeasureBar.MeasureBarTheseos,
+      2,
       MeasureBar.MeasureBarDouble,
+      1,
+      MeasureNumber.Three,
+      2,
+      MeasureBar.MeasureBarRight,
+      1,
+      MeasureNumber.Four,
+      3,
+      'M',
       MeasureBar.MeasureBarRight,
     ]);
   });
 
-  it('draws single bars where no measures are derived', () => {
-    expect(sampleBars(style(BarStylePreset.None))).toEqual([
-      MeasureBar.MeasureBarTop,
-      MeasureBar.MeasureBarShortTheseos,
-      MeasureBar.MeasureBarTop,
-      MeasureBar.MeasureBarTop,
+  it('draws a bar at the start of a numbered measure with bars on both sides', () => {
+    const settings = style(BarStylePreset.SimonosPetras);
+    setBarStyleOption(settings, 'barMeasureSides', BarMeasureSides.Both);
+
+    expect(sample(settings)).toEqual([
+      4,
+      MeasureBar.MeasureBarRight,
+      1,
+      MeasureNumber.Three,
+      2,
+      'M',
+      MeasureBar.MeasureBarRight,
+      4,
     ]);
   });
 });

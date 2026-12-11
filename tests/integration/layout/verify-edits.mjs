@@ -34,6 +34,27 @@ const generatedTypes = [
 
 const argv = process.argv.slice(2);
 const only = argv.includes('--only') ? argv[argv.indexOf('--only') + 1] : null;
+// Keep the app from taking focus, so typing elsewhere does not reach it.
+// The edits are sent through the debugger with focus emulated, so the window
+// need not be active; it keeps rendering while other windows cover it.
+const background = argv.includes('--background');
+
+// Run in the main process before the window opens: show windows without
+// activating them, never focus them, and keep covered windows rendering.
+const backgroundScript = `(() => {
+  const { app, BrowserWindow } = process
+    .getBuiltinModule('module')
+    .createRequire(process.cwd() + '/package.json')('electron');
+  BrowserWindow.prototype.show = function () {
+    this.showInactive();
+  };
+  BrowserWindow.prototype.focus = function () {};
+  app.focus = () => {};
+  const keepRendering = (window) =>
+    window.webContents.setBackgroundThrottling(false);
+  BrowserWindow.getAllWindows().forEach(keepRendering);
+  app.on('browser-window-created', (_, window) => keepRendering(window));
+})()`;
 
 const fixtures = [
   { name: 'scroll-test', file: scrollTest, copy: true },
@@ -139,9 +160,21 @@ function createDriver(socket, main) {
       return result;
     });
     await frame();
-    // Measure again after scrolling settles.
+    // Measure again after scrolling settles, and aim at a point where the
+    // element is on top: neighbors can overlap it (long lyrics, say).
     const settled = await evaluate(`(() => {
-      const r = (${elementExpression}).getBoundingClientRect();
+      const node = ${elementExpression};
+      const r = node.getBoundingClientRect();
+      for (const fy of [0.5, 0.25, 0.75]) {
+        for (const fx of [0.5, 0.25, 0.75, 0.1, 0.9]) {
+          const x = r.x + r.width * fx;
+          const y = r.y + r.height * fy;
+          const hit = document.elementFromPoint(x, y);
+          if (hit !== null && node.contains(hit)) {
+            return { x, y };
+          }
+        }
+      }
       return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
     })()`);
     await clickAt(settled ?? point);
@@ -258,6 +291,8 @@ const keyCodes = {
   Enter: 13,
   Escape: 27,
   Delete: 46,
+  // Without an entry, '.' would send 46, the code for Delete.
+  Period: 190,
 };
 
 async function runEdits(driver, rtl) {
@@ -339,7 +374,14 @@ async function runEdits(driver, rtl) {
   );
 
   // Commit lyrics on a visible note, first with Tab and then by clicking away.
-  const lyricIndex = await editor(`return ${noteIndex('() => 1')};`);
+  // A note with a lyric: an empty lyric box has no size, and a neighbor's
+  // long lyric can cover it (the Random fixture's are uuids).
+  const lyricIndex = await editor(`
+    const elements = e.elements.value;
+    const notes = elements.map((x, i) => [x, i]).filter(([x]) => x.elementType === 'Note');
+    const withLyric = notes.slice(1).find(([x]) => x.lyrics !== '');
+    return (withLyric ?? notes[Math.min(1, notes.length - 1)] ?? [null, 0])[1];
+  `);
   await select(String(lyricIndex));
   const lyricNoteId = await editor(`
     const { id, page } = e.selectedElement.value;
@@ -348,7 +390,7 @@ async function runEdits(driver, rtl) {
   `);
   const lyricBox = `document.querySelector('#element-${lyricNoteId} .lyrics')`;
   async function typeLyric(text) {
-    await click(lyricBox, 'lyrics of the second note');
+    await click(lyricBox, 'lyrics of a note');
     await eventually(async () =>
       assert.ok(
         await driver.evaluate(`document.activeElement === ${lyricBox}`),
@@ -379,14 +421,18 @@ async function runEdits(driver, rtl) {
     await key('Tab', { key: 'Tab' });
   });
   assert.equal(await committedLyric(), tabLyric, 'Tab did not commit lyrics');
-  assert.ok(
-    await driver.evaluate(`(() => {
-      const target = window.__layoutVerifyTabTarget;
-      delete window.__layoutVerifyTabTarget;
-      return target != null && document.activeElement === target;
-    })()`),
-    'Focus did not stay on the next Tab stop after committing lyrics',
+  // Focus returns to the Tab target once the layout is published, which on
+  // a large score can come after the verified layout.
+  await eventually(async () =>
+    assert.ok(
+      await driver.evaluate(`(() => {
+        const target = window.__layoutVerifyTabTarget;
+        return target != null && document.activeElement === target;
+      })()`),
+      'Focus did not stay on the next Tab stop after committing lyrics',
+    ),
   );
+  await driver.evaluate('delete window.__layoutVerifyTabTarget');
 
   const neumeId = await editor(
     `return e.elements.value[${noteIndex('() => 0')}].id;`,
@@ -521,6 +567,9 @@ try {
       });
       const socket = await app.debugger('renderer');
       const { evaluate: main } = await app.debugger('main');
+      if (background) {
+        await main(backgroundScript);
+      }
       await app.ready();
       await socket.send('Emulation.setFocusEmulationEnabled', {
         enabled: true,

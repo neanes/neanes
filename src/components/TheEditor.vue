@@ -5436,6 +5436,25 @@ function onKeydownLyrics(event: KeyboardEvent) {
       }
       handled = true;
       break;
+    case 'Tab':
+      // The browser's Tab picks its target before the blur commits the
+      // lyric, and the resulting layout can remount that target, which
+      // drops focus. Move like the arrow keys instead, which commit first.
+      // Past the first or last lyric, Tab keeps its default and leaves
+      // the score.
+      if (event.ctrlKey || event.metaKey || event.altKey) {
+        return;
+      }
+      if (event.shiftKey) {
+        if (hasPreviousLyricBox()) {
+          throttled.moveToPreviousLyricBox();
+          handled = true;
+        }
+      } else if (getNextLyricBoxIndex() >= 0) {
+        throttled.moveToNextLyricBox();
+        handled = true;
+      }
+      break;
     case 'Minus': {
       if (event.shiftKey) {
         document.execCommand('insertText', false, '_');
@@ -6415,6 +6434,16 @@ function getNextLyricBoxIndex() {
   }
 
   return -1;
+}
+
+function hasPreviousLyricBox() {
+  const elements = activeElements.value;
+  for (let i = elements.indexOf(selectedLyrics.value!) - 1; i >= 0; i--) {
+    if (elements[i].elementType === ElementType.Note) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function moveToNextLyricBox(clearMelisma: boolean = false) {

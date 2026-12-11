@@ -1493,24 +1493,30 @@
                     }}
                   </FieldDescription>
                   <div
-                    class="flex min-h-14 items-center justify-center overflow-hidden whitespace-nowrap rounded-md border bg-white px-3 py-2 text-black"
+                    class="flex min-h-18 items-center justify-center overflow-hidden whitespace-nowrap rounded-md border bg-white px-3 py-2 text-black"
                     :style="barSampleStyle"
                     role="img"
                     :aria-label="
                       $t(($) => $.dialog.pageSetup.barSample, { ns: 'dialog' })
                     "
                   >
-                    <span
-                      v-for="(item, index) in barSample"
+                    <div
+                      v-for="(element, index) in barSample"
                       :key="index"
-                      :class="item.kind === 'bar' ? 'px-[0.15em]' : ''"
-                      :style="
-                        item.kind === 'bar'
-                          ? { color: form.measureBarDefaultColor }
-                          : undefined
-                      "
-                      >{{ getGlyphText(item) }}</span
+                      class="inline-flex"
+                      :style="getPreviewGapStyle(element, index, 0)"
                     >
+                      <NeumeBoxSyllable
+                        v-if="isSyllableElement(element.elementType)"
+                        :note="element as NoteElement"
+                        :page-setup="form"
+                      />
+                      <NeumeBoxMartyria
+                        v-else
+                        :neume="element as MartyriaElement"
+                        :page-setup="form"
+                      />
+                    </div>
                   </div>
                   <Field orientation="horizontal">
                     <FieldLabel for="page-setup-bar-style">{{
@@ -1816,7 +1822,9 @@
             v-for="(element, index) in previewNeumes"
             :key="index"
             class="inline-flex"
-            :style="getPreviewGapStyle(element, index)"
+            :style="
+              getPreviewGapStyle(element, index, form.neumeDefaultSpacing)
+            "
           >
             <template v-if="isSyllableElement(element.elementType)">
               <NeumeBoxSyllable
@@ -1971,7 +1979,6 @@ import {
   resolveParagraphStyle,
 } from '@/models/ParagraphStyle';
 import { PageSetup as PageSetup_v1 } from '@/models/save/v1/PageSetup';
-import type { BarStyleSampleItem } from '@/services/BarStyles';
 import {
   applyBarStylePreset,
   getBarStyleSample,
@@ -2083,22 +2090,31 @@ const previewNoteConfigs = [
   },
 ];
 
+// Layout sets the space beside bars in the score; the previews have no layout.
+function setPreviewBarSpacing(
+  element: NoteElement | MartyriaElement,
+  measureBarSpacing: number,
+) {
+  element.computedMeasureBarLeftLeadingSpacing =
+    element.measureBarLeft != null ? measureBarSpacing : 0;
+  element.computedMeasureBarRightTrailingSpacing =
+    element.measureBarRight != null ? measureBarSpacing : 0;
+}
+
 function createPreviewNote(
   args: Partial<NoteElement>,
   measureBarSpacing: number,
 ): NoteElement {
   const note = new NoteElement();
   Object.assign(note, args);
-  note.computedMeasureBarLeftLeadingSpacing =
-    note.measureBarLeft != null ? measureBarSpacing : 0;
-  note.computedMeasureBarRightTrailingSpacing =
-    note.measureBarRight != null ? measureBarSpacing : 0;
+  setPreviewBarSpacing(note, measureBarSpacing);
   return note;
 }
 
 function getPreviewGapStyle(
-  element: { elementType: ElementType } & Partial<NoteElement>,
+  element: { elementType: ElementType },
   index: number | string,
+  neumeSpacing: number,
 ) {
   const numericIndex = Number(index);
   const glue =
@@ -2106,9 +2122,7 @@ function getPreviewGapStyle(
       ? fontService.getMartyriaGlue(form.value.neumeDefaultFontFamily)
       : fontService.getStandardGlue(form.value.neumeDefaultFontFamily);
 
-  const gapWidth =
-    form.value.neumeDefaultFontSize * glue.width +
-    form.value.neumeDefaultSpacing;
+  const gapWidth = form.value.neumeDefaultFontSize * glue.width + neumeSpacing;
 
   return {
     marginInlineStart: numericIndex > 0 ? withZoom(gapWidth) : undefined,
@@ -2275,17 +2289,23 @@ const barsAreMarksOnly = computed(
 // Whether beat numbers are counted from the bars, which "Number every
 // measure" needs.
 const beatNumbersCounted = computed(() => beatNumbersAreCounted(form.value));
-const barSample = computed(() => getBarStyleSample(form.value));
+// Leaves out the score's neume spacing, which could make the sample overflow.
+const barSample = computed(() => {
+  const elements = getBarStyleSample(form.value);
+  elements.forEach((element) =>
+    setPreviewBarSpacing(element, standardGlueWidth.value),
+  );
+  return elements;
+});
+// The sample is drawn at 22px whatever the score's neume size.
 const barSampleStyle = computed(() => ({
-  fontFamily: form.value.neumeDefaultFontFamily,
-  fontSize: '22px',
+  '--zoom': 22 / form.value.neumeDefaultFontSize,
 }));
-
-function getGlyphText(item: BarStyleSampleItem) {
-  return NeumeMappingService.getMapping(
-    item.kind === 'bar' ? item.glyph : item.neume,
-  ).text;
-}
+const standardGlueWidth = computed(
+  () =>
+    form.value.neumeDefaultFontSize *
+    fontService.getStandardGlue(form.value.neumeDefaultFontFamily).width,
+);
 const footnoteStartValid = computed(
   () =>
     isValidFootnoteStart(
@@ -2326,9 +2346,7 @@ const neumeBulkColor = ref('#000000');
 
 const previewNeumes = computed(() => {
   const measureBarSpacing =
-    form.value.neumeDefaultFontSize *
-      fontService.getStandardGlue(form.value.neumeDefaultFontFamily).width +
-    form.value.neumeDefaultSpacing;
+    standardGlueWidth.value + form.value.neumeDefaultSpacing;
 
   return [
     {

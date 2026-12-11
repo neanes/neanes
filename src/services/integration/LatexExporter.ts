@@ -537,14 +537,12 @@ Distance Between Baselines = Lyrics Vertical Offset + Neume Descent + Lyrics Asc
                 note.measureNumberOffsetX,
                 note.measureNumberOffsetY,
               ),
-              measureBarLeft:
-                glyphName(note.measureBarLeft) ??
-                glyphName(note.computedMeasureBarLeft),
+              measureBarLeft: glyphName(note.drawnMeasureBarLeft),
               measureBarRight:
                 glyphName(note.measureBarRight) ??
                 glyphName(note.computedMeasureBarRight),
               measureBarLeftOffset: getOffset(
-                note.measureBarLeft ?? note.computedMeasureBarLeft,
+                note.drawnMeasureBarLeft,
                 note.measureBarLeftOffsetX,
                 note.measureBarLeftOffsetY,
               ),
@@ -626,7 +624,7 @@ Distance Between Baselines = Lyrics Vertical Offset + Neume Descent + Lyrics Asc
               note: glyphName(martyria.note),
               rootSign: glyphName(martyria.rootSign),
               fthora: glyphName(martyria.fthora),
-              measureBarLeft: glyphName(martyria.measureBarLeft),
+              measureBarLeft: glyphName(martyria.drawnMeasureBarLeft),
               measureBarRight: glyphName(martyria.measureBarRight),
               computedMeasureBarLeftOffsetX:
                 martyria.computedMeasureBarLeftOffsetX != 0

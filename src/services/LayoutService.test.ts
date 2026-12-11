@@ -66,6 +66,31 @@ describe('reference marker layout geometry', () => {
     },
   );
 
+  it('removes a left bar from the start of a line unless bars repeat', () => {
+    const setup = new PageSetup();
+    const note = new NoteElement();
+    note.measureBarLeft = 'MeasureBarTop' as MeasureBar;
+    note.computedMeasureBarLeftLeadingSpacing = 2;
+    const bars = new Map<MeasureBar, number>([[note.measureBarLeft, 5]]);
+    const reduction = () =>
+      LayoutService['getLineStartBarReduction'](note, setup, bars);
+
+    // Not at a boundary (a bar inside a neume, say): nothing changes.
+    expect(reduction()).toBe(0);
+
+    note.lineBreakBarEnd = note.measureBarLeft;
+    expect(reduction()).toBe(7);
+
+    // Repeated with the same glyph: the bar keeps its room.
+    note.lineBreakBarStart = note.measureBarLeft;
+    expect(reduction()).toBe(0);
+
+    // Drawn at the line start, the note shows the start-of-line glyph.
+    note.computedMeasureBarLeft = null;
+    note.computedMeasureBarLeftAtLineStart = true;
+    expect(note.drawnMeasureBarLeft).toBeNull();
+  });
+
   it.each([false, true])(
     'excludes markers and their offsets from musical collision geometry (RTL=%s)',
     (rtl) => {

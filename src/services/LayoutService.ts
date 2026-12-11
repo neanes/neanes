@@ -968,7 +968,7 @@ export class LayoutService {
     // boundaries, measures and bar style first.
     // A bar's glyph depends on the measures around it, so an edit can change
     // bars on elements it did not touch; lay those out again too.
-    const barChanges = new Set<object>();
+    const barChanges = new Set<ScoreElement>();
     score.staves.forEach((staff) => {
       for (const element of applyLegacyBarFields(staff.elements, pageSetup)) {
         barChanges.add(element);
@@ -990,6 +990,9 @@ export class LayoutService {
     score.headersAndFooters.forEach((element) => {
       this.saveElementState(element);
     });
+    for (const element of barChanges) {
+      element.updated = true;
+    }
 
     endPhase();
     endPhase = startSpan('processPages.orderFootnotes');
@@ -1900,8 +1903,8 @@ export class LayoutService {
         lyricsBaseline,
       );
 
-      // A left bar on the first element moves to the previous line in
-      // transferLineStartBar.
+      // The end-of-line glyph of a left bar on the first element is drawn at
+      // the end of the previous line by transferLineStartBar.
       if (isFirstElementOnLine && replacedReservation !== null) {
         element.x -= replacedReservation;
       } else if (isFirstElementOnLine) {
@@ -1948,6 +1951,45 @@ export class LayoutService {
               reservation = reservedWidth;
             }
           }
+        }
+
+        if (
+          element.elementType === ElementType.Note &&
+          (element as NoteElement).computedLineStartBarReduction !== 0
+        ) {
+          // Phase 1 pulled the note left over the room its left bar does not
+          // need at a line start (see getLineStartBarReduction). Draw the
+          // start-of-line glyph, or nothing, and move the note's left edge
+          // to where that bar begins.
+          const noteElement = element as NoteElement;
+          const reduction = noteElement.computedLineStartBarReduction;
+          const start = this.getLineStartBar(noteElement);
+          noteElement.computedMeasureBarLeft = start;
+          noteElement.computedMeasureBarLeftAtLineStart = true;
+          noteElement.computedMeasureBarLeftLeadingSpacing =
+            start == null
+              ? 0
+              : this.getMeasureBarLeftLeadingSpacingForMeasureBar(
+                  noteElement,
+                  start,
+                  pageSetup,
+                  measureBarWidthMap,
+                );
+          noteElement.neumeWidth -= reduction;
+          noteElement.lyricsHorizontalOffset -= reduction;
+          element.x += reduction;
+          reservation = -reduction;
+        } else if (
+          element.elementType === ElementType.Martyria &&
+          isMeasureBarAboveVariant((element as MartyriaElement).measureBarLeft)
+        ) {
+          // An Above bar takes no room; hide it unless bars repeat. Its
+          // end-of-line glyph moves to the previous line.
+          const martyriaElement = element as MartyriaElement;
+          martyriaElement.computedMeasureBarLeftAtLineStart =
+            martyriaElement.lineBreakBarEnd != null &&
+            martyriaElement.lineBreakBarStart == null &&
+            prevLine?.elements.at(-1)?.elementType === ElementType.Note;
         }
       }
 
@@ -2436,6 +2478,39 @@ export class LayoutService {
               lineStartReservationWidth,
               layoutWorkspace,
               'line-start-reservation',
+            );
+          }
+
+          // A left bar at a break draws its start-of-line glyph, or nothing
+          // unless bars repeat, so the line start needs less room than the
+          // bar takes mid-line. Glue of that width vanishes at a break, and
+          // a box of the negative width, the first box of the next line,
+          // pulls the note left over the unused room. On one line they
+          // cancel. The glue must follow glue, so it is no break of its own.
+          const lineStartBarReduction =
+            layoutWorkspace.pendingParagraph.at(-1)?.type === 'glue'
+              ? this.getLineStartBarReduction(
+                  noteElement,
+                  pageSetup,
+                  measureBarWidthMap,
+                )
+              : 0;
+          noteElement.computedLineStartBarReduction = lineStartBarReduction;
+          if (lineStartBarReduction !== 0) {
+            this.addGlue(
+              {
+                type: 'glue',
+                width: lineStartBarReduction,
+                stretch: 0,
+                shrink: 0,
+              },
+              layoutWorkspace,
+              'line-start-bar',
+            );
+            this.addAnonymousBox(
+              -lineStartBarReduction,
+              layoutWorkspace,
+              'line-start-bar',
             );
           }
 
@@ -5185,6 +5260,8 @@ export class LayoutService {
       noteElement.computedMeasureBarRightOffsetX = 0;
       noteElement.computedMeasureBarLeftLeadingSpacing = 0;
       noteElement.computedMeasureBarRightTrailingSpacing = 0;
+      noteElement.computedMeasureBarLeftAtLineStart = false;
+      noteElement.computedLineStartBarReduction = 0;
       noteElement.showLeadingLyricHyphen = false;
       noteElement.leadingLyricHyphenOffset = 0;
       noteElement.leadingLyricHyphenReservationWidth = 0;
@@ -6699,6 +6776,46 @@ export class LayoutService {
     return penaltyWidth;
   }
 
+  // The start-of-line glyph a note's left bar draws when the note starts a
+  // line at that bar: null when bars do not repeat at line breaks.
+  private static getLineStartBar(noteElement: NoteElement) {
+    return noteElement.lineBreakBarStart;
+  }
+
+  // How much less room a note's left bar takes when the note starts a line
+  // at that bar (see getLineStartBar) than it takes mid-line.
+  private static getLineStartBarReduction(
+    noteElement: NoteElement,
+    pageSetup: PageSetup,
+    measureBarWidthMap: Map<MeasureBar, number>,
+  ) {
+    const inline = this.getVisibleMeasureBarLeft(noteElement);
+    if (inline == null || noteElement.lineBreakBarEnd == null) {
+      return 0;
+    }
+
+    const start = this.getLineStartBar(noteElement);
+    if (start === inline) {
+      return 0;
+    }
+
+    const startReserve =
+      start == null
+        ? 0
+        : (measureBarWidthMap.get(start) ?? 0) +
+          this.getMeasureBarLeftLeadingSpacingForMeasureBar(
+            noteElement,
+            start,
+            pageSetup,
+            measureBarWidthMap,
+          );
+
+    return (
+      this.getMeasureBarLeftReserve(noteElement, measureBarWidthMap) -
+      startReserve
+    );
+  }
+
   // The glyph drawn at the end of the previous line when a line starts with
   // this element (see applyLegacyBarFields).
   private static getLineBreakBarEnd(element: ScoreElement | null) {
@@ -7484,12 +7601,16 @@ export class LayoutService {
         martyria.computedMeasureBarLeftLeadingSpacing;
       martyria.computedMeasureBarRightTrailingSpacingPrevious =
         martyria.computedMeasureBarRightTrailingSpacing;
+      martyria.computedMeasureBarLeftAtLineStartPrevious =
+        martyria.computedMeasureBarLeftAtLineStart;
     } else if (element.elementType === ElementType.Note) {
       const note = element as NoteElement;
       note.fthoraPrevious = note.fthora;
       note.secondaryFthoraPrevious = note.secondaryFthora;
       note.tertiaryFthoraPrevious = note.tertiaryFthora;
       note.computedMeasureBarLeftPrevious = note.computedMeasureBarLeft;
+      note.computedMeasureBarLeftAtLineStartPrevious =
+        note.computedMeasureBarLeftAtLineStart;
       note.computedMeasureBarRightPrevious = note.computedMeasureBarRight;
       note.computedMeasureBarLeftOffsetXPrevious =
         note.computedMeasureBarLeftOffsetX;
@@ -7575,7 +7696,9 @@ export class LayoutService {
         martyria.computedMeasureBarLeftLeadingSpacingPrevious !==
           martyria.computedMeasureBarLeftLeadingSpacing ||
         martyria.computedMeasureBarRightTrailingSpacingPrevious !==
-          martyria.computedMeasureBarRightTrailingSpacing;
+          martyria.computedMeasureBarRightTrailingSpacing ||
+        martyria.computedMeasureBarLeftAtLineStartPrevious !==
+          martyria.computedMeasureBarLeftAtLineStart;
     }
 
     if (!element.updated && element.elementType === ElementType.Note) {
@@ -7589,6 +7712,8 @@ export class LayoutService {
         note.secondaryFthoraPrevious !== note.secondaryFthora ||
         note.tertiaryFthoraPrevious !== note.tertiaryFthora ||
         note.computedMeasureBarLeftPrevious !== note.computedMeasureBarLeft ||
+        note.computedMeasureBarLeftAtLineStartPrevious !==
+          note.computedMeasureBarLeftAtLineStart ||
         note.computedMeasureBarRightPrevious !== note.computedMeasureBarRight ||
         note.computedMeasureBarLeftOffsetXPrevious !==
           note.computedMeasureBarLeftOffsetX ||
@@ -7851,6 +7976,7 @@ export class LayoutService {
 
     martyriaElement.computedMeasureBarLeftLeadingSpacing =
       this.getMeasureBarBaseLeftLeadingSpacing(martyriaElement, pageSetup);
+    martyriaElement.computedMeasureBarLeftAtLineStart = false;
 
     if (martyriaElement.measureBarRight) {
       martyriaElement.neumeWidth += this.getNeumeWidthFromCache(
@@ -9412,11 +9538,7 @@ export class LayoutService {
   private static getVisibleMeasureBarLeft(
     owner: NoteElement | MartyriaElement,
   ) {
-    const measureBar =
-      owner.elementType === ElementType.Note
-        ? ((owner as NoteElement).measureBarLeft ??
-          (owner as NoteElement).computedMeasureBarLeft)
-        : (owner as MartyriaElement).measureBarLeft;
+    const measureBar = owner.drawnMeasureBarLeft;
 
     return measureBar != null && !isMeasureBarAboveVariant(measureBar)
       ? measureBar

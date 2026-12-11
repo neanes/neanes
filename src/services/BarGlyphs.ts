@@ -1,0 +1,176 @@
+import type { Bar } from '@/models/Bar';
+import { BarHeight, BarOddMeasureDoubleBars, BarRole } from '@/models/Bar';
+import { measureBarAboveToLeft } from '@/models/NeumeReplacements';
+import { MeasureBar } from '@/models/Neumes';
+import type { PageSetup } from '@/models/PageSetup';
+
+import type { BeatBoundary } from './BeatCounting';
+import type {
+  Measure,
+  MeasureBoundary,
+  MeasureDerivation,
+} from './MeasureDerivation';
+import { compare } from './MeasureDerivation';
+
+/**
+ * The glyphs a boundary draws. All are inline glyphs (never "Above"
+ * variants); placement decides whether one is drawn above a martyria or
+ * inside a neume.
+ */
+export interface BoundaryGlyphs {
+  /** Drawn when both sides are on one line: the stronger of end and start. */
+  inline: MeasureBar | null;
+  /** Drawn at the end of a line that breaks at the boundary. */
+  end: MeasureBar | null;
+  /**
+   * Drawn at the start of a line that breaks at the boundary. Null unless
+   * the style repeats bars at both ends of a break.
+   */
+  start: MeasureBar | null;
+}
+
+export type BarGlyphStyle = Pick<
+  PageSetup,
+  'barHeight' | 'barOddMeasureDoubleBars' | 'barRepeatAtLineBreak'
+>;
+
+const SINGLE = {
+  [BarHeight.Full]: MeasureBar.MeasureBarRight,
+  [BarHeight.Half]: MeasureBar.MeasureBarTop,
+};
+const DOUBLE = {
+  [BarHeight.Full]: MeasureBar.MeasureBarDouble,
+  [BarHeight.Half]: MeasureBar.MeasureBarShortDouble,
+};
+const THESEOS = {
+  [BarHeight.Full]: MeasureBar.MeasureBarTheseos,
+  [BarHeight.Half]: MeasureBar.MeasureBarShortTheseos,
+};
+
+const doubles = new Set<MeasureBar>([
+  MeasureBar.MeasureBarDouble,
+  MeasureBar.MeasureBarShortDouble,
+]);
+const theseis = new Set<MeasureBar>([
+  MeasureBar.MeasureBarTheseos,
+  MeasureBar.MeasureBarShortTheseos,
+]);
+
+/** Precedence on one line: double over single over theseos. */
+function glyphRank(glyph: MeasureBar | null) {
+  if (glyph == null) {
+    return -1;
+  }
+  if (doubles.has(glyph)) {
+    return 2;
+  }
+  return theseis.has(glyph) ? 0 : 1;
+}
+
+export function strongerGlyph(a: MeasureBar | null, b: MeasureBar | null) {
+  return glyphRank(b) > glyphRank(a) ? b : a;
+}
+
+/**
+ * Whether a measure gets double outer bars: a measure with a subdivision
+ * does; a measure with an odd number of beats follows the style option.
+ */
+export function hasDoubleOuterBars(
+  measure: Measure,
+  option: BarOddMeasureDoubleBars,
+) {
+  const odd = measure.beats != null && measure.beats % 2 === 1;
+  const subdivided = measure.subdivisions.length > 0;
+
+  if (!odd) {
+    return subdivided;
+  }
+
+  switch (option) {
+    case BarOddMeasureDoubleBars.Always:
+      return true;
+    case BarOddMeasureDoubleBars.Never:
+      return false;
+    case BarOddMeasureDoubleBars.WithSubdivision:
+      return subdivided;
+  }
+}
+
+// The bar whose overrides speak for a merged boundary: the strongest one,
+// the first on a tie.
+function getLeadBar(boundary: MeasureBoundary): Bar {
+  const rank = (bar: Bar) => (bar.role === BarRole.MeasureEdge ? 1 : 0);
+  return boundary.bars.reduce(
+    (lead, { bar }) => (rank(bar) > rank(lead) ? bar : lead),
+    boundary.bars[0].bar,
+  );
+}
+
+/** The first and last positions a merged boundary covers. */
+export function getBoundaryRange(boundary: MeasureBoundary) {
+  const positions = boundary.bars.map((entry) => entry.position);
+  positions.sort(compare);
+  return { first: positions[0], last: positions[positions.length - 1] };
+}
+
+function sameBoundary(a: BeatBoundary, b: BeatBoundary) {
+  return compare(a, b) === 0;
+}
+
+/**
+ * Resolves the glyphs of every merged boundary from its bars' overrides, the
+ * measures on each side, and the score's bar style.
+ *
+ * - A bar with a glyph override draws that glyph everywhere.
+ * - A boundary whose bars are all hidden draws nothing.
+ * - A subdivision draws a theseos.
+ * - A measure edge draws, on each side, a double bar if the measure on that
+ *   side has double outer bars (see hasDoubleOuterBars), otherwise a single
+ *   bar. On one line the stronger of the two is drawn.
+ * - The bar height option picks full or short glyphs.
+ */
+export function resolveBarGlyphs(
+  derivation: MeasureDerivation,
+  style: BarGlyphStyle,
+): Map<MeasureBoundary, BoundaryGlyphs> {
+  const result = new Map<MeasureBoundary, BoundaryGlyphs>();
+  const height = style.barHeight;
+
+  const measureEndingAt = (position: BeatBoundary) =>
+    derivation.measures.find((m) => sameBoundary(m.end, position));
+  const measureStartingAt = (position: BeatBoundary) =>
+    derivation.measures.find((m) => sameBoundary(m.start, position));
+
+  for (const boundary of derivation.boundaries) {
+    if (boundary.bars.every(({ bar }) => bar.hidden)) {
+      result.set(boundary, { inline: null, end: null, start: null });
+      continue;
+    }
+
+    const lead = getLeadBar(boundary);
+    let end: MeasureBar;
+    let start: MeasureBar;
+
+    if (lead.glyph != null) {
+      end = start = measureBarAboveToLeft.get(lead.glyph) ?? lead.glyph;
+    } else if (boundary.role === BarRole.Subdivision) {
+      end = start = THESEOS[height];
+    } else {
+      const sideGlyph = (measure: Measure | undefined) =>
+        measure != null &&
+        hasDoubleOuterBars(measure, style.barOddMeasureDoubleBars)
+          ? DOUBLE[height]
+          : SINGLE[height];
+      end = sideGlyph(measureEndingAt(boundary.position));
+      start = sideGlyph(measureStartingAt(boundary.position));
+    }
+
+    result.set(boundary, {
+      inline: strongerGlyph(end, start),
+      end,
+      start: style.barRepeatAtLineBreak ? start : null,
+    });
+  }
+
+  return result;
+}

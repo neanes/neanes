@@ -90,6 +90,46 @@
       @click.exact="onClickBar($event, measureBarLeftSource)"
     />
     <Neume
+      v-if="ghostBar?.inside && !hasMeasureBarLeft"
+      :neume="ghostBar.glyph"
+      :style="ghostBarStyle"
+      class="ghost-bar"
+      :tooltip="ghostBar.tooltip"
+      @click.exact.stop="emit('fit-bar', ghostBar.measure)"
+    />
+    <span
+      v-if="ghostBar != null && !ghostBar.inside"
+      class="ghost-bar ghost-bar-after"
+      :style="ghostBarStyle"
+      @click.exact.stop="emit('fit-bar', ghostBar.measure)"
+    >
+      <Neume :neume="ghostBar.glyph" :tooltip="ghostBar.tooltip" />
+    </span>
+    <Popover v-if="barWarning != null">
+      <PopoverTrigger as-child>
+        <button
+          type="button"
+          class="bar-warning"
+          :class="{ inside: barWarning.inside }"
+          :aria-label="barWarning.message"
+          :title="barWarning.message"
+          @click.stop
+        >
+          <PhWarning weight="fill" size="100%" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent class="flex w-72 flex-col items-start gap-2 text-sm">
+        <p>{{ barWarning.message }}</p>
+        <Button
+          v-if="barWarning.fitLabel != null"
+          size="sm"
+          @click="emit('fit-bar', barWarning.measure)"
+        >
+          {{ barWarning.fitLabel }}
+        </Button>
+      </PopoverContent>
+    </Popover>
+    <Neume
       v-if="hasMeasureBarRight"
       :neume="getMeasureBarRight!"
       :style="measureBarRightStyle"
@@ -107,10 +147,21 @@
 </template>
 
 <script setup lang="ts">
+import { PhWarning } from '@phosphor-icons/vue';
 import type { PropType, StyleValue } from 'vue';
 import { computed, toRaw } from 'vue';
 
 import Neume from '@/components/NeumeGlyph.vue';
+import type {
+  BarWarningView,
+  GhostBarView,
+} from '@/components/ScorePageContent.types';
+import { Button } from '@/components/ui/button';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
 import type { Bar } from '@/models/Bar';
 import type { NoteElement } from '@/models/Element';
 import {
@@ -119,6 +170,7 @@ import {
   VocalExpressionNeume,
 } from '@/models/Neumes';
 import type { PageSetup } from '@/models/PageSetup';
+import type { Measure } from '@/services/MeasureDerivation';
 import { withZoom } from '@/utils/withZoom';
 
 const props = defineProps({
@@ -138,13 +190,32 @@ const props = defineProps({
     type: Object as PropType<Bar | null>,
     default: null,
   },
+  // Editor-only measure feedback.
+  ghostBar: {
+    type: Object as PropType<GhostBarView | null>,
+    default: null,
+  },
+  barWarning: {
+    type: Object as PropType<BarWarningView | null>,
+    default: null,
+  },
 });
 
 const emit = defineEmits<{
   'select-single': [];
   'select-range': [];
   'select-bar': [bar: Bar];
+  'fit-bar': [measure: Measure];
 }>();
+
+const ghostBarStyle = computed(
+  () =>
+    ({
+      webkitTextStrokeWidth: withZoom(
+        Math.max(props.pageSetup.measureBarDefaultStrokeWidth, 1),
+      ),
+    }) as StyleValue,
+);
 
 // The bars drawn in each slot, for selecting a bar from its glyph. A bar the
 // layout draws at a line start for a martyria before it has no source.
@@ -516,6 +587,43 @@ const tieStyle = computed(() => {
 
 <!-- Add "scoped" attribute to limit CSS to this component only -->
 <style scoped>
+/* A ghost bar: the style's glyph, hollow in the accent color. */
+.ghost-bar {
+  color: transparent;
+  -webkit-text-stroke-color: var(--chrome-paper-ghost);
+  cursor: pointer;
+}
+
+.ghost-bar:hover {
+  color: color-mix(in oklch, var(--chrome-paper-ghost) 35%, transparent);
+}
+
+.ghost-bar-after {
+  position: absolute;
+  inset-inline-start: 100%;
+  top: 0;
+}
+
+/* A measure warning: an amber triangle above the bar or the last neume. */
+.bar-warning {
+  position: absolute;
+  z-index: 1;
+  inset-inline-start: 100%;
+  top: calc(-6px * var(--zoom, 1));
+  width: calc(12px * var(--zoom, 1));
+  height: calc(12px * var(--zoom, 1));
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--chrome-paper-warning);
+  cursor: pointer;
+  transform: translateX(-50%);
+}
+
+.bar-warning.inside {
+  inset-inline-start: 50%;
+}
+
 .selected-bar {
   background-color: rgb(238, 232, 170, 0.7);
 }

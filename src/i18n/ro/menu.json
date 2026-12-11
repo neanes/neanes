@@ -37,6 +37,7 @@
     "find": "Căutare",
     "goToStart": "Salt la început",
     "goToEnd": "Salt la sfârșit",
+    "goToNextMeasureWarning": "Următorul avertisment de măsură",
     "copyElementLink": "Copiază linkul elementului",
     "preferences": "Preferințe"
   },
@@ -71,6 +72,7 @@
     "properties": "Proprietăți",
     "lyrics": "Versuri",
     "statusBar": "Bară de stare",
+    "showMeasures": "Afișează măsurile",
     "showDeveloperPanels": "Arată panourile pentru dezvoltatori",
     "zoom": {
       "root": "Zoom",

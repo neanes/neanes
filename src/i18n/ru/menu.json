@@ -37,6 +37,7 @@
     "find": "Найти",
     "goToStart": "Перейти в начало",
     "goToEnd": "Перейти в конец",
+    "goToNextMeasureWarning": "Следующее предупреждение о такте",
     "copyElementLink": "Копировать ссылку на элемент",
     "preferences": "Настройки"
   },
@@ -71,6 +72,7 @@
     "properties": "Свойства",
     "lyrics": "Текст песнопения",
     "statusBar": "Строка состояния",
+    "showMeasures": "Показывать такты",
     "showDeveloperPanels": "Показывать панели разработчика",
     "zoom": {
       "root": "Масштаб",

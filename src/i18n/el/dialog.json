@@ -465,6 +465,9 @@
     "enableDeveloperPanel": "Ενεργοποίηση Πίνακα Προγραμματιστή",
     "tempoDefaults": "Προεπιλογές Χρονικής Αγωγής",
     "bpm": "BPM",
+    "measures": "Μέτρα",
+    "showCurrentMeasure": "Επισήμανση του τρέχοντος μέτρου",
+    "showMeasureWarnings": "Εμφάνιση προειδοποιήσεων μέτρων",
     "sections": {
       "general": "Γενικά",
       "appearance": "Εμφάνιση",

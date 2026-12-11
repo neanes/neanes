@@ -52,12 +52,14 @@ export enum IpcMainChannels {
   FileMenuFind = 'FileMenuFind',
   FileMenuGoToStart = 'FileMenuGoToStart',
   FileMenuGoToEnd = 'FileMenuGoToEnd',
+  FileMenuGoToNextMeasureWarning = 'FileMenuGoToNextMeasureWarning',
 
   FileMenuWindowPreviousTab = 'FileMenuWindowPreviousTab',
   FileMenuWindowNextTab = 'FileMenuWindowNextTab',
 
   FileMenuViewPaneVisibility = 'FileMenuViewPaneVisibility',
   FileMenuViewStatusBarVisibility = 'FileMenuViewStatusBarVisibility',
+  FileMenuViewMeasuresVisibility = 'FileMenuViewMeasuresVisibility',
   FileMenuViewResetLayout = 'FileMenuViewResetLayout',
   FileMenuViewZoom = 'FileMenuViewZoom',
 
@@ -123,6 +125,7 @@ export enum IpcRendererChannels {
   SetWorkspaceTabNavigationEnabled = 'SetWorkspaceTabNavigationEnabled',
   SetWorkspacePaneVisibility = 'SetWorkspacePaneVisibility',
   SetStatusBarVisibility = 'SetStatusBarVisibility',
+  SetMeasuresVisibility = 'SetMeasuresVisibility',
   SetWorkspaceZoomState = 'SetWorkspaceZoomState',
 
   ShowMessageBox = 'ShowMessageBox',
@@ -227,6 +230,10 @@ export interface FileMenuViewPaneVisibilityArgs {
 }
 
 export interface FileMenuViewStatusBarVisibilityArgs {
+  visible?: boolean;
+}
+
+export interface FileMenuViewMeasuresVisibilityArgs {
   visible?: boolean;
 }
 

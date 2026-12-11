@@ -95,6 +95,17 @@ export function hasDoubleOuterBars(
   }
 }
 
+/**
+ * The glyph a measure edge draws on the side of `measure` (the style glyph,
+ * without overrides): double if the measure has double outer bars, else
+ * single, at the style's bar height.
+ */
+export function getMeasureEdgeGlyph(measure: Measure, style: BarGlyphStyle) {
+  return hasDoubleOuterBars(measure, style.barOddMeasureDoubleBars)
+    ? DOUBLE[style.barHeight]
+    : SINGLE[style.barHeight];
+}
+
 /** The first and last positions a merged boundary covers. */
 export function getBoundaryRange(boundary: MeasureBoundary) {
   const positions = boundary.bars.map((entry) => entry.position);

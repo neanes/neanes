@@ -4,6 +4,7 @@ import 'vue3-tabs-chrome/dist/vue3-tabs-chrome.css';
 import {
   PhArrowLineLeft,
   PhArrowLineRight,
+  PhWarning,
   PhX,
   PhXCircle,
 } from '@phosphor-icons/vue';
@@ -69,7 +70,10 @@ import PropertiesPane from '@/components/properties/PropertiesPane.vue';
 import RecoveryDialog from '@/components/RecoveryDialog.vue';
 import RichTextToolbar from '@/components/RichTextToolbar.vue';
 import type {
+  BarWarningView,
+  GhostBarView,
   InsertionCaret,
+  MeasureFeedbackView,
   ScorePageHandlers,
 } from '@/components/ScorePageContent.types';
 import ScorePageContent from '@/components/ScorePageContent.vue';
@@ -84,6 +88,7 @@ import ToolbarModeKey from '@/components/ToolbarModeKey.vue';
 import ToolbarNeume from '@/components/ToolbarNeume.vue';
 import ToolbarTextBox from '@/components/ToolbarTextBox.vue';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { ButtonGroup, ButtonGroupText } from '@/components/ui/button-group';
 import {
   ContextMenu,
@@ -122,6 +127,7 @@ import type {
   FileMenuInsertTextboxArgs,
   FileMenuOpenImageArgs,
   FileMenuOpenScoreArgs,
+  FileMenuViewMeasuresVisibilityArgs,
   FileMenuViewPaneVisibilityArgs,
   FileMenuViewStatusBarVisibilityArgs,
   FileMenuViewZoomArgs,
@@ -180,6 +186,7 @@ import {
   onlyTakesTopGorgon,
   onlyTakesTopKlasma,
 } from '@/models/NeumeReplacements';
+import { measureBarLeftToAbove } from '@/models/NeumeReplacements';
 import type {
   Fthora,
   Ison,
@@ -241,11 +248,13 @@ import {
   groupAsMeasure,
   switchBarRole,
 } from '@/services/BarEditing';
+import { getMeasureEdgeGlyph } from '@/services/BarGlyphs';
 import {
   barStyleLastUsedKey,
   getBarStyle,
   parseBarStyle,
 } from '@/services/BarStyles';
+import { countBeats } from '@/services/BeatCounting';
 import {
   type DocumentSaveResult,
   saveDocument,
@@ -284,6 +293,23 @@ import {
   LayoutService,
   type OverlayDiagnosticsContext,
 } from '@/services/LayoutService';
+import type { Measure } from '@/services/MeasureDerivation';
+import {
+  deriveMeasures,
+  MAX_MEASURE_BEATS,
+} from '@/services/MeasureDerivation';
+import type { MeasureFocus } from '@/services/MeasureFeedback';
+import {
+  findMeasureAtElement,
+  findMeasuresAroundBar,
+  findNextWarning,
+  formatBeats,
+  getFitBarChanges,
+  getGhostBars,
+  getMeasureSpans,
+  getMeasureStatus,
+  getWarningAnchors,
+} from '@/services/MeasureFeedback';
 import { createParagraphStyleUpdateCommands } from '@/services/paragraphStyles';
 import {
   classifyRecoveryCandidates,
@@ -1580,6 +1606,244 @@ const statusNeumeNoteDisplay = computed(() => {
     .join(' - ');
 });
 
+// Measure feedback (editor only, never printed or exported). Measures are
+// derived from the main staff once per published layout, which replaces
+// `pages`, from the raw elements whose indexes the layout has just set.
+const measureAnalysis = computed(() => {
+  void pages.value;
+  const elements = toRaw(score.value.staff.elements);
+  const counts = countBeats(elements);
+  const derivation = deriveMeasures(
+    elements,
+    toRaw(score.value.pageSetup),
+    counts,
+  );
+  return { elements, counts, derivation };
+});
+
+const measuresAreVisible = ref(editorEnvironment.value.measuresAreVisible);
+const showCurrentMeasure = computed(
+  () => editorPreferences.value.showCurrentMeasure,
+);
+const showMeasureWarnings = computed(
+  () => editorPreferences.value.showMeasureWarnings,
+);
+
+// The selected neume or bar in the main staff, for the current measure.
+const measureFocus = computed((): MeasureFocus | null => {
+  if (!isMainStaff.value) {
+    return null;
+  }
+  const { elements } = measureAnalysis.value;
+  const bar = selectedBarElement.value;
+  if (bar != null) {
+    const index = elements.indexOf(toRaw(bar));
+    return index < 0 ? null : { kind: 'bar', index };
+  }
+  const element = selectedElement.value;
+  if (element != null) {
+    const index = elements.indexOf(toRaw(element));
+    return index < 0 ? null : { kind: 'element', index };
+  }
+  return null;
+});
+
+const currentMeasures = computed((): Measure[] => {
+  const focus = measureFocus.value;
+  if (focus == null) {
+    return [];
+  }
+  const { derivation } = measureAnalysis.value;
+  if (focus.kind === 'bar') {
+    const around = findMeasuresAroundBar(derivation, focus.index);
+    return [around.before, around.after].filter((measure) => measure != null);
+  }
+  const measure = findMeasureAtElement(derivation.measures, focus.index);
+  return measure == null ? [] : [measure];
+});
+
+const statusMeasureLabel = computed(() => {
+  const focus = measureFocus.value;
+  if (focus == null) {
+    return null;
+  }
+  const { derivation, counts } = measureAnalysis.value;
+  const status = getMeasureStatus(derivation, counts, focus);
+  if (status == null) {
+    return null;
+  }
+
+  switch (status.kind) {
+    case 'bar':
+      return status.before == null && status.after == null
+        ? t(($) => $.toolbar.status.barUnnumbered, { ns: 'toolbar' })
+        : t(($) => $.toolbar.status.bar, {
+            ns: 'toolbar',
+            before: status.before ?? '-',
+            after: status.after ?? '-',
+          });
+    case 'inProgress':
+      return t(($) => $.toolbar.status.measureInProgress, {
+        ns: 'toolbar',
+        number: status.number ?? '',
+        beats: formatBeats(status.beats),
+        // Plural form; unknown beats use the general form.
+        count: status.beats ?? Number.NaN,
+      });
+  }
+
+  const beat = status.beat ?? '?';
+  return status.number == null
+    ? t(($) => $.toolbar.status.measureUnnumbered, {
+        ns: 'toolbar',
+        beat,
+        of: status.of,
+      })
+    : t(($) => $.toolbar.status.measure, {
+        ns: 'toolbar',
+        number: status.number,
+        total: status.count ?? '?',
+        beat,
+        of: status.of,
+      });
+});
+
+const measureWarningAnchors = computed(() => {
+  if (!showMeasureWarnings.value) {
+    return [];
+  }
+  const { elements, derivation } = measureAnalysis.value;
+  return getWarningAnchors(elements, derivation);
+});
+
+function getMeasureWarningMessage(measure: Measure) {
+  return measure.warnings
+    .map((warning) => {
+      switch (warning) {
+        case 'tooLong':
+          return t(($) => $.toolbar.measureFeedback.tooLong, {
+            ns: 'toolbar',
+            beats: formatBeats(measure.beats),
+            max: MAX_MEASURE_BEATS,
+          });
+        case 'beatsMismatch':
+          return t(($) => $.toolbar.measureFeedback.beatsMismatch, {
+            ns: 'toolbar',
+            beats: formatBeats(measure.beats),
+            expected: measure.expectedBeats,
+          });
+        case 'unconfirmedNumber':
+          return t(($) => $.toolbar.measureFeedback.unconfirmedNumber, {
+            ns: 'toolbar',
+            expected: measure.expectedBeats,
+          });
+      }
+    })
+    .join(' ');
+}
+
+const measureFeedback = computed((): MeasureFeedbackView => {
+  const { elements, derivation } = measureAnalysis.value;
+  const pageSetup = toRaw(score.value.pageSetup);
+
+  const ghosts = new Map<ScoreElement, GhostBarView>();
+  const tooltip = {
+    label: t(($) => $.toolbar.measureFeedback.confirmGhostBar, {
+      ns: 'toolbar',
+    }),
+    shortcut: [platformService.isMac ? 'Cmd' : 'Ctrl', 'B'],
+  };
+  for (const ghost of getGhostBars(derivation)) {
+    const element = elements[ghost.position.index];
+    if (!(element instanceof NoteElement)) {
+      continue;
+    }
+    const inside = ghost.position.position === 'inside';
+    const glyph = getMeasureEdgeGlyph(ghost.measure, pageSetup);
+    ghosts.set(element, {
+      inside,
+      glyph: inside ? (measureBarLeftToAbove.get(glyph) ?? glyph) : glyph,
+      tooltip,
+      measure: ghost.measure,
+    });
+  }
+
+  const warnings = new Map<ScoreElement, BarWarningView>();
+  for (const anchor of measureWarningAnchors.value) {
+    const { measure } = anchor;
+    const canFit =
+      measure.fitPosition != null &&
+      measure.expectedBeats != null &&
+      measure.warnings.some((warning) => warning !== 'tooLong');
+    warnings.set(elements[anchor.index], {
+      inside: anchor.position === 'inside',
+      message: getMeasureWarningMessage(measure),
+      fitLabel: canFit
+        ? t(($) => $.toolbar.measureFeedback.fitBar, {
+            ns: 'toolbar',
+            count: measure.expectedBeats!,
+          })
+        : null,
+      measure,
+    });
+  }
+
+  return {
+    spans: getMeasureSpans(
+      elements,
+      derivation,
+      showCurrentMeasure.value ? currentMeasures.value : [],
+      measuresAreVisible.value,
+    ),
+    ghosts,
+    warnings,
+  };
+});
+
+// Confirms a ghost bar, or moves a misplaced bar to where the measure's
+// typed number of beats runs out. One undo step.
+function fitMeasureBar(measure: Measure) {
+  const { elements, derivation } = measureAnalysis.value;
+  const changes = getFitBarChanges(elements, derivation, measure);
+  applyBarEdit(changes);
+  const target = measure.fitPosition;
+  if (changes.length > 0 && target?.position === 'after') {
+    selectBar(elements[target.index]);
+  }
+}
+
+// The ghost bar after or inside the element at `index`, if any.
+function findGhostAt(index: number) {
+  return getGhostBars(measureAnalysis.value.derivation).find(
+    (ghost) => ghost.position.index === index,
+  );
+}
+
+// Selects the next measure warning after the selection, wrapping around.
+function goToNextMeasureWarning() {
+  const { elements } = measureAnalysis.value;
+  let position: number;
+  const focus = measureFocus.value;
+  if (focus != null) {
+    position = focus.kind === 'bar' ? focus.index + 0.5 : focus.index;
+  } else {
+    position = selectedWorkspace.value.insertAtStart ? -1 : elements.length;
+  }
+
+  const anchor = findNextWarning(measureWarningAnchors.value, position);
+  if (anchor == null) {
+    return;
+  }
+  const element = elements[anchor.index];
+  blurSelectedTextElement(selectedElementIndex.value);
+  if (anchor.onBar && anchor.position === 'after') {
+    selectBar(element);
+  } else {
+    selectedElement.value = element;
+  }
+  scrollElementIntoView(element);
+}
+
 const entryMode = computed({
   get: () => {
     return selectedWorkspace.value.entryMode;
@@ -1900,6 +2164,19 @@ watch(statusBarIsVisible, (visible) => {
 });
 
 watch(
+  measuresAreVisible,
+  (visible) => {
+    EventBus.$emit(IpcRendererChannels.SetMeasuresVisibility, visible);
+  },
+  { immediate: true },
+);
+
+watch(measuresAreVisible, (visible) => {
+  editorEnvironment.value.measuresAreVisible = visible;
+  saveEditorEnvironment();
+});
+
+watch(
   () =>
     ({
       zoom: zoom.value,
@@ -2032,6 +2309,14 @@ onMounted(() => {
     onFileMenuViewStatusBarVisibility,
   );
   EventBus.$on(
+    IpcMainChannels.FileMenuViewMeasuresVisibility,
+    onFileMenuViewMeasuresVisibility,
+  );
+  EventBus.$on(
+    IpcMainChannels.FileMenuGoToNextMeasureWarning,
+    onFileMenuGoToNextMeasureWarning,
+  );
+  EventBus.$on(
     IpcMainChannels.FileMenuViewResetLayout,
     onFileMenuViewResetLayout,
   );
@@ -2162,6 +2447,14 @@ onBeforeUnmount(() => {
   EventBus.$off(
     IpcMainChannels.FileMenuViewStatusBarVisibility,
     onFileMenuViewStatusBarVisibility,
+  );
+  EventBus.$off(
+    IpcMainChannels.FileMenuViewMeasuresVisibility,
+    onFileMenuViewMeasuresVisibility,
+  );
+  EventBus.$off(
+    IpcMainChannels.FileMenuGoToNextMeasureWarning,
+    onFileMenuGoToNextMeasureWarning,
   );
   EventBus.$off(
     IpcMainChannels.FileMenuViewResetLayout,
@@ -2401,11 +2694,13 @@ const pageInteraction = computed(() => ({
   isLyricsLocked: (element: ScoreElement) =>
     staffForElement(element)?.lyrics.locked ?? true,
   selectedBar: selectedBarElement.value?.barAfter ?? null,
+  measureFeedback: measureFeedback.value,
 }));
 const pageHandlers: ScorePageHandlers = {
   selectElement: (element) => {
     selectedElement.value = element;
   },
+  fitMeasureBar,
   selectBar: (bar) => {
     // A bar inside a neume is not a stop; clicking it selects the neume.
     const raw = toRaw(bar);
@@ -7223,6 +7518,21 @@ function toggleBar(role: BarRole) {
   }
 
   const element = selectedElement.value;
+  if (
+    role === BarRole.MeasureEdge &&
+    element != null &&
+    element.barAfter == null &&
+    isMainStaff.value
+  ) {
+    const ghost = findGhostAt(
+      measureAnalysis.value.elements.indexOf(toRaw(element)),
+    );
+    if (ghost != null) {
+      fitMeasureBar(ghost.measure);
+      return;
+    }
+  }
+
   if (element != null && isNavigableElement(element)) {
     const added = element.barAfter == null;
     applyBarEdit(cycleBar(element, role));
@@ -10470,6 +10780,20 @@ function onFileMenuViewStatusBarVisibility({
   }
 }
 
+function onFileMenuViewMeasuresVisibility({
+  visible,
+}: FileMenuViewMeasuresVisibilityArgs) {
+  if (!dialogOpen.value) {
+    measuresAreVisible.value = visible ?? !measuresAreVisible.value;
+  }
+}
+
+function onFileMenuGoToNextMeasureWarning() {
+  if (!dialogOpen.value) {
+    goToNextMeasureWarning();
+  }
+}
+
 function onFileMenuViewResetLayout() {
   if (!dialogOpen.value) {
     resetLayout();
@@ -11202,6 +11526,7 @@ function renderTabLabel(tab: Tab) {
       :pane-visibility="paneVisibility"
       :show-developer-panels="showDeveloperPanels"
       :status-bar-visible="statusBarIsVisible"
+      :measures-visible="measuresAreVisible"
       :zoom="zoom"
       :zoom-fit-mode="zoomFitMode"
     />
@@ -11752,6 +12077,12 @@ function renderTabLabel(tab: Tab) {
               })
             }}
           </ButtonGroupText>
+          <ButtonGroupText
+            v-if="statusMeasureLabel != null"
+            data-slot="button-group-text"
+          >
+            {{ statusMeasureLabel }}
+          </ButtonGroupText>
         </template>
         <ButtonGroupText
           v-if="statusNeumeNoteDisplay"
@@ -11759,6 +12090,25 @@ function renderTabLabel(tab: Tab) {
         >
           {{ statusNeumeNoteDisplay }}
         </ButtonGroupText>
+      </ButtonGroup>
+      <ButtonGroup v-if="measureWarningAnchors.length > 0">
+        <Button
+          variant="outline"
+          size="sm"
+          class="measure-warning-count"
+          :title="
+            $t(($) => $.toolbar.status.nextMeasureWarning, { ns: 'toolbar' })
+          "
+          @click="goToNextMeasureWarning"
+        >
+          <PhWarning weight="fill" class="measure-warning-icon" />
+          {{
+            $t(($) => $.toolbar.status.measureWarnings, {
+              ns: 'toolbar',
+              count: measureWarningAnchors.length,
+            })
+          }}
+        </Button>
       </ButtonGroup>
     </div>
     <FootnotePropertiesDialog
@@ -11940,6 +12290,10 @@ function renderTabLabel(tab: Tab) {
 }
 </style>
 <style scoped>
+.measure-warning-icon {
+  color: var(--chrome-paper-warning);
+}
+
 .loading-overlay {
   position: absolute;
   z-index: 45;

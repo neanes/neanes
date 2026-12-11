@@ -465,6 +465,9 @@
     "enableDeveloperPanel": "Включить панель разработчика",
     "tempoDefaults": "Темпы по умолчанию",
     "bpm": "уд/мин",
+    "measures": "Такты",
+    "showCurrentMeasure": "Выделять текущий такт",
+    "showMeasureWarnings": "Показывать предупреждения о тактах",
     "sections": {
       "general": "Общие",
       "appearance": "Оформление",

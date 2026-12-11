@@ -256,6 +256,13 @@
     :data-footnote-id="line.footnoteId"
   >
     <div
+      v-for="band in getMeasureBands(line)"
+      :key="band.key"
+      class="measure-tint"
+      :class="band.classes"
+      :style="band.style"
+    />
+    <div
       v-for="element in elementsToRender(line.elements)"
       :id="element.id === null ? undefined : `element-${element.id}`"
       :key="`element-${workspaceId}-${element.id}-${element.keyHelper}`"
@@ -351,6 +358,8 @@
             :note="element as NoteElement"
             :page-setup="score.pageSetup"
             :selected-bar="interaction?.selectedBar ?? null"
+            :ghost-bar="getGhostBar(element)"
+            :bar-warning="getBarWarning(element)"
             :class="[
               {
                 selected: isSelected(element),
@@ -359,6 +368,7 @@
             ]"
             @select-single="emit('selectElement', element)"
             @select-bar="emit('selectBar', $event)"
+            @fit-bar="(measure) => emit('fitMeasureBar', measure)"
             @select-range="emit('setSelectionRange', element)"
             @dblclick="emit('openSyllablePositioningDialog')"
           />
@@ -798,6 +808,8 @@ import {
 } from '@/services/FootnoteLayout';
 import { LayoutService } from '@/services/LayoutService';
 import { getLyricsBaseline } from '@/services/LyricsLayout';
+import type { MeasureSpan } from '@/services/MeasureFeedback';
+import { getMeasureBand, isTintedElement } from '@/services/MeasureFeedback';
 import type {
   MeasuredTextBox,
   TextBoxHeightMeasurement,
@@ -1456,6 +1468,83 @@ function richTextGeometry({ width, height, y }: RichTextBoxElement) {
   }
 }
 
+// Editor-only measure tint behind the neumes of each main-staff line.
+function getMeasureBands(line: Line) {
+  const feedback = props.interaction?.measureFeedback;
+  if (
+    props.printMode ||
+    feedback == null ||
+    feedback.spans.length === 0 ||
+    line.footnoteId != null ||
+    line.elements.length === 0
+  ) {
+    return [];
+  }
+
+  const neumes = line.elements.filter(isTintedElement);
+  if (neumes.length === 0) {
+    return [];
+  }
+  // The neume is centered in its box, which lyrics may widen.
+  const bandElements = neumes.map((element) => {
+    const { neumeWidth } = element as NoteElement | MartyriaElement;
+    return {
+      index: element.index,
+      x: element.x + (element.width - neumeWidth) / 2,
+      width: neumeWidth,
+    };
+  });
+  const top = Math.min(...neumes.map((element) => element.y));
+  // One line of the neume font: the height of a neume box, which inherits
+  // the same line height.
+  const fontSize = withZoom(score.value.pageSetup.neumeDefaultFontSize);
+  const first = neumes[0].index;
+  const last = neumes[neumes.length - 1].index;
+
+  return feedback.spans.flatMap((span: MeasureSpan, spanIndex) => {
+    if (span.last < first || span.first > last) {
+      return [];
+    }
+    const band = getMeasureBand(bandElements, span);
+    if (band == null) {
+      return [];
+    }
+    return [
+      {
+        key: `measure-${spanIndex}-${first}`,
+        classes: [
+          `measure-tint-${span.kind}`,
+          {
+            'continues-before': band.continuesBefore,
+            'continues-after': band.continuesAfter,
+            open: span.open && !band.continuesAfter,
+          },
+        ],
+        style: {
+          [rtl.value ? 'right' : 'left']: withZoom(band.left),
+          top: withZoom(top),
+          width: withZoom(band.right - band.left),
+          fontSize,
+          height: '1lh',
+        } as StyleValue,
+      },
+    ];
+  });
+}
+
+function getGhostBar(element: ScoreElement) {
+  return props.printMode
+    ? null
+    : (props.interaction?.measureFeedback?.ghosts.get(toRaw(element)) ?? null);
+}
+
+function getBarWarning(element: ScoreElement) {
+  return props.printMode
+    ? null
+    : (props.interaction?.measureFeedback?.warnings.get(toRaw(element)) ??
+        null);
+}
+
 function isSelected(element: ScoreElement) {
   return props.interaction?.isSelected(element) ?? false;
 }
@@ -1593,6 +1682,42 @@ defineExpose({
 });
 </script>
 <style scoped>
+/* Editor-only measure tint, behind the neumes. Squared off where a measure
+   continues on another line; a dashed end while its bar is not typed yet. */
+.measure-tint {
+  position: absolute;
+  pointer-events: none;
+  border-radius: calc(4px * var(--zoom, 1));
+}
+
+.measure-tint.continues-before {
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+
+.measure-tint.continues-after {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.measure-tint-even {
+  background-color: var(--chrome-paper-measure-tint-alt);
+}
+
+.measure-tint-odd {
+  background-color: var(--chrome-paper-measure-tint-alt-2);
+}
+
+.measure-tint-current {
+  background-color: var(--chrome-paper-measure-tint);
+}
+
+.measure-tint-current.open {
+  border-inline-end: 1px dashed var(--chrome-paper-measure-edge);
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
 .footnote-rule {
   position: absolute;
   border-top-style: solid;

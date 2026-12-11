@@ -1,3 +1,4 @@
+import type { AppTooltipValue } from '@/components/AppTooltip.types';
 import type InlineEditor from '@/customEditor';
 import type { Bar } from '@/models/Bar';
 import type {
@@ -10,6 +11,9 @@ import type {
   ScoreElement,
   TextBoxElement,
 } from '@/models/Element';
+import type { MeasureBar } from '@/models/Neumes';
+import type { Measure } from '@/services/MeasureDerivation';
+import type { MeasureSpan } from '@/services/MeasureFeedback';
 
 // The caret is anchored to an element, the start of a page, or an empty footnote.
 export type InsertionCaret =
@@ -30,12 +34,40 @@ export interface ScorePageInteraction {
   isLyricsLocked(element: ScoreElement): boolean;
   // The selected bar, highlighted where its glyph is drawn.
   selectedBar: Bar | null;
+  measureFeedback: MeasureFeedbackView | null;
+}
+
+// A dashed ghost bar drawn on a note: after it, or at its split point.
+export interface GhostBarView {
+  inside: boolean;
+  glyph: MeasureBar;
+  tooltip: AppTooltipValue;
+  measure: Measure;
+}
+
+// A measure warning marker drawn on a note: after it, or at its split point.
+export interface BarWarningView {
+  inside: boolean;
+  message: string;
+  // The "Fit bar to N beats" action, or null when it does not apply.
+  fitLabel: string | null;
+  measure: Measure;
+}
+
+// Editor-only measure feedback; never printed or exported. The maps are
+// keyed by raw elements.
+export interface MeasureFeedbackView {
+  spans: readonly MeasureSpan[];
+  ghosts: ReadonlyMap<ScoreElement, GhostBarView>;
+  warnings: ReadonlyMap<ScoreElement, BarWarningView>;
 }
 
 // Explicit events preserve the editor's existing mutation and focus operations.
 export interface ScorePageEvents {
   selectElement: [element: ScoreElement];
   selectBar: [bar: Bar];
+  // Confirms a ghost bar or moves a misplaced bar to the measure's beats.
+  fitMeasureBar: [measure: Measure];
   returnToFootnoteReference: [element: ScoreElement];
   activateFootnote: [id: string];
   selectLyrics: [element: NoteElement];

@@ -169,6 +169,9 @@
           <MenubarItem @select="onClickGoToEnd">
             {{ $t(($) => $.menu.edit.goToEnd, { ns: 'menu' }) }}
           </MenubarItem>
+          <MenubarItem @select="onClickGoToNextMeasureWarning">
+            {{ $t(($) => $.menu.edit.goToNextMeasureWarning, { ns: 'menu' }) }}
+          </MenubarItem>
           <MenubarSeparator />
           <MenubarItem @select="onClickCopyFormat">
             <PhPaintBrush />
@@ -370,6 +373,12 @@
           >
             {{ $t(($) => $.menu.view.statusBar, { ns: 'menu' }) }}
           </MenubarCheckboxItem>
+          <MenubarCheckboxItem
+            :model-value="props.measuresVisible"
+            @update:model-value="onToggleMeasuresClick($event === true)"
+          >
+            {{ $t(($) => $.menu.view.showMeasures, { ns: 'menu' }) }}
+          </MenubarCheckboxItem>
           <MenubarSeparator />
           <MenubarItem @select="onResetLayoutClick">
             <PhArrowCounterClockwise />
@@ -525,6 +534,7 @@ import type {
   FileMenuInsertTextboxArgs,
   FileMenuOpenImageArgs,
   FileMenuOpenScoreArgs,
+  FileMenuViewMeasuresVisibilityArgs,
   FileMenuViewPaneVisibilityArgs,
   FileMenuViewStatusBarVisibilityArgs,
   FileMenuViewZoomArgs,
@@ -550,6 +560,7 @@ const props = defineProps<{
   paneVisibility: WorkspacePaneVisibility;
   showDeveloperPanels: boolean;
   statusBarVisible: boolean;
+  measuresVisible: boolean;
   zoom: number;
   zoomFitMode: ZoomFitMode | null;
 }>();
@@ -963,6 +974,10 @@ function onClickGoToEnd() {
   EventBus.$emit(IpcMainChannels.FileMenuGoToEnd);
 }
 
+function onClickGoToNextMeasureWarning() {
+  EventBus.$emit(IpcMainChannels.FileMenuGoToNextMeasureWarning);
+}
+
 function onClickPreviousTab() {
   EventBus.$emit(IpcMainChannels.FileMenuWindowPreviousTab);
 }
@@ -982,6 +997,12 @@ function onToggleStatusBarClick(visible?: boolean) {
   EventBus.$emit(IpcMainChannels.FileMenuViewStatusBarVisibility, {
     visible,
   } as FileMenuViewStatusBarVisibilityArgs);
+}
+
+function onToggleMeasuresClick(visible?: boolean) {
+  EventBus.$emit(IpcMainChannels.FileMenuViewMeasuresVisibility, {
+    visible,
+  } as FileMenuViewMeasuresVisibilityArgs);
 }
 
 function onResetLayoutClick() {

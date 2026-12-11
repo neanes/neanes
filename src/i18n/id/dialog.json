@@ -465,6 +465,9 @@
     "enableDeveloperPanel": "Aktifkan Panel Pengembang",
     "tempoDefaults": "Default Tempo",
     "bpm": "BPM",
+    "measures": "Birama",
+    "showCurrentMeasure": "Sorot birama saat ini",
+    "showMeasureWarnings": "Tampilkan peringatan birama",
     "sections": {
       "general": "Umum",
       "appearance": "Tampilan",

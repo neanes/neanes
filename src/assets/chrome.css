@@ -68,6 +68,16 @@
   --chrome-paper-foreground: oklch(0.148 0.004 228.8);
   --chrome-paper-hover: oklch(0.963 0.002 197.1);
   --chrome-paper-canvas: var(--chrome-canvas);
+  /* Editor-only measure feedback on the paper (never printed). The current
+   * measure tint stays neutral so it reads as neither selection nor hover;
+   * Show Measures alternates two faint cool tints. Bars print red, so the
+   * warning marker differs by shape (a triangle) as well as color. */
+  --chrome-paper-measure-tint: oklch(0.55 0.005 250 / 0.12);
+  --chrome-paper-measure-tint-alt: oklch(0.62 0.06 240 / 0.12);
+  --chrome-paper-measure-tint-alt-2: oklch(0.62 0.06 240 / 0.05);
+  --chrome-paper-measure-edge: oklch(0.45 0.01 250 / 0.6);
+  --chrome-paper-ghost: oklch(0.55 0.15 255);
+  --chrome-paper-warning: oklch(0.75 0.16 70);
 
   /* Adapter palette: dockview (library-specific light theme) */
   --chrome-dock-strip: #f3f3f3;

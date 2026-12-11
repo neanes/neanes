@@ -22,6 +22,7 @@ import type { BarStyle } from './MeasureDerivation';
 import { deriveMeasures } from './MeasureDerivation';
 import type { MeasureSpan } from './MeasureFeedback';
 import {
+  canFitBar,
   findMeasureAtElement,
   findMeasureSpans,
   findNextWarning,
@@ -362,6 +363,31 @@ describe('ghost bars and Fit bar', () => {
     );
 
     expect(getGhostBars(derivation)).toEqual([]);
+  });
+
+  it('fits a long measure whose typed number its closing bar misses', () => {
+    const elements = [
+      n({ number: MeasureNumber.Four }),
+      ...notes(`${'x '.repeat(15)}|`),
+    ];
+    const { derivation } = derive(elements, SIMONOS_PETRAS);
+    const [measure] = derivation.measures;
+
+    expect(measure.warnings).toEqual(['tooLong']);
+    expect(canFitBar(measure)).toBe(true);
+
+    applyBarChanges(getFitBarChanges(elements, derivation, measure));
+
+    expect(elements[3].barAfter?.role).toBe(BarRole.MeasureEdge);
+    expect(elements[15].barAfter).toBeNull();
+  });
+
+  it('does not fit a long measure without a typed number', () => {
+    const { derivation } = derive(notes(`${'x '.repeat(16)}|`), KARAS);
+    const [measure] = derivation.measures;
+
+    expect(measure.warnings).toEqual(['tooLong']);
+    expect(canFitBar(measure)).toBe(false);
   });
 });
 

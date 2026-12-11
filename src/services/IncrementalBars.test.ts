@@ -12,6 +12,7 @@ import {
 } from '@/models/Bar';
 import type { ScoreElement } from '@/models/Element';
 import {
+  AlternateLineElement,
   DropCapElement,
   MartyriaElement,
   NoteElement,
@@ -31,6 +32,7 @@ import { countBeats, recountBeats, sameBeatCount } from './BeatCounting';
 import type { BarChanges } from './LegacyBars';
 import {
   applyLegacyBarFields,
+  applyStaffBarFields,
   getBarGeneration,
   getLastBarAnalysis,
 } from './LegacyBars';
@@ -313,6 +315,46 @@ describe('incremental bar passes', () => {
     applyLegacyBarFields(elements, style);
 
     expect(drawn(elements)).toEqual(incremental);
+  });
+
+  it('gives every pass a new generation, even one that changes nothing', () => {
+    const style = pageSetup(styles[0]);
+    const elements = randomScore(random(7), 300);
+    applyLegacyBarFields(elements, style);
+    const generation = getBarGeneration(elements)!;
+
+    applyLegacyBarFields(elements, style, { generation, objects: [] });
+
+    expect(getBarGeneration(elements)).not.toBe(generation);
+  });
+
+  it("draws the bars of a note's first alternate line", () => {
+    const style = pageSetup(styles[0]);
+    const elements = randomScore(random(8), 300);
+    applyStaffBarFields(elements, style);
+    const note = elements.find(
+      (element) =>
+        element instanceof NoteElement && element.alternateLines.length === 0,
+    ) as NoteElement;
+
+    // Adding an alternate line reports the note's list of them, not the
+    // note.
+    const alternateLine = new AlternateLineElement();
+    alternateLine.elements = [new NoteElement(), new NoteElement()];
+    alternateLine.elements[0].barAfter = createBar(BarRole.MeasureEdge);
+    note.alternateLines.push(alternateLine);
+    const changed = applyStaffBarFields(elements, style, {
+      generation: getBarGeneration(elements)!,
+      objects: [note.alternateLines, alternateLine],
+    });
+
+    expect(changed.has(note)).toBe(true);
+    const incremental = drawn(alternateLine.elements);
+    expect(
+      (alternateLine.elements[1] as NoteElement).measureBarLeft,
+    ).not.toBeNull();
+    applyStaffBarFields(elements, style);
+    expect(drawn(alternateLine.elements)).toEqual(incremental);
   });
 });
 

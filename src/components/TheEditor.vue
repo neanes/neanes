@@ -301,6 +301,7 @@ import {
 } from '@/services/MeasureDerivation';
 import type { MeasureFocus } from '@/services/MeasureFeedback';
 import {
+  canFitBar,
   findMeasureAtElement,
   findMeasuresAroundBar,
   findNextWarning,
@@ -1793,14 +1794,10 @@ const measureMarks = computed(() => {
   const warnings = new Map<ScoreElement, BarWarningView>();
   for (const anchor of measureWarningAnchors.value) {
     const { measure } = anchor;
-    const canFit =
-      measure.fitPosition != null &&
-      measure.expectedBeats != null &&
-      measure.warnings.some((warning) => warning !== 'tooLong');
     warnings.set(elements[anchor.index], {
       inside: anchor.position === 'inside',
       message: getMeasureWarningMessage(measure),
-      fitLabel: canFit
+      fitLabel: canFitBar(measure)
         ? t(($) => $.toolbar.measureFeedback.fitBar, {
             ns: 'toolbar',
             count: measure.expectedBeats!,

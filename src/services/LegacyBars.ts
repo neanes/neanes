@@ -215,11 +215,14 @@ export function applyLegacyBarFields(
   const result =
     (reusable && applyEdit(elements, style, cache, changes.objects)) ||
     applyAll(elements, style);
+  const { analysis, markers, alternateNotes } = result.state;
   caches.set(elements, {
     generation: nextGeneration++,
     style: styleValues,
     elements: elements.slice(),
-    ...result.state,
+    analysis,
+    markers,
+    alternateNotes,
   });
   return result.changed;
 }
@@ -385,18 +388,22 @@ function applyEdit(
   }
 
   // Edited elements still in the list whose bar inputs changed. Layout keeps
-  // indices current, so an element's index is its previous position.
+  // indices current, so an element's index is its previous position. Adding
+  // or removing an alternate line reports the note's list of them, not the
+  // note.
   for (const object of objects) {
-    if (!(object instanceof ScoreElement) || !barInputsChanged(object)) {
+    const element =
+      object instanceof ScoreElement ? object : alternateLineOwners.get(object);
+    if (element === undefined || !barInputsChanged(element)) {
       continue;
     }
-    const index = object.index;
+    const index = element.index;
     const position =
-      elements[index] === object
+      elements[index] === element
         ? index
-        : elements[index + shift] === object
+        : elements[index + shift] === element
           ? index + shift
-          : elements.indexOf(object);
+          : elements.indexOf(element);
     if (position >= 0) {
       first = Math.min(first, position);
       end = Math.max(end, position + 1);
@@ -732,6 +739,9 @@ function getBarInputs(element: ScoreElement): unknown[] {
       note.gorgonNeume,
       note.secondaryGorgonNeume,
       note.koronis,
+      // The list itself too: a new list must be recorded in
+      // alternateLineOwners.
+      note.alternateLines,
       note.alternateLines.length > 0,
       note.measureBarLeft,
       note.measureBarRight,
@@ -747,8 +757,15 @@ function getBarInputs(element: ScoreElement): unknown[] {
   return inputs;
 }
 
+// The note owning each list of alternate lines the pass has seen.
+const alternateLineOwners = new WeakMap<object, NoteElement>();
+
 function recordBarInputs(element: ScoreElement) {
   barInputs.set(element, getBarInputs(element));
+  if (element.elementType === ElementType.Note) {
+    const note = element as NoteElement;
+    alternateLineOwners.set(note.alternateLines, note);
+  }
 }
 
 // Whether an element's bar inputs differ from what the last pass saw.

@@ -9,8 +9,9 @@ import {
   measureBarLeftToAbove,
 } from '@/models/NeumeReplacements';
 import type { MeasureBar } from '@/models/Neumes';
+import type { PageSetup } from '@/models/PageSetup';
 
-import type { BarGlyphStyle } from './BarGlyphs';
+import type { BarGlyphStyle, BoundaryGlyphs } from './BarGlyphs';
 import { resolveBarGlyphs, strongerGlyph } from './BarGlyphs';
 import type { BarStyle } from './MeasureDerivation';
 import { deriveMeasures } from './MeasureDerivation';
@@ -73,11 +74,15 @@ function mergeBar(existing: Bar | null, incoming: Bar) {
  * - Two bars on one boundary keep the stronger (see getBarStrength).
  * - A left bar on the first element has no boundary to go to and is dropped.
  *
+ * Returns whether there were any legacy bars.
+ *
  * Bars separated only by elements that take no time (a right bar before a
  * martyria and a left bar after it, say) stay separate boundaries.
  */
 export function migrateLegacyBars(elements: readonly ScoreElement[]) {
+  let migrated = false;
   const addAfter = (index: number, bar: Bar) => {
+    migrated = true;
     if (index >= 0) {
       elements[index].barAfter = mergeBar(elements[index].barAfter, bar);
     }
@@ -101,6 +106,7 @@ export function migrateLegacyBars(elements: readonly ScoreElement[]) {
           isMeasureBarAbove(note.quantitativeNeume)
         ) {
           note.barInside = mergeBar(note.barInside, bar);
+          migrated = true;
         } else {
           addAfter(index - 1, bar);
         }
@@ -136,6 +142,8 @@ export function migrateLegacyBars(elements: readonly ScoreElement[]) {
       setLegacySlots(martyria, null, null);
     }
   });
+
+  return migrated;
 }
 
 interface LegacySlots {
@@ -162,19 +170,31 @@ interface LegacySlots {
  * A boundary inside a neume goes to its left slot as the "Above" glyph and
  * takes precedence over a boundary before the neume, which then falls back to
  * the right slot of the element before it.
+ *
+ * Also sets each element's line-break glyphs and returns the elements whose
+ * drawn bars changed, so incremental layout can re-lay them out.
  */
 export function applyLegacyBarFields(
   elements: readonly ScoreElement[],
-  style: BarStyle & BarGlyphStyle,
-) {
+  style: BarStyle & BarGlyphStyle & Pick<PageSetup, 'barRepeatAtLineBreak'>,
+): Set<ScoreElement> {
   // Beat counting identifies elements by index.
   elements.forEach((element, index) => (element.index = index));
 
   const derivation = deriveMeasures(elements, style);
   const resolved = resolveBarGlyphs(derivation, style);
   const glyphs = new Map<Bar, MeasureBar | null>();
+  const boundaryGlyphs = new Map<Bar, BoundaryGlyphs & { bars: number }>();
   for (const boundary of derivation.boundaries) {
     const { inline, end, start } = resolved.get(boundary)!;
+    for (const { bar } of boundary.bars) {
+      boundaryGlyphs.set(bar, {
+        inline,
+        end,
+        start,
+        bars: boundary.bars.length,
+      });
+    }
     // A boundary written as several bars across zero-beat elements (a bar at
     // the end of a section and again after the next drop cap) draws its end
     // glyph at the first bar and its start glyph at the last.
@@ -201,6 +221,7 @@ export function applyLegacyBarFields(
   );
 
   const glyphOf = (bar: Bar) => glyphs.get(bar) ?? null;
+  const insideBars: (Bar | undefined)[] = [];
 
   elements.forEach((element, index) => {
     if (element.elementType !== ElementType.Note) {
@@ -209,6 +230,7 @@ export function applyLegacyBarFields(
     const bar = (element as NoteElement).barInside;
     const glyph = bar == null ? null : glyphOf(bar);
     if (bar != null && glyph != null) {
+      insideBars[index] = bar;
       slots[index]!.left = measureBarLeftToAbove.get(glyph) ?? glyph;
       slots[index]!.leftBar = bar;
     }
@@ -241,11 +263,15 @@ export function applyLegacyBarFields(
     }
   });
 
+  const changed = new Set<ScoreElement>();
   elements.forEach((element, index) => {
     const slot = slots[index];
     if (slot == null) {
       return;
     }
+
+    const holder = element as BarHolder;
+    const before = getDrawnBarState(holder);
 
     if (element.elementType === ElementType.Note) {
       const note = element as NoteElement;
@@ -261,7 +287,51 @@ export function applyLegacyBarFields(
       martyria.measureBarLeft = slot.left;
       martyria.measureBarRight = slot.right;
     }
+
+    // The glyphs a line break before this element draws. A bar inside a
+    // neume is not at a break. A boundary written as several bars draws each
+    // on its own side, so only the start side's own glyph is left here.
+    const lineBreak =
+      slot.leftBar == null || slot.leftBar === insideBars[index]
+        ? null
+        : boundaryGlyphs.get(slot.leftBar)!;
+    if (lineBreak == null) {
+      holder.lineBreakBarEnd = null;
+      holder.lineBreakBarStart = null;
+    } else if (
+      lineBreak.bars === 1 ||
+      element.elementType === ElementType.Martyria
+    ) {
+      holder.lineBreakBarEnd = lineBreak.end;
+      holder.lineBreakBarStart = style.barRepeatAtLineBreak
+        ? lineBreak.start
+        : null;
+    } else {
+      holder.lineBreakBarEnd = null;
+      holder.lineBreakBarStart = glyphOf(slot.leftBar!);
+    }
+
+    if (getDrawnBarState(holder) !== before) {
+      changed.add(element);
+    }
   });
+
+  return changed;
+}
+
+function getDrawnBarState(holder: BarHolder) {
+  const note =
+    holder.elementType === ElementType.Note ? (holder as NoteElement) : null;
+  return [
+    holder.measureBarLeft,
+    holder.measureBarRight,
+    holder.lineBreakBarEnd,
+    holder.lineBreakBarStart,
+    note?.measureBarLeftOffsetX,
+    note?.measureBarLeftOffsetY,
+    note?.measureBarRightOffsetX,
+    note?.measureBarRightOffsetY,
+  ].join();
 }
 
 // Writes both slots without the note setter's normalization, which would

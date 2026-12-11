@@ -69,7 +69,6 @@ import type {
 } from '@/models/LayoutDiagnostics';
 import {
   isMeasureBarAboveVariant,
-  measureBarAboveToLeft,
   measureBarLeftToAbove,
 } from '@/models/NeumeReplacements';
 import type { Fthora, MeasureBar, Neume } from '@/models/Neumes';
@@ -967,9 +966,14 @@ export class LayoutService {
     assignMissingElementIds(workspace);
     // Barlines v2: layout draws the legacy bar slots, so derive them from the
     // boundaries, measures and bar style first.
-    score.staves.forEach((staff) =>
-      applyLegacyBarFields(staff.elements, pageSetup),
-    );
+    // A bar's glyph depends on the measures around it, so an edit can change
+    // bars on elements it did not touch; lay those out again too.
+    const barChanges = new Set<object>();
+    score.staves.forEach((staff) => {
+      for (const element of applyLegacyBarFields(staff.elements, pageSetup)) {
+        barChanges.add(element);
+      }
+    });
     score.staves.forEach((staff) =>
       staff.elements.forEach((element, index) => {
         element.index = index;
@@ -1005,7 +1009,9 @@ export class LayoutService {
       previous !== undefined &&
       incremental?.changes
         ? this.getMainStaffChanges(
-            incremental.changes,
+            barChanges.size > 0
+              ? new Set([...incremental.changes, ...barChanges])
+              : incremental.changes,
             score,
             references,
             footnoteObjects,
@@ -1913,9 +1919,8 @@ export class LayoutService {
           // paragraph (right-aligned or explicit line break), no bar is
           // transferred to the next paragraph's first note.
           const previousMartyriaElement = previousElement as MartyriaElement;
-          const normalizedMeasureBar = this.getMartyriaTransferBar(
-            previousMartyriaElement,
-          );
+          const normalizedMeasureBar =
+            previousMartyriaElement.lineBreakBarStart;
           // Only transfer if the note doesn't already have its own
           // measureBarLeft: getNoteWidth already accounted for the
           // explicit one in Phase 1.
@@ -2015,13 +2020,12 @@ export class LayoutService {
     return { line: currentLine, reservation };
   }
 
-  // If a line starts with a left bar, draw it at the end of the previous line.
+  // If a line starts at a bar, draw its end-of-line glyph at the end of the
+  // previous line.
   private static transferLineStartBar(previousLine: Line | null, line: Line) {
     const last = previousLine?.elements.at(-1);
     if (last?.elementType === ElementType.Note) {
-      const bar = this.getMeasureBarTransferredFromLineStart(
-        line.elements[0] ?? null,
-      );
+      const bar = this.getLineBreakBarEnd(line.elements[0] ?? null);
       if (bar !== null) {
         (last as NoteElement).computedMeasureBarRight = bar;
       }
@@ -3076,8 +3080,7 @@ export class LayoutService {
           // spacer before the note. At a break, the glue vanishes and the spacer
           // reserves collision-aware leading space for the transferred bar.
           const nextNoteForBar = this.getNoteIfPresentAt(elements, i + 1);
-          const martyriaTransferBar =
-            this.getMartyriaTransferBar(martyriaElement);
+          const martyriaTransferBar = martyriaElement.lineBreakBarStart;
           const martyriaBarTransferWidth =
             martyriaTransferBar &&
             nextNoteForBar &&
@@ -6679,8 +6682,7 @@ export class LayoutService {
       );
     }
 
-    const transferredMeasureBarRight =
-      this.getMeasureBarTransferredFromLineStart(nextElement);
+    const transferredMeasureBarRight = this.getLineBreakBarEnd(nextElement);
 
     if (transferredMeasureBarRight != null) {
       penaltyWidth += measureBarWidthMap.get(transferredMeasureBarRight) ?? 0;
@@ -6697,35 +6699,13 @@ export class LayoutService {
     return penaltyWidth;
   }
 
-  // The bar a martyria donates to the note that follows it at a line break:
-  // an Above bar normalizes to its inline-left equivalent; otherwise the
-  // martyria's right bar transfers.
-  private static getMartyriaTransferBar(martyriaElement: MartyriaElement) {
-    return isMeasureBarAboveVariant(martyriaElement.measureBarLeft)
-      ? measureBarAboveToLeft.get(martyriaElement.measureBarLeft)
-      : martyriaElement.measureBarRight;
-  }
-
-  private static getMeasureBarTransferredFromLineStart(
-    element: ScoreElement | null,
-  ) {
-    if (element?.elementType === ElementType.Note) {
-      const measureBarLeft = (element as NoteElement).measureBarLeft;
-
-      return measureBarLeft != null && !isMeasureBarAboveVariant(measureBarLeft)
-        ? measureBarLeft
-        : null;
-    }
-
-    if (element?.elementType === ElementType.Martyria) {
-      const measureBarLeft = (element as MartyriaElement).measureBarLeft;
-
-      return isMeasureBarAboveVariant(measureBarLeft)
-        ? (measureBarAboveToLeft.get(measureBarLeft) ?? null)
-        : (measureBarLeft ?? null);
-    }
-
-    return null;
+  // The glyph drawn at the end of the previous line when a line starts with
+  // this element (see applyLegacyBarFields).
+  private static getLineBreakBarEnd(element: ScoreElement | null) {
+    return element?.elementType === ElementType.Note ||
+      element?.elementType === ElementType.Martyria
+      ? (element as NoteElement | MartyriaElement).lineBreakBarEnd
+      : null;
   }
 
   private static getTrailingElementReservations(

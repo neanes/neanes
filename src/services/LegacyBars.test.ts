@@ -361,6 +361,79 @@ describe('applyLegacyBarFields', () => {
   });
 });
 
+describe('line-break glyphs', () => {
+  // Measures 2 | 2:2 | 2 in the Karas style, with half-height bars.
+  function measures(repeat: boolean) {
+    const elements = [note(), note(), note(), note(), note(), note(), note()];
+    elements[1].barAfter = createBar(BarRole.MeasureEdge);
+    elements[3].barAfter = createBar(BarRole.Subdivision);
+    elements[5].barAfter = createBar(BarRole.MeasureEdge);
+    const pageSetup = style(BarHeight.Half);
+    pageSetup.barStylePreset = BarStylePreset.Karas;
+    pageSetup.barUnbarredStretch = BarUnbarredStretch.Measure;
+    pageSetup.barRepeatAtLineBreak = repeat;
+    return { elements, pageSetup };
+  }
+
+  const lineBreak = (element: ScoreElement) => {
+    const holder = element as NoteElement;
+    return [holder.lineBreakBarEnd, holder.lineBreakBarStart];
+  };
+
+  it('gives each side of a break the glyph of the measure on that side', () => {
+    const { elements, pageSetup } = measures(true);
+
+    applyLegacyBarFields(elements, pageSetup);
+
+    expect(slots(elements).map((slot) => slot![0])).toEqual([
+      null,
+      null,
+      MeasureBarShortDouble,
+      null,
+      MeasureBarShortTheseos,
+      null,
+      MeasureBarShortDouble,
+    ]);
+    expect(lineBreak(elements[2])).toEqual([
+      MeasureBarTop,
+      MeasureBarShortDouble,
+    ]);
+    expect(lineBreak(elements[4])).toEqual([
+      MeasureBarShortTheseos,
+      MeasureBarShortTheseos,
+    ]);
+    expect(lineBreak(elements[6])).toEqual([
+      MeasureBarShortDouble,
+      MeasureBarTop,
+    ]);
+    expect(lineBreak(elements[0])).toEqual([null, null]);
+  });
+
+  it('draws nothing at the start of a line unless bars repeat', () => {
+    const { elements, pageSetup } = measures(false);
+
+    applyLegacyBarFields(elements, pageSetup);
+
+    expect(lineBreak(elements[2])).toEqual([MeasureBarTop, null]);
+  });
+
+  it('reports the elements whose drawn bars changed', () => {
+    const { elements, pageSetup } = measures(true);
+
+    expect(applyLegacyBarFields(elements, pageSetup).size).toBe(3);
+    expect(applyLegacyBarFields(elements, pageSetup).size).toBe(0);
+
+    // Removing the subdivision turns the outer double bars single.
+    elements[3].barAfter = null;
+
+    expect([...applyLegacyBarFields(elements, pageSetup)]).toEqual([
+      elements[2],
+      elements[4],
+      elements[6],
+    ]);
+  });
+});
+
 describe('element bars', () => {
   it('clones bars without sharing them', () => {
     const original = note(QuantitativeNeume.Hyporoe);
@@ -437,6 +510,12 @@ describe('bar serialization', () => {
       bar(MeasureBarTheseos),
       null,
     ]);
+    // Legacy bars were drawn at both ends of a line break.
+    expect(loaded.pageSetup.barRepeatAtLineBreak).toBe(true);
+    expect(
+      SaveService.LoadScoreFromJson(save(new Score())).pageSetup
+        .barRepeatAtLineBreak,
+    ).toBe(false);
   });
 
   it('round-trips the bar style and omits defaults', () => {

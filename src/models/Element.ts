@@ -598,6 +598,11 @@ export class NoteElement extends FootnoteAnchorElement {
   public noteIndicatorNeume: NoteIndicator | null = null;
   public scaleNotes: ScaleNote[] = [];
   public scaleNotesVirtual: ScaleNote[] = [];
+  // Barlines v2: the glyphs drawn at a line break at the bar in the left
+  // slot, at the end of the previous line and at the start of this one
+  // (null unless bars repeat at line breaks). Set by applyLegacyBarFields.
+  public lineBreakBarEnd: MeasureBar | null = null;
+  public lineBreakBarStart: MeasureBar | null = null;
   public computedMeasureBarLeft: MeasureBar | null = null;
   public computedMeasureBarRight: MeasureBar | null = null;
   public computedMeasureBarLeftOffsetX: number = 0;
@@ -914,6 +919,11 @@ export class MartyriaElement extends FootnoteAnchorElement {
   public tempoLeftSpacing: number = 0;
   public tempoRightSpacing: number = 0;
   public computedTempoLeftOffsetX: number = 0;
+  // Barlines v2: the glyphs drawn at a line break at the bar in the left
+  // slot, at the end of the previous line and at the start of this one
+  // (null unless bars repeat at line breaks). Set by applyLegacyBarFields.
+  public lineBreakBarEnd: MeasureBar | null = null;
+  public lineBreakBarStart: MeasureBar | null = null;
   public computedMeasureBarLeftOffsetX: number = 0;
   public computedMeasureBarRightOffsetX: number = 0;
   public computedMeasureBarLeftLeadingSpacing: number = 0;

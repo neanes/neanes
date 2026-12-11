@@ -2,6 +2,8 @@ import type { Bar } from '@/models/Bar';
 import {
   BarLineBreak,
   BarMartyriaPlacement,
+  BarMeasureSides,
+  BarRole,
   createBar,
   getBarRoleForGlyph,
   getBarStrength,
@@ -22,9 +24,18 @@ import type { MeasureBar } from '@/models/Neumes';
 import type { PageSetup } from '@/models/PageSetup';
 
 import type { BarGlyphStyle, BoundaryGlyphs } from './BarGlyphs';
-import { resolveBarGlyphs, strongerGlyph } from './BarGlyphs';
+import {
+  getMeasureEdgeGlyph,
+  resolveBarGlyphs,
+  strongerGlyph,
+} from './BarGlyphs';
 import type { BarStyle } from './MeasureDerivation';
 import { deriveMeasures } from './MeasureDerivation';
+import type { MeasureNumberStyle } from './MeasureNumbers';
+import {
+  getDrawnMeasureNumbers,
+  getTypedMeasureStarts,
+} from './MeasureNumbers';
 
 // Barlines v2 keeps bars as boundaries (Bar) on the element they follow
 // (barAfter) or at a neume's split point (barInside). Older files and the
@@ -183,14 +194,23 @@ interface LegacySlots {
  * takes precedence over a boundary before the neume, which then falls back to
  * the right slot of the element before it.
  *
- * Also sets each element's line-break glyphs and returns the elements whose
- * drawn bars changed, so incremental layout can re-lay them out.
+ * With bars on both sides of a measure, a measure starting at a typed number
+ * (Simonos Petras) also draws a bar at its start, placed like a stored bar
+ * there. It is not stored and not selectable.
+ *
+ * Also sets each element's line-break glyphs and drawn measure number (see
+ * getDrawnMeasureNumbers) and returns the elements whose drawn bars or
+ * numbers changed, so incremental layout can re-lay them out.
  */
 export function applyLegacyBarFields(
   elements: readonly ScoreElement[],
   style: BarStyle &
     BarGlyphStyle &
-    Pick<PageSetup, 'barLineBreak' | 'barMartyriaPlacement'>,
+    MeasureNumberStyle &
+    Pick<
+      PageSetup,
+      'barLineBreak' | 'barMartyriaPlacement' | 'barMeasureSides'
+    >,
 ): Set<ScoreElement> {
   // Beat counting identifies elements by index.
   elements.forEach((element, index) => (element.index = index));
@@ -228,6 +248,24 @@ export function applyLegacyBarFields(
     });
   }
 
+  // Bars drawn at the start of typed measures: one per measure, keyed by the
+  // element it follows, like a stored barAfter.
+  const startBars = new Map<number, Bar>();
+  if (style.barMeasureSides === BarMeasureSides.Both) {
+    for (const measure of getTypedMeasureStarts(elements, derivation)) {
+      const bar = createBar(BarRole.MeasureEdge);
+      const glyph = getMeasureEdgeGlyph(measure, style);
+      startBars.set(measure.start.index, bar);
+      glyphs.set(bar, glyph);
+      boundaryGlyphs.set(bar, {
+        inline: glyph,
+        end: glyph,
+        start: glyph,
+        bars: 1,
+      });
+    }
+  }
+
   const slots: (LegacySlots | null)[] = elements.map((element) =>
     isBarHolder(element)
       ? { left: null, right: null, leftBar: null, rightBar: null }
@@ -257,7 +295,7 @@ export function applyLegacyBarFields(
     style.barMartyriaPlacement === BarMartyriaPlacement.After;
 
   elements.forEach((barElement, barIndex) => {
-    const bar = barElement.barAfter;
+    const bar = barElement.barAfter ?? startBars.get(barIndex) ?? null;
     const glyph = bar == null ? null : glyphOf(bar);
     if (bar == null || glyph == null) {
       return;
@@ -306,6 +344,8 @@ export function applyLegacyBarFields(
     }
   });
 
+  const drawnNumbers = getDrawnMeasureNumbers(elements, derivation, style);
+
   const changed = new Set<ScoreElement>();
   elements.forEach((element, index) => {
     const slot = slots[index];
@@ -320,6 +360,7 @@ export function applyLegacyBarFields(
 
     if (element.elementType === ElementType.Note) {
       const note = element as NoteElement;
+      note.computedMeasureNumber = drawnNumbers.get(note) ?? null;
       setLegacySlots(note, slot.left, slot.right);
       note.measureBarLeftOffsetX = slot.leftBar?.offsetX ?? null;
       note.measureBarLeftOffsetY = slot.leftBar?.offsetY ?? null;
@@ -376,6 +417,7 @@ function getDrawnBarState(holder: BarHolder) {
     note?.measureBarLeftOffsetY,
     note?.measureBarRightOffsetX,
     note?.measureBarRightOffsetY,
+    note?.computedMeasureNumber,
   ].join();
 }
 

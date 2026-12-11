@@ -531,9 +531,9 @@ Distance Between Baselines = Lyrics Vertical Offset + Neume Descent + Lyrics Asc
                 note.noteIndicatorOffsetX,
                 note.noteIndicatorOffsetY,
               ),
-              measureNumber: glyphName(note.measureNumber),
+              measureNumber: glyphName(note.drawnMeasureNumber),
               measureNumberOffset: getOffset(
-                note.measureNumber,
+                note.drawnMeasureNumber,
                 note.measureNumberOffsetX,
                 note.measureNumberOffsetY,
               ),

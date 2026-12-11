@@ -614,6 +614,17 @@ export class NoteElement extends FootnoteAnchorElement {
   public measureBarRightSource: Bar | null = null;
   public lineBreakBarEnd: MeasureBar | null = null;
   public lineBreakBarStart: MeasureBar | null = null;
+  // The measure number drawn above the note, by the bar style's "Show beat
+  // numbers" option (set by applyLegacyBarFields; see getDrawnMeasureNumbers).
+  // Undefined until set: notes outside a staff (alternate lines, previews)
+  // draw their typed number.
+  public computedMeasureNumber: MeasureNumber | null | undefined = undefined;
+
+  public get drawnMeasureNumber() {
+    return this.computedMeasureNumber === undefined
+      ? this.measureNumber
+      : this.computedMeasureNumber;
+  }
   public computedMeasureBarLeft: MeasureBar | null = null;
   public computedMeasureBarRight: MeasureBar | null = null;
   // Set by layout when the note starts a line at its left bar: the bar then

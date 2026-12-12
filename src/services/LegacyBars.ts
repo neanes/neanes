@@ -369,7 +369,7 @@ export function applyLegacyBarFields(
   const result =
     (reusable &&
       applyEdit(elements, startBar, style, cache, changes.objects)) ||
-    applyAll(elements, style, startBar);
+    applyAll(elements, startBar, style);
   const { analysis, markers, alternateNotes } = result.state;
   caches.set(elements, {
     generation: nextGeneration++,
@@ -413,9 +413,6 @@ export function getBarSettlements(score: Score): BarChange[] {
       return withAlternateLines(staff).flatMap((list) =>
         getListSettlements(list, barHeight),
       );
-    }
-    if (cache.pending.size === 0) {
-      return [];
     }
     const { first, end } = findEditedRange(
       elements,
@@ -660,8 +657,8 @@ interface PassResult {
 
 function applyAll(
   elements: readonly ScoreElement[],
-  style: LegacyBarStyle,
   startBar: Bar | null,
+  style: LegacyBarStyle,
 ): PassResult {
   // Beat counting identifies elements by index.
   elements.forEach((element, index) => (element.index = index));
@@ -967,14 +964,13 @@ function getStaffOverrideClears(
 ): BarChange[] {
   const elements = toRaw(staff.elements);
   const cache = caches.get(elements);
-  const pending =
-    cache !== undefined && hasStyle(cache, style) ? cache.pending : null;
-  if (cache === undefined || pending === null) {
+  if (!cache?.pending || !hasStyle(cache, style)) {
     return withAlternateLines(staff).flatMap((list) =>
       getAllOverrideClears(list, style),
     );
   }
 
+  const { pending } = cache;
   const edit = deriveEdit(elements, staff.startBar, style, cache, pending);
   const changes =
     edit === 'unchanged'

@@ -676,8 +676,10 @@ export class LayoutService {
     return objects;
   }
 
-  // A main staff change is an edit to the bar before its first element, which
-  // draws on that element; any other drawn bar it changes is in barChanges.
+  // The changes as main staff elements. A change to the staff itself is to the
+  // bar before its first element, and stands for that element; any other drawn
+  // bar it changes is in barChanges.
+  //
   // Footnote bodies are prepared in full on every pass, and they reach the
   // main staff only through pagination. A body change therefore stands for
   // its reference, whose paragraph gives the pass a range. The footnote list

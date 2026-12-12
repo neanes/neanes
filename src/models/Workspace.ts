@@ -130,6 +130,17 @@ export class Workspace {
   }
 
   /**
+   * The index of the element the selected bar follows in the active staff, or
+   * -1 for the bar before the first element.
+   */
+  public indexOfSelectedBar() {
+    const owner = this.selectedBarOwner!;
+    return owner instanceof Staff
+      ? -1
+      : this.activeStaff.elements.indexOf(owner);
+  }
+
+  /**
    * Call after an edit that can move the selected bar. One that went above the
    * next neume (see getBarSettlements) is no longer a stop, so select that
    * neume instead.
@@ -139,10 +150,9 @@ export class Workspace {
     if (owner == null || getOwnedBar(owner) != null) {
       return;
     }
-    const { elements } = this.activeStaff;
-    const index = owner instanceof Staff ? -1 : elements.indexOf(owner);
+    this.selectedElement =
+      this.activeStaff.elements[this.indexOfSelectedBar() + 1] ?? null;
     this.selectedBarOwner = null;
-    this.selectedElement = elements[index + 1] ?? null;
   }
 
   public selectContentForElement(element: ScoreElement) {

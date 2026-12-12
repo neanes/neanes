@@ -1141,11 +1141,8 @@ function selectBar(owner: ScoreElement | Staff) {
   scrollElementIntoView(element);
 }
 
-// The index of the element the selected bar follows in the active staff, or
-// -1 for the bar before the first element.
 function indexOfSelectedBar() {
-  const owner = selectedBarOwner.value!;
-  return owner instanceof Staff ? -1 : activeElements.value.indexOf(owner);
+  return selectedWorkspace.value.indexOfSelectedBar();
 }
 const canCopyElementLink = computed(() => selectedElement.value?.id != null);
 

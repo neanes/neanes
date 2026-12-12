@@ -2897,16 +2897,16 @@ export class SaveService {
       element.bpm = e.bpm ?? TempoElement.getDefaultBpm(element.tempoRight);
     }
 
-    if (e.measureBarLeft != null) {
+    if (isEnumValue(MeasureBar, e.measureBarLeft)) {
       element.measureBarLeft = e.measureBarLeft;
     }
 
-    if (e.measureBar != null) {
+    if (isEnumValue(MeasureBar, e.measureBar)) {
       element.measureBarRight = e.measureBar;
     }
 
-    if (e.measureBarRight != null) {
-      element.measureBarRight = e.measureBarRight ?? e.measureBar;
+    if (isEnumValue(MeasureBar, e.measureBarRight)) {
+      element.measureBarRight = e.measureBarRight;
     }
 
     element.quantitativeNeume = e.quantitativeNeume ?? null;
@@ -3001,17 +3001,17 @@ export class SaveService {
         e.vocalExpressionNeumeOffsetY ?? null;
     }
 
-    if (e.measureBarLeft != null) {
+    if (isEnumValue(MeasureBar, e.measureBarLeft)) {
       element.measureBarLeft = e.measureBarLeft;
       element.measureBarLeftOffsetX = e.measureBarLeftOffsetX ?? null;
       element.measureBarLeftOffsetY = e.measureBarLeftOffsetY ?? null;
     }
 
-    if (e.measureBar != null) {
+    if (isEnumValue(MeasureBar, e.measureBar)) {
       element.measureBarRight = e.measureBar;
     }
 
-    if (e.measureBarRight != null) {
+    if (isEnumValue(MeasureBar, e.measureBarRight)) {
       element.measureBarRight = e.measureBarRight;
       element.measureBarRightOffsetX = e.measureBarRightOffsetX ?? null;
       element.measureBarRightOffsetY = e.measureBarRightOffsetY ?? null;

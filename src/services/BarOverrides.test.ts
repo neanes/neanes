@@ -168,6 +168,26 @@ describe('loading legacy bars', () => {
     expect(loaded.alternateLine).toEqual([null, MeasureBarDouble]);
   });
 
+  it('ignores glyphs it does not know', () => {
+    const score = new Score();
+    score.staff.elements = [note(), new MartyriaElement(), note()];
+    const json = SaveService.SaveScoreToJson(score);
+    const unknown = {
+      measureBarLeft: '',
+      measureBar: 'x',
+      measureBarRight: 'x',
+    };
+    Object.assign(json.staff.elements[0], unknown);
+    Object.assign(json.staff.elements[1], unknown);
+    Object.assign(json.staff.elements[2], { measureBarRight: MeasureBarRight });
+
+    const loaded = SaveService.LoadScoreFromJson(json);
+
+    const bars = loaded.staff.elements.map((element) => element.barAfter);
+    expect(loaded.pageSetup.barHeight).toBe(BarHeight.Full);
+    expect(bars).toEqual([null, null, edge()]);
+  });
+
   it('clears bars inside neumes and keeps roles and offsets', () => {
     const score = new Score();
     score.staff.elements = [note(QuantitativeNeume.RunningElaphron), note()];

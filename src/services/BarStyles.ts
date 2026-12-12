@@ -100,6 +100,23 @@ export function applyBarStylePreset(
 }
 
 /**
+ * Selects a preset while editing a score's style. Going back to the preset the
+ * score has restores the score's own options, which can differ from the
+ * preset's: an old score opens with Bars Only at the height of its bars.
+ */
+export function selectBarStylePreset(
+  target: BarStyleSettings,
+  preset: BarStylePreset,
+  scoreStyle: BarStyleSettings,
+) {
+  if (preset === scoreStyle.barStylePreset) {
+    Object.assign(target, getBarStyle(scoreStyle));
+  } else {
+    applyBarStylePreset(target, preset);
+  }
+}
+
+/**
  * Changes one option. A named preset whose option changes becomes Custom,
  * except None, whose bars are marks only and whose measure options are not
  * offered.

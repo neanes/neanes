@@ -153,22 +153,26 @@ export class CommandService {
     if (applied.length === 0) {
       return;
     }
-    if (!noHistory && this.followUp !== undefined) {
-      applied.push(...this.run(this.followUp()));
-    }
-    this.contentChanges.markChanged();
+    try {
+      if (!noHistory && this.followUp !== undefined) {
+        applied.push(...this.run(this.followUp()));
+      }
+    } finally {
+      // The edit itself is applied, so record it even if the follow-up fails.
+      this.contentChanges.markChanged();
 
-    // Remove everything after the current index
-    // and push the new commands
-    if (!noHistory) {
-      this.commandHistory = this.commandHistory.slice(0, this.index + 1);
-      this.commandHistory.push({
-        commands: applied,
-        beforeStateId,
-        afterStateId: this.contentChanges.stateId,
-      });
-      this.index++;
-      this.notify();
+      // Remove everything after the current index
+      // and push the new commands
+      if (!noHistory) {
+        this.commandHistory = this.commandHistory.slice(0, this.index + 1);
+        this.commandHistory.push({
+          commands: applied,
+          beforeStateId,
+          afterStateId: this.contentChanges.stateId,
+        });
+        this.index++;
+        this.notify();
+      }
     }
   }
 

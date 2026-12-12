@@ -1532,7 +1532,11 @@
                     <Select
                       :model-value="form.barStylePreset"
                       @update:model-value="
-                        applyBarStylePreset(form, $event as BarStylePreset)
+                        selectBarStylePreset(
+                          form,
+                          $event as BarStylePreset,
+                          pageSetup,
+                        )
                       "
                     >
                       <SelectTrigger id="page-setup-bar-style"
@@ -1987,8 +1991,8 @@ import {
 } from '@/models/ParagraphStyle';
 import { PageSetup as PageSetup_v1 } from '@/models/save/v1/PageSetup';
 import {
-  applyBarStylePreset,
   getBarStyleSample,
+  selectBarStylePreset,
   setBarStyleOption,
 } from '@/services/BarStyles';
 import { fontService } from '@/services/FontService';

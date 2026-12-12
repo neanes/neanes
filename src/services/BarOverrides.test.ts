@@ -23,7 +23,7 @@ import { Score } from '@/models/Score';
 import { Workspace } from '@/models/Workspace';
 
 import { withRole } from './BarEditing';
-import { applyBarStylePreset } from './BarStyles';
+import { applyBarStylePreset, getBarStyle } from './BarStyles';
 import { updatePageSetup } from './documents/pageSetup';
 import { createBarChangeCommands } from './elementEditing';
 import { createFootnote } from './FootnoteService';
@@ -422,6 +422,25 @@ describe('saved glyphs that match the style', () => {
     layOut(workspace);
     expect(elements[4].measureBarLeft).toBe(MeasureBarShortDouble);
     expect(elements[4].lineBreakBarEnd).toBe(MeasureBarTop);
+  });
+
+  it('do not come back when Karas is switched to Bars Only', () => {
+    const elements = twoMeasures();
+    elements[5].barAfter = subdivision();
+    const workspace = workspaceWith(elements, BarStylePreset.None);
+    const switchTo = (preset: BarStylePreset) => {
+      const next = { ...getBarStyle(workspace.score.pageSetup) };
+      applyBarStylePreset(next, preset);
+      updatePageSetup(workspace, next, 'page');
+      layOut(workspace);
+      return elements[8].measureBarLeft;
+    };
+    layOut(workspace);
+
+    expect(switchTo(BarStylePreset.Karas)).toBe(MeasureBarShortDouble);
+    // Bars Only has no measures, so it draws every bar single.
+    expect(switchTo(BarStylePreset.None)).toBe(MeasureBarTop);
+    expect(elements[7].barAfter).toEqual(edge());
   });
 
   // One bar of each kind in the staff, with the same double in a footnote, an

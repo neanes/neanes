@@ -132,6 +132,8 @@
     "flat": "Bemol",
     "sharp": "Kres",
     "measureNumber": "Nomor Birama",
+    "measureNumberCounted": "Nomor Birama, dihitung dari garis birama",
+    "measureNumberAutomatic": "“Beri nomor setiap birama” sudah memberi nomor pada neuma ini",
     "noteIndicator": "Indikator Nada",
     "isonIndicator": "Indikator Ison",
     "acceptsLyrics": "Menerima Lirik",

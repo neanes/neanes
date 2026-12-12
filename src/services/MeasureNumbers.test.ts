@@ -23,6 +23,7 @@ import type { MeasureNumberStyle } from './MeasureNumbers';
 import {
   getCountedMeasureNumbers,
   getDrawnMeasureNumbers,
+  getEveryMeasureNumberIndex,
   getMeasureNumberMovesForRemoval,
   getTypedMeasureStarts,
 } from './MeasureNumbers';
@@ -161,6 +162,44 @@ describe('getDrawnMeasureNumbers', () => {
       MeasureNumber.Two,
       null,
     ]);
+  });
+});
+
+describe('getEveryMeasureNumberIndex', () => {
+  function indices(elements: ScoreElement[], style: MeasureNumberStyle) {
+    elements.forEach((element, index) => (element.index = index));
+    return deriveMeasures(elements, style).measures.map((measure) =>
+      getEveryMeasureNumberIndex(elements, measure, style),
+    );
+  }
+
+  // 2 beats, 3 beats, a single beat (no glyph for 1), then an open measure.
+  const score = () => [
+    n(),
+    n({ bar: true }),
+    n({ number: MeasureNumber.Two }),
+    n({ number: MeasureNumber.Two }),
+    n({ bar: true }),
+    n({ bar: true }),
+    n(),
+    n(),
+  ];
+
+  it('finds the first neume of each measure that draws a number', () => {
+    expect(indices(score(), { ...KARAS, barNumberEveryMeasure: true })).toEqual(
+      [0, 2, null, null],
+    );
+  });
+
+  it('finds none unless every measure is numbered from the bars', () => {
+    for (const style of [
+      KARAS,
+      { ...SIMONOS_PETRAS, barNumberEveryMeasure: true },
+    ]) {
+      const result = indices(score(), style);
+      expect(result.length).toBeGreaterThan(0);
+      expect(result.every((index) => index == null)).toBe(true);
+    }
   });
 });
 

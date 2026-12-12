@@ -132,6 +132,8 @@
     "flat": "Ифез",
     "sharp": "Диез",
     "measureNumber": "Номер такта",
+    "measureNumberCounted": "Номер такта, вычисляется по тактовым чертам",
+    "measureNumberAutomatic": "«Нумеровать каждый такт» уже ставит число у этой невмы",
     "noteIndicator": "Обозначение ноты",
     "isonIndicator": "Знак исона",
     "acceptsLyrics": "Допускает текст",

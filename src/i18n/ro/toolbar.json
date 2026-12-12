@@ -132,6 +132,8 @@
     "flat": "Ifes",
     "sharp": "Diez",
     "measureNumber": "Număr măsură",
+    "measureNumberCounted": "Număr măsură, calculat din bare",
+    "measureNumberAutomatic": "„Numerotează fiecare măsură” numerotează deja această neumă",
     "noteIndicator": "Indicator notă",
     "isonIndicator": "Indicator ison",
     "acceptsLyrics": "Acceptă versuri",

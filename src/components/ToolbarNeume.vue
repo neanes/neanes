@@ -211,7 +211,21 @@
       </AppTooltip>
       <ToolbarSeparator />
       <ToolbarBarButtons @toggle-bar="$emit('toggle-bar', $event)" />
+      <AppTooltip v-if="measureNumbersCounted" :tooltip="measureNumberTitle">
+        <ToolbarButton
+          variant="secondary"
+          class="chrome-button"
+          :aria-disabled="measureNumberAutomatic"
+          @click="
+            !measureNumberAutomatic &&
+            $emit('update:measureNumber', MeasureNumber.Two)
+          "
+        >
+          <NeumeIcon name="measure-number-2" />
+        </ToolbarButton>
+      </AppTooltip>
       <ButtonWithMenu
+        v-else
         :options="measureNumberMenuOptions"
         :tooltip="tooltip(MeasureNumber.Two)"
         @select="$emit('update:measureNumber', $event)"
@@ -601,6 +615,7 @@ import {
 } from '@/models/Neumes';
 import type { PageSetup } from '@/models/PageSetup';
 import { ScaleNote } from '@/models/Scales';
+import { beatNumbersAreCounted } from '@/services/MeasureDerivation';
 import type { NeumeKeyboard } from '@/services/NeumeKeyboard';
 import { isOneOf } from '@/utils/isOneOf';
 
@@ -860,6 +875,11 @@ const props = defineProps({
     type: Object as PropType<NeumeKeyboard>,
     required: true,
   },
+  // Whether "Number every measure" already numbers this neume.
+  measureNumberAutomatic: {
+    type: Boolean,
+    default: false,
+  },
 });
 
 const emit = defineEmits([
@@ -946,6 +966,18 @@ const argonDisabled = computed(
 
 const isonDisabled = computed(() =>
   restNeumes.includes(props.element.quantitativeNeume),
+);
+
+// Where beat numbers are counted from the bars, any number asks for the count,
+// so the button is a toggle instead of a menu of numbers.
+const measureNumbersCounted = computed(() =>
+  beatNumbersAreCounted(props.pageSetup),
+);
+
+const measureNumberTitle = computed(() =>
+  props.measureNumberAutomatic
+    ? t(($) => $.toolbar.neume.measureNumberAutomatic, { ns: 'toolbar' })
+    : tooltip(MeasureNumber.Two),
 );
 
 const spathiDisabled = computed(
@@ -1040,9 +1072,9 @@ function translateNeumeDisplayName(neume: ToolbarNeumeTooltipNeume) {
     case MeasureBar.MeasureBarRight:
       return t(($) => $.toolbar.common.measureBar, { ns: 'toolbar' });
     case MeasureNumber.Two:
-      return t(($) => $.toolbar.neume.measureNumber, {
-        ns: 'toolbar',
-      });
+      return measureNumbersCounted.value
+        ? t(($) => $.toolbar.neume.measureNumberCounted, { ns: 'toolbar' })
+        : t(($) => $.toolbar.neume.measureNumber, { ns: 'toolbar' });
     case NoteIndicator.Pa:
       return t(($) => $.toolbar.neume.noteIndicator, {
         ns: 'toolbar',

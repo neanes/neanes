@@ -62,6 +62,28 @@ function firstNoteIndex(elements: readonly ScoreElement[], measure: Measure) {
   return null;
 }
 
+/** The number a measure's count draws, if there is a glyph for it. */
+function countedNumber(measure: Measure) {
+  return measure.beats == null ? undefined : beatsToNumber.get(measure.beats);
+}
+
+/**
+ * The index of the note "Number every measure" numbers in the measure, or
+ * null. A typed number on that note changes nothing.
+ */
+export function getEveryMeasureNumberIndex(
+  elements: readonly ScoreElement[],
+  measure: Measure,
+  style: MeasureNumberStyle,
+) {
+  return beatNumbersAreCounted(style) &&
+    style.barNumberEveryMeasure &&
+    measure.endBar &&
+    countedNumber(measure) != null
+    ? firstNoteIndex(elements, measure)
+    : null;
+}
+
 /**
  * The number each note in [from, to) draws (or more):
  *
@@ -98,8 +120,7 @@ export function getDrawnMeasureNumbers(
   }
 
   for (const measure of derivation.measures) {
-    const number =
-      measure.beats == null ? undefined : beatsToNumber.get(measure.beats);
+    const number = countedNumber(measure);
     if (number == null) {
       continue;
     }
@@ -113,11 +134,9 @@ export function getDrawnMeasureNumbers(
         drawn.set(element, number);
       }
     }
-    if (style.barNumberEveryMeasure && measure.endBar) {
-      const index = firstNoteIndex(elements, measure);
-      if (index != null && index >= from && index < to) {
-        drawn.set(elements[index] as NoteElement, number);
-      }
+    const index = getEveryMeasureNumberIndex(elements, measure, style);
+    if (index != null && index >= from && index < to) {
+      drawn.set(elements[index] as NoteElement, number);
     }
   }
 
@@ -259,8 +278,7 @@ function getMeasureStartNumbers(
 ) {
   const targets = new Map<NoteElement, TargetNumber>();
   for (const measure of derivation.measures) {
-    const measureNumber =
-      measure.beats == null ? undefined : beatsToNumber.get(measure.beats);
+    const measureNumber = countedNumber(measure);
     if (measureNumber == null || measure.start.position === 'inside') {
       continue;
     }
@@ -273,7 +291,7 @@ function getMeasureStartNumbers(
     const firstNote = elements[first] as NoteElement;
     let from =
       firstNote.measureNumber != null ||
-      (style.barNumberEveryMeasure && measure.endBar)
+      getEveryMeasureNumberIndex(elements, measure, style) != null
         ? firstNote
         : null;
     for (

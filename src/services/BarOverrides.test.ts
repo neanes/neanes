@@ -1,0 +1,456 @@
+import { describe, expect, it } from 'vitest';
+
+import type { Bar } from '@/models/Bar';
+import {
+  BarHeight,
+  BarLineBreak,
+  BarRole,
+  BarStylePreset,
+  BarUnbarredStretch,
+  createBar,
+  getBarRoleForGlyph,
+} from '@/models/Bar';
+import type { ScoreElement } from '@/models/Element';
+import {
+  AlternateLineElement,
+  DropCapElement,
+  MartyriaElement,
+  NoteElement,
+} from '@/models/Element';
+import { MeasureBar, QuantitativeNeume } from '@/models/Neumes';
+import type { NoteElement as NoteElement_v1 } from '@/models/save/v1/Element';
+import { Score } from '@/models/Score';
+import { Workspace } from '@/models/Workspace';
+
+import { withRole } from './BarEditing';
+import { applyBarStylePreset } from './BarStyles';
+import { updatePageSetup } from './documents/pageSetup';
+import { createBarChangeCommands } from './elementEditing';
+import { createFootnote } from './FootnoteService';
+import { CommandFactory } from './history/CommandService';
+import { applyStaffBarFields } from './LegacyBars';
+import { SaveService } from './SaveService';
+
+(globalThis as { APP_VERSION?: string }).APP_VERSION = 'test';
+
+const {
+  MeasureBarDouble,
+  MeasureBarRight,
+  MeasureBarShortDouble,
+  MeasureBarShortTheseos,
+  MeasureBarTheseos,
+  MeasureBarTop,
+} = MeasureBar;
+
+function note(neume: QuantitativeNeume = QuantitativeNeume.Ison) {
+  const element = new NoteElement();
+  element.quantitativeNeume = neume;
+  return element;
+}
+
+function notes(count: number) {
+  return Array.from({ length: count }, () => note());
+}
+
+function saved(glyph: MeasureBar) {
+  return createBar(getBarRoleForGlyph(glyph), { glyph });
+}
+
+const edge = () => createBar(BarRole.MeasureEdge);
+const subdivision = () => createBar(BarRole.Subdivision);
+const glyphsOf = (elements: readonly ScoreElement[]) =>
+  elements.map((element) => element.barAfter?.glyph);
+
+describe('loading legacy bars', () => {
+  // Saves one note per glyph, with the glyph as its legacy right bar.
+  function legacyNotes(glyphs: readonly MeasureBar[]) {
+    const score = new Score();
+    score.staff.elements = notes(glyphs.length);
+    const elements = SaveService.SaveScoreToJson(score).staff.elements;
+    elements.forEach((element, i) => {
+      (element as NoteElement_v1).measureBarRight = glyphs[i];
+    });
+    return elements;
+  }
+
+  function load({
+    staff = [] as readonly MeasureBar[],
+    footnote = [] as readonly MeasureBar[],
+    alternateLine = [] as readonly MeasureBar[],
+  }) {
+    const score = new Score();
+    const owner = note();
+    if (alternateLine.length > 0) {
+      const line = new AlternateLineElement();
+      line.elements = notes(1);
+      owner.alternateLines = [line];
+    }
+    const anchor = note();
+    score.staff.elements = [owner, anchor];
+    if (footnote.length > 0) {
+      const body = createFootnote(anchor, false);
+      anchor.footnoteId = body.id;
+      score.footnotes = [body];
+    }
+    const json = SaveService.SaveScoreToJson(score);
+    json.staff.elements.push(...legacyNotes(staff));
+    if (footnote.length > 0) {
+      json.footnotes![0].staff.elements = legacyNotes(footnote);
+    }
+    if (alternateLine.length > 0) {
+      (json.staff.elements[0] as NoteElement_v1).alternateLines![0].elements =
+        legacyNotes(alternateLine) as NoteElement_v1[];
+    }
+    const loaded = SaveService.LoadScoreFromJson(json);
+    return {
+      height: loaded.pageSetup.barHeight,
+      pageSetup: loaded.pageSetup,
+      staff: glyphsOf(loaded.staff.elements.slice(2)),
+      footnote: loaded.footnotes.flatMap((f) => glyphsOf(f.staff.elements)),
+      alternateLine: glyphsOf(
+        (loaded.staff.elements[0] as NoteElement).alternateLines.flatMap(
+          (line) => line.elements,
+        ),
+      ),
+    };
+  }
+
+  it('reads full height from full bars and keeps only doubles', () => {
+    const loaded = load({
+      staff: [MeasureBarRight, MeasureBarTheseos, MeasureBarDouble],
+    });
+
+    expect(loaded.height).toBe(BarHeight.Full);
+    expect(loaded.staff).toEqual([null, null, MeasureBarDouble]);
+    expect(loaded.pageSetup.barStylePreset).toBe(BarStylePreset.None);
+    expect(loaded.pageSetup.barLineBreak).toBe(BarLineBreak.Both);
+  });
+
+  it('reads half height from half bars and keeps only doubles', () => {
+    const loaded = load({
+      staff: [MeasureBarTop, MeasureBarShortTheseos, MeasureBarShortDouble],
+    });
+
+    expect(loaded.height).toBe(BarHeight.Half);
+    expect(loaded.staff).toEqual([null, null, MeasureBarShortDouble]);
+  });
+
+  it('takes the height of most bars and keeps the others', () => {
+    const loaded = load({
+      staff: [MeasureBarRight, MeasureBarTop, MeasureBarDouble],
+    });
+
+    expect(loaded.height).toBe(BarHeight.Full);
+    expect(loaded.staff).toEqual([null, MeasureBarTop, MeasureBarDouble]);
+  });
+
+  it('reads a tie as half height', () => {
+    const loaded = load({ staff: [MeasureBarRight, MeasureBarTop] });
+
+    expect(loaded.height).toBe(BarHeight.Half);
+    expect(loaded.staff).toEqual([MeasureBarRight, null]);
+  });
+
+  it('keeps the default height without bars', () => {
+    expect(load({}).height).toBe(BarHeight.Half);
+  });
+
+  it('counts and clears footnotes and alternate lines too', () => {
+    const loaded = load({
+      staff: [MeasureBarTop, MeasureBarRight],
+      footnote: [MeasureBarRight, MeasureBarTop],
+      alternateLine: [MeasureBarRight, MeasureBarDouble],
+    });
+
+    expect(loaded.height).toBe(BarHeight.Full);
+    expect(loaded.staff).toEqual([MeasureBarTop, null]);
+    expect(loaded.footnote).toEqual([null, MeasureBarTop]);
+    expect(loaded.alternateLine).toEqual([null, MeasureBarDouble]);
+  });
+
+  it('clears bars inside neumes and keeps roles and offsets', () => {
+    const score = new Score();
+    score.staff.elements = [note(QuantitativeNeume.RunningElaphron), note()];
+    const json = SaveService.SaveScoreToJson(score);
+    const [first, second] = json.staff.elements as NoteElement_v1[];
+    first.measureBarLeft = MeasureBar.MeasureBarTheseosAbove;
+    second.measureBarRight = MeasureBarRight;
+    second.measureBarRightOffsetY = 0.25;
+
+    const loaded = SaveService.LoadScoreFromJson(json);
+
+    const elements = loaded.staff.elements as NoteElement[];
+    expect(loaded.pageSetup.barHeight).toBe(BarHeight.Full);
+    expect(elements[0].barInside).toEqual(subdivision());
+    expect(elements[1].barAfter).toEqual(
+      createBar(BarRole.MeasureEdge, { offsetY: 0.25 }),
+    );
+  });
+
+  it('keeps a subdivision glyph that the style would draw as a bar', () => {
+    // The theseos and the bar are one boundary, and a bar wins over a
+    // subdivision there.
+    const score = new Score();
+    score.staff.elements = [
+      note(),
+      new MartyriaElement(),
+      new DropCapElement(),
+      note(),
+      note(),
+    ];
+    const json = SaveService.SaveScoreToJson(score);
+    (json.staff.elements[0] as NoteElement_v1).measureBarRight =
+      MeasureBarShortTheseos;
+    (json.staff.elements[3] as NoteElement_v1).measureBarLeft = MeasureBarTop;
+
+    const loaded = SaveService.LoadScoreFromJson(json);
+
+    expect(glyphsOf(loaded.staff.elements)).toEqual([
+      MeasureBarShortTheseos,
+      undefined,
+      null,
+      undefined,
+      undefined,
+    ]);
+  });
+
+  it('leaves a score saved in the current format alone', () => {
+    const score = new Score();
+    const elements = notes(3);
+    elements[0].barAfter = saved(MeasureBarRight);
+    elements[1].barAfter = saved(MeasureBarTop);
+    score.staff.elements = elements;
+    const reload = () =>
+      SaveService.LoadScoreFromJson(
+        JSON.parse(JSON.stringify(SaveService.SaveScoreToJson(score))),
+      );
+
+    // Half height is the default, which is not stored.
+    expect(reload().pageSetup.barHeight).toBe(BarHeight.Half);
+    expect(glyphsOf(reload().staff.elements)).toEqual(glyphsOf(elements));
+
+    applyBarStylePreset(score.pageSetup, BarStylePreset.SimonosPetras);
+    expect(reload().pageSetup).toMatchObject({
+      barStylePreset: BarStylePreset.SimonosPetras,
+      barHeight: BarHeight.Full,
+    });
+    expect(glyphsOf(reload().staff.elements)).toEqual(glyphsOf(elements));
+  });
+});
+
+describe('saved glyphs that match the style', () => {
+  function workspaceWith(elements: ScoreElement[], preset: BarStylePreset) {
+    const workspace = new Workspace();
+    workspace.score.staff.elements = elements;
+    applyBarStylePreset(workspace.score.pageSetup, preset);
+    return workspace;
+  }
+
+  // Layout's bar pass, which later edits start from.
+  function layOut({ score }: Workspace) {
+    for (const staff of score.staves) {
+      applyStaffBarFields(staff.elements, score.pageSetup);
+    }
+  }
+
+  function setBar(
+    workspace: Workspace,
+    element: ScoreElement,
+    value: Bar | null,
+  ) {
+    workspace.commandService.executeAsBatch(
+      createBarChangeCommands([{ element, key: 'barAfter', value }]),
+    );
+  }
+
+  // Two measures of four beats; the second bar is a saved double.
+  function twoMeasures() {
+    const elements = notes(12);
+    elements[3].barAfter = edge();
+    elements[7].barAfter = saved(MeasureBarShortDouble);
+    elements[11].barAfter = edge();
+    return elements;
+  }
+
+  it('go when an edit makes the style draw them, and undo restores them', () => {
+    for (const laidOut of [true, false]) {
+      const elements = twoMeasures();
+      const workspace = workspaceWith(elements, BarStylePreset.Karas);
+      if (laidOut) {
+        layOut(workspace);
+      }
+
+      setBar(workspace, elements[5], subdivision());
+      expect(elements[7].barAfter).toEqual(edge());
+
+      workspace.commandService.undo();
+      expect(elements[5].barAfter).toBeNull();
+      expect(elements[7].barAfter).toEqual(saved(MeasureBarShortDouble));
+
+      workspace.commandService.redo();
+      expect(elements[7].barAfter).toEqual(edge());
+    }
+  });
+
+  it('stay when the edit leaves the style drawing another glyph', () => {
+    const elements = twoMeasures();
+    const workspace = workspaceWith(elements, BarStylePreset.Karas);
+    layOut(workspace);
+
+    setBar(workspace, elements[1], subdivision());
+
+    expect(elements[7].barAfter).toEqual(saved(MeasureBarShortDouble));
+  });
+
+  it('follow edits made since the last layout', () => {
+    const elements = twoMeasures();
+    const workspace = workspaceWith(elements, BarStylePreset.Karas);
+    setBar(workspace, elements[5], subdivision());
+    workspace.commandService.undo();
+    layOut(workspace);
+    workspace.commandService.redo();
+    workspace.commandService.undo();
+
+    setBar(workspace, elements[9], subdivision());
+    expect(elements[7].barAfter).toEqual(edge());
+  });
+
+  it('go when neumes are inserted or removed', () => {
+    const elements = twoMeasures();
+    elements[5].barAfter = subdivision();
+    // Too many beats for double bars.
+    const long = notes(8);
+    elements.splice(6, 0, ...long);
+    const workspace = workspaceWith(elements, BarStylePreset.Karas);
+    layOut(workspace);
+    const factory = new CommandFactory<ScoreElement>();
+    const double = elements[15];
+
+    workspace.commandService.executeAsBatch(
+      long.map((element) =>
+        factory.create('remove-from-collection', {
+          collection: workspace.score.staff.elements,
+          element,
+        }),
+      ),
+    );
+
+    expect(double.barAfter).toEqual(edge());
+    workspace.commandService.undo();
+    expect(double.barAfter).toEqual(saved(MeasureBarShortDouble));
+  });
+
+  it('go inside neumes, footnotes and alternate lines', () => {
+    const owner = note();
+    const line = new AlternateLineElement();
+    line.elements = twoMeasures();
+    owner.alternateLines = [line];
+    const anchor = note();
+    const inside = note(QuantitativeNeume.RunningElaphron);
+    inside.barInside = saved(MeasureBarShortDouble);
+    const elements = [owner, anchor, note(), note(), inside, note(), note()];
+    elements.at(-1)!.barAfter = edge();
+    const workspace = workspaceWith(elements, BarStylePreset.Karas);
+    const body = createFootnote(anchor, false);
+    anchor.footnoteId = body.id;
+    body.staff.elements = twoMeasures();
+    workspace.score.footnotes = [body];
+    layOut(workspace);
+
+    setBar(workspace, body.staff.elements[5], subdivision());
+    expect(body.staff.elements[7].barAfter).toEqual(edge());
+    expect(line.elements[7].barAfter?.glyph).toBe(MeasureBarShortDouble);
+
+    setBar(workspace, line.elements[5], subdivision());
+    expect(line.elements[7].barAfter).toEqual(edge());
+    expect(inside.barInside?.glyph).toBe(MeasureBarShortDouble);
+
+    setBar(workspace, elements[2], subdivision());
+    expect(inside.barInside).toEqual(edge());
+    workspace.commandService.undo();
+    expect(inside.barInside).toEqual(saved(MeasureBarShortDouble));
+  });
+
+  it('go when Page Setup changes the style, in one undo step', () => {
+    const elements = notes(9);
+    elements[1].barAfter = saved(MeasureBarRight);
+    elements[3].barAfter = saved(MeasureBarDouble);
+    elements[5].barAfter = saved(MeasureBarShortTheseos);
+    const before = glyphsOf(elements);
+    const workspace = workspaceWith(elements, BarStylePreset.None);
+    layOut(workspace);
+
+    updatePageSetup(workspace, { barHeight: BarHeight.Full }, 'page');
+
+    expect(glyphsOf(elements)).toEqual([
+      undefined,
+      null,
+      undefined,
+      MeasureBarDouble,
+      undefined,
+      MeasureBarShortTheseos,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+
+    workspace.commandService.undo();
+    expect(glyphsOf(elements)).toEqual(before);
+    expect(workspace.score.pageSetup.barHeight).toBe(BarHeight.Half);
+  });
+
+  it('go from a double next to a plain measure', () => {
+    const elements = notes(12);
+    elements[3].barAfter = saved(MeasureBarShortDouble);
+    elements[5].barAfter = subdivision();
+    elements[7].barAfter = edge();
+    const workspace = workspaceWith(elements, BarStylePreset.None);
+    layOut(workspace);
+
+    updatePageSetup(
+      workspace,
+      {
+        barStylePreset: BarStylePreset.Karas,
+        barUnbarredStretch: BarUnbarredStretch.Measure,
+      },
+      'page',
+    );
+    expect(elements[3].barAfter).toEqual(edge());
+
+    // At a line break, each side draws its own measure's bar.
+    layOut(workspace);
+    expect(elements[4].measureBarLeft).toBe(MeasureBarShortDouble);
+    expect(elements[4].lineBreakBarEnd).toBe(MeasureBarTop);
+  });
+
+  it('stay on an edit that does not read bars', () => {
+    const elements = twoMeasures();
+    elements[5].barAfter = subdivision();
+    const workspace = workspaceWith(elements, BarStylePreset.Karas);
+    layOut(workspace);
+
+    // A file can hold a matching glyph; only bars near an edit are checked.
+    workspace.commandService.execute(
+      new CommandFactory<NoteElement>().create('update-properties', {
+        target: elements[6],
+        newValues: { lyrics: 'a' },
+      }),
+    );
+
+    expect(elements[7].barAfter).toEqual(saved(MeasureBarShortDouble));
+  });
+
+  it('do not survive a role change', () => {
+    const elements = twoMeasures();
+    const workspace = workspaceWith(elements, BarStylePreset.Karas);
+    layOut(workspace);
+
+    setBar(
+      workspace,
+      elements[7],
+      withRole(elements[7].barAfter!, BarRole.Subdivision),
+    );
+
+    expect(elements[7].barAfter).toEqual(subdivision());
+  });
+});

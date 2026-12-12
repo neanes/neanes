@@ -111,7 +111,7 @@ import { Staff } from '@/models/Staff';
 import { isEnumValue } from '@/services/BarStyles';
 import { fontCatalog } from '@/services/FontCatalog';
 import { repairFootnoteReferences } from '@/services/FootnoteReferences';
-import { migrateLegacyBars } from '@/services/LegacyBars';
+import { migrateLegacyBars, settleMigratedBars } from '@/services/LegacyBars';
 import { removeRichTextFootnoteFillers } from '@/services/RichTextFootnotes';
 import { DEFAULT_FONT_STYLE } from '@/utils/fontConstants';
 import { applyLegacyStyle, normalizeFontStyle } from '@/utils/fontStyle';
@@ -2139,8 +2139,39 @@ export class SaveService {
     score.footnotes = (s.footnotes ?? []).map((saved) =>
       this.LoadFootnote_v1(saved, score.pageSetup, score.initialMartyriaStyles),
     );
+    if (!this.hasStoredBars_v1(s)) {
+      settleMigratedBars(score);
+    }
 
     return score;
+  }
+
+  // Whether a score stores bars or a bar style in the current form, rather
+  // than only legacy bar slots.
+  private static hasStoredBars_v1(s: Score_v1) {
+    const { pageSetup } = s;
+    const hasBar = (element: ScoreElement_v1): boolean => {
+      const { barInside, alternateLines } = element as NoteElement_v1;
+      return (
+        element.barAfter != null ||
+        barInside != null ||
+        (alternateLines ?? []).some((line) => line.elements.some(hasBar))
+      );
+    };
+    return (
+      [
+        pageSetup.barStylePreset,
+        pageSetup.barUnbarredStretch,
+        pageSetup.barHeight,
+        pageSetup.barNumberEveryMeasure,
+        pageSetup.barLineBreak,
+        pageSetup.barMeasureSides,
+        pageSetup.barMartyriaPlacement,
+      ].some((value) => value != null) ||
+      [s.staff, ...(s.footnotes ?? []).map((footnote) => footnote.staff)].some(
+        (staff) => staff.elements.some(hasBar),
+      )
+    );
   }
 
   public static LoadFootnote_v1(

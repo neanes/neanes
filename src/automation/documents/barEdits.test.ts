@@ -59,7 +59,7 @@ function document(neumes: string[]) {
 }
 
 describe('MCP bar edits', () => {
-  it('sets, overrides and removes a bar after a note', () => {
+  it('sets, changes and removes a bar after a note', () => {
     const { notes, update } = document(['Ison', 'Oligon']);
 
     update(0, { barAfterRole: 'MeasureEdge', barAfterOffsetX: 0.5 });
@@ -68,7 +68,10 @@ describe('MCP bar edits', () => {
     );
 
     // A new role drops the glyph override but keeps the offsets.
-    update(0, { barAfterGlyph: 'MeasureBarDouble' });
+    notes()[0].barAfter = createBar(BarRole.MeasureEdge, {
+      glyph: MeasureBar.MeasureBarDouble,
+      offsetX: 0.5,
+    });
     update(0, { barAfterRole: 'Subdivision' });
     expect(notes()[0].barAfter).toEqual(
       createBar(BarRole.Subdivision, { offsetX: 0.5 }),
@@ -89,15 +92,61 @@ describe('MCP bar edits', () => {
     );
   });
 
-  it('rejects an above form as a glyph override', () => {
-    const { update } = document(['Ison']);
+  it('clears a saved glyph but never sets one', () => {
+    const { discovery, notes, update, workspace } = document([
+      'RunningElaphron',
+      'Ison',
+    ]);
+    const double = createBar(BarRole.MeasureEdge, {
+      glyph: MeasureBar.MeasureBarDouble,
+    });
+    notes()[0].barAfter = double;
+    notes()[0].barInside = double;
 
+    for (const barAfterGlyph of ['MeasureBarDouble', 'MeasureBarTopAbove']) {
+      expect(() => update(0, { barAfterGlyph })).toThrow();
+    }
     expect(() =>
-      update(0, {
+      update(1, {
         barAfterRole: 'MeasureEdge',
-        barAfterGlyph: MeasureBar.MeasureBarTopAbove,
+        barAfterGlyph: 'MeasureBarTop',
       }),
     ).toThrow();
+    const read = discovery.find(
+      workspace.score,
+      z.strictObject(elementSearchShape).parse({
+        properties: ['barAfterGlyph', 'barInsideGlyph'],
+      }),
+    );
+    expect(read.elements[0].properties).toEqual({
+      barAfterGlyph: 'MeasureBarDouble',
+      barInsideGlyph: 'MeasureBarDouble',
+    });
+
+    update(0, { barAfterGlyph: null }, ['barInsideGlyph']);
+    expect(notes()[0].barAfter).toEqual(createBar(BarRole.MeasureEdge));
+    expect(notes()[0].barInside).toEqual(createBar(BarRole.MeasureEdge));
+  });
+
+  it('drops a saved glyph once the style draws it, in one undo step', () => {
+    const { notes, update, workspace } = document(
+      Array.from({ length: 5 }, () => 'Ison'),
+    );
+    Object.assign(workspace.score.pageSetup, {
+      barStylePreset: BarStylePreset.Karas,
+      barUnbarredStretch: BarUnbarredStretch.Measure,
+    });
+    const double = createBar(BarRole.MeasureEdge, {
+      glyph: MeasureBar.MeasureBarShortDouble,
+    });
+    notes()[3].barAfter = double;
+
+    update(1, { barAfterRole: 'Subdivision' });
+    expect(notes()[3].barAfter).toEqual(createBar(BarRole.MeasureEdge));
+
+    workspace.commandService.undo();
+    expect(notes()[1].barAfter).toBeNull();
+    expect(notes()[3].barAfter).toEqual(double);
   });
 
   it('puts a bar inside a neume only at a split point', () => {

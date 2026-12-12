@@ -114,6 +114,8 @@ To make several neumes one measure, select them and press <kbd>Ctrl</kbd>/<kbd>C
 
 Neanes chooses how each bar is drawn from the bar style in Page Setup and the measures on either side. A measure with a subdivision gets double bars (unless it is longer than 12 beats), and a bar next to a martyria is drawn above it, unless the martyria is aligned right. When a line breaks at a bar, the bar is drawn at the end of the line. Deleting neumes never moves bars: deleting every neume of a measure leaves one bar, the stronger of the two.
 
+In a score from an earlier version, where you chose each bar's glyph, a bar keeps its old glyph wherever the bar style would draw a different one, so the score looks the same when you open it. Once an edit or a new bar style draws the same glyph, the bar follows the style from then on.
+
 On a selected quantitative neume, the **Measure Number** control adds a number above the music; choose the same number again to remove it. What the number means depends on the **Measures** option of the bar style:
 
 - **Only numbered stretches are measures** (Simonos Petras): you type the number. It starts a measure of that many beats at its neume, and the bar after its last beat ends it. If you delete the numbered neume, the number moves to the next neume.

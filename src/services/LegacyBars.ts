@@ -38,6 +38,7 @@ import {
   getMeasureEdgeGlyph,
   resolveBarGlyphs,
   strongerGlyph,
+  withGlyphHeight,
 } from './BarGlyphs';
 import type { ElementBeatCount } from './BeatCounting';
 import { countBeats, recountBeats, sameBeatCount } from './BeatCounting';
@@ -186,13 +187,7 @@ export function migrateLegacyBars(elements: readonly ScoreElement[]) {
  * footnotes and alternate lines together.
  */
 export function settleMigratedBars(score: Score) {
-  const lists: ScoreElement[][] = [];
-  for (const { elements } of score.staves) {
-    lists.push(elements);
-    for (const note of elements.filter(hasAlternateLines)) {
-      lists.push(...note.alternateLines.map((line) => line.elements));
-    }
-  }
+  const lists = getBarLists(score);
 
   let full = 0;
   let half = 0;
@@ -224,6 +219,51 @@ export function settleMigratedBars(score: Score) {
   for (const list of lists) {
     applyBarChanges(getAllOverrideClears(list, style));
   }
+}
+
+/**
+ * The changes that keep saved glyphs at the score's bar height when it
+ * changes to `height`: each glyph override at the current height switches to
+ * the same shape at the new one. Overrides already at the other height stay.
+ */
+export function getBarHeightChanges(
+  score: Score,
+  height: BarHeight,
+): BarChange[] {
+  const current = score.pageSetup.barHeight;
+  if (height === current) {
+    return [];
+  }
+  const convert = (bar: Bar | null) =>
+    bar?.glyph != null && getGlyphHeight(bar.glyph) === current
+      ? { ...bar, glyph: withGlyphHeight(bar.glyph, height) }
+      : null;
+  const changes: BarChange[] = [];
+  for (const element of getBarLists(score).flat()) {
+    const after = convert(element.barAfter);
+    if (after !== null) {
+      changes.push({ element, key: 'barAfter', value: after });
+    }
+    if (element.elementType === ElementType.Note) {
+      const note = element as NoteElement;
+      const inside = convert(note.barInside);
+      if (inside !== null) {
+        changes.push({ element: note, key: 'barInside', value: inside });
+      }
+    }
+  }
+  return changes;
+}
+
+// The element lists that hold bars: each staff and the alternate lines of
+// its notes.
+function getBarLists(score: Score) {
+  return score.staves.flatMap(({ elements }) => [
+    elements,
+    ...elements
+      .filter(hasAlternateLines)
+      .flatMap((note) => note.alternateLines.map((line) => line.elements)),
+  ]);
 }
 
 function getBars(element: ScoreElement) {

@@ -1,3 +1,5 @@
+import { reactive } from 'vue';
+
 import type {
   MartyriaElement,
   NoteElement,
@@ -78,17 +80,19 @@ export function createMartyriaUpdateCommand(
   });
 }
 
+// The editor watches elements through their reactive proxies, so the commands
+// write through them.
 export function createBarChangeCommands(
   changes: readonly BarChange[],
 ): Command[] {
   return changes.map((change) =>
     change.key === 'barAfter'
       ? new UpdatePropertiesCommand<ScoreElement>({
-          target: change.element,
+          target: reactive(change.element),
           newValues: { barAfter: change.value },
         })
       : createNoteUpdateCommand({
-          target: change.element,
+          target: reactive(change.element) as NoteElement,
           newValues: { barInside: change.value },
         }),
   );

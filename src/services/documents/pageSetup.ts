@@ -4,9 +4,11 @@ import type { NoteElement } from '@/models/Element';
 import { type PageSetup, resolvePageDimensions } from '@/models/PageSetup';
 import type { Score } from '@/models/Score';
 import type { Workspace } from '@/models/Workspace';
+import { createBarChangeCommands } from '@/services/elementEditing';
 import { isValidFootnoteStart } from '@/services/FootnoteMarker';
 import type { Command } from '@/services/history/CommandService';
 import { CommandFactory } from '@/services/history/CommandService';
+import { getBarHeightChanges } from '@/services/LegacyBars';
 import type { BarStyle } from '@/services/MeasureDerivation';
 import { getCountedMeasureNumbers } from '@/services/MeasureNumbers';
 
@@ -39,10 +41,26 @@ export function readHeaderFooterSettings(setup: PageSetup) {
 }
 
 /**
+ * Commands that go before a page setup change, in its undo step, to keep
+ * bars and beat numbers consistent with the new bar style: counted numbers are
+ * kept when counting stops, and saved glyphs follow the bar height. Saved
+ * glyphs that then match the style clear themselves (see Workspace).
+ */
+export function createBarStyleChangeCommands(
+  score: Score,
+  next: BarStyle & Pick<PageSetup, 'barHeight'>,
+): Command[] {
+  return [
+    ...createCountedMeasureNumberCommands(score, next),
+    ...createBarChangeCommands(getBarHeightChanges(score, next.barHeight)),
+  ];
+}
+
+/**
  * Commands that keep counted beat numbers when a page setup change stops
  * counting them (see getCountedMeasureNumbers). Empty unless counting stops.
  */
-export function createCountedMeasureNumberCommands(
+function createCountedMeasureNumberCommands(
   score: Score,
   next: BarStyle,
 ): Command[] {
@@ -115,7 +133,7 @@ export function updatePageSetup(
     return false;
   }
   workspace.commandService.executeAsBatch([
-    ...createCountedMeasureNumberCommands(workspace.score, next),
+    ...createBarStyleChangeCommands(workspace.score, next),
     new CommandFactory<PageSetup>().create('update-properties', {
       target: setup,
       newValues: values,

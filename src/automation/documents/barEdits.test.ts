@@ -92,26 +92,19 @@ describe('MCP bar edits', () => {
     );
   });
 
-  it('clears a saved glyph but never sets one', () => {
+  it('sets a glyph that fits the role in Bars Only', () => {
     const { discovery, notes, update, workspace } = document([
       'RunningElaphron',
       'Ison',
     ]);
-    const double = createBar(BarRole.MeasureEdge, {
-      glyph: MeasureBar.MeasureBarDouble,
-    });
-    notes()[0].barAfter = double;
-    notes()[0].barInside = double;
 
-    for (const barAfterGlyph of ['MeasureBarDouble', 'MeasureBarTopAbove']) {
-      expect(() => update(0, { barAfterGlyph })).toThrow();
-    }
-    expect(() =>
-      update(1, {
-        barAfterRole: 'MeasureEdge',
-        barAfterGlyph: 'MeasureBarTop',
-      }),
-    ).toThrow();
+    update(0, {
+      barAfterRole: 'MeasureEdge',
+      barAfterGlyph: 'MeasureBarDouble',
+      barInsideRole: 'Subdivision',
+      barInsideGlyph: 'MeasureBarTheseos',
+    });
+
     const read = discovery.find(
       workspace.score,
       z.strictObject(elementSearchShape).parse({
@@ -120,8 +113,38 @@ describe('MCP bar edits', () => {
     );
     expect(read.elements[0].properties).toEqual({
       barAfterGlyph: 'MeasureBarDouble',
-      barInsideGlyph: 'MeasureBarDouble',
+      barInsideGlyph: 'MeasureBarTheseos',
     });
+
+    // Bars Only draws a half single itself, so no glyph is kept.
+    update(0, { barAfterGlyph: 'MeasureBarTop' });
+    expect(notes()[0].barAfter).toEqual(createBar(BarRole.MeasureEdge));
+
+    expect(() => update(0, { barAfterGlyph: 'MeasureBarTheseos' })).toThrow(
+      'needs barAfterRole Subdivision',
+    );
+    expect(() => update(0, { barInsideGlyph: 'MeasureBarDouble' })).toThrow(
+      'needs barInsideRole MeasureEdge',
+    );
+    expect(() => update(0, { barAfterGlyph: 'MeasureBarTopAbove' })).toThrow();
+    expect(() => update(1, { barAfterGlyph: 'MeasureBarDouble' })).toThrow(
+      'needs a bar',
+    );
+  });
+
+  it('only clears a glyph in the other styles', () => {
+    const { notes, update, workspace } = document(['RunningElaphron', 'Ison']);
+    workspace.score.pageSetup.barStylePreset = BarStylePreset.SimonosPetras;
+    const double = createBar(BarRole.MeasureEdge, {
+      glyph: MeasureBar.MeasureBarDouble,
+    });
+    notes()[0].barAfter = double;
+    notes()[0].barInside = double;
+
+    expect(() => update(0, { barAfterGlyph: 'MeasureBarRight' })).toThrow(
+      'only when barStylePreset is None',
+    );
+    expect(notes()[0].barAfter).toEqual(double);
 
     update(0, { barAfterGlyph: null }, ['barInsideGlyph']);
     expect(notes()[0].barAfter).toEqual(createBar(BarRole.MeasureEdge));

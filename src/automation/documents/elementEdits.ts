@@ -400,7 +400,11 @@ export function planElementEdits(
       element.data = update.data;
     }
     // Bar fields edit one Bar value per slot (barAfter, barInside).
-    applyBarProperties(element, update);
+    applyBarProperties(
+      element,
+      update,
+      workspace.score.pageSetup.barStylePreset,
+    );
     // Apply setters in model-schema order, regardless of JSON key order.
     for (const key of Object.keys(schema.shape)) {
       if (Object.hasOwn(update, key)) {

@@ -173,6 +173,12 @@ describe('NeumeKeyboard', () => {
       Fthora.Zygos,
       Fthora.Kliton,
       Fthora.Spathi,
+      MeasureBar.MeasureBarDoubleAbove,
+      MeasureBar.MeasureBarRightAbove,
+      MeasureBar.MeasureBarShortDoubleAbove,
+      MeasureBar.MeasureBarShortTheseosAbove,
+      MeasureBar.MeasureBarTheseosAbove,
+      MeasureBar.MeasureBarTopAbove,
       VocalExpressionNeume.Cross_Top,
     ];
 
@@ -223,10 +229,11 @@ describe('NeumeKeyboard', () => {
         expect(keyboard.findMappingForNeume(x)?.neume).toBe(x);
       });
 
-    // Bars are entered with Ctrl/Cmd+B, not neume keys.
-    Object.values(MeasureBar).forEach((x) => {
-      expect(keyboard.findMappingForNeume(x)).toBeUndefined();
-    });
+    Object.values(MeasureBar)
+      .filter((x) => !exceptions.includes(x))
+      .forEach((x) => {
+        expect(keyboard.findMappingForNeume(x)?.neume).toBe(x);
+      });
 
     Object.values(MeasureNumber)
       .filter((x) => !exceptions.includes(x))

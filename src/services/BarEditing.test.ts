@@ -1,14 +1,21 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Bar } from '@/models/Bar';
-import { BarRole, createBar } from '@/models/Bar';
+import {
+  BarHeight,
+  BarRole,
+  createBar,
+  getBarRoleForGlyph,
+} from '@/models/Bar';
 import type { ScoreElement } from '@/models/Element';
 import { MartyriaElement, NoteElement } from '@/models/Element';
 import { MeasureBar, QuantitativeNeume } from '@/models/Neumes';
 
 import {
   applyBarChanges,
+  changeBarType,
   cycleBar,
+  cycleBarType,
   getBarChangesForNeumeChange,
   getBarChangesForRemoval,
   getBarChangesForReplacement,
@@ -79,6 +86,91 @@ describe('cycleBar', () => {
     applyBarChanges(cycleBar(element, Subdivision));
 
     expect(original.role).toBe(MeasureEdge);
+  });
+});
+
+describe('cycleBarType', () => {
+  const { MeasureBarDouble, MeasureBarShortTheseos, MeasureBarTop } =
+    MeasureBar;
+  const barHeight = BarHeight.Half;
+  const choose = (element: ScoreElement, glyph: MeasureBar) =>
+    applyBarChanges(cycleBarType(element, { glyph, barHeight }));
+
+  it.each([
+    MeasureBar.MeasureBarRight,
+    MeasureBarTop,
+    MeasureBarDouble,
+    MeasureBar.MeasureBarShortDouble,
+    MeasureBar.MeasureBarTheseos,
+    MeasureBarShortTheseos,
+  ])('adds a %s after an element with the role of its type', (glyph) => {
+    for (const element of [note(), split(), new MartyriaElement()]) {
+      choose(element, glyph);
+      expect(element.barAfter).toEqual(
+        createBar(getBarRoleForGlyph(glyph), { glyph }),
+      );
+    }
+  });
+
+  it('changes a bar of another type in place, keeping its other fields', () => {
+    const element = split();
+    element.barAfter = edge({ offsetX: 0.5, hidden: true });
+
+    choose(element, MeasureBarDouble);
+    expect(element.barAfter).toEqual(
+      edge({ glyph: MeasureBarDouble, offsetX: 0.5, hidden: true }),
+    );
+
+    element.barInside = element.barAfter;
+    element.barAfter = null;
+    choose(element, MeasureBarShortTheseos);
+    expect(element.barAfter).toBeNull();
+    expect(element.barInside).toEqual(
+      createBar(Subdivision, {
+        glyph: MeasureBarShortTheseos,
+        offsetX: 0.5,
+        hidden: true,
+      }),
+    );
+  });
+
+  it('moves a bar of the same type inside the neume, then removes it', () => {
+    const element = split();
+    const double = edge({ glyph: MeasureBarDouble });
+    element.barAfter = double;
+
+    choose(element, MeasureBarDouble);
+    expect([element.barAfter, element.barInside]).toEqual([null, double]);
+    choose(element, MeasureBarDouble);
+    expect([element.barAfter, element.barInside]).toEqual([null, null]);
+  });
+
+  it('takes a bar without a glyph as a plain one at the bar height', () => {
+    const element = note();
+    element.barAfter = edge();
+    choose(element, MeasureBar.MeasureBarRight);
+    expect(element.barAfter.glyph).toBe(MeasureBar.MeasureBarRight);
+
+    element.barAfter = edge();
+    choose(element, MeasureBarTop);
+    expect(element.barAfter).toBeNull();
+
+    element.barAfter = sub();
+    choose(element, MeasureBarShortTheseos);
+    expect(element.barAfter).toBeNull();
+  });
+
+  it('changes the type of a selected bar and never removes it', () => {
+    const element = split();
+    const type = { glyph: MeasureBarShortTheseos, barHeight };
+    expect(changeBarType(element, type)).toEqual([]);
+    element.barAfter = edge({ offsetX: 0.5 });
+
+    applyBarChanges(changeBarType(element, type));
+    expect(element.barAfter).toEqual(
+      createBar(Subdivision, { glyph: MeasureBarShortTheseos, offsetX: 0.5 }),
+    );
+    expect(changeBarType(element, type)).toEqual([]);
   });
 });
 

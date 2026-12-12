@@ -5,8 +5,9 @@ import {
   barSlots,
 } from '@/automation/contracts/barProperties';
 import type { Bar, BarRole } from '@/models/Bar';
-import { createBar } from '@/models/Bar';
+import { BarStylePreset, createBar, getBarRoleForGlyph } from '@/models/Bar';
 import type { ScoreElement } from '@/models/Element';
+import type { MeasureBar } from '@/models/Neumes';
 import {
   applyBarChanges,
   getRemovalChanges,
@@ -28,11 +29,13 @@ function withField(bar: Bar, field: BarField, value: unknown): Bar {
  * the element's Bar values and removes them from `update`. A Role of null
  * removes the bar; a different role keeps the offsets and drops the glyph
  * override, which belongs to the old role (as in the editor). Other fields
- * need an existing bar or a Role in the same update.
+ * need an existing bar or a Role in the same update. A Glyph can be set only in
+ * Bars Only, as in the editor, and must be one for the bar's role.
  */
 export function applyBarProperties(
   element: ScoreElement,
   update: Record<string, unknown>,
+  barStylePreset: BarStylePreset,
 ) {
   for (const slot of barSlots) {
     const keys = barFields.filter((field) =>
@@ -65,6 +68,19 @@ export function applyBarProperties(
         throw new Error(
           `INVALID_ELEMENT_EDIT: ${slot}${field} needs a bar; set ${slot}Role.`,
         );
+      }
+      if (field === 'Glyph' && value != null) {
+        if (barStylePreset !== BarStylePreset.None) {
+          throw new Error(
+            `INVALID_ELEMENT_EDIT: ${slot}Glyph can be set only when barStylePreset is None; in other styles the style chooses the glyph, and ${slot}Glyph can only be cleared.`,
+          );
+        }
+        const role = getBarRoleForGlyph(value as MeasureBar);
+        if (role !== bar.role) {
+          throw new Error(
+            `INVALID_ELEMENT_EDIT: ${slot}Glyph ${value as MeasureBar} needs ${slot}Role ${role}.`,
+          );
+        }
       }
       bar = withField(bar, field, value);
     }

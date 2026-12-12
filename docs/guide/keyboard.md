@@ -25,6 +25,7 @@ Hold a modifier with your left hand, then press the shortcut key with your right
 |     Key      | Category              |
 | :----------: | --------------------- |
 | <kbd>Q</kbd> | Note Indicators       |
+| <kbd>W</kbd> | Measure Bars          |
 | <kbd>E</kbd> | Signs of Alteration   |
 | <kbd>R</kbd> | Kentemata             |
 | <kbd>T</kbd> | Fthoras               |
@@ -296,6 +297,19 @@ Press <kbd>Q</kbd> to toggle the automatically calculated note indicator on the 
 ## Bars
 
 Press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>B</kbd> to put a bar after the selected neume. On a neume that can hold a bar inside it, such as Running Elaphron, press again to move the bar inside; press again to remove it. Press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd> for a subdivision, with the same cycle. With several neumes selected, <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>B</kbd> puts bars at both ends to make them one measure. The bar style in Page Setup chooses how bars are drawn. With a ghost bar after the selected neume, <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>B</kbd> confirms it.
+
+In the Bars Only style, the shortcuts below choose the type of the bar. They add a bar after the selected neume or martyria, or change the type of the bar that is there. Pressing the shortcut of the type it already has moves or removes the bar, as above. With a bar selected, they change its type. They do nothing in the other styles.
+
+## Bar Types
+
+|                         Symbol                         | Name                       | Keyboard shortcut                              |
+| :----------------------------------------------------: | -------------------------- | ---------------------------------------------- |
+| <span class="neume" aria-hidden="true">&#xe210;</span> | Measure bar: Right         | <kbd>W</kbd> + <kbd>J</kbd>                    |
+| <span class="neume" aria-hidden="true">&#xe213;</span> | Measure bar: Top           | <kbd>Shift</kbd> + <kbd>W</kbd> + <kbd>J</kbd> |
+| <span class="neume" aria-hidden="true">&#xe211;</span> | Measure bar: Double        | <kbd>W</kbd> + <kbd>K</kbd>                    |
+| <span class="neume" aria-hidden="true">&#xe214;</span> | Measure bar: Short Double  | <kbd>Shift</kbd> + <kbd>W</kbd> + <kbd>K</kbd> |
+| <span class="neume" aria-hidden="true">&#xe212;</span> | Measure bar: Theseos       | <kbd>W</kbd> + <kbd>L</kbd>                    |
+| <span class="neume" aria-hidden="true">&#xe215;</span> | Measure bar: Short Theseos | <kbd>Shift</kbd> + <kbd>W</kbd> + <kbd>L</kbd> |
 
 ## Measure Numbers
 

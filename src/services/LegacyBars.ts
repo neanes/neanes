@@ -7,6 +7,7 @@ import {
   BarMartyriaPlacement,
   BarMeasureSides,
   BarRole,
+  BarStylePreset,
   createBar,
   getBarRoleForGlyph,
 } from '@/models/Bar';
@@ -22,7 +23,7 @@ import {
   toAboveMeasureBar,
   toInlineMeasureBar,
 } from '@/models/NeumeReplacements';
-import type { MeasureBar } from '@/models/Neumes';
+import { MeasureBar } from '@/models/Neumes';
 import type { PageSetup } from '@/models/PageSetup';
 import type { Score } from '@/models/Score';
 import { isSectionMarker } from '@/utils/runningMarkers';
@@ -32,6 +33,7 @@ import { applyBarChanges, mergeBars, toBarChange } from './BarEditing';
 import type { BarGlyphStyle, BoundaryGlyphs } from './BarGlyphs';
 import {
   findMatchingOverrides,
+  findStyleDoubles,
   getGlyphAtBar,
   getGlyphHeight,
   getMeasureEdgeGlyph,
@@ -70,7 +72,7 @@ import {
 //   boundaries directly. It is temporary and goes away with that change.
 //
 // It also keeps saved glyph overrides in line with the bar style
-// (getOverrideClears, getBarHeightChanges). Those rules are permanent; they
+// (getOverrideClears, getBarHeightChanges, getDoubleBarChanges). Those rules are permanent; they
 // are here because they reuse the last pass's measures.
 
 type BarHolder = NoteElement | MartyriaElement;
@@ -225,6 +227,37 @@ export function getBarHeightChanges(
         ...bar,
         glyph: withGlyphHeight(bar.glyph, height),
       }),
+    );
+}
+
+/**
+ * The changes that keep double bars double when the score's style changes to
+ * Bars Only, which has no measures and so draws none itself: each bar the
+ * current style draws as a double on one line gets a double override at the
+ * new bar height. Bars with an override keep it (see getBarHeightChanges).
+ */
+export function getDoubleBarChanges(
+  score: Score,
+  next: BarStyle & BarGlyphStyle,
+): BarChange[] {
+  const { staves, pageSetup } = toRaw(score);
+  if (
+    next.barStylePreset !== BarStylePreset.None ||
+    pageSetup.barStylePreset === BarStylePreset.None
+  ) {
+    return [];
+  }
+  const glyph = withGlyphHeight(MeasureBar.MeasureBarDouble, next.barHeight);
+  return staves
+    .flatMap((staff) => withAlternateLines(toRaw(toRaw(staff).elements)))
+    .flatMap((elements) =>
+      findStyleDoubles(deriveList(elements, pageSetup), pageSetup).map(
+        ({ position, bar }) =>
+          toBarChange(elements[position.index], position.position, {
+            ...bar,
+            glyph,
+          }),
+      ),
     );
 }
 
@@ -762,9 +795,13 @@ function getAllOverrideClears(
   if (!elements.some((element) => getOverrides(element).length > 0)) {
     return [];
   }
+  return toOverrideClears(elements, deriveList(elements, style), style);
+}
+
+function deriveList(elements: readonly ScoreElement[], style: BarStyle) {
   // Beat counting identifies elements by index.
   elements.forEach((element, index) => (element.index = index));
-  return toOverrideClears(elements, deriveMeasures(elements, style), style);
+  return deriveMeasures(elements, style);
 }
 
 function toOverrideClears(

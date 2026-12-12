@@ -210,7 +210,12 @@
         </ToolbarButton>
       </AppTooltip>
       <ToolbarSeparator />
-      <ToolbarBarButtons @toggle-bar="$emit('toggle-bar', $event)" />
+      <ToolbarBarButtons
+        :bar-style-preset="pageSetup.barStylePreset"
+        :type-tooltip="tooltip(MeasureBar.MeasureBarRight)"
+        @toggle-bar="$emit('toggle-bar', $event)"
+        @select-bar-type="$emit('select-bar-type', $event)"
+      />
       <AppTooltip v-if="measureNumbersCounted" :tooltip="measureNumberTitle">
         <ToolbarButton
           variant="secondary"
@@ -891,6 +896,7 @@ const emit = defineEmits([
   'update:innerNeume',
   'update:ison',
   'update:klasma',
+  'select-bar-type',
   'toggle-bar',
   'update:measureNumber',
   'update:secondaryAccidental',

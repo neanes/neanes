@@ -6,7 +6,6 @@ import { normalizeFootnoteMarker } from '@/services/FootnoteMarker';
 
 import { paragraphStyleOverridesSchema } from '../../services/documents/paragraphStyleSchema';
 import { headerFooterVariants } from '../documents/elementDiscovery';
-import { clearOnlyBarKeys } from './barProperties';
 import { elementPropertySchemas } from './elementPropertySchemas';
 import {
   literalLyricsDescription,
@@ -147,9 +146,7 @@ function editPropertySchema(type: ElementType) {
           'Apply a catalog template together with useOptionalDiatonicFthoras. Discover IDs with get_mode_key_templates.',
         );
     }
-    if (clearOnlyBarKeys.has(key)) {
-      value = z.null();
-    } else if (optional && key !== 'templateId') {
+    if (optional && key !== 'templateId') {
       value = value.nullable();
     }
     if (

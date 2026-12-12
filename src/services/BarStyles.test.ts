@@ -84,6 +84,23 @@ describe('applyBarStylePreset', () => {
     });
   });
 
+  it('sets only the measure options for Bars Only', () => {
+    for (const preset of [BarStylePreset.SimonosPetras, BarStylePreset.Karas]) {
+      const before = style(preset);
+      const after = { ...before };
+
+      applyBarStylePreset(after, BarStylePreset.None);
+
+      expect(after).toEqual({
+        ...before,
+        barStylePreset: BarStylePreset.None,
+        barUnbarredStretch: BarUnbarredStretch.Unmarked,
+        barMeasureSides: BarMeasureSides.End,
+        barNumberEveryMeasure: false,
+      });
+    }
+  });
+
   it('keeps the options when switching to Custom', () => {
     const pageSetup = new PageSetup();
     applyBarStylePreset(pageSetup, BarStylePreset.Karas);

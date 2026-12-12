@@ -53,6 +53,19 @@ const theseis = new Set<MeasureBar>([
   MeasureBar.MeasureBarShortTheseos,
 ]);
 
+/**
+ * The glyph a bar draws without a glyph override where there are no measures,
+ * as in Bars Only: a theseos for a subdivision, else a single bar.
+ */
+export function getPlainGlyph(role: BarRole, height: BarHeight) {
+  return role === BarRole.Subdivision ? THESEOS[height] : SINGLE[height];
+}
+
+/** Whether a glyph is a double bar, inline or above. */
+export function isDoubleGlyph(glyph: MeasureBar) {
+  return doubles.has(toInlineMeasureBar(glyph));
+}
+
 /** The glyph of the same shape at `height`. */
 export function withGlyphHeight(glyph: MeasureBar, height: BarHeight) {
   const inline = toInlineMeasureBar(glyph);
@@ -210,30 +223,57 @@ export function findMatchingOverrides(
   derivation: Pick<MeasureDerivation, 'boundaries' | 'measures'>,
   style: BarGlyphStyle,
 ): { position: BeatBoundary; bar: Bar }[] {
-  const overridden = derivation.boundaries.filter((boundary) =>
+  const boundaries = derivation.boundaries.filter((boundary) =>
     boundary.bars.some(({ bar }) => bar.glyph != null),
   );
-  if (overridden.length === 0) {
-    return [];
-  }
+  return getGlyphsOnOneLine(
+    { boundaries, measures: derivation.measures },
+    style,
+    (bar) => ({ ...bar, glyph: null, hidden: false }),
+  ).filter(
+    ({ bar, glyph }) =>
+      bar.glyph != null && toInlineMeasureBar(bar.glyph) === glyph,
+  );
+}
 
-  const plain = overridden.map((boundary) => ({
+/**
+ * The bars without a glyph override that the style draws as doubles on one
+ * line, hidden or not.
+ */
+export function findStyleDoubles(
+  derivation: Pick<MeasureDerivation, 'boundaries' | 'measures'>,
+  style: BarGlyphStyle,
+): { position: BeatBoundary; bar: Bar }[] {
+  return getGlyphsOnOneLine(derivation, style, (bar) => ({
+    ...bar,
+    hidden: false,
+  })).filter(
+    ({ bar, glyph }) =>
+      bar.glyph == null && glyph != null && isDoubleGlyph(glyph),
+  );
+}
+
+// Every bar with the glyph it would draw on one line if it and the other bars
+// at its boundary were as `change` makes them.
+function getGlyphsOnOneLine(
+  { boundaries, measures }: Pick<MeasureDerivation, 'boundaries' | 'measures'>,
+  style: BarGlyphStyle,
+  change: (bar: Bar) => Bar,
+) {
+  const changed = boundaries.map((boundary) => ({
     ...boundary,
     bars: boundary.bars.map(({ position, bar }) => ({
       position,
-      bar: { ...bar, glyph: null, hidden: false },
+      bar: change(bar),
     })),
   }));
-  const resolved = resolveBarGlyphs(
-    { boundaries: plain, measures: derivation.measures },
-    style,
-  );
-  return overridden.flatMap(({ bars }, b) => {
-    const glyphs = resolved.get(plain[b])!;
-    return bars.filter(
-      ({ bar }, i) =>
-        bar.glyph != null &&
-        toInlineMeasureBar(bar.glyph) === getGlyphAtBar(glyphs, i, bars.length),
-    );
+  const resolved = resolveBarGlyphs({ boundaries: changed, measures }, style);
+  return boundaries.flatMap(({ bars }, b) => {
+    const glyphs = resolved.get(changed[b])!;
+    return bars.map(({ position, bar }, i) => ({
+      position,
+      bar,
+      glyph: getGlyphAtBar(glyphs, i, bars.length),
+    }));
   });
 }

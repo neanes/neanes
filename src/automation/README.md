@@ -71,14 +71,18 @@ and copied.
 Bars are boundaries, not glyph slots: `barAfter` on any staff element (a bar
 after it) and `barInside` on a neume with a split point such as Running
 Elaphron. MCP exposes each as flat fields: `barAfterRole` (`MeasureEdge` or
-`Subdivision`; null removes the bar), `barAfterGlyph` (a glyph saved in an older
-score that differs from the bar style; edits can only clear it), `barAfterHidden`, `barAfterOffsetX` and `barAfterOffsetY`, and the
+`Subdivision`; null removes the bar), `barAfterGlyph` (a glyph that
+differs from the bar style; it can be set only in Bars Only, where
+`barStylePreset` is `None`, and must fit the role: a theseos for a
+`Subdivision`, any other for a `MeasureEdge`; other styles can only clear it),
+`barAfterHidden`, `barAfterOffsetX` and `barAfterOffsetY`, and the
 same with `barInside`. The other fields need a bar; changing the role drops the
 saved glyph. An edit or page setup change that makes the style draw the saved
 glyph clears it in the same undo step (see `getOverrideClears` in
 `src/services/LegacyBars.ts`), so it can be gone without being edited.
 Changing `barHeight` switches saved glyphs at the old height to the same shape
-at the new one.
+at the new one, and changing to Bars Only saves a double glyph on every bar the
+old style drew as a double.
 Measures, beat counts and drawn glyphs derive from bars and the
 page setup bar style (`barStylePreset` and its options), so the legacy
 `measureBarLeft`/`measureBarRight` fields are not exposed.

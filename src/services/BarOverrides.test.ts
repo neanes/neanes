@@ -4,6 +4,7 @@ import type { Bar } from '@/models/Bar';
 import {
   BarHeight,
   BarLineBreak,
+  BarMartyriaPlacement,
   BarRole,
   BarStylePreset,
   BarUnbarredStretch,
@@ -22,7 +23,7 @@ import type { NoteElement as NoteElement_v1 } from '@/models/save/v1/Element';
 import { Score } from '@/models/Score';
 import { Workspace } from '@/models/Workspace';
 
-import { withRole } from './BarEditing';
+import { cycleBarType, withRole } from './BarEditing';
 import { applyBarStylePreset, getBarStyle } from './BarStyles';
 import { updatePageSetup } from './documents/pageSetup';
 import { createBarChangeCommands } from './elementEditing';
@@ -444,23 +445,142 @@ describe('saved glyphs that match the style', () => {
     expect(elements[4].lineBreakBarEnd).toBe(MeasureBarTop);
   });
 
-  it('do not come back when Karas is switched to Bars Only', () => {
+  function switchStyle(workspace: Workspace, preset: BarStylePreset) {
+    const next = { ...getBarStyle(workspace.score.pageSetup) };
+    applyBarStylePreset(next, preset);
+    updatePageSetup(workspace, next, 'page');
+    layOut(workspace);
+  }
+
+  it('keep doubles when Karas is switched to Bars Only and back', () => {
     const elements = twoMeasures();
     elements[5].barAfter = subdivision();
     const workspace = workspaceWith(elements, BarStylePreset.None);
-    const switchTo = (preset: BarStylePreset) => {
-      const next = { ...getBarStyle(workspace.score.pageSetup) };
-      applyBarStylePreset(next, preset);
-      updatePageSetup(workspace, next, 'page');
-      layOut(workspace);
-      return elements[8].measureBarLeft;
-    };
     layOut(workspace);
 
-    expect(switchTo(BarStylePreset.Karas)).toBe(MeasureBarShortDouble);
-    // Bars Only has no measures, so it draws every bar single.
-    expect(switchTo(BarStylePreset.None)).toBe(MeasureBarTop);
-    expect(elements[7].barAfter).toEqual(edge());
+    switchStyle(workspace, BarStylePreset.Karas);
+    const bars = () => [3, 5, 7, 11].map((i) => elements[i].barAfter);
+    const karas = [edge(), subdivision(), edge(), edge()];
+    expect(bars()).toEqual(karas);
+    expect(elements[8].measureBarLeft).toBe(MeasureBarShortDouble);
+
+    switchStyle(workspace, BarStylePreset.None);
+    const double = saved(MeasureBarShortDouble);
+    const barsOnly = [double, subdivision(), double, edge()];
+    expect(bars()).toEqual(barsOnly);
+    expect(elements[8].measureBarLeft).toBe(MeasureBarShortDouble);
+    // Bars Only has no convention for these, so they stay as they were.
+    expect(workspace.score.pageSetup).toMatchObject({
+      barHeight: BarHeight.Half,
+      barLineBreak: BarLineBreak.Both,
+      barMartyriaPlacement: BarMartyriaPlacement.Above,
+      barUnbarredStretch: BarUnbarredStretch.Unmarked,
+    });
+
+    workspace.commandService.undo();
+    expect(bars()).toEqual(karas);
+    expect(workspace.score.pageSetup.barStylePreset).toBe(BarStylePreset.Karas);
+    workspace.commandService.redo();
+    expect(bars()).toEqual(barsOnly);
+
+    switchStyle(workspace, BarStylePreset.Karas);
+    expect(bars()).toEqual(karas);
+  });
+
+  it('keep doubles at the new height, hidden and in every list', () => {
+    const owner = note();
+    const line = new AlternateLineElement();
+    line.elements = twoMeasures();
+    line.elements[5].barAfter = subdivision();
+    owner.alternateLines = [line];
+    const inside = note(QuantitativeNeume.RunningElaphron);
+    inside.barInside = createBar(BarRole.MeasureEdge, {
+      hidden: true,
+      offsetX: 0.5,
+    });
+    const elements = [owner, note(), inside, note(), note(), note(), note()];
+    elements[1].barAfter = subdivision();
+    // Typed at the other height, so it keeps its glyph.
+    elements[6].barAfter = saved(MeasureBarDouble);
+    const workspace = workspaceWith(elements, BarStylePreset.Karas);
+    const body = createFootnote(owner, false);
+    owner.footnoteId = body.id;
+    body.staff.elements = twoMeasures();
+    body.staff.elements[5].barAfter = subdivision();
+    body.staff.elements[7].barAfter = edge();
+    line.elements[7].barAfter = edge();
+    workspace.score.footnotes = [body];
+    layOut(workspace);
+
+    updatePageSetup(
+      workspace,
+      { barStylePreset: BarStylePreset.None, barHeight: BarHeight.Full },
+      'page',
+    );
+
+    expect(inside.barInside).toEqual(
+      createBar(BarRole.MeasureEdge, {
+        glyph: MeasureBarDouble,
+        hidden: true,
+        offsetX: 0.5,
+      }),
+    );
+    expect(elements[6].barAfter).toEqual(saved(MeasureBarDouble));
+    for (const list of [line.elements, body.staff.elements]) {
+      expect([3, 5, 7, 11].map((i) => list[i].barAfter)).toEqual([
+        saved(MeasureBarDouble),
+        subdivision(),
+        saved(MeasureBarDouble),
+        edge(),
+      ]);
+    }
+  });
+
+  it('leave Simonos Petras full and after the martyria in Bars Only', () => {
+    const workspace = workspaceWith(
+      twoMeasures(),
+      BarStylePreset.SimonosPetras,
+    );
+    layOut(workspace);
+
+    switchStyle(workspace, BarStylePreset.None);
+
+    expect(workspace.score.pageSetup).toMatchObject({
+      barStylePreset: BarStylePreset.None,
+      barHeight: BarHeight.Full,
+      barMartyriaPlacement: BarMartyriaPlacement.After,
+      barLineBreak: BarLineBreak.End,
+    });
+  });
+
+  it('are stored only for types Bars Only would not draw, and undo', () => {
+    const elements = notes(3);
+    const workspace = workspaceWith(elements, BarStylePreset.None);
+    layOut(workspace);
+    const choose = (glyph: MeasureBar) =>
+      workspace.commandService.executeAsBatch(
+        createBarChangeCommands(
+          cycleBarType(elements[0], { glyph, barHeight: BarHeight.Half }),
+        ),
+      );
+
+    choose(MeasureBarTop);
+    expect(elements[0].barAfter).toEqual(edge());
+    choose(MeasureBarShortTheseos);
+    expect(elements[0].barAfter).toEqual(subdivision());
+    choose(MeasureBarRight);
+    expect(elements[0].barAfter).toEqual(saved(MeasureBarRight));
+    choose(MeasureBarRight);
+    expect(elements[0].barAfter).toBeNull();
+
+    workspace.commandService.undo();
+    expect(elements[0].barAfter).toEqual(saved(MeasureBarRight));
+    workspace.commandService.undo();
+    expect(elements[0].barAfter).toEqual(subdivision());
+    workspace.commandService.undo();
+    expect(elements[0].barAfter).toEqual(edge());
+    workspace.commandService.undo();
+    expect(elements[0].barAfter).toBeNull();
   });
 
   // One bar of each kind in the staff, with the same double in a footnote, an

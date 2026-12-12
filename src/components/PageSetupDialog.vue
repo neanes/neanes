@@ -1552,14 +1552,14 @@
                       </SelectContent>
                     </Select>
                   </Field>
-                  <Field orientation="horizontal">
+                  <Field v-if="!barsAreMarksOnly" orientation="horizontal">
                     <FieldContent>
                       <FieldLabel for="page-setup-bar-unbarred-stretch">{{
                         $t(($) => $.dialog.pageSetup.barUnbarredStretch, {
                           ns: 'dialog',
                         })
                       }}</FieldLabel>
-                      <FieldDescription v-if="!barsAreMarksOnly">{{
+                      <FieldDescription>{{
                         $t(
                           beatNumbersCounted
                             ? ($) => $.dialog.pageSetup.barBeatNumbersCounted
@@ -1570,7 +1570,6 @@
                     </FieldContent>
                     <Select
                       :model-value="form.barUnbarredStretch"
-                      :disabled="barsAreMarksOnly"
                       @update:model-value="
                         setBarStyleOption(
                           form,
@@ -1619,7 +1618,7 @@
                       </SelectContent>
                     </Select>
                   </Field>
-                  <Field orientation="horizontal">
+                  <Field v-if="!barsAreMarksOnly" orientation="horizontal">
                     <FieldLabel for="page-setup-bar-sides">{{
                       $t(($) => $.dialog.pageSetup.barMeasureSides, {
                         ns: 'dialog',
@@ -1627,7 +1626,6 @@
                     }}</FieldLabel>
                     <Select
                       :model-value="form.barMeasureSides"
-                      :disabled="barsAreMarksOnly"
                       @update:model-value="
                         setBarStyleOption(
                           form,
@@ -1649,7 +1647,7 @@
                       </SelectContent>
                     </Select>
                   </Field>
-                  <Field orientation="horizontal">
+                  <Field v-if="!barsAreMarksOnly" orientation="horizontal">
                     <Checkbox
                       id="page-setup-bar-number-every-measure"
                       :model-value="form.barNumberEveryMeasure"
@@ -2301,7 +2299,8 @@ const numeralsOptions = new Map<PageNumerals, DialogSelector>([
 
 const form = ref(new PageSetup());
 const footnoteSymbolValid = ref(true);
-// With the None style, bars are marks only and no measures are derived.
+// With the None style, bars are marks only and no measures are derived, so the
+// options that need measures are hidden.
 const barsAreMarksOnly = computed(
   () => form.value.barStylePreset === BarStylePreset.None,
 );

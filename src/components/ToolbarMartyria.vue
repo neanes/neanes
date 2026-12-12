@@ -173,7 +173,12 @@
       </ToolbarButton>
     </AppTooltip>
     <ToolbarSeparator />
-    <ToolbarBarButtons @toggle-bar="$emit('toggle-bar', $event)" />
+    <ToolbarBarButtons
+      :bar-style-preset="pageSetup.barStylePreset"
+      :type-tooltip="tooltip(MeasureBar.MeasureBarRight)"
+      @toggle-bar="$emit('toggle-bar', $event)"
+      @select-bar-type="$emit('select-bar-type', $event)"
+    />
     <ToolbarSeparator />
     <ButtonWithMenu
       class="btnMenuTempoLeft"
@@ -409,6 +414,7 @@ const emit = defineEmits([
   'update',
   'update:fthora',
   'update:innerNeume',
+  'select-bar-type',
   'toggle-bar',
   'update:quantitativeNeume',
   'update:tempoLeft',

@@ -89,13 +89,15 @@ The **Miscellaneous** section contains score-wide notation and layout choices:
 
 ### Choose a bar style
 
-The **Bar Lines** section chooses how bars are drawn throughout the score. You place bars where measures start and end; the style decides their glyphs. Pick a style, then adjust its options; changing an option of a named style makes it **Custom**. The sample shows the result.
+The **Bar Lines** section chooses how bars are drawn throughout the score. You place bars where measures start and end; the style decides their glyphs, except in **Bars Only**, where you choose them. Pick a style, then adjust its options; changing an option of a named style makes it **Custom**. The sample shows the result.
 
-- **Bars Only:** bars appear where you place them, but they do not form measures. Double bars that another style drew around a measure with a subdivision become single. Neanes does not count beats, and any numbers you add are only marks.
+- **Bars Only:** bars appear where you place them, and you choose the type of each one: single, double, or theseos, at full or half height. The bars do not form measures, so Neanes does not count beats, and any numbers you add are only marks. When you switch to it from another style, double bars stay double. At a line break, a bar that the other style drew as a single on one line and a double on the other becomes double on both.
 - **Simonos Petras:** only unusual measures are marked, with a number on their first neume and a full bar after their last beat.
 - **Karas:** every measure is marked, with half-height bars on both sides.
 
-A measure with a subdivision always gets double bars around it, unless it is longer than 12 beats. The options choose which stretches count as measures, the bar height, whether bars go at the end or on both sides of a measure, whether every measure is numbered, where a bar beside a martyria goes, and where a bar at a line break is drawn.
+**Bars Only** offers the options that do not depend on measures: the height of the bars you add with **Bar** and **Subdivision**, where a bar beside a martyria goes, and where a bar at a line break is drawn. Choosing it leaves these three as they are. Changing the bar height also changes every bar at the old height.
+
+In the other styles, a measure with a subdivision always gets double bars around it, unless it is longer than 12 beats. The options choose which stretches count as measures, the bar height, whether bars go at the end or on both sides of a measure, whether every measure is numbered, where a bar beside a martyria goes, and where a bar at a line break is drawn.
 
 A score from an earlier version opens with **Bars Only** and the bar height that most of its bars have. Single bars and subdivisions at that height follow the options you choose here; double bars and bars of the other height keep their old glyphs until the style draws the same ones. When you change the bar height, old glyphs at the previous height change with it.
 

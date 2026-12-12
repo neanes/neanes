@@ -37,23 +37,25 @@ export const barStyleLastUsedKey = 'barStyleLastUsed';
 
 export type BarStyleOptions = Omit<BarStyleSettings, 'barStylePreset'>;
 
+type MeasureOption =
+  'barUnbarredStretch' | 'barMeasureSides' | 'barNumberEveryMeasure';
+
 /**
  * The options each named preset sets. Custom keeps whatever options the
- * score has. Simonos Petras and Karas follow the conventions in
+ * score has. Bars Only sets just the ones that need measures, which it does
+ * not offer; it has no convention for the others. Simonos Petras and Karas follow the conventions in
  * neanes/neanes#151.
  */
 export const barStylePresets: Record<
-  Exclude<BarStylePreset, BarStylePreset.Custom>,
+  BarStylePreset.SimonosPetras | BarStylePreset.Karas,
   BarStyleOptions
-> = {
+> &
+  Record<BarStylePreset.None, Pick<BarStyleOptions, MeasureOption>> = {
   // Bars are marks only: no measures are derived.
   [BarStylePreset.None]: {
     barUnbarredStretch: BarUnbarredStretch.Unmarked,
-    barHeight: BarHeight.Half,
     barMeasureSides: BarMeasureSides.End,
     barNumberEveryMeasure: false,
-    barMartyriaPlacement: BarMartyriaPlacement.Above,
-    barLineBreak: BarLineBreak.End,
   },
   // Only unusual measures are marked, with a typed beat count and a full
   // bar at the end.
@@ -88,7 +90,7 @@ export function getBarStyle(pageSetup: BarStyleSettings): BarStyleSettings {
   };
 }
 
-/** Selects a preset, setting its options. Custom keeps the options. */
+/** Selects a preset, setting its options (see barStylePresets). */
 export function applyBarStylePreset(
   target: BarStyleSettings,
   preset: BarStylePreset,

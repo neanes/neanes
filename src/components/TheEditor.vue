@@ -141,7 +141,7 @@ import {
   IpcMainChannels,
   IpcRendererChannels,
 } from '@/ipc/ipcChannels';
-import { BarRole } from '@/models/Bar';
+import { BarRole, BarStylePreset } from '@/models/Bar';
 import type { EditorPaneLayout } from '@/models/EditorEnvironment';
 import {
   DEFAULT_PANE_ACCORDION_STATE,
@@ -190,6 +190,7 @@ import { toAboveMeasureBar } from '@/models/NeumeReplacements';
 import type {
   Fthora,
   Ison,
+  MeasureBar,
   MeasureNumber,
   Note,
   TempoSign,
@@ -241,7 +242,9 @@ import type {
 } from '@/services/audio/PlaybackService';
 import type { BarChange } from '@/services/BarEditing';
 import {
+  changeBarType,
   cycleBar,
+  cycleBarType,
   getBarChangesForNeumeChange,
   getBarChangesForReplacement,
   getRemovalChanges,
@@ -2053,6 +2056,7 @@ const throttled = {
   setAccidental: throttle(keydownThrottleIntervalMs, setAccidental),
   setTimeNeume: throttle(keydownThrottleIntervalMs, setTimeNeume),
   setMeasureNumber: throttle(keydownThrottleIntervalMs, setMeasureNumber),
+  setBarType: throttle(keydownThrottleIntervalMs, setBarType),
   toggleBar: throttle(keydownThrottleIntervalMs, toggleBar),
   jumpToBar: throttle(keydownThrottleIntervalMs, jumpToBar),
   setIson: throttle(keydownThrottleIntervalMs, setIson),
@@ -5206,6 +5210,18 @@ function onKeydownNeume(event: KeyboardEvent) {
       }
     }
 
+    const measureBarMapping = neumeKeyboard.findMeasureBarMapping(
+      event,
+      keyboardModifier.value,
+    );
+
+    if (measureBarMapping != null) {
+      handled = true;
+      if (!event.repeat) {
+        throttled.setBarType(measureBarMapping.neume as MeasureBar);
+      }
+    }
+
     // With an alternate line selected, shortcuts modify its last neume, as the
     // neume toolbar does.
     const targetElement = selectedElementForNeumeToolbar.value;
@@ -7656,12 +7672,39 @@ function toggleBar(role: BarRole) {
   }
 
   if (element != null && isNavigableElement(element)) {
-    const added = element.barAfter == null;
-    applyBarEdit(cycleBar(element, role));
-    // Select a new bar after the neume, so typing continues after it.
-    if (added && element.barAfter != null) {
-      selectBar(element);
-    }
+    applyBarCycle(element, cycleBar(element, role));
+  }
+}
+
+function applyBarCycle(element: ScoreElement, changes: readonly BarChange[]) {
+  const added = element.barAfter == null;
+  applyBarEdit(changes);
+  // Select a new bar after the neume, so typing continues after it.
+  if (added && element.barAfter != null) {
+    selectBar(element);
+  }
+}
+
+// The bar types of the toolbar menu and the W shortcuts. Only Bars Only lets
+// the user choose them; in the other styles the style decides.
+function setBarType(glyph: MeasureBar) {
+  const { barStylePreset, barHeight } = score.value.pageSetup;
+  if (
+    barStylePreset !== BarStylePreset.None ||
+    selectedWorkspace.value.selectedAlternateLineElement != null
+  ) {
+    return;
+  }
+
+  const type = { glyph, barHeight };
+  if (selectedBarElement.value != null) {
+    applyBarEdit(changeBarType(selectedBarElement.value, type));
+    return;
+  }
+
+  const element = selectedElement.value;
+  if (element != null && isNavigableElement(element)) {
+    applyBarCycle(element, cycleBarType(element, type));
   }
 }
 
@@ -12100,6 +12143,7 @@ function renderTabLabel(tab: Tab) {
             setVocalExpression(inspectorContext.element, $event)
           "
           @toggle-bar="toggleBar($event)"
+          @select-bar-type="setBarType($event)"
           @update:measure-number="
             setMeasureNumber(inspectorContext.element, $event)
           "
@@ -12126,6 +12170,7 @@ function renderTabLabel(tab: Tab) {
             setMartyriaTempoRight(inspectorContext.element, $event)
           "
           @toggle-bar="toggleBar($event)"
+          @select-bar-type="setBarType($event)"
           @update:quantitative-neume="
             setMartyriaQuantitativeNeume(inspectorContext.element, $event)
           "

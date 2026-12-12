@@ -45,6 +45,7 @@ export interface NeumeKeyboardDocumentationSource {
   fthoraMappings: readonly KeyboardMapping[];
   accidentalMappings: readonly KeyboardMapping[];
   isonMappings: readonly KeyboardMapping[];
+  measureBarMappings: readonly KeyboardMapping[];
   measureNumberMappings: readonly KeyboardMapping[];
 }
 
@@ -444,6 +445,9 @@ export function generateNeumeKeyboardDocumentation(
     '',
     'Press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>B</kbd> to put a bar after the selected neume. On a neume that can hold a bar inside it, such as Running Elaphron, press again to move the bar inside; press again to remove it. Press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd> for a subdivision, with the same cycle. With several neumes selected, <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>B</kbd> puts bars at both ends to make them one measure. The bar style in Page Setup chooses how bars are drawn. With a ghost bar after the selected neume, <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>B</kbd> confirms it.',
     '',
+    'In the Bars Only style, the shortcuts below choose the type of the bar. They add a bar after the selected neume or martyria, or change the type of the bar that is there. Pressing the shortcut of the type it already has moves or removes the bar, as above. With a bar selected, they change its type. They do nothing in the other styles.',
+    '',
+    renderMappingTable('Bar Types', source.measureBarMappings),
     renderMappingTable('Measure Numbers', source.measureNumberMappings),
     'In the Simonos Petras style, a measure number starts a measure of that many beats at its neume.',
   ];

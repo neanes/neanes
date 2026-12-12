@@ -7715,7 +7715,9 @@ function reselectMovedBar() {
 }
 
 // Bar (Ctrl/Cmd+B) and Subdivision (Ctrl/Cmd+Shift+B), after the selected
-// element. With a range selected, Bar makes the range a measure.
+// element. The element stays selected, so it can still be edited and pressing
+// again moves or removes the bar (see cycleBar). With a range selected, Bar
+// makes the range a measure.
 function toggleBar(role: BarRole) {
   if (selectedWorkspace.value.selectedAlternateLineElement != null) {
     return;
@@ -7765,7 +7767,8 @@ function toggleBar(role: BarRole) {
       measureAnalysis.value.elements.indexOf(toRaw(element)),
     );
     if (ghost != null) {
-      fitMeasureBar(ghost.measure);
+      const { elements, derivation } = measureAnalysis.value;
+      applyBarEdit(getFitBarChanges(elements, derivation, ghost.measure));
       return;
     }
   }
@@ -7773,17 +7776,7 @@ function toggleBar(role: BarRole) {
   if (element == null) {
     return;
   }
-  const changes = cycleBar(activeStaff.value, element, role, barHeight);
-  const [change] = changes;
-  const added =
-    change?.key === 'barAfter' &&
-    change.value != null &&
-    change.element.barAfter == null;
-  applyBarEdit(changes);
-  // Select a new bar, so typing continues after it.
-  if (added && change.element.barAfter != null) {
-    selectBar(change.element);
-  }
+  applyBarEdit(cycleBar(activeStaff.value, element, role, barHeight));
 }
 
 // Bar Before (Ctrl/Cmd+Alt+B) and Subdivision Before (Ctrl/Cmd+Alt+Shift+B).

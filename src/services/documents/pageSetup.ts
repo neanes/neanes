@@ -150,5 +150,6 @@ export function updatePageSetup(
       newValues: values,
     }),
   ]);
+  workspace.reselectMovedBar();
   return true;
 }

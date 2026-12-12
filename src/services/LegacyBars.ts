@@ -389,6 +389,8 @@ export function applyLegacyBarFields(
  * - A half-height bar directly before a neume with a split point goes above
  *   it (see goesAboveNext).
  *
+ * Where bars meet, the stronger one stays (see mergeBars).
+ *
  * Only bars that were not there, between the same two elements, in the last
  * pass are moved, so a score keeps the bars it was saved with. Changing the
  * bar height settles every half-height bar.
@@ -415,7 +417,7 @@ function getListSettlements(list: BarList, barHeight: BarHeight): BarChange[] {
   const cache = caches.get(elements);
   const heightChanged =
     cache !== undefined && cache.style.barHeight !== barHeight;
-  const changes: BarChange[] = [];
+  const moves: { index: number; bar: Bar; target: BeatBoundary }[] = [];
 
   for (let index = -1; index < elements.length - 1; index++) {
     const bar = index < 0 ? list.startBar : elements[index].barAfter;
@@ -440,12 +442,29 @@ function getListSettlements(list: BarList, barHeight: BarHeight): BarChange[] {
       continue;
     }
 
-    changes.push(
-      toBarChange(list, { index, position: 'after' }, null),
-      toBarChange(list, target, mergeBars(getBarAt(raw, target), bar)),
-    );
+    moves.push({ index, bar, target });
   }
-  return changes;
+
+  // Several bars can move to one place, or to one that another bar leaves, so
+  // take every moving bar out before merging them in.
+  const settled = new Map<
+    string,
+    { position: BeatBoundary; bar: Bar | null }
+  >();
+  const keyOf = ({ index, position }: BeatBoundary) => `${index} ${position}`;
+  for (const { index } of moves) {
+    const position: BeatBoundary = { index, position: 'after' };
+    settled.set(keyOf(position), { position, bar: null });
+  }
+  for (const { bar, target } of moves) {
+    const key = keyOf(target);
+    const staged = settled.get(key);
+    const existing = staged === undefined ? getBarAt(raw, target) : staged.bar;
+    settled.set(key, { position: target, bar: mergeBars(existing, bar) });
+  }
+  return [...settled.values()].map(({ position, bar }) =>
+    toBarChange(list, position, bar),
+  );
 }
 
 // Whether the last pass saw the same bar between the same two elements, and

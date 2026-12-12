@@ -2,6 +2,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { toRaw } from 'vue';
 
 import { EntryMode } from '@/models/EntryMode';
+import { getOwnedBar } from '@/services/BarEditing';
 import { ContentChangeTracker } from '@/services/ContentChangeTracker';
 import { createBarChangeCommands } from '@/services/elementEditing';
 import {
@@ -23,7 +24,7 @@ import type {
 import type { LyricSetup } from './LyricSetup';
 import { Score } from './Score';
 import type { ScoreElementSelectionRange } from './ScoreElementSelectionRange';
-import type { Staff } from './Staff';
+import { Staff } from './Staff';
 
 export type ZoomFitMode = 'page-width' | 'text-width' | 'whole-page';
 
@@ -126,6 +127,22 @@ export class Workspace {
         (footnote) => footnote.id === this.activeFootnoteId,
       )?.staff ?? this.score.staff
     );
+  }
+
+  /**
+   * Call after an edit that can move the selected bar. One that went above the
+   * next neume (see getBarSettlements) is no longer a stop, so select that
+   * neume instead.
+   */
+  public reselectMovedBar() {
+    const owner = this.selectedBarOwner;
+    if (owner == null || getOwnedBar(owner) != null) {
+      return;
+    }
+    const { elements } = this.activeStaff;
+    const index = owner instanceof Staff ? -1 : elements.indexOf(owner);
+    this.selectedBarOwner = null;
+    this.selectedElement = elements[index + 1] ?? null;
   }
 
   public selectContentForElement(element: ScoreElement) {

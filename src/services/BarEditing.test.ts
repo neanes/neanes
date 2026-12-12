@@ -415,6 +415,58 @@ describe('settling bars after an edit', () => {
     expect(edit('|x', (elements) => [add(elements, 0, 'tt')])).toBe('tt|x');
     expect(edit('xt|', (elements) => [add(elements, 2, 't')])).toBe('xt|t');
   });
+
+  it('keeps the stronger of several bars that settle in one place', () => {
+    for (const inserted of ['t|t:t', 't:t|t', 't:t|t:t']) {
+      expect(edit('tx', (elements) => [add(elements, 0, inserted)])).toMatch(
+        /^t+\|x$/,
+      );
+      expect(edit('te', (elements) => [add(elements, 0, inserted)])).toMatch(
+        /^t+\^e$/,
+      );
+    }
+  });
+
+  it('merges with a bar that stays, but not with one that moves away', () => {
+    expect(edit('t:x', (elements) => [add(elements, 0, 't|')])).toBe('tt|x');
+
+    const single = edge({ glyph: MeasureBar.MeasureBarRight });
+    const { elements } = parse('tte');
+    elements[0].barAfter = single;
+    elements[1].barAfter = sub();
+    const workspace = new Workspace();
+    const { staff, pageSetup } = workspace.score;
+    pageSetup.barHeight = BarHeight.Half;
+    applyStaffBarFields(staff, pageSetup);
+    workspace.commandService.execute(
+      factory.create('add-to-collection', {
+        collection: staff.elements,
+        elements,
+        insertAtIndex: 0,
+      }),
+    );
+    // The full-height bar stops before the neume; the other goes above it.
+    expect(draw(staff)).toBe("tt|'e");
+  });
+
+  it('selects the neume when a new height moves the selected bar above it', () => {
+    for (const [before, after] of [
+      ['x|e', 'x^e'],
+      ['|e', '^e'],
+    ]) {
+      const workspace = new Workspace();
+      const { staff, pageSetup } = workspace.score;
+      Object.assign(staff, parse(before));
+      pageSetup.barHeight = BarHeight.Full;
+      applyStaffBarFields(staff, pageSetup);
+      workspace.selectedBarOwner =
+        staff.startBar == null ? staff.elements[0] : staff;
+      updatePageSetup(workspace, { barHeight: BarHeight.Half }, 'page');
+      expect(draw(staff)).toBe(after);
+      expect(workspace.selectedBarOwner).toBeNull();
+      expect(workspace.selectedElement).toBe(staff.elements.at(-1));
+    }
+  });
 });
 
 describe('switchBarRole', () => {

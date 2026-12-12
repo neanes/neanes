@@ -7684,17 +7684,8 @@ function applyBarEdit(changes: readonly BarChange[]) {
     return;
   }
   commandService.value.executeAsBatch(createBarChangeCommands(changes));
+  selectedWorkspace.value.reselectMovedBar();
   save();
-  reselectMovedBar();
-}
-
-// A selected bar can move above the next neume, where it is not a stop (see
-// getBarSettlements). Select that neume instead.
-function reselectMovedBar() {
-  if (selectedBarOwner.value != null && selectedBar.value == null) {
-    selectedElement.value =
-      activeElements.value[indexOfSelectedBar() + 1] ?? null;
-  }
 }
 
 // Bar (Ctrl/Cmd+B) and Subdivision (Ctrl/Cmd+Shift+B), after the selected
@@ -8957,6 +8948,7 @@ function updatePageSetup(pageSetup: PageSetup) {
   }
 
   commandService.value.executeAsBatch(updateCommands);
+  selectedWorkspace.value.reselectMovedBar();
 
   save();
 }

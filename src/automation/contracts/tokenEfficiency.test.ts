@@ -52,11 +52,12 @@ describe('MCP token efficiency contracts', () => {
     // lose local input references. Detailed style/settings constraints stay shared.
     // Detailed authoring guides remain opt-in, outside tools/list.
     // Includes initial martyria style schemas and the embedded key action.
-    expect(sizes.inventory).toBeLessThan(168500);
-    expect(sizes.inputs).toBeLessThan(56500);
+    // Includes the start bar of a staff or alternate line.
+    expect(sizes.inventory).toBeLessThan(169500);
+    expect(sizes.inputs).toBeLessThan(57100);
     expect(sizes.outputs).toBeLessThan(86500);
-    expect(sizes.inputView).toBeLessThan(79500);
-    expect(sizes.elementOutput).toBeLessThan(4800);
+    expect(sizes.inputView).toBeLessThan(79800);
+    expect(sizes.elementOutput).toBeLessThan(5150);
   });
 
   it('keeps style ID discovery smaller than complete definitions', () => {

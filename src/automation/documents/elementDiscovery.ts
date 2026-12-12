@@ -5,6 +5,7 @@ import {
   findTextMatches,
   type TextSearchMatch,
 } from '@/automation/documents/textSearch';
+import type { Bar } from '@/models/Bar';
 import { RichTextBoxElement, TextBoxElement } from '@/models/Element';
 import {
   type AlternateLineElement,
@@ -223,6 +224,22 @@ export class ElementDiscovery {
       }
     }
     throw new Error('ELEMENT_NOT_FOUND');
+  }
+
+  // The bar before the first element of a staff or alternate line.
+  private startBar(score: Score, selector: ElementCollection): Bar | null {
+    if (selector.kind === 'staff') {
+      return score.staff.startBar;
+    }
+    if (selector.kind === 'footnote') {
+      return score.footnotes.find((body) => body.id === selector.footnoteId)!
+        .staff.startBar;
+    }
+    if (selector.kind === 'children' && selector.collection === 'elements') {
+      const { element } = this.entry(score, selector.parentRef);
+      return (element as AlternateLineElement).startBar;
+    }
+    return null;
   }
 
   private *walk(
@@ -488,6 +505,7 @@ export class ElementDiscovery {
       (index) => this.project(collection[index], index, query),
       elementPageEntrySize,
     );
+    const startBar = this.startBar(score, query.collection);
     const footnoteId =
       query.collection.kind === 'footnote' ? query.collection.footnoteId : null;
     const entry =
@@ -507,6 +525,7 @@ export class ElementDiscovery {
               number: entry.number,
             },
           }),
+      ...(startBar === null ? {} : { startBar }),
       collection: query.collection,
       collectionSize: collection.length,
       start: query.start,

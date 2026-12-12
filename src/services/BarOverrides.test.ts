@@ -30,6 +30,7 @@ import { createBarChangeCommands } from './elementEditing';
 import { createFootnote } from './FootnoteService';
 import { CommandFactory } from './history/CommandService';
 import { applyStaffBarFields } from './LegacyBars';
+import { deriveMeasures } from './MeasureDerivation';
 import { SaveService } from './SaveService';
 
 (globalThis as { APP_VERSION?: string }).APP_VERSION = 'test';
@@ -259,6 +260,82 @@ describe('loading legacy bars', () => {
   });
 });
 
+describe('the start bar', () => {
+  const reload = (score: Score) =>
+    SaveService.LoadScoreFromJson(
+      JSON.parse(JSON.stringify(SaveService.SaveScoreToJson(score))),
+    );
+
+  it('is saved for the staff, footnotes and alternate lines', () => {
+    const owner = note();
+    const line = new AlternateLineElement();
+    line.elements = notes(1);
+    line.startBar = subdivision();
+    owner.alternateLines = [line];
+    const score = new Score();
+    const body = createFootnote(owner, false);
+    body.staff.elements = notes(1);
+    body.staff.startBar = createBar(BarRole.MeasureEdge, { hidden: true });
+    owner.footnoteId = body.id;
+    score.staff.elements = [owner];
+    score.staff.startBar = createBar(BarRole.MeasureEdge, { offsetX: 1 });
+    score.footnotes = [body];
+
+    const loaded = reload(score);
+
+    expect(loaded.staff.startBar).toEqual(score.staff.startBar);
+    expect(loaded.footnotes[0].staff.startBar).toEqual(body.staff.startBar);
+    const [loadedLine] = (loaded.staff.elements[0] as NoteElement)
+      .alternateLines;
+    expect(loadedLine.startBar).toEqual(subdivision());
+    expect(loadedLine.clone().startBar).toEqual(subdivision());
+
+    const empty = SaveService.SaveScoreToJson(new Score());
+    expect(JSON.stringify(empty)).not.toContain('startBar');
+  });
+
+  it('comes from the left bar of the first neume in older files', () => {
+    const score = new Score();
+    score.staff.elements = notes(2);
+    const json = SaveService.SaveScoreToJson(score);
+    (json.staff.elements[0] as NoteElement_v1).measureBarLeft =
+      MeasureBarDouble;
+
+    const loaded = SaveService.LoadScoreFromJson(json);
+
+    expect(loaded.staff.startBar).toEqual(saved(MeasureBarDouble));
+    applyStaffBarFields(loaded.staff, loaded.pageSetup);
+    expect((loaded.staff.elements[0] as NoteElement).measureBarLeft).toBe(
+      MeasureBarDouble,
+    );
+  });
+
+  it('follows the bar height and starts a Karas measure', () => {
+    const workspace = new Workspace();
+    const { staff, pageSetup } = workspace.score;
+    const elements = notes(4);
+    staff.elements = elements;
+    staff.startBar = saved(MeasureBarShortDouble);
+    applyStaffBarFields(staff, pageSetup);
+
+    updatePageSetup(workspace, { barHeight: BarHeight.Full }, 'page');
+    expect(staff.startBar).toEqual(saved(MeasureBarDouble));
+
+    staff.startBar = edge();
+    applyBarStylePreset(pageSetup, BarStylePreset.Karas);
+    const { measures } = deriveMeasures(
+      elements,
+      pageSetup,
+      undefined,
+      undefined,
+      staff.startBar,
+    );
+    expect(measures).toMatchObject([
+      { startBar: true, endBar: false, start: { index: -1 } },
+    ]);
+  });
+});
+
 describe('saved glyphs that match the style', () => {
   function workspaceWith(elements: ScoreElement[], preset: BarStylePreset) {
     const workspace = new Workspace();
@@ -270,7 +347,7 @@ describe('saved glyphs that match the style', () => {
   // Layout's bar pass, which later edits start from.
   function layOut({ score }: Workspace) {
     for (const staff of score.staves) {
-      applyStaffBarFields(staff.elements, score.pageSetup);
+      applyStaffBarFields(staff, score.pageSetup);
     }
   }
 
@@ -586,31 +663,37 @@ describe('saved glyphs that match the style', () => {
   it('are stored only for types Bars Only would not draw, and undo', () => {
     const elements = notes(3);
     const workspace = workspaceWith(elements, BarStylePreset.None);
+    const { staff } = workspace.score;
     layOut(workspace);
     const choose = (glyph: MeasureBar) =>
       workspace.commandService.executeAsBatch(
         createBarChangeCommands(
-          cycleBarType(elements[0], { glyph, barHeight: BarHeight.Half }),
+          cycleBarType(staff, elements[0], {
+            glyph,
+            barHeight: BarHeight.Half,
+          }),
         ),
       );
 
     choose(MeasureBarTop);
-    expect(elements[0].barAfter).toEqual(edge());
+    expect(staff.startBar).toEqual(edge());
     choose(MeasureBarShortTheseos);
-    expect(elements[0].barAfter).toEqual(subdivision());
+    expect(staff.startBar).toEqual(subdivision());
     choose(MeasureBarRight);
+    expect(staff.startBar).toEqual(saved(MeasureBarRight));
+    choose(MeasureBarRight);
+    expect(staff.startBar).toBeNull();
     expect(elements[0].barAfter).toEqual(saved(MeasureBarRight));
-    choose(MeasureBarRight);
-    expect(elements[0].barAfter).toBeNull();
 
     workspace.commandService.undo();
-    expect(elements[0].barAfter).toEqual(saved(MeasureBarRight));
-    workspace.commandService.undo();
-    expect(elements[0].barAfter).toEqual(subdivision());
-    workspace.commandService.undo();
-    expect(elements[0].barAfter).toEqual(edge());
-    workspace.commandService.undo();
     expect(elements[0].barAfter).toBeNull();
+    expect(staff.startBar).toEqual(saved(MeasureBarRight));
+    workspace.commandService.undo();
+    expect(staff.startBar).toEqual(subdivision());
+    workspace.commandService.undo();
+    expect(staff.startBar).toEqual(edge());
+    workspace.commandService.undo();
+    expect(staff.startBar).toBeNull();
   });
 
   // One bar of each kind in the staff, with the same double in a footnote, an

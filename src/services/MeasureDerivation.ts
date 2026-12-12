@@ -193,12 +193,15 @@ function totalsSource(totals: BeatTotals): BeatSource {
  *   section end. A first stretch holding a single neume (a pick-up) is a
  *   measure too.
  * - The None preset has no measures.
+ *
+ * `startBar` is the bar before the first element (see Staff.startBar).
  */
 export function deriveMeasures(
   elements: readonly ScoreElement[],
   style: BarStyle,
   counts: readonly ElementBeatCount[] = countBeats(elements),
   markers: readonly number[] = findSectionMarkers(elements),
+  startBar: Bar | null = null,
 ): MeasureDerivation {
   const result: MeasureDerivation = {
     boundaries: [],
@@ -211,7 +214,7 @@ export function deriveMeasures(
   for (const section of getSections(markers, elements.length)) {
     const items = mergeZeroBeatItems(
       [
-        sectionStartItem(section),
+        sectionStartItem(section, startBar),
         ...getItemsBetween(
           elements,
           section.start,
@@ -314,10 +317,13 @@ function getSections(markers: readonly number[], length: number): Section[] {
 
 const sectionEnd = (section: Section): BeatBoundary => after(section.end - 1);
 
-const sectionStartItem = (section: Section): Item => ({
+const sectionStartItem = (section: Section, startBar: Bar | null): Item => ({
   position: section.start,
   role: 'sectionEdge',
-  bars: [],
+  bars:
+    startBar != null && section.start.index < 0
+      ? [{ position: section.start, bar: startBar }]
+      : [],
 });
 
 const sectionEndItem = (section: Section): Item => ({
@@ -716,6 +722,8 @@ export interface Rederivation {
  * by binary search. A crossing measure that is not long lies away from the
  * edit and is the same as before. With the None style, which has no
  * measures, the window covers only the bars that can merge with the edit.
+ *
+ * `startBar` must be the same as before the edit.
  */
 export function rederiveMeasures(
   elements: readonly ScoreElement[],
@@ -724,6 +732,7 @@ export function rederiveMeasures(
   previous: MeasureDerivation,
   edit: StaffEdit,
   markers: readonly number[],
+  startBar: Bar | null = null,
 ): Rederivation | null {
   const { from, to, shift } = edit;
   const section = getSections(markers, elements.length).find(
@@ -788,9 +797,9 @@ export function rederiveMeasures(
   let keptPickup: Measure | null = null;
   let endNumber: BeatBoundary | null = null;
   if (!openLeft) {
-    leftItems.push(sectionStartItem(section));
+    leftItems.push(sectionStartItem(section, startBar));
   } else if (everyStretch) {
-    leftItems.push(edgeItemBefore(previous, left, section, counts));
+    leftItems.push(edgeItemBefore(previous, left, section, counts, startBar));
   } else if (!none) {
     // A measure crossing the left edge.
     const i =
@@ -974,6 +983,7 @@ function edgeItemBefore(
   position: BeatBoundary,
   section: Section,
   counts: readonly ElementBeatCount[],
+  startBar: Bar | null,
 ): Item {
   const edge =
     previous.edges[
@@ -993,7 +1003,7 @@ function edgeItemBefore(
     compare(first.position, position) <= 0 &&
     isZeroBeatsFromStart(counts, section, first.bars[0].position)
     ? { position: first.position, role: 'sectionEdge', bars: first.bars }
-    : sectionStartItem(section);
+    : sectionStartItem(section, startBar);
 }
 
 // The edge item after `position` (before the edit) in the section, in

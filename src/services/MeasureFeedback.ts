@@ -4,7 +4,7 @@ import type { NoteElement, ScoreElement } from '@/models/Element';
 import { ElementType } from '@/models/Element';
 
 import type { BarChange } from './BarEditing';
-import { toBarChange } from './BarEditing';
+import { toElementBarChange } from './BarEditing';
 import type { BeatBoundary, Beats, ElementBeatCount } from './BeatCounting';
 import { beatsBetween, knownBeatsUpTo } from './BeatCounting';
 import type { Measure, MeasureDerivation } from './MeasureDerivation';
@@ -436,7 +436,8 @@ function setBarAt(
   { index, position }: BeatBoundary,
   value: Bar | null,
 ) {
-  return toBarChange(elements[index], position, value);
+  // Measures end and fit after an element, never at the start bar.
+  return toElementBarChange(elements[index], position, value);
 }
 
 /**

@@ -4,6 +4,8 @@ import { ElementType, type ScoreElement } from '@/models/Element';
 import type { Footnote } from '@/models/Footnote';
 import type { Score } from '@/models/Score';
 import type { Workspace } from '@/models/Workspace';
+import { getBarChangesForInsertionAtStart } from '@/services/BarEditing';
+import { createBarChangeCommands } from '@/services/elementEditing';
 import {
   captureFootnotes,
   prepareFootnotePaste,
@@ -176,6 +178,13 @@ export function planElementCopy(
         collection: destination.score.footnotes,
         elements: footnotes,
       }),
+    );
+  }
+  if (index === 0) {
+    plan.commands.push(
+      ...createBarChangeCommands(
+        getBarChangesForInsertionAtStart(destination.score.staff, copies),
+      ),
     );
   }
   plan.commands.push(

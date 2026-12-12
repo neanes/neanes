@@ -978,7 +978,7 @@ export class LayoutService {
     score.staves.forEach((staff) => {
       const generation = previous?.barGenerations.get(staff.elements);
       for (const element of applyStaffBarFields(
-        staff.elements,
+        staff,
         pageSetup,
         generation == null || barChangeObjects == null
           ? undefined

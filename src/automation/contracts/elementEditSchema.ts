@@ -6,6 +6,7 @@ import { normalizeFootnoteMarker } from '@/services/FootnoteMarker';
 
 import { paragraphStyleOverridesSchema } from '../../services/documents/paragraphStyleSchema';
 import { headerFooterVariants } from '../documents/elementDiscovery';
+import { startBarSchema } from './barProperties';
 import { elementPropertySchemas } from './elementPropertySchemas';
 import {
   literalLyricsDescription,
@@ -415,6 +416,15 @@ const elementEditActionSchema = z.discriminatedUnion('action', [
     collection: editCollectionSchema.default({ kind: 'staff' }),
     start: index,
     end: index,
+  }),
+  z.strictObject({
+    action: z.literal('set_start_bar'),
+    collection: editCollectionSchema.default({ kind: 'staff' }),
+    bar: startBarSchema
+      .nullable()
+      .describe(
+        'The bar before the first Note or Martyria of a staff or alternate line; null removes it. Other bars are barAfter/barInside properties.',
+      ),
   }),
   z.strictObject({
     action: z.literal('set_staff_lyrics'),

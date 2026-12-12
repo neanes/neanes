@@ -1,27 +1,33 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Bar } from '@/models/Bar';
-import {
-  BarHeight,
-  BarRole,
-  createBar,
-  getBarRoleForGlyph,
-} from '@/models/Bar';
+import { BarHeight, BarRole, createBar } from '@/models/Bar';
 import type { ScoreElement } from '@/models/Element';
-import { MartyriaElement, NoteElement } from '@/models/Element';
+import { MartyriaElement, NoteElement, TextBoxElement } from '@/models/Element';
 import { MeasureBar, QuantitativeNeume } from '@/models/Neumes';
+import { Workspace } from '@/models/Workspace';
 
+import type { BarList } from './BarEditing';
 import {
   applyBarChanges,
   changeBarType,
   cycleBar,
   cycleBarType,
+  getBarChangesForInsertionAtStart,
   getBarChangesForNeumeChange,
   getBarChangesForRemoval,
   getBarChangesForReplacement,
   groupAsMeasure,
+  hasSplitPoint,
   switchBarRole,
+  toggleBarBefore,
 } from './BarEditing';
+import { getGlyphHeight } from './BarGlyphs';
+import { updatePageSetup } from './documents/pageSetup';
+import { createNoteUpdateCommand } from './elementEditing';
+import type { Command } from './history/CommandService';
+import { CommandFactory } from './history/CommandService';
+import { applyStaffBarFields } from './LegacyBars';
 
 const { MeasureEdge, Subdivision } = BarRole;
 
@@ -37,6 +43,10 @@ function note(neume = QuantitativeNeume.Ison) {
 
 const split = () => note(QuantitativeNeume.RunningElaphron);
 
+function listOf(elements: ScoreElement[]) {
+  return { elements, startBar: null as Bar | null };
+}
+
 function bars(elements: ScoreElement[]) {
   return elements.map((element) => [
     element.barAfter?.role ?? null,
@@ -45,8 +55,61 @@ function bars(elements: ScoreElement[]) {
 }
 
 function press(element: ScoreElement, role: BarRole) {
-  applyBarChanges(cycleBar(element, role));
+  applyBarChanges(cycleBar(listOf([element]), element, role, BarHeight.Full));
   return bars([element])[0];
+}
+
+// The bars of a list in order: "|" a bar, ":" a subdivision, "x" a neume, "e"
+// one with a split point, "M" a martyria, "t" another element. A bar above a
+// neume is written before it as "^" or "'".
+function draw(list: BarList) {
+  const after = (bar: Bar | null) =>
+    bar == null ? '' : bar.role === MeasureEdge ? '|' : ':';
+  const above = (bar: Bar | null) =>
+    bar == null ? '' : bar.role === MeasureEdge ? '^' : "'";
+  return (
+    after(list.startBar) +
+    list.elements
+      .map((element) => {
+        const symbol =
+          element instanceof NoteElement
+            ? above(element.barInside) + (hasSplitPoint(element) ? 'e' : 'x')
+            : element instanceof MartyriaElement
+              ? 'M'
+              : 't';
+        return symbol + after(element.barAfter);
+      })
+      .join('')
+  );
+}
+
+// The list that `draw` writes as `drawing`.
+function parse(drawing: string) {
+  const list = listOf([]);
+  let above: Bar | null = null;
+  for (const symbol of drawing) {
+    const last = list.elements.at(-1);
+    if (symbol === '|' || symbol === ':') {
+      const bar = symbol === '|' ? edge() : sub();
+      if (last === undefined) {
+        list.startBar = bar;
+      } else {
+        last.barAfter = bar;
+      }
+    } else if (symbol === '^' || symbol === "'") {
+      above = symbol === '^' ? edge() : sub();
+    } else if (symbol === 'x' || symbol === 'e') {
+      const element = symbol === 'x' ? note() : split();
+      element.barInside = above;
+      above = null;
+      list.elements.push(element);
+    } else {
+      list.elements.push(
+        symbol === 'M' ? new MartyriaElement() : new TextBoxElement(),
+      );
+    }
+  }
+  return list;
 }
 
 describe('cycleBar', () => {
@@ -83,106 +146,270 @@ describe('cycleBar', () => {
     const original = edge();
     element.barAfter = original;
 
-    applyBarChanges(cycleBar(element, Subdivision));
+    press(element, Subdivision);
 
     expect(original.role).toBe(MeasureEdge);
+  });
+
+  it.each([
+    // A half-height bar goes above a split-point neume that follows.
+    ['xe', BarHeight.Half, ['x^e', 'xe']],
+    ['xe', BarHeight.Full, ['x|e', 'xe']],
+    ['Me', BarHeight.Half, ['M|e', 'Me']],
+    // Among elements without bars it goes just before the next neume.
+    ['ttx', BarHeight.Half, ['tt|x', 'ttx']],
+    ['tte', BarHeight.Half, ['tt^e', 'tte']],
+    ['xtx', BarHeight.Half, ['x|tx', 'xtx']],
+    ['tt', BarHeight.Half, ['tt']],
+  ])('after the first of %s at %s height', (before, height, expected) => {
+    const list = parse(before);
+    for (const drawing of expected) {
+      applyBarChanges(cycleBar(list, list.elements[0], MeasureEdge, height));
+      expect(draw(list)).toBe(drawing);
+    }
+  });
+});
+
+describe('toggleBarBefore', () => {
+  const { Full, Half } = BarHeight;
+
+  it.each([
+    ['x', 0, Half, ['|x', 'x']],
+    ['xx', 1, Half, ['x|x', 'xx']],
+    ['x:x', 1, Half, ['x|x', 'xx']],
+    ['xe', 1, Half, ['x^e', 'xe']],
+    ['xe', 1, Full, ['x|e', 'xe']],
+    ['Me', 1, Half, ['M^e', 'Me']],
+    ['xttx', 1, Half, ['xtt|x', 'xttx']],
+    ['xt', 1, Half, ['xt']],
+  ])('%s, element %i, %s height', (before, index, height, expected) => {
+    const list = parse(before);
+    for (const drawing of expected) {
+      applyBarChanges(
+        toggleBarBefore(list, list.elements[index], MeasureEdge, height),
+      );
+      expect(draw(list)).toBe(drawing);
+    }
   });
 });
 
 describe('cycleBarType', () => {
-  const { MeasureBarDouble, MeasureBarShortTheseos, MeasureBarTop } =
-    MeasureBar;
-  const barHeight = BarHeight.Half;
-  const choose = (element: ScoreElement, glyph: MeasureBar) =>
-    applyBarChanges(cycleBarType(element, { glyph, barHeight }));
-
-  it.each([
-    MeasureBar.MeasureBarRight,
-    MeasureBarTop,
+  const {
     MeasureBarDouble,
-    MeasureBar.MeasureBarShortDouble,
-    MeasureBar.MeasureBarTheseos,
+    MeasureBarRight,
     MeasureBarShortTheseos,
-  ])('adds a %s after an element with the role of its type', (glyph) => {
-    for (const element of [note(), split(), new MartyriaElement()]) {
-      choose(element, glyph);
-      expect(element.barAfter).toEqual(
-        createBar(getBarRoleForGlyph(glyph), { glyph }),
+    MeasureBarTop,
+  } = MeasureBar;
+
+  // Presses the button of a type repeatedly, at the type's own bar height.
+  function cycle(
+    before: string,
+    index: number,
+    glyph: MeasureBar,
+    presses: number,
+  ) {
+    const list = parse(before);
+    const barHeight = getGlyphHeight(glyph);
+    return Array.from({ length: presses }, () => {
+      applyBarChanges(
+        cycleBarType(list, list.elements[index], { glyph, barHeight }),
       );
-    }
+      return draw(list);
+    });
+  }
+
+  it('goes before, after and none', () => {
+    expect(cycle('xx', 1, MeasureBarTop, 4)).toEqual([
+      'x|x',
+      'xx|',
+      'xx',
+      'x|x',
+    ]);
+    expect(cycle('xx', 0, MeasureBarRight, 3)).toEqual(['|xx', 'x|x', 'xx']);
+    expect(cycle('xM', 1, MeasureBarTop, 3)).toEqual(['x|M', 'xM|', 'xM']);
+  });
+
+  it('starts a half-height bar above a neume with a split point', () => {
+    expect(cycle('xe', 1, MeasureBarTop, 3)).toEqual(['x^e', 'xe|', 'xe']);
+    expect(cycle('xe', 1, MeasureBarRight, 3)).toEqual(['x|e', 'xe|', 'xe']);
+    // A bar on the martyria is not the neume's.
+    expect(cycle('M|e', 1, MeasureBarTop, 3)).toEqual(['M|^e', 'M|e|', 'M|e']);
+  });
+
+  it('treats the bar above the next neume as the bar after', () => {
+    expect(cycle('xxe', 1, MeasureBarTop, 3)).toEqual(['x|xe', 'xx^e', 'xxe']);
+  });
+
+  it('removes only the bar after when there are bars on both sides', () => {
+    expect(cycle('x|x|', 1, MeasureBarTop, 1)).toEqual(['x|x']);
+  });
+
+  it('puts the bar before the next neume on an element without bars', () => {
+    expect(cycle('xttx', 1, MeasureBarTop, 2)).toEqual(['xtt|x', 'xttx']);
+    expect(cycle('xt', 1, MeasureBarTop, 1)).toEqual(['xt']);
   });
 
   it('changes a bar of another type in place, keeping its other fields', () => {
-    const element = split();
-    element.barAfter = edge({ offsetX: 0.5, hidden: true });
+    const list = parse('xx');
+    const [first, second] = list.elements;
+    first.barAfter = edge({ offsetX: 0.5, hidden: true });
 
-    choose(element, MeasureBarDouble);
-    expect(element.barAfter).toEqual(
-      edge({ glyph: MeasureBarDouble, offsetX: 0.5, hidden: true }),
-    );
-
-    element.barInside = element.barAfter;
-    element.barAfter = null;
-    choose(element, MeasureBarShortTheseos);
-    expect(element.barAfter).toBeNull();
-    expect(element.barInside).toEqual(
-      createBar(Subdivision, {
-        glyph: MeasureBarShortTheseos,
-        offsetX: 0.5,
-        hidden: true,
+    applyBarChanges(
+      cycleBarType(list, second, {
+        glyph: MeasureBarDouble,
+        barHeight: BarHeight.Half,
       }),
     );
+    expect(first.barAfter).toEqual(
+      edge({ glyph: MeasureBarDouble, offsetX: 0.5, hidden: true }),
+    );
+    expect(second.barAfter).toBeNull();
   });
 
-  it('moves a bar of the same type inside the neume, then removes it', () => {
-    const element = split();
-    const double = edge({ glyph: MeasureBarDouble });
-    element.barAfter = double;
+  it('moves a bar above to before the neume for a full-height type', () => {
+    const list = parse('x^e');
 
-    choose(element, MeasureBarDouble);
-    expect([element.barAfter, element.barInside]).toEqual([null, double]);
-    choose(element, MeasureBarDouble);
-    expect([element.barAfter, element.barInside]).toEqual([null, null]);
+    applyBarChanges(
+      cycleBarType(list, list.elements[1], {
+        glyph: MeasureBarDouble,
+        barHeight: BarHeight.Half,
+      }),
+    );
+    expect(draw(list)).toBe('x|e');
+    expect(list.elements[0].barAfter!.glyph).toBe(MeasureBarDouble);
   });
 
   it('takes a bar without a glyph as a plain one at the bar height', () => {
-    const element = note();
-    element.barAfter = edge();
-    choose(element, MeasureBar.MeasureBarRight);
-    expect(element.barAfter.glyph).toBe(MeasureBar.MeasureBarRight);
+    const list = parse('x|');
+    const type = { glyph: MeasureBarRight, barHeight: BarHeight.Half };
+    const choose = () =>
+      applyBarChanges(cycleBarType(list, list.elements[0], type));
 
-    element.barAfter = edge();
-    choose(element, MeasureBarTop);
-    expect(element.barAfter).toBeNull();
-
-    element.barAfter = sub();
-    choose(element, MeasureBarShortTheseos);
-    expect(element.barAfter).toBeNull();
+    choose();
+    expect(list.elements[0].barAfter!.glyph).toBe(MeasureBarRight);
+    choose();
+    expect(list.elements[0].barAfter).toBeNull();
   });
 
   it('changes the type of a selected bar and never removes it', () => {
-    const element = split();
-    const type = { glyph: MeasureBarShortTheseos, barHeight };
-    expect(changeBarType(element, type)).toEqual([]);
-    element.barAfter = edge({ offsetX: 0.5 });
+    const list = parse('x');
+    const type = { glyph: MeasureBarShortTheseos, barHeight: BarHeight.Half };
+    const position = { index: 0, position: 'after' } as const;
+    expect(changeBarType(list, position, type)).toEqual([]);
+    list.elements[0].barAfter = edge({ offsetX: 0.5 });
 
-    applyBarChanges(changeBarType(element, type));
-    expect(element.barAfter).toEqual(
+    applyBarChanges(changeBarType(list, position, type));
+    expect(list.elements[0].barAfter).toEqual(
       createBar(Subdivision, { glyph: MeasureBarShortTheseos, offsetX: 0.5 }),
     );
-    expect(changeBarType(element, type)).toEqual([]);
+    expect(changeBarType(list, position, type)).toEqual([]);
+
+    list.startBar = edge();
+    applyBarChanges(
+      changeBarType(list, { index: -1, position: 'after' }, type),
+    );
+    expect(list.startBar.role).toBe(Subdivision);
+  });
+});
+
+describe('getBarChangesForInsertionAtStart', () => {
+  it('keeps the start bar before the element it was before', () => {
+    const list = parse('|x');
+    const inserted = [note(), new TextBoxElement()];
+
+    applyBarChanges(getBarChangesForInsertionAtStart(list, inserted));
+
+    expect(draw(listOf([...inserted, ...list.elements]))).toBe('xt|x');
+    expect(list.startBar).toBeNull();
+  });
+});
+
+// Edits a laid-out workspace, so the bars it had before are known.
+describe('settling bars after an edit', () => {
+  function edit(
+    before: string,
+    change: (elements: ScoreElement[], list: BarList) => Command[],
+    barHeight = BarHeight.Half,
+  ) {
+    const workspace = new Workspace();
+    const { staff, pageSetup } = workspace.score;
+    Object.assign(staff, parse(before));
+    pageSetup.barHeight = barHeight;
+    applyStaffBarFields(staff, pageSetup);
+    workspace.commandService.executeAsBatch(change(staff.elements, staff));
+    const after = draw(staff);
+    workspace.commandService.undo();
+    expect(draw(staff)).toBe(before);
+    workspace.commandService.redo();
+    expect(draw(staff)).toBe(after);
+    return after;
+  }
+  const factory = new CommandFactory<ScoreElement>();
+  const add = (collection: ScoreElement[], index: number, text: string) =>
+    factory.create('add-to-collection', {
+      collection,
+      elements: parse(text).elements,
+      insertAtIndex: index,
+    });
+  const setNeume = (element: ScoreElement, neume: QuantitativeNeume) =>
+    createNoteUpdateCommand({
+      target: element as NoteElement,
+      newValues: { quantitativeNeume: neume },
+    });
+
+  it('puts a half-height bar above a split-point neume that comes after', () => {
+    expect(edit('x|', (elements) => [add(elements, 1, 'e')])).toBe('x^e');
+    expect(
+      edit('|x', ([element]) => [
+        setNeume(element, QuantitativeNeume.RunningElaphron),
+      ]),
+    ).toBe('^e');
+    expect(
+      edit('x|te', (elements) => [
+        factory.create('remove-from-collection', {
+          collection: elements,
+          element: elements[1],
+        }),
+      ]),
+    ).toBe('x^e');
+  });
+
+  it('leaves full-height bars and bars on a martyria in place', () => {
+    expect(
+      edit('x|', (elements) => [add(elements, 1, 'e')], BarHeight.Full),
+    ).toBe('x|e');
+    expect(edit('M|', (elements) => [add(elements, 1, 'e')])).toBe('M|e');
+  });
+
+  it('leaves the bars a score was saved with, until the height changes', () => {
+    expect(edit('x|ett|tx', (elements) => [add(elements, 6, 'x')])).toBe(
+      'x|ett|txx',
+    );
+    const workspace = new Workspace();
+    const { staff, pageSetup } = workspace.score;
+    Object.assign(staff, parse('x|ett|tx'));
+    pageSetup.barHeight = BarHeight.Full;
+    applyStaffBarFields(staff, pageSetup);
+    updatePageSetup(workspace, { barHeight: BarHeight.Half }, 'page');
+    expect(draw(staff)).toBe('x^ett|tx');
+  });
+
+  it('moves a bar that could not be drawn to the next neume', () => {
+    expect(edit('xt|x', (elements) => [add(elements, 2, 'tt')])).toBe('xttt|x');
+    expect(edit('|x', (elements) => [add(elements, 0, 'tt')])).toBe('tt|x');
+    expect(edit('xt|', (elements) => [add(elements, 2, 't')])).toBe('xt|t');
   });
 });
 
 describe('switchBarRole', () => {
   it('switches between measure edge and subdivision', () => {
-    const element = note();
-    element.barAfter = edge();
-
-    applyBarChanges(switchBarRole(element));
-    expect(element.barAfter!.role).toBe(Subdivision);
-    applyBarChanges(switchBarRole(element));
-    expect(element.barAfter!.role).toBe(MeasureEdge);
+    const list = parse('|x|');
+    for (const index of [-1, 0]) {
+      applyBarChanges(switchBarRole(list, { index, position: 'after' }));
+    }
+    expect(draw(list)).toBe(':x:');
+    applyBarChanges(switchBarRole(list, { index: 0, position: 'after' }));
+    expect(draw(list)).toBe(':x|');
   });
 });
 
@@ -191,7 +418,7 @@ describe('groupAsMeasure', () => {
     const elements = [note(), note(), note(), note()];
     elements[0].barAfter = sub();
 
-    applyBarChanges(groupAsMeasure(elements, 1, 2));
+    applyBarChanges(groupAsMeasure(listOf(elements), 1, 2, BarHeight.Full));
 
     expect(bars(elements).map(([after]) => after)).toEqual([
       MeasureEdge,
@@ -204,14 +431,16 @@ describe('groupAsMeasure', () => {
   it('needs no bar at the start of the staff', () => {
     const elements = [note(), note()];
 
-    expect(groupAsMeasure(elements, 0, 1)).toHaveLength(1);
+    expect(groupAsMeasure(listOf(elements), 0, 1, BarHeight.Full)).toHaveLength(
+      1,
+    );
   });
 });
 
 describe('getBarChangesForRemoval', () => {
   function remove(elements: ScoreElement[], ...indexes: number[]) {
     const removed = new Set(indexes.map((index) => elements[index]));
-    applyBarChanges(getBarChangesForRemoval(elements, removed));
+    applyBarChanges(getBarChangesForRemoval(listOf(elements), removed));
     return elements.filter((element) => !removed.has(element));
   }
 
@@ -262,14 +491,46 @@ describe('getBarChangesForRemoval', () => {
   });
 });
 
+describe('getBarChangesForRemoval at the start of the staff', () => {
+  it.each([
+    // Deleting the first measure takes the bar that closed it along.
+    ['xx|x', [0, 1], 'x'],
+    ['tx|x', [0, 1], 'x'],
+    // Elements without neumes closed no measure.
+    ['t|x', [0], '|x'],
+    ['M|x', [0], '|x'],
+    // A start bar stays, or merges with the bar after the measure.
+    ['|xx', [0], '|x'],
+    [':x|x', [0], '|x'],
+  ])('%s without %j is %s', (before, indexes, expected) => {
+    const list = parse(before);
+    const removed = new Set(indexes.map((index) => list.elements[index]));
+    applyBarChanges(getBarChangesForRemoval(list, removed));
+    list.elements = list.elements.filter((element) => !removed.has(element));
+    expect(draw(list)).toBe(expected);
+  });
+});
+
 describe('getBarChangesForNeumeChange', () => {
+  it('turns a bar above the first neume into the start bar', () => {
+    const list = parse('^e');
+    const [element] = list.elements as NoteElement[];
+
+    applyBarChanges(
+      getBarChangesForNeumeChange(list, element, QuantitativeNeume.Ison),
+    );
+
+    expect(element.barInside).toBeNull();
+    expect(list.startBar).toEqual(edge());
+  });
+
   it('turns a bar inside into a bar before a neume without a split point', () => {
     const elements = [note(), split()];
     (elements[1] as NoteElement).barInside = sub();
 
     applyBarChanges(
       getBarChangesForNeumeChange(
-        elements,
+        listOf(elements),
         elements[1] as NoteElement,
         QuantitativeNeume.Ison,
       ),
@@ -287,7 +548,7 @@ describe('getBarChangesForNeumeChange', () => {
 
     expect(
       getBarChangesForNeumeChange(
-        [element],
+        listOf([element]),
         element,
         QuantitativeNeume.Hyporoe,
       ),
@@ -302,7 +563,7 @@ describe('getBarChangesForReplacement', () => {
     const replacement = new MartyriaElement();
 
     applyBarChanges(
-      getBarChangesForReplacement(elements, elements[1], replacement),
+      getBarChangesForReplacement(listOf(elements), elements[1], replacement),
     );
 
     expect(elements[0].barAfter).toEqual(sub());

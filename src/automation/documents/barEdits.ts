@@ -3,17 +3,42 @@ import {
   barFieldKeys,
   barFields,
   barSlots,
+  type StartBar,
 } from '@/automation/contracts/barProperties';
 import type { Bar, BarRole, BarStylePreset } from '@/models/Bar';
 import { barTypesAreChosen, createBar, getBarRoleForGlyph } from '@/models/Bar';
 import type { ScoreElement } from '@/models/Element';
 import type { MeasureBar } from '@/models/Neumes';
+import type { BarList } from '@/services/BarEditing';
 import {
   applyBarChanges,
   getRemovalChanges,
+  holdsBars,
   withRole,
 } from '@/services/BarEditing';
 import type { MeasureNumberStyle } from '@/services/MeasureNumbers';
+
+// A Glyph can be set only in Bars Only, as in the editor, and must be one for
+// the bar's role. The names are those of the fields, for the message.
+function checkGlyph(
+  name: string,
+  roleName: string,
+  glyph: MeasureBar,
+  bar: Bar,
+  barStylePreset: BarStylePreset,
+) {
+  if (!barTypesAreChosen(barStylePreset)) {
+    throw new Error(
+      `INVALID_ELEMENT_EDIT: ${name} can be set only when barStylePreset is None; in other styles the style chooses the glyph, and ${name} can only be cleared.`,
+    );
+  }
+  const role = getBarRoleForGlyph(glyph);
+  if (role !== bar.role) {
+    throw new Error(
+      `INVALID_ELEMENT_EDIT: ${name} ${glyph} needs ${roleName} ${role}.`,
+    );
+  }
+}
 
 function withField(bar: Bar, field: BarField, value: unknown): Bar {
   if (field === 'Role') {
@@ -29,8 +54,7 @@ function withField(bar: Bar, field: BarField, value: unknown): Bar {
  * the element's Bar values and removes them from `update`. A Role of null
  * removes the bar; a different role keeps the offsets and drops the glyph
  * override, which belongs to the old role (as in the editor). Other fields
- * need an existing bar or a Role in the same update. A Glyph can be set only in
- * Bars Only, as in the editor, and must be one for the bar's role.
+ * need an existing bar or a Role in the same update. See checkGlyph for Glyph.
  */
 export function applyBarProperties(
   element: ScoreElement,
@@ -70,17 +94,13 @@ export function applyBarProperties(
         );
       }
       if (field === 'Glyph' && value != null) {
-        if (!barTypesAreChosen(barStylePreset)) {
-          throw new Error(
-            `INVALID_ELEMENT_EDIT: ${slot}Glyph can be set only when barStylePreset is None; in other styles the style chooses the glyph, and ${slot}Glyph can only be cleared.`,
-          );
-        }
-        const role = getBarRoleForGlyph(value as MeasureBar);
-        if (role !== bar.role) {
-          throw new Error(
-            `INVALID_ELEMENT_EDIT: ${slot}Glyph ${value as MeasureBar} needs ${slot}Role ${role}.`,
-          );
-        }
+        checkGlyph(
+          `${slot}Glyph`,
+          `${slot}Role`,
+          value as MeasureBar,
+          bar,
+          barStylePreset,
+        );
       }
       bar = withField(bar, field, value);
     }
@@ -92,13 +112,38 @@ export function applyBarProperties(
   }
 }
 
+/**
+ * Sets the bar before the first element of a list (see Staff.startBar), which
+ * must be a neume or martyria; null removes it.
+ */
+export function setStartBar(
+  list: BarList,
+  bar: StartBar | null,
+  barStylePreset: BarStylePreset,
+) {
+  if (bar === null) {
+    list.startBar = null;
+    return;
+  }
+  if (!holdsBars(list.elements[0])) {
+    throw new Error(
+      'INVALID_ELEMENT_EDIT: A start bar needs a Note or Martyria as the first element; elsewhere use barAfter on the element before the bar.',
+    );
+  }
+  const startBar = createBar(bar.role, bar);
+  if (startBar.glyph != null) {
+    checkGlyph('glyph', 'role', startBar.glyph, startBar, barStylePreset);
+  }
+  list.startBar = startBar;
+}
+
 /** The editor's removal rules (see getRemovalChanges). Call before removing. */
 export function removalBarEdits(
-  collection: readonly ScoreElement[],
+  list: BarList,
   removed: readonly ScoreElement[],
   style: MeasureNumberStyle,
 ) {
-  const { bars, numbers } = getRemovalChanges(collection, removed, style);
+  const { bars, numbers } = getRemovalChanges(list, removed, style);
   applyBarChanges(bars);
   for (const { note, values } of numbers) {
     Object.assign(note, values);

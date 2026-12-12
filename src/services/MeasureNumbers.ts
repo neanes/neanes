@@ -1,3 +1,4 @@
+import type { Bar } from '@/models/Bar';
 import {
   BarRole,
   BarStylePreset,
@@ -182,6 +183,7 @@ export function getCountedMeasureNumbers(
   elements: readonly ScoreElement[],
   previous: MeasureNumberStyle,
   next: BarStyle,
+  startBar: Bar | null = null,
 ): CountedMeasureNumber[] {
   const result: CountedMeasureNumber[] = [];
   if (!beatNumbersAreCounted(previous) || beatNumbersAreCounted(next)) {
@@ -189,7 +191,7 @@ export function getCountedMeasureNumbers(
   }
   const startsMeasures = numbersStartMeasures(next);
 
-  const visit = (list: readonly ScoreElement[]) => {
+  const visit = (list: readonly ScoreElement[], listStartBar: Bar | null) => {
     let typed = false;
     const withAlternates: NoteElement[] = [];
     for (const element of list) {
@@ -204,7 +206,13 @@ export function getCountedMeasureNumbers(
     if (typed || previous.barNumberEveryMeasure) {
       // Beat counting identifies elements by index.
       list.forEach((element, index) => (element.index = index));
-      const derivation = deriveMeasures(list, previous);
+      const derivation = deriveMeasures(
+        list,
+        previous,
+        undefined,
+        undefined,
+        listStartBar,
+      );
       const targets = startsMeasures
         ? getMeasureStartNumbers(list, derivation, previous)
         : getDrawnTargets(list, derivation, previous);
@@ -227,7 +235,9 @@ export function getCountedMeasureNumbers(
     }
 
     for (const note of withAlternates) {
-      note.alternateLines.forEach((line) => visit(line.elements));
+      note.alternateLines.forEach((line) =>
+        visit(line.elements, line.startBar),
+      );
     }
   };
   const write = (
@@ -244,7 +254,7 @@ export function getCountedMeasureNumbers(
       result.push({ note, measureNumber, offsetX, offsetY });
     }
   };
-  visit(elements);
+  visit(elements, startBar);
   return result;
 }
 

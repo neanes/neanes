@@ -28,9 +28,13 @@ import type { PageSetup } from '@/models/PageSetup';
 import type { Score } from '@/models/Score';
 import { isSectionMarker } from '@/utils/runningMarkers';
 
-import type { BarChange } from './BarEditing';
+import type { BarChange, BarList } from './BarEditing';
 import {
   applyBarChanges,
+  getBarAt,
+  getDrawnPosition,
+  goesAboveNext,
+  isHalfHeight,
   mergeBars,
   toBarChange,
   withGlyph,
@@ -114,18 +118,21 @@ function barFromLegacyGlyph(
  *   The legacy glyph is kept as the boundary's glyph override, and legacy
  *   offsets move to the boundary.
  * - Two bars on one boundary keep the stronger (see getBarStrength).
- * - A left bar on the first element has no boundary to go to and is dropped.
+ * - A left bar on the first element becomes the list's start bar.
  *
  * Returns whether there were any legacy bars.
  *
  * Bars separated only by elements that take no time (a right bar before a
  * martyria and a left bar after it, say) stay separate boundaries.
  */
-export function migrateLegacyBars(elements: readonly ScoreElement[]) {
+export function migrateLegacyBars(list: BarList) {
+  const { elements } = list;
   let migrated = false;
   const addAfter = (index: number, bar: Bar) => {
     migrated = true;
-    if (index >= 0) {
+    if (index < 0) {
+      list.startBar = mergeBars(list.startBar, bar);
+    } else {
       elements[index].barAfter = mergeBars(elements[index].barAfter, bar);
     }
   };
@@ -199,7 +206,7 @@ export function migrateLegacyBars(elements: readonly ScoreElement[]) {
  * footnotes and alternate lines together.
  */
 export function settleMigratedBars(score: Score) {
-  const overrides = getBarLists(score).flat().flatMap(getOverrides);
+  const overrides = getBarLists(score).flatMap(getOverrides);
   if (overrides.length === 0) {
     return;
   }
@@ -224,16 +231,16 @@ export function getBarHeightChanges(
   if (height === current) {
     return [];
   }
-  return getBarLists(score)
-    .flat()
-    .flatMap(getOverrides)
-    .filter(({ bar }) => getGlyphHeight(bar.glyph) === current)
-    .map(({ element, position, bar }) =>
-      toBarChange(element, position, {
-        ...bar,
-        glyph: withGlyphHeight(bar.glyph, height),
-      }),
-    );
+  return getBarLists(score).flatMap((list) =>
+    getOverrides(list)
+      .filter(({ bar }) => getGlyphHeight(bar.glyph) === current)
+      .map(({ position, bar }) =>
+        toBarChange(list, position, {
+          ...bar,
+          glyph: withGlyphHeight(bar.glyph, height),
+        }),
+      ),
+  );
 }
 
 /**
@@ -256,56 +263,58 @@ export function getDoubleBarChanges(
     return [];
   }
   const glyph = withGlyphHeight(MeasureBar.MeasureBarDouble, next.barHeight);
-  return getBarLists(score).flatMap((elements) =>
-    findStyleDoubles(deriveList(elements, pageSetup), pageSetup).map(
-      ({ position, bar }) =>
-        toBarChange(
-          elements[position.index],
-          position.position,
-          withGlyph(bar, glyph),
-        ),
+  return getBarLists(score).flatMap((list) =>
+    findStyleDoubles(deriveList(list, pageSetup), pageSetup).map(
+      ({ position, bar }) => toBarChange(list, position, withGlyph(bar, glyph)),
     ),
   );
 }
 
-// Every element list that holds bars in the score, as raw objects.
+// Every list that holds bars in the score, as raw objects.
 function getBarLists(score: Score) {
   return toRaw(score).staves.flatMap((staff) =>
-    withAlternateLines(toRaw(toRaw(staff).elements)),
+    withAlternateLines(toRaw(staff)),
   );
 }
 
-// The element lists that hold a staff's bars: the staff itself and the
-// alternate lines of its notes.
-function withAlternateLines(
-  elements: readonly ScoreElement[],
-): (readonly ScoreElement[])[] {
+// The lists that hold a staff's bars: the staff itself and the alternate
+// lines of its notes.
+function withAlternateLines(staff: BarList): BarList[] {
   return [
-    elements,
-    ...elements
+    staff,
+    ...toRaw(staff.elements)
       .filter(hasAlternateLines)
-      .flatMap((note) => note.alternateLines.map((line) => line.elements)),
+      .flatMap((note) => note.alternateLines),
   ];
 }
 
 interface BarOverride {
-  element: ScoreElement;
-  position: BeatBoundary['position'];
+  position: BeatBoundary;
   bar: Bar & { glyph: MeasureBar };
 }
 
-// An element's bars that have a glyph override.
-function getOverrides(element: ScoreElement) {
+// A list's bars that have a glyph override.
+function getOverrides({ elements, startBar }: BarList) {
   const overrides: BarOverride[] = [];
-  const add = (position: BarOverride['position'], bar: Bar | null) => {
+  const add = (
+    index: number,
+    position: BeatBoundary['position'],
+    bar: Bar | null,
+  ) => {
     if (bar?.glyph != null) {
-      overrides.push({ element, position, bar: { ...bar, glyph: bar.glyph } });
+      overrides.push({
+        position: { index, position },
+        bar: { ...bar, glyph: bar.glyph },
+      });
     }
   };
-  add('after', element.barAfter);
-  if (element.elementType === ElementType.Note) {
-    add('inside', (element as NoteElement).barInside);
-  }
+  add(-1, 'after', startBar);
+  toRaw(elements).forEach((element, index) => {
+    add(index, 'after', element.barAfter);
+    if (element.elementType === ElementType.Note) {
+      add(index, 'inside', (element as NoteElement).barInside);
+    }
+  });
   return overrides;
 }
 
@@ -332,6 +341,7 @@ interface LegacySlots {
  * 3. otherwise the right slot of K, if K is a note or martyria;
  * 4. otherwise nowhere: there is no slot to draw it in (for example a bar
  *    after a drop cap followed by a text box).
+ * The start bar of the list is a boundary before its first element.
  * A boundary inside a neume goes to its left slot as the "Above" glyph and
  * takes precedence over a boundary before the neume, which then falls back to
  * the right slot of the element before it.
@@ -351,6 +361,7 @@ export function applyLegacyBarFields(
   elements: readonly ScoreElement[],
   style: LegacyBarStyle,
   changes?: BarChanges,
+  startBar: Bar | null = null,
 ): Set<ScoreElement> {
   const styleValues = barStyleKeys.map((key) => style[key]);
   const cache = caches.get(elements);
@@ -358,21 +369,109 @@ export function applyLegacyBarFields(
     changes !== undefined &&
     cache !== undefined &&
     cache.generation === changes.generation &&
+    cache.startBar === startBar &&
     hasStyle(cache, style);
   const result =
     (reusable && applyEdit(elements, style, cache, changes.objects)) ||
-    applyAll(elements, style);
+    applyAll(elements, style, startBar);
   const { analysis, markers, alternateNotes } = result.state;
   caches.set(elements, {
     generation: nextGeneration++,
     style: styleValues,
     elements: elements.slice(),
+    startBar,
     analysis,
     markers,
     alternateNotes,
     pending: new Set(),
   });
   return result.changed;
+}
+
+/**
+ * The changes that settle bars where an edit left one that could not stay
+ * there. They complete the edit, in its undo step (see Workspace):
+ *
+ * - A bar among elements that cannot hold bars (after a text box before a mode
+ *   key, say) goes just before the next neume or martyria, where it is drawn.
+ * - A half-height bar directly before a neume with a split point goes above
+ *   it (see goesAboveNext).
+ *
+ * Only bars that were not there, between the same two elements, in the last
+ * pass are moved, so a score keeps the bars it was saved with. Changing the
+ * bar height settles every half-height bar.
+ */
+export function getBarSettlements(score: Score): BarChange[] {
+  const { pageSetup } = toRaw(score);
+  return getBarLists(score).flatMap((list) =>
+    getListSettlements(list, toRaw(pageSetup).barHeight),
+  );
+}
+
+function getListSettlements(list: BarList, barHeight: BarHeight): BarChange[] {
+  const elements = toRaw(list.elements);
+  const raw: BarList = { elements, startBar: list.startBar };
+  const cache = caches.get(elements);
+  const heightChanged =
+    cache !== undefined &&
+    cache.style[barStyleKeys.indexOf('barHeight')] !== barHeight;
+  const changes: BarChange[] = [];
+
+  for (let index = -1; index < elements.length - 1; index++) {
+    const bar = index < 0 ? list.startBar : elements[index].barAfter;
+    if (bar == null) {
+      continue;
+    }
+    const half = isHalfHeight(bar, barHeight);
+    const drawn = getDrawnPosition(elements, index);
+    if (
+      drawn === null ||
+      (drawn === index && !(half && goesAboveNext(elements, index)))
+    ) {
+      continue;
+    }
+    const kept =
+      cache !== undefined && isBoundaryUnchanged(elements, index, bar, cache);
+    if (kept && !(heightChanged && drawn === index)) {
+      continue;
+    }
+
+    const target: BeatBoundary =
+      half && goesAboveNext(elements, drawn)
+        ? { index: drawn + 1, position: 'inside' }
+        : { index: drawn, position: 'after' };
+    changes.push(
+      toBarChange(list, { index, position: 'after' }, null),
+      toBarChange(list, target, mergeBars(getBarAt(raw, target), bar)),
+    );
+  }
+  return changes;
+}
+
+// Whether the last pass saw the same bar between the same two elements, and
+// the same neume after it.
+function isBoundaryUnchanged(
+  elements: readonly ScoreElement[],
+  index: number,
+  bar: Bar,
+  cache: BarCache,
+) {
+  const next = elements[index + 1];
+  const previousIndex = cache.elements.indexOf(next);
+  const neume =
+    next.elementType === ElementType.Note
+      ? (next as NoteElement).quantitativeNeume
+      : undefined;
+  if (
+    previousIndex < 0 ||
+    barInputs.get(next)?.quantitativeNeume !== neume ||
+    cache.elements[previousIndex - 1] !== elements[index]
+  ) {
+    return false;
+  }
+  return index < 0
+    ? cache.startBar === bar
+    : barInputs.get(elements[index])?.barAfter === bar;
 }
 
 export interface BarAnalysis {
@@ -420,14 +519,20 @@ interface BarState {
  * whose alternate line changed.
  */
 export function applyStaffBarFields(
-  elements: readonly ScoreElement[],
+  { elements, startBar }: BarList,
   style: LegacyBarStyle,
   changes?: BarChanges,
 ): Set<ScoreElement> {
-  const changed = applyLegacyBarFields(elements, style, changes);
+  const changed = applyLegacyBarFields(elements, style, changes, startBar);
   for (const note of caches.get(elements)!.alternateNotes) {
     for (const alternateLine of note.alternateLines) {
-      if (applyLegacyBarFields(alternateLine.elements, style).size > 0) {
+      const lineChanged = applyLegacyBarFields(
+        alternateLine.elements,
+        style,
+        undefined,
+        alternateLine.startBar,
+      );
+      if (lineChanged.size > 0) {
         changed.add(note);
       }
     }
@@ -448,6 +553,7 @@ interface BarCache extends BarState {
   generation: number;
   style: unknown[];
   elements: ScoreElement[];
+  startBar: Bar | null;
   /**
    * Edited objects that may change bars, since the pass (see
    * recordBarEdits); null if unknown.
@@ -494,16 +600,25 @@ interface PassResult {
 function applyAll(
   elements: readonly ScoreElement[],
   style: LegacyBarStyle,
+  startBar: Bar | null,
 ): PassResult {
   // Beat counting identifies elements by index.
   elements.forEach((element, index) => (element.index = index));
 
   const counts = countBeats(elements);
   const markers = findSectionMarkers(elements);
-  const derivation = deriveMeasures(elements, style, counts, markers);
+  const derivation = deriveMeasures(elements, style, counts, markers, startBar);
   resolveGlyphs(derivation, style);
   const changed = new Set<ScoreElement>();
-  placeSlots(elements, 0, elements.length, derivation, style, changed);
+  placeSlots(
+    elements,
+    0,
+    elements.length,
+    derivation,
+    style,
+    startBar,
+    changed,
+  );
   return {
     changed,
     state: {
@@ -526,7 +641,7 @@ interface DerivedEdit {
 }
 
 // Derives the measures around what changed since the pass that `cache`
-// records, without writing to the elements other than their index. Returns
+// records, with the same start bar, without writing to the elements other than their index. Returns
 // 'unchanged' if no bar input changed, and null when only a full derivation
 // will do.
 function deriveEdit(
@@ -641,6 +756,7 @@ function deriveEdit(
     analysis.derivation,
     { from, to, shift },
     markers,
+    cache.startBar,
   );
   return rederivation === null
     ? null
@@ -691,6 +807,7 @@ function applyEdit(
     Math.min(elements.length, rederivation.end + 2),
     derivation,
     style,
+    cache.startBar,
     changed,
   );
   return {
@@ -746,19 +863,24 @@ export function recordBarEdits(
 export function getOverrideClears(score: Score): BarChange[] {
   const { staves, pageSetup } = toRaw(score);
   return staves.flatMap((staff) =>
-    getStaffOverrideClears(toRaw(toRaw(staff).elements), toRaw(pageSetup)),
+    getStaffOverrideClears(toRaw(staff), toRaw(pageSetup)),
   );
 }
 
 function getStaffOverrideClears(
-  elements: readonly ScoreElement[],
+  staff: BarList,
   style: LegacyBarStyle,
 ): BarChange[] {
+  const elements = toRaw(staff.elements);
   const cache = caches.get(elements);
   const pending =
-    cache !== undefined && hasStyle(cache, style) ? cache.pending : null;
+    cache !== undefined &&
+    cache.startBar === staff.startBar &&
+    hasStyle(cache, style)
+      ? cache.pending
+      : null;
   if (cache === undefined || pending === null) {
-    return withAlternateLines(elements).flatMap((list) =>
+    return withAlternateLines(staff).flatMap((list) =>
       getAllOverrideClears(list, style),
     );
   }
@@ -768,8 +890,8 @@ function getStaffOverrideClears(
     edit === 'unchanged'
       ? []
       : edit === null
-        ? getAllOverrideClears(elements, style)
-        : toOverrideClears(elements, edit.rederivation.changed, style);
+        ? getAllOverrideClears(staff, style)
+        : toOverrideClears(staff, edit.rederivation.changed, style);
 
   // Alternate lines are short; derive the edited ones in full.
   const notes = new Set(cache.alternateNotes);
@@ -791,7 +913,7 @@ function getStaffOverrideClears(
     );
     if (lines.length > 0 && elements.includes(note)) {
       changes.push(
-        ...lines.flatMap((line) => getAllOverrideClears(line.elements, style)),
+        ...lines.flatMap((line) => getAllOverrideClears(line, style)),
       );
     }
   }
@@ -799,31 +921,29 @@ function getStaffOverrideClears(
 }
 
 function getAllOverrideClears(
-  elements: readonly ScoreElement[],
+  list: BarList,
   style: BarStyle & BarGlyphStyle,
 ): BarChange[] {
-  if (!elements.some((element) => getOverrides(element).length > 0)) {
+  if (getOverrides(list).length === 0) {
     return [];
   }
-  return toOverrideClears(elements, deriveList(elements, style), style);
+  return toOverrideClears(list, deriveList(list, style), style);
 }
 
-function deriveList(elements: readonly ScoreElement[], style: BarStyle) {
+function deriveList(list: BarList, style: BarStyle) {
+  const elements = toRaw(list.elements);
   // Beat counting identifies elements by index.
   elements.forEach((element, index) => (element.index = index));
-  return deriveMeasures(elements, style);
+  return deriveMeasures(elements, style, undefined, undefined, list.startBar);
 }
 
 function toOverrideClears(
-  elements: readonly ScoreElement[],
+  list: BarList,
   derivation: Pick<MeasureDerivation, 'boundaries' | 'measures'>,
   style: BarGlyphStyle,
 ): BarChange[] {
   return findMatchingOverrides(derivation, style).map(({ position, bar }) =>
-    toBarChange(elements[position.index], position.position, {
-      ...bar,
-      glyph: null,
-    }),
+    toBarChange(list, position, { ...bar, glyph: null }),
   );
 }
 
@@ -857,25 +977,27 @@ function placeSlots(
   to: number,
   derivation: MeasureDerivation,
   style: LegacyBarStyle,
+  startBar: Bar | null,
   changed: Set<ScoreElement>,
 ) {
   const sourceFrom = Math.max(0, from - 2);
   const slotEnd = Math.min(elements.length, to + 1);
-  const startBarGlyphs = new Map<Bar, BarGlyphs>();
-  const infoOf = (bar: Bar) => startBarGlyphs.get(bar) ?? barGlyphs.get(bar);
+  const typedStartBarGlyphs = new Map<Bar, BarGlyphs>();
+  const infoOf = (bar: Bar) =>
+    typedStartBarGlyphs.get(bar) ?? barGlyphs.get(bar);
   const glyphOf = (bar: Bar) => infoOf(bar)?.glyph ?? null;
 
   // Bars drawn at the start of typed measures: one per measure, keyed by the
   // element it follows, like a stored barAfter.
-  const startBars = new Map<number, Bar>();
+  const typedStartBars = new Map<number, Bar>();
   if (style.barMeasureSides === BarMeasureSides.Both) {
     for (const measure of getTypedMeasureStarts(elements, {
       measures: measuresStartingIn(derivation.measures, sourceFrom, to),
     })) {
       const bar = createBar(BarRole.MeasureEdge);
       const glyph = getMeasureEdgeGlyph(measure, style);
-      startBars.set(measure.start.index, bar);
-      startBarGlyphs.set(bar, {
+      typedStartBars.set(measure.start.index, bar);
+      typedStartBarGlyphs.set(bar, {
         glyph,
         inline: glyph,
         end: glyph,
@@ -919,9 +1041,16 @@ function placeSlots(
     style.barMartyriaPlacement === BarMartyriaPlacement.After;
 
   // A slot past slotEnd is never set, so dropping a bar there is harmless.
-  for (let barIndex = sourceFrom; barIndex < to; barIndex++) {
-    const barElement = elements[barIndex];
-    const bar = barElement.barAfter ?? startBars.get(barIndex) ?? null;
+  // The start bar lies at -1, where there is no element and no slot.
+  for (
+    let barIndex = sourceFrom === 0 ? -1 : sourceFrom;
+    barIndex < to;
+    barIndex++
+  ) {
+    const bar =
+      barIndex < 0
+        ? startBar
+        : (elements[barIndex].barAfter ?? typedStartBars.get(barIndex) ?? null);
     const glyph = bar == null ? null : glyphOf(bar);
     if (bar == null || glyph == null) {
       continue;
@@ -1037,36 +1166,42 @@ function placeSlots(
 
 // What the pass reads from an element, and the slots it writes that undo
 // can restore (see restoreNotationState), as the last pass left them.
-const barInputs = new WeakMap<ScoreElement, unknown[]>();
+const barInputs = new WeakMap<ScoreElement, Record<string, unknown>>();
 
-function getBarInputs(element: ScoreElement): unknown[] {
-  const inputs: unknown[] = [element.barAfter, isSectionMarker(element)];
+function getBarInputs(element: ScoreElement): Record<string, unknown> {
+  const { barAfter } = element;
+  const sectionMarker = isSectionMarker(element);
   if (element.elementType === ElementType.Note) {
     const note = element as NoteElement;
-    inputs.push(
-      note.barInside,
-      note.measureNumber,
-      note.quantitativeNeume,
-      note.timeNeume,
-      note.gorgonNeume,
-      note.secondaryGorgonNeume,
-      note.koronis,
+    return {
+      barAfter,
+      sectionMarker,
+      barInside: note.barInside,
+      measureNumber: note.measureNumber,
+      quantitativeNeume: note.quantitativeNeume,
+      timeNeume: note.timeNeume,
+      gorgonNeume: note.gorgonNeume,
+      secondaryGorgonNeume: note.secondaryGorgonNeume,
+      koronis: note.koronis,
       // The list itself too: a new list must be recorded in
       // alternateLineOwners.
-      note.alternateLines,
-      note.alternateLines.length > 0,
-      note.measureBarLeft,
-      note.measureBarRight,
-    );
-  } else if (element.elementType === ElementType.Martyria) {
-    const martyria = element as MartyriaElement;
-    inputs.push(
-      martyria.alignRight,
-      martyria.measureBarLeft,
-      martyria.measureBarRight,
-    );
+      alternateLines: note.alternateLines,
+      hasAlternateLines: note.alternateLines.length > 0,
+      measureBarLeft: note.measureBarLeft,
+      measureBarRight: note.measureBarRight,
+    };
   }
-  return inputs;
+  if (element.elementType === ElementType.Martyria) {
+    const martyria = element as MartyriaElement;
+    return {
+      barAfter,
+      sectionMarker,
+      alignRight: martyria.alignRight,
+      measureBarLeft: martyria.measureBarLeft,
+      measureBarRight: martyria.measureBarRight,
+    };
+  }
+  return { barAfter, sectionMarker };
 }
 
 // The note owning each list of alternate lines the pass has seen.
@@ -1087,7 +1222,7 @@ function barInputsChanged(element: ScoreElement) {
     return true;
   }
   const inputs = getBarInputs(element);
-  return inputs.some((input, i) => input !== recorded[i]);
+  return Object.keys(inputs).some((key) => inputs[key] !== recorded[key]);
 }
 
 // The measures starting after element `from - 1` and before `to`.

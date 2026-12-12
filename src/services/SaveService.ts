@@ -1350,6 +1350,7 @@ export class SaveService {
     this.SaveFooter(score.footers.firstPage, s.footers.firstPage);
 
     score.staff.elements = this.SaveElements(s.staff.elements);
+    score.staff.startBar = this.SaveBar(s.staff.startBar);
     score.footnotes =
       s.footnotes.length === 0
         ? undefined
@@ -1363,6 +1364,7 @@ export class SaveService {
     saved.id = footnote.id;
     saved.marker = footnote.marker ?? undefined;
     saved.staff.elements = this.SaveElements(footnote.staff.elements);
+    saved.staff.startBar = this.SaveBar(footnote.staff.startBar);
     this.SaveLyricSetup(saved.staff.lyrics, footnote.staff.lyrics);
     return saved;
   }
@@ -1921,6 +1923,7 @@ export class SaveService {
               e.barAfter = this.SaveBar(x.barAfter);
               return e;
             });
+          alternateLine.startBar = this.SaveBar(a.startBar);
           return alternateLine;
         });
     }
@@ -2138,8 +2141,13 @@ export class SaveService {
       s.staff.elements,
       score.pageSetup,
       score.initialMartyriaStyles,
-      true,
     );
+    score.staff.startBar = this.LoadBar_v1(s.staff.startBar);
+    // Legacy bars were drawn at both ends of a line break. Footnotes follow
+    // the main staff.
+    if (migrateLegacyBars(score.staff)) {
+      score.pageSetup.barLineBreak = BarLineBreak.Both;
+    }
     score.footnotes = (s.footnotes ?? []).map((saved) =>
       this.LoadFootnote_v1(saved, score.pageSetup, score.initialMartyriaStyles),
     );
@@ -2159,13 +2167,15 @@ export class SaveService {
       return (
         element.barAfter != null ||
         barInside != null ||
-        (alternateLines ?? []).some((line) => line.elements.some(hasBar))
+        (alternateLines ?? []).some(
+          (line) => line.startBar != null || line.elements.some(hasBar),
+        )
       );
     };
     return (
       barStyleKeys.some((key) => pageSetup[key] != null) ||
       [s.staff, ...(s.footnotes ?? []).map((footnote) => footnote.staff)].some(
-        (staff) => staff.elements.some(hasBar),
+        (staff) => staff.startBar != null || staff.elements.some(hasBar),
       )
     );
   }
@@ -2183,17 +2193,16 @@ export class SaveService {
       pageSetup,
       initialMartyriaStyles,
     );
+    footnote.staff.startBar = this.LoadBar_v1(saved.staff.startBar);
+    migrateLegacyBars(footnote.staff);
     this.LoadLyricSetup_v1(footnote.staff.lyrics, saved.staff.lyrics);
     return footnote;
   }
 
-  // isMainStaff: legacy bars here set the score's line-break bar style.
-  // Footnotes follow the main staff and leave it alone.
   public static LoadElements_v1(
     elements: ScoreElement_v1[],
     pageSetup: PageSetup,
     initialMartyriaStyles: InitialMartyriaStyle[] = [],
-    isMainStaff = false,
   ): ScoreElement[] {
     const result: ScoreElement[] = [];
     for (let i = 0; i < elements.length; i++) {
@@ -2304,11 +2313,6 @@ export class SaveService {
       );
 
       result.push(element);
-    }
-
-    // Legacy bars were drawn at both ends of a line break.
-    if (migrateLegacyBars(result) && isMainStaff) {
-      pageSetup.barLineBreak = BarLineBreak.Both;
     }
 
     return result;
@@ -3126,9 +3130,10 @@ export class SaveService {
               e.barAfter = this.LoadBar_v1(x.barAfter);
               return e;
             });
+          alternateLine.startBar = this.LoadBar_v1(a.startBar);
           // Alternate lines never break, so their legacy bars need no
           // line-break style.
-          migrateLegacyBars(alternateLine.elements);
+          migrateLegacyBars(alternateLine);
 
           return alternateLine;
         });

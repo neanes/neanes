@@ -342,6 +342,7 @@ export class AlternateLineElement extends ScoreElement {
   public x: number = 0;
   public y: number = 0;
   public elements: ScoreElement[] = [];
+  public startBar: Bar | undefined = undefined;
 }
 
 export class DropCapElement extends ScoreElement {

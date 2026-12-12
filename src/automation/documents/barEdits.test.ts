@@ -3,6 +3,10 @@ import { reactive } from 'vue';
 import { z } from 'zod';
 
 import { elementEditBatchSchema } from '@/automation/contracts/elementEditSchema';
+import {
+  elementPageShape,
+  elementQueryShape,
+} from '@/automation/contracts/elementSchemas';
 import { elementSearchShape } from '@/automation/contracts/elementSearchSchema';
 import {
   BarRole,
@@ -58,6 +62,18 @@ function document(neumes: string[]) {
   return { workspace, discovery, edit, notes, ref, update };
 }
 
+function elementPageStartBar(
+  discovery: ElementDiscovery,
+  workspace: Workspace,
+  collection: object,
+) {
+  const page = discovery.read(
+    workspace.score,
+    z.strictObject(elementQueryShape).parse({ collection }),
+  );
+  return z.strictObject(elementPageShape).parse(page).startBar;
+}
+
 describe('MCP bar edits', () => {
   it('sets, changes and removes a bar after a note', () => {
     const { notes, update } = document(['Ison', 'Oligon']);
@@ -82,6 +98,98 @@ describe('MCP bar edits', () => {
 
     update(0, { barAfterRole: null });
     expect(notes()[0].barAfter).toBeNull();
+  });
+
+  it('sets the bar before the first element', () => {
+    const { discovery, edit, workspace } = document(['Ison', 'Oligon']);
+    const { staff } = workspace.score;
+    const set = (bar: object | null, collection?: object) =>
+      edit([{ action: 'set_start_bar', bar, collection }]);
+    const read = (collection: object) =>
+      elementPageStartBar(discovery, workspace, collection);
+
+    set({ role: 'Subdivision', offsetX: 1 });
+    expect(staff.startBar).toEqual(
+      createBar(BarRole.Subdivision, { offsetX: 1 }),
+    );
+    expect(read({ kind: 'staff' })).toEqual(staff.startBar);
+    set({ role: 'MeasureEdge', glyph: 'MeasureBarDouble' });
+    expect(staff.startBar!.glyph).toBe(MeasureBar.MeasureBarDouble);
+    expect(() =>
+      set({ role: 'MeasureEdge', glyph: 'MeasureBarTheseos' }),
+    ).toThrow('needs role Subdivision');
+    set(null);
+    expect(staff.startBar).toBeNull();
+    expect(read({ kind: 'staff' })).toBeUndefined();
+
+    // Inserting at the start keeps it before the same neume.
+    set({ role: 'MeasureEdge' });
+    edit([
+      { action: 'insert', index: 0, elements: [{ elementType: 'TextBox' }] },
+    ]);
+    expect(staff.startBar).toBeNull();
+    expect(staff.elements[0].barAfter).toEqual(createBar(BarRole.MeasureEdge));
+    expect(() => set({ role: 'MeasureEdge' })).toThrow('INVALID_ELEMENT_EDIT');
+    expect(() =>
+      set({ role: 'MeasureEdge' }, { kind: 'headers', variant: 'default' }),
+    ).toThrow('INVALID_ELEMENT_COLLECTION');
+    workspace.commandService.undo();
+    expect(staff.startBar).toEqual(createBar(BarRole.MeasureEdge));
+  });
+
+  it('sets the start bar of an alternate line', () => {
+    const { discovery, edit, notes, ref, workspace } = document(['Ison']);
+    edit([
+      {
+        action: 'insert',
+        collection: {
+          kind: 'children',
+          parentRef: ref(0),
+          collection: 'alternateLines',
+        },
+        elements: [{ elementType: 'AlternateLine', clientId: 'line' }],
+      },
+      {
+        action: 'insert',
+        collection: {
+          kind: 'children',
+          parentRef: '@line',
+          collection: 'elements',
+        },
+        elements: [{ elementType: 'Note' }],
+      },
+      {
+        action: 'set_start_bar',
+        collection: {
+          kind: 'children',
+          parentRef: '@line',
+          collection: 'elements',
+        },
+        bar: { role: 'MeasureEdge' },
+      },
+    ]);
+
+    const [line] = notes()[0].alternateLines;
+    expect(line.startBar).toEqual(createBar(BarRole.MeasureEdge));
+    const collection = {
+      kind: 'children',
+      parentRef: discovery.reference(line),
+      collection: 'elements',
+    };
+    expect(elementPageStartBar(discovery, workspace, collection)).toEqual(
+      line.startBar,
+    );
+    edit([{ action: 'set_start_bar', collection, bar: null }]);
+    expect(line.startBar).toBeNull();
+  });
+
+  it('puts a half-height bar above a neume with a split point', () => {
+    const { notes, update } = document(['Ison', 'RunningElaphron']);
+
+    update(0, { barAfterRole: 'MeasureEdge' });
+
+    expect(notes()[0].barAfter).toBeNull();
+    expect(notes()[1].barInside).toEqual(createBar(BarRole.MeasureEdge));
   });
 
   it('needs a bar before its other fields', () => {

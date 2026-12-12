@@ -227,7 +227,12 @@ export class MusicXmlExporter {
     // Measures follow the bars layout draws (measureBarLeft/Right), which
     // derive from the stored boundaries and the bar style. Derive them here
     // too, so the export does not depend on a layout having run.
-    applyLegacyBarFields(score.staff.elements, score.pageSetup);
+    applyLegacyBarFields(
+      score.staff.elements,
+      score.pageSetup,
+      undefined,
+      score.staff.startBar,
+    );
 
     workspace.nodes = AnalysisService.analyze(
       score.staff.elements,

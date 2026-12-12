@@ -96,7 +96,8 @@ export class CommandService {
 
   constructor(
     private contentChanges = new ContentChangeTracker(),
-    private readonly followUp?: FollowUp,
+    // Run in order, each after the changes of the one before.
+    private readonly followUps: readonly FollowUp[] = [],
   ) {}
 
   private get canUndo() {
@@ -154,8 +155,10 @@ export class CommandService {
       return;
     }
     try {
-      if (!noHistory && this.followUp !== undefined) {
-        applied.push(...this.run(this.followUp()));
+      if (!noHistory) {
+        for (const followUp of this.followUps) {
+          applied.push(...this.run(followUp()));
+        }
       }
     } finally {
       // The edit itself is applied, so record it even if the follow-up fails.

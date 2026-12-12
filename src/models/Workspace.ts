@@ -8,7 +8,11 @@ import {
   CommandFactory,
   CommandService,
 } from '@/services/history/CommandService';
-import { getOverrideClears, recordBarEdits } from '@/services/LegacyBars';
+import {
+  getBarSettlements,
+  getOverrideClears,
+  recordBarEdits,
+} from '@/services/LegacyBars';
 
 import type {
   AlternateLineElement,
@@ -76,8 +80,12 @@ export class Workspace {
   public sourceSize: number | null = null;
   public commandService: CommandService = new CommandService(
     this.contentChanges,
-    // A bar's glyph override goes once the bar style draws the same glyph.
-    () => createBarChangeCommands(getOverrideClears(this._score)),
+    [
+      // A bar that cannot stay where an edit left it moves to where it can.
+      () => createBarChangeCommands(getBarSettlements(this._score)),
+      // A bar's glyph override goes once the bar style draws the same glyph.
+      () => createBarChangeCommands(getOverrideClears(this._score)),
+    ],
   );
   public selectedElement: ScoreElement | null = null;
   // A selected bar: the element whose barAfter it is. Never set together

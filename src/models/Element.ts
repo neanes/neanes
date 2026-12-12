@@ -1571,12 +1571,15 @@ export class AnnotationElement extends ScoreElement {
 export class AlternateLineElement extends ScoreElement {
   public readonly elementType: ElementType = ElementType.AlternateLine;
   public elements: ScoreElement[] = [];
+  // The bar before the first neume (see Staff.startBar).
+  public startBar: Bar | null = null;
 
   public clone() {
     const clone = new AlternateLineElement();
 
     Object.assign(clone, this.getClipboardProperties());
     this.copyBarsTo(clone);
+    clone.startBar = cloneBar(this.startBar);
 
     return clone;
   }

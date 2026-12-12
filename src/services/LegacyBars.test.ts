@@ -29,6 +29,7 @@ import type {
 import type { Footnote as Footnote_v1 } from '@/models/save/v1/Footnote';
 import { Score } from '@/models/Score';
 
+import type { BarList } from './BarEditing';
 import { applyLegacyBarFields, migrateLegacyBars } from './LegacyBars';
 import { SaveService } from './SaveService';
 
@@ -84,11 +85,17 @@ function slots(elements: ScoreElement[]) {
   );
 }
 
+function migrate(elements: ScoreElement[]) {
+  const list: BarList = { elements, startBar: null };
+  migrateLegacyBars(list);
+  return list.startBar;
+}
+
 describe('migrateLegacyBars', () => {
   it('moves a left bar to the boundary after the previous element', () => {
     const elements = [note(), note(undefined, MeasureBarShortDouble)];
 
-    migrateLegacyBars(elements);
+    migrate(elements);
 
     expect(elements[0].barAfter).toEqual(bar(MeasureBarShortDouble));
     expect(elements[1].barAfter).toBeNull();
@@ -101,7 +108,7 @@ describe('migrateLegacyBars', () => {
   it('moves a right bar to the boundary after its own element', () => {
     const elements = [note(undefined, null, MeasureBarTop), martyria()];
 
-    migrateLegacyBars(elements);
+    migrate(elements);
 
     expect(elements[0].barAfter).toEqual(bar(MeasureBarTop));
   });
@@ -109,7 +116,7 @@ describe('migrateLegacyBars', () => {
   it('turns a theseos into a subdivision and keeps the glyph', () => {
     const elements = [note(), note(undefined, MeasureBarTheseos)];
 
-    migrateLegacyBars(elements);
+    migrate(elements);
 
     expect(elements[0].barAfter).toMatchObject({
       role: BarRole.Subdivision,
@@ -126,7 +133,7 @@ describe('migrateLegacyBars', () => {
       MeasureBarShortTheseosAbove,
     );
 
-    migrateLegacyBars(elements);
+    migrate(elements);
 
     expect(elements[0].barAfter).toBeNull();
     expect((elements[1] as NoteElement).barInside).toEqual(
@@ -140,7 +147,7 @@ describe('migrateLegacyBars', () => {
       MeasureBarShortDoubleAbove,
     );
 
-    migrateLegacyBars(elements);
+    migrate(elements);
 
     expect(elements[0].barAfter).toEqual(bar(MeasureBarShortDouble));
     expect(slots(elements)).toEqual([
@@ -154,7 +161,7 @@ describe('migrateLegacyBars', () => {
     second.measureBarLeftOffsetY = 0.25;
     const elements = [note(), second];
 
-    migrateLegacyBars(elements);
+    migrate(elements);
 
     expect(elements[0].barAfter).toEqual(bar(MeasureBarTop, { offsetY: 0.25 }));
     expect(second.measureBarLeftOffsetY).toBeNull();
@@ -168,7 +175,7 @@ describe('migrateLegacyBars', () => {
       note(undefined, MeasureBarRight),
     ];
 
-    migrateLegacyBars(elements);
+    migrate(elements);
 
     expect(elements[0].barAfter).toEqual(bar(MeasureBarDouble));
     expect(elements[2].barAfter).toEqual(bar(MeasureBarDouble));
@@ -182,7 +189,7 @@ describe('migrateLegacyBars', () => {
       note(undefined, MeasureBarShortTheseos),
     ];
 
-    migrateLegacyBars(elements);
+    migrate(elements);
 
     expect(elements.map((element) => element.barAfter)).toEqual([
       bar(MeasureBarShortTheseos),
@@ -192,10 +199,10 @@ describe('migrateLegacyBars', () => {
     ]);
   });
 
-  it('drops a left bar on the first element', () => {
+  it('makes a left bar on the first element the start bar', () => {
     const elements = [note(undefined, MeasureBarTop)];
 
-    migrateLegacyBars(elements);
+    expect(migrate(elements)).toEqual(bar(MeasureBarTop));
 
     expect(elements[0].barAfter).toBeNull();
     expect(slots(elements)).toEqual([[null, null]]);
@@ -428,7 +435,7 @@ describe('applyLegacyBarFields', () => {
     ];
     const elements = build();
 
-    migrateLegacyBars(elements);
+    migrate(elements);
     applyLegacyBarFields(elements, style(BarHeight.Half));
 
     expect(slots(elements)).toEqual(slots(build()));

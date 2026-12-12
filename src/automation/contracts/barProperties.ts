@@ -63,6 +63,17 @@ function barShape(slot: BarSlot) {
   };
 }
 
+// The bar before the first element of a staff or alternate line, which no
+// element holds (see Staff.startBar).
+export const startBarSchema = z.strictObject({
+  role: z.enum(BarRole),
+  glyph: z.enum(inlineGlyphs).nullable().default(null),
+  hidden: z.boolean().default(false),
+  offsetX: z.number().nullable().default(null),
+  offsetY: z.number().nullable().default(null),
+});
+export type StartBar = z.infer<typeof startBarSchema>;
+
 export const barAfterProperties = barShape('barAfter');
 export const barInsideProperties = barShape('barInside');
 

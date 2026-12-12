@@ -176,9 +176,11 @@ describe('change subscriptions', () => {
 describe('follow-up commands', () => {
   it('keeps the edit undoable when the follow-up fails', () => {
     const changes = new ContentChangeTracker();
-    const history = new CommandService(changes, () => {
-      throw new Error('follow-up failed');
-    });
+    const history = new CommandService(changes, [
+      () => {
+        throw new Error('follow-up failed');
+      },
+    ]);
     const target = { title: 'Before' };
 
     expect(() =>

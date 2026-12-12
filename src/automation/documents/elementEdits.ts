@@ -31,13 +31,17 @@ import {
   isMeasureBarAbove,
 } from '@/models/NeumeReplacements';
 import type { Fthora, QuantitativeNeume } from '@/models/Neumes';
+import type { Staff } from '@/models/Staff';
 import type { Workspace } from '@/models/Workspace';
+import type { BarList } from '@/services/BarEditing';
 import {
   applyBarChanges,
+  getBarChangesForInsertionAtStart,
   getBarChangesForNeumeChange,
   getBarChangesForReplacement,
 } from '@/services/BarEditing';
 import {
+  createBarChangeCommands,
   createMartyriaUpdateCommand,
   createNoteUpdateCommand,
 } from '@/services/elementEditing';
@@ -73,7 +77,7 @@ import {
   type ElementEditBatch,
   elementEditPropertySchemas,
 } from '../contracts/elementEditSchema';
-import { applyBarProperties, removalBarEdits } from './barEdits';
+import { applyBarProperties, removalBarEdits, setStartBar } from './barEdits';
 import type { ElementDiscovery } from './elementDiscovery';
 import {
   childCollections,
@@ -165,6 +169,8 @@ export function planElementEdits(
   const collections = new Map<ScoreElement[], ScoreElement[]>();
   const refs = new Map<string, ScoreElement>();
   const created: ElementEditPlan['created'] = [];
+  // Each draft collection that can have a start bar, with it.
+  const barLists = new Map<ScoreElement[], BarList>();
   const declaredIds = new Set<string>();
   const fontFamilies = new Set<string>();
   const lyricSetup = { ...workspace.score.staff.lyrics };
@@ -198,12 +204,26 @@ export function planElementEdits(
       for (const [key, children] of Object.entries(childCollections(element))) {
         Reflect.set(copy, key, cloneCollection(children));
       }
+      if (copy instanceof AlternateLineElement) {
+        barLists.set(copy.elements, copy);
+      }
       return copy;
     });
     collections.set(elements, draft);
     return draft;
   };
-  const staff = cloneCollection(workspace.score.staff.elements);
+  const staffOriginals = new Map<BarList, Staff>();
+  const cloneStaff = (original: Staff) => {
+    const elements = cloneCollection(original.elements);
+    const list: BarList = { elements, startBar: toRaw(original.startBar) };
+    barLists.set(elements, list);
+    staffOriginals.set(list, original);
+    return elements;
+  };
+  // Headers, footers and annotations have no bars.
+  const barListOf = (elements: ScoreElement[]): BarList =>
+    barLists.get(elements) ?? { elements, startBar: null };
+  const staff = cloneStaff(workspace.score.staff);
   const roots = new Map<string, ScoreElement[]>([['staff', staff]]);
   const footnotes = [...workspace.score.footnotes];
   const markerUpdates = new Map<Footnote, string | null>();
@@ -214,7 +234,7 @@ export function planElementEdits(
     [lyricSetup, workspace.score.staff.lyrics],
   ]);
   for (const body of footnotes) {
-    const elements = cloneCollection(body.staff.elements);
+    const elements = cloneStaff(body.staff);
     roots.set(`footnotes.${body.id}`, elements);
     const setup = { ...body.staff.lyrics };
     lyricSetups.set(elements, setup);
@@ -454,6 +474,9 @@ export function planElementEdits(
       declaredIds.add(id);
       refs.set(`@${id}`, element);
     }
+    if (element instanceof AlternateLineElement) {
+      barLists.set(element.elements, element);
+    }
     created.push({ clientId: id ?? null, element });
     return element;
   };
@@ -599,7 +622,7 @@ export function planElementEdits(
         }
         const body = createFootnote(reference, action.elements.length === 0);
         footnotes.push(body);
-        const elements = cloneCollection(body.staff.elements);
+        const elements = cloneStaff(body.staff);
         const setup = { ...body.staff.lyrics };
         lyricSetups.set(elements, setup);
         lyricOriginals.set(setup, body.staff.lyrics);
@@ -632,11 +655,15 @@ export function planElementEdits(
       if (index > collection.length) {
         throw new Error('INVALID_ELEMENT_RANGE');
       }
-      collection.splice(
-        index,
-        0,
-        ...action.elements.map((item) => create(item, undefined, collection)),
+      const inserted = action.elements.map((item) =>
+        create(item, undefined, collection),
       );
+      if (index === 0) {
+        applyBarChanges(
+          getBarChangesForInsertionAtStart(barListOf(collection), inserted),
+        );
+      }
+      collection.splice(index, 0, ...inserted);
     } else if (action.action === 'update') {
       const element = resolve(action.elementRef);
       if (element.elementType !== action.elementType) {
@@ -659,7 +686,7 @@ export function planElementEdits(
       ) {
         applyBarChanges(
           getBarChangesForNeumeChange(
-            location(element).collection,
+            barListOf(location(element).collection),
             element,
             action.properties.quantitativeNeume as QuantitativeNeume,
           ),
@@ -685,13 +712,21 @@ export function planElementEdits(
         );
       }
       if (replacement === null) {
-        removalBarEdits(collection, [element], workspace.score.pageSetup);
+        removalBarEdits(
+          barListOf(collection),
+          [element],
+          workspace.score.pageSetup,
+        );
       } else if (
         !(replacement instanceof NoteElement) ||
         replacement.barInside == null
       ) {
         applyBarChanges(
-          getBarChangesForReplacement(collection, element, replacement),
+          getBarChangesForReplacement(
+            barListOf(collection),
+            element,
+            replacement,
+          ),
         );
       }
       collection.splice(
@@ -702,8 +737,18 @@ export function planElementEdits(
     } else if (action.action === 'remove_range') {
       const collection = resolveCollection(action.collection);
       const removed = range(collection, action.start, action.end);
-      removalBarEdits(collection, removed, workspace.score.pageSetup);
+      removalBarEdits(
+        barListOf(collection),
+        removed,
+        workspace.score.pageSetup,
+      );
       collection.splice(action.start, removed.length);
+    } else if (action.action === 'set_start_bar') {
+      const list = barLists.get(resolveCollection(action.collection));
+      if (list === undefined) {
+        throw new Error('INVALID_ELEMENT_COLLECTION');
+      }
+      setStartBar(list, action.bar, workspace.score.pageSetup.barStylePreset);
     } else if (action.action === 'set_staff_lyrics') {
       const collection = resolveCollection(action.collection);
       const setup = lyricSetups.get(collection)!;
@@ -897,6 +942,15 @@ export function planElementEdits(
           target: original,
           newValues: setup,
         }),
+      );
+    }
+  }
+  for (const [list, original] of staffOriginals) {
+    if (list.startBar !== toRaw(original.startBar)) {
+      commands.push(
+        ...createBarChangeCommands([
+          { list: original, key: 'startBar', value: list.startBar },
+        ]),
       );
     }
   }

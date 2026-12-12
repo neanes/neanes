@@ -3,7 +3,7 @@ import { reactive } from 'vue';
 import type { MartyriaElement, NoteElement } from '@/models/Element';
 import { getDefaultChromaticFthoraNote } from '@/models/NeumeReplacements';
 import type { Fthora } from '@/models/Neumes';
-import type { BarChange } from '@/services/BarEditing';
+import type { BarChange, BarList } from '@/services/BarEditing';
 import { CompositeCommand } from '@/services/history/commands/CompositeCommand';
 import type { StateEdit } from '@/services/history/commands/StateEditCommand';
 import { StateEditCommand } from '@/services/history/commands/StateEditCommand';
@@ -81,12 +81,16 @@ export function createMartyriaUpdateCommand(
 export function createBarChangeCommands(
   changes: readonly BarChange[],
 ): Command[] {
-  return changes.map(
-    ({ element, key, value }) =>
-      new UpdatePropertiesCommand<NoteElement>({
-        target: reactive(element) as NoteElement,
-        newValues: { [key]: value },
-      }),
+  return changes.map((change) =>
+    change.key === 'startBar'
+      ? new UpdatePropertiesCommand<BarList>({
+          target: reactive(change.list) as BarList,
+          newValues: { startBar: change.value },
+        })
+      : new UpdatePropertiesCommand<NoteElement>({
+          target: reactive(change.element) as NoteElement,
+          newValues: { [change.key]: change.value },
+        }),
   );
 }
 

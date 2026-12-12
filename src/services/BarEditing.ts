@@ -1,30 +1,46 @@
-import type { Bar, BarHeight } from '@/models/Bar';
+import type { Bar } from '@/models/Bar';
 import {
+  BarHeight,
   BarRole,
   createBar,
   getBarRoleForGlyph,
   getBarStrength,
 } from '@/models/Bar';
 import type { ScoreElement } from '@/models/Element';
-import { ElementType, NoteElement } from '@/models/Element';
+import {
+  ElementType,
+  isRightAlignedMartyria,
+  NoteElement,
+} from '@/models/Element';
 import { isMeasureBarAbove } from '@/models/NeumeReplacements';
 import type { MeasureBar, QuantitativeNeume } from '@/models/Neumes';
 
-import { getPlainGlyph } from './BarGlyphs';
+import { getGlyphHeight, getPlainGlyph } from './BarGlyphs';
 import type { BeatBoundary } from './BeatCounting';
 import type { MeasureNumberStyle } from './MeasureNumbers';
 import { getMeasureNumberMovesForRemoval } from './MeasureNumbers';
 
 /**
- * One bar edit: the new value of an element's `barAfter` or a note's
- * `barInside`. Bars are values, so every edit replaces the whole bar.
+ * A list of elements and the bar before the first of them: a staff or an
+ * alternate line.
+ */
+export interface BarList {
+  readonly elements: readonly ScoreElement[];
+  startBar: Bar | null;
+}
+
+/**
+ * One bar edit: the new value of an element's `barAfter`, a note's
+ * `barInside` or a list's `startBar`. Bars are values, so every edit replaces
+ * the whole bar.
  */
 export type BarChange =
   | { element: ScoreElement; key: 'barAfter'; value: Bar | null }
-  | { element: NoteElement; key: 'barInside'; value: Bar | null };
+  | { element: NoteElement; key: 'barInside'; value: Bar | null }
+  | { list: BarList; key: 'startBar'; value: Bar | null };
 
 /** The change that puts `value` after or inside an element. */
-export function toBarChange(
+export function toElementBarChange(
   element: ScoreElement,
   position: BeatBoundary['position'],
   value: Bar | null,
@@ -34,10 +50,36 @@ export function toBarChange(
     : { element, key: 'barAfter', value };
 }
 
+/** The change that puts `value` at a position; index -1 is the start bar. */
+export function toBarChange(
+  list: BarList,
+  { index, position }: BeatBoundary,
+  value: Bar | null,
+): BarChange {
+  return index < 0
+    ? { list, key: 'startBar', value }
+    : toElementBarChange(list.elements[index], position, value);
+}
+
+/** The bar at a position; index -1 is the start bar. */
+export function getBarAt(
+  { elements, startBar }: BarList,
+  { index, position }: BeatBoundary,
+): Bar | null {
+  if (index < 0) {
+    return startBar;
+  }
+  return position === 'inside'
+    ? (elements[index] as NoteElement).barInside
+    : elements[index].barAfter;
+}
+
 /** Applies changes directly; the editor wraps them in undoable commands. */
 export function applyBarChanges(changes: readonly BarChange[]) {
   for (const change of changes) {
-    if (change.key === 'barAfter') {
+    if (change.key === 'startBar') {
+      change.list.startBar = change.value;
+    } else if (change.key === 'barAfter') {
       change.element.barAfter = change.value;
     } else {
       change.element.barInside = change.value;
@@ -81,6 +123,96 @@ function isBarType(bar: Bar, { glyph, barHeight }: BarType) {
 }
 
 /**
+ * Whether a bar is drawn at half height; `barHeight` is the score's, at which
+ * bars without a glyph override draw.
+ */
+export function isHalfHeight(bar: Bar, barHeight: BarHeight) {
+  return (
+    (bar.glyph == null ? barHeight : getGlyphHeight(bar.glyph)) ===
+    BarHeight.Half
+  );
+}
+
+/** Whether bars can be drawn on an element: a neume or a martyria. */
+export function holdsBars(element: ScoreElement | undefined) {
+  return (
+    element?.elementType === ElementType.Note ||
+    element?.elementType === ElementType.Martyria
+  );
+}
+
+/**
+ * The position of a bar between element `index` and the next neume or
+ * martyria. A bar is drawn only beside one of those, so after a text box that
+ * precedes a mode key, say, it goes after the mode key. Null when `index` is
+ * no neume or martyria and none follows it.
+ */
+export function getDrawnPosition(
+  elements: readonly ScoreElement[],
+  index: number,
+): number | null {
+  if (holdsBars(elements[index]) || holdsBars(elements[index + 1])) {
+    return index;
+  }
+  for (let next = index + 2; next < elements.length; next++) {
+    if (holdsBars(elements[next])) {
+      return next - 1;
+    }
+  }
+  return null;
+}
+
+/**
+ * Whether a half-height bar after element `index` belongs above the next
+ * neume: one with a split point never has a half-height bar directly before
+ * it. A bar on an inline martyria stays with the martyria.
+ */
+export function goesAboveNext(
+  elements: readonly ScoreElement[],
+  index: number,
+) {
+  const element = elements[index];
+  const next = elements[index + 1];
+  return (
+    next !== undefined &&
+    hasSplitPoint(next) &&
+    (element?.elementType !== ElementType.Martyria ||
+      isRightAlignedMartyria(element))
+  );
+}
+
+// Where the bar before a neume or martyria goes: above a neume with a split
+// point at half height, else after the previous element.
+function positionBefore(
+  elements: readonly ScoreElement[],
+  index: number,
+  half: boolean,
+): BeatBoundary {
+  return half && hasSplitPoint(elements[index])
+    ? { index, position: 'inside' }
+    : { index: index - 1, position: 'after' };
+}
+
+// Where the bar after an element goes, or null when it could not be drawn.
+// A bar already stored there stays where it is.
+function positionAfter(
+  list: BarList,
+  index: number,
+  half: boolean,
+): BeatBoundary | null {
+  const drawn = getDrawnPosition(list.elements, index);
+  if (drawn === null) {
+    return null;
+  }
+  const position: BeatBoundary = { index: drawn, position: 'after' };
+  return half &&
+    getBarAt(list, position) == null &&
+    goesAboveNext(list.elements, drawn)
+    ? { index: drawn + 1, position: 'inside' }
+    : position;
+}
+
+/**
  * The keep-the-stronger rule where two bars meet at one boundary: a measure
  * edge beats a subdivision, a double bar beats a single one, and the existing
  * bar wins a tie.
@@ -95,97 +227,169 @@ export function mergeBars(existing: Bar | null, incoming: Bar | null) {
 }
 
 /**
- * The Bar (Ctrl/Cmd+B) and Subdivision (Ctrl/Cmd+Shift+B) cycle on a selected
- * element.
+ * Bar (Ctrl/Cmd+B) and Subdivision (Ctrl/Cmd+Shift+B) on a selected element.
  *
  * - No bar: adds one with the given role after the element.
  * - A bar with the other role (after, or else inside): switches its role.
  * - A bar after a neume with a split point: moves it inside the neume.
  * - Otherwise removes the bar.
  */
-export function cycleBar(element: ScoreElement, role: BarRole): BarChange[] {
-  return cycle(element, {
-    added: createBar(role),
-    matches: (bar) => bar.role === role,
-    change: (bar) => withRole(bar, role),
-  });
-}
-
-/**
- * The same cycle for a bar type in Bars Only: a bar of another type changes to
- * it. The glyph is always written; one that Bars Only draws anyway clears
- * itself in the same undo step (see Workspace).
- */
-export function cycleBarType(
+export function cycleBar(
+  list: BarList,
   element: ScoreElement,
-  type: BarType,
+  role: BarRole,
+  barHeight: BarHeight,
 ): BarChange[] {
-  const { glyph } = type;
-  return cycle(element, {
-    added: createBar(getBarRoleForGlyph(glyph), { glyph }),
-    matches: (bar) => isBarType(bar, type),
-    change: (bar) => withGlyph(bar, glyph),
-  });
-}
-
-// `matches` says whether a bar is already the chosen kind, and `change` makes
-// it that kind.
-function cycle(
-  element: ScoreElement,
-  {
-    added,
-    matches,
-    change,
-  }: {
-    added: Bar;
-    matches: (bar: Bar) => boolean;
-    change: (bar: Bar) => Bar;
-  },
-): BarChange[] {
-  const after = element.barAfter;
+  const position = positionAfter(
+    list,
+    list.elements.indexOf(element),
+    barHeight === BarHeight.Half,
+  );
+  if (position === null) {
+    return [];
+  }
+  const after = getBarAt(list, position);
   const inside = hasSplitPoint(element) ? element.barInside : null;
 
   if (after != null) {
-    if (!matches(after)) {
-      return [{ element, key: 'barAfter', value: change(after) }];
+    if (after.role !== role) {
+      return [toBarChange(list, position, withRole(after, role))];
     }
-    if (hasSplitPoint(element) && inside == null) {
-      return [
-        { element, key: 'barAfter', value: null },
-        { element, key: 'barInside', value: after },
-      ];
-    }
-    return [{ element, key: 'barAfter', value: null }];
+    return [
+      toBarChange(list, position, null),
+      ...(hasSplitPoint(element) && inside == null
+        ? [toElementBarChange(element, 'inside', after)]
+        : []),
+    ];
   }
 
   if (inside != null) {
     return [
-      {
-        element: element as NoteElement,
-        key: 'barInside',
-        value: matches(inside) ? null : change(inside),
-      },
+      toElementBarChange(
+        element,
+        'inside',
+        inside.role === role ? null : withRole(inside, role),
+      ),
     ];
   }
 
-  return [{ element, key: 'barAfter', value: added }];
+  return [toBarChange(list, position, createBar(role))];
 }
 
-/** Changes the type of the bar after an element. */
-export function changeBarType(
+/**
+ * Bar Before and Subdivision Before on a selected element: adds a bar before
+ * it, switches one with the other role, or removes one with the same role.
+ * Before a text box, mode key and the like, the bar goes just before the next
+ * neume or martyria.
+ */
+export function toggleBarBefore(
+  list: BarList,
+  element: ScoreElement,
+  role: BarRole,
+  barHeight: BarHeight,
+): BarChange[] {
+  const index = list.elements.indexOf(element);
+  const half = barHeight === BarHeight.Half;
+  const position = holdsBars(element)
+    ? positionBefore(list.elements, index, half)
+    : positionAfter(list, index, half);
+  if (position === null) {
+    return [];
+  }
+  const bar = getBarAt(list, position);
+  return [
+    toBarChange(
+      list,
+      position,
+      bar == null
+        ? createBar(role)
+        : bar.role === role
+          ? null
+          : withRole(bar, role),
+    ),
+  ];
+}
+
+/**
+ * The cycle for a bar type in Bars Only: before the element, after it, none.
+ *
+ * - A bar after the element: removes it, or changes it to the type.
+ * - Else a bar before it: moves it after, or changes it to the type.
+ * - Else adds one before.
+ *
+ * Before means above for a half-height type on a neume with a split point; a
+ * bar directly before such a neume belongs to the previous one. A full-height
+ * type chosen for a bar above moves it to before the neume. On an element
+ * that cannot hold bars, adds, changes or removes the one just before the
+ * next neume or martyria.
+ *
+ * The glyph is always written; one that Bars Only draws anyway clears itself
+ * in the same undo step (see Workspace).
+ */
+export function cycleBarType(
+  list: BarList,
   element: ScoreElement,
   type: BarType,
 ): BarChange[] {
-  const bar = element.barAfter;
-  if (bar == null || isBarType(bar, type)) {
+  const { elements } = list;
+  const index = elements.indexOf(element);
+  const half = getGlyphHeight(type.glyph) === BarHeight.Half;
+  const added = createBar(getBarRoleForGlyph(type.glyph), {
+    glyph: type.glyph,
+  });
+
+  const after = positionAfter(list, index, half);
+  if (after === null) {
     return [];
   }
-  return [{ element, key: 'barAfter', value: withGlyph(bar, type.glyph) }];
+  const barAfter = getBarAt(list, after);
+  if (barAfter != null) {
+    return [
+      toBarChange(
+        list,
+        after,
+        isBarType(barAfter, type) ? null : withGlyph(barAfter, type.glyph),
+      ),
+    ];
+  }
+  if (!holdsBars(element)) {
+    return [toBarChange(list, after, added)];
+  }
+
+  if (!half && hasSplitPoint(element) && element.barInside != null) {
+    return [
+      { element, key: 'barInside', value: null },
+      ...mergeBarBefore(list, index, withGlyph(element.barInside, type.glyph)),
+    ];
+  }
+  const before = positionBefore(elements, index, half);
+  const barBefore = getBarAt(list, before);
+  if (barBefore == null) {
+    return [toBarChange(list, before, added)];
+  }
+  return isBarType(barBefore, type)
+    ? [toBarChange(list, before, null), toBarChange(list, after, barBefore)]
+    : [toBarChange(list, before, withGlyph(barBefore, type.glyph))];
 }
 
-/** Switches a bar between measure edge and subdivision. */
-export function switchBarRole(element: ScoreElement): BarChange[] {
-  const bar = element.barAfter;
+/** Changes the type of the bar at a position. */
+export function changeBarType(
+  list: BarList,
+  position: BeatBoundary,
+  type: BarType,
+): BarChange[] {
+  const bar = getBarAt(list, position);
+  return bar == null || isBarType(bar, type)
+    ? []
+    : [toBarChange(list, position, withGlyph(bar, type.glyph))];
+}
+
+/** Switches the bar at a position between measure edge and subdivision. */
+export function switchBarRole(
+  list: BarList,
+  position: BeatBoundary,
+): BarChange[] {
+  const bar = getBarAt(list, position);
   if (bar == null) {
     return [];
   }
@@ -193,7 +397,7 @@ export function switchBarRole(element: ScoreElement): BarChange[] {
     bar.role === BarRole.MeasureEdge
       ? BarRole.Subdivision
       : BarRole.MeasureEdge;
-  return [{ element, key: 'barAfter', value: withRole(bar, role) }];
+  return [toBarChange(list, position, withRole(bar, role))];
 }
 
 /**
@@ -202,29 +406,31 @@ export function switchBarRole(element: ScoreElement): BarChange[] {
  * an edge. The start of the staff needs no bar.
  */
 export function groupAsMeasure(
-  elements: readonly ScoreElement[],
+  list: BarList,
   start: number,
   end: number,
+  barHeight: BarHeight,
 ): BarChange[] {
   const changes: BarChange[] = [];
   for (const index of [start - 1, end]) {
-    const element = elements[index];
-    if (element === undefined) {
+    if (index < 0) {
       continue;
     }
-    const bar = element.barAfter;
-    if (bar == null) {
-      changes.push({
-        element,
-        key: 'barAfter',
-        value: createBar(BarRole.MeasureEdge),
-      });
-    } else if (bar.role !== BarRole.MeasureEdge) {
-      changes.push({
-        element,
-        key: 'barAfter',
-        value: withRole(bar, BarRole.MeasureEdge),
-      });
+    const position = positionAfter(list, index, barHeight === BarHeight.Half);
+    if (position === null) {
+      continue;
+    }
+    const bar = getBarAt(list, position);
+    if (bar?.role !== BarRole.MeasureEdge) {
+      changes.push(
+        toBarChange(
+          list,
+          position,
+          bar == null
+            ? createBar(BarRole.MeasureEdge)
+            : withRole(bar, BarRole.MeasureEdge),
+        ),
+      );
     }
   }
   return changes;
@@ -235,13 +441,15 @@ export function groupAsMeasure(
  * bars. For each run of removed elements, the bar after the run moves to the
  * element before it, merging with any bar there (so deleting every neume of a
  * measure merges its two bars, keeping the stronger). Bars between removed
- * elements and inside removed neumes go with them. A bar after a run at the
- * start of the staff has nowhere to go and is dropped.
+ * elements and inside removed neumes go with them. At the start of the staff
+ * the bar becomes the start bar if the run has no neumes; else it closed
+ * their measure and goes too, unless a start bar is there to merge with.
  */
 export function getBarChangesForRemoval(
-  elements: readonly ScoreElement[],
+  list: BarList,
   removed: ReadonlySet<ScoreElement>,
 ): BarChange[] {
+  const { elements } = list;
   const changes: BarChange[] = [];
 
   for (let index = 0; index < elements.length; index++) {
@@ -256,14 +464,14 @@ export function getBarChangesForRemoval(
     while (first > 0 && removed.has(elements[first - 1])) {
       first--;
     }
-    const survivor = elements[first - 1];
-    if (bar == null || survivor === undefined) {
-      continue;
-    }
-
-    const merged = mergeBars(survivor.barAfter, bar);
-    if (merged !== survivor.barAfter) {
-      changes.push({ element: survivor, key: 'barAfter', value: merged });
+    const closesRemovedMeasure =
+      first === 0 &&
+      list.startBar == null &&
+      elements
+        .slice(first, index + 1)
+        .some(({ elementType }) => elementType === ElementType.Note);
+    if (bar != null && !closesRemovedMeasure) {
+      changes.push(...mergeBarBefore(list, first, bar));
     }
   }
 
@@ -272,11 +480,10 @@ export function getBarChangesForRemoval(
 
 /**
  * Replacing a neume with one without a split point turns the bar inside it
- * into a bar before it, merging with any bar there. At the start of the staff
- * the bar is dropped.
+ * into a bar before it, merging with any bar there.
  */
 export function getBarChangesForNeumeChange(
-  elements: readonly ScoreElement[],
+  list: BarList,
   note: NoteElement,
   quantitativeNeume: QuantitativeNeume,
 ): BarChange[] {
@@ -287,25 +494,38 @@ export function getBarChangesForNeumeChange(
 
   return [
     { element: note, key: 'barInside', value: null },
-    ...moveBarBefore(elements, note, inside),
+    ...mergeBarBefore(list, list.elements.indexOf(note), inside),
   ];
 }
 
-// Merges a bar into the bar before `element`. At the start of the staff the
-// bar is dropped.
-function moveBarBefore(
-  elements: readonly ScoreElement[],
-  element: ScoreElement,
-  bar: Bar,
+// Merges a bar into the one before the element at `index`.
+function mergeBarBefore(list: BarList, index: number, bar: Bar): BarChange[] {
+  const position: BeatBoundary = { index: index - 1, position: 'after' };
+  const existing = getBarAt(list, position);
+  const merged = mergeBars(existing, bar);
+  return merged === existing ? [] : [toBarChange(list, position, merged)];
+}
+
+/**
+ * Keeps the start bar before the element it was before when others are
+ * inserted at the start: it goes after the last of them. Compute before
+ * inserting.
+ */
+export function getBarChangesForInsertionAtStart(
+  list: BarList,
+  inserted: readonly ScoreElement[],
 ): BarChange[] {
-  const previous = elements[elements.indexOf(element) - 1];
-  if (previous === undefined) {
-    return [];
-  }
-  const merged = mergeBars(previous.barAfter, bar);
-  return merged === previous.barAfter
+  const last = inserted.at(-1);
+  return list.startBar == null || last === undefined
     ? []
-    : [{ element: previous, key: 'barAfter', value: merged }];
+    : [
+        { list, key: 'startBar', value: null },
+        {
+          element: last,
+          key: 'barAfter',
+          value: mergeBars(last.barAfter, list.startBar),
+        },
+      ];
 }
 
 /**
@@ -315,7 +535,7 @@ function moveBarBefore(
  * point and otherwise becomes the bar before it.
  */
 export function getBarChangesForReplacement(
-  elements: readonly ScoreElement[],
+  list: BarList,
   replaced: ScoreElement,
   replacement: ScoreElement,
 ): BarChange[] {
@@ -327,7 +547,11 @@ export function getBarChangesForReplacement(
       { element: replacement, key: 'barInside', value: replaced.barInside },
     ];
   }
-  return moveBarBefore(elements, replaced, replaced.barInside);
+  return mergeBarBefore(
+    list,
+    list.elements.indexOf(replaced),
+    replaced.barInside,
+  );
 }
 
 /**
@@ -336,22 +560,24 @@ export function getBarChangesForReplacement(
  * neume (see getMeasureNumberMovesForRemoval). Compute before removing.
  */
 export function getRemovalChanges(
-  collection: readonly ScoreElement[],
+  list: BarList,
   removed: readonly ScoreElement[],
   style: MeasureNumberStyle,
 ) {
   const removedSet = new Set(removed);
   return {
-    bars: getBarChangesForRemoval(collection, removedSet),
-    numbers: getMeasureNumberMovesForRemoval(collection, removedSet, style).map(
-      (move) => ({
-        note: move.note,
-        values: {
-          measureNumber: move.measureNumber,
-          measureNumberOffsetX: move.offsetX,
-          measureNumberOffsetY: move.offsetY,
-        },
-      }),
-    ),
+    bars: getBarChangesForRemoval(list, removedSet),
+    numbers: getMeasureNumberMovesForRemoval(
+      list.elements,
+      removedSet,
+      style,
+    ).map((move) => ({
+      note: move.note,
+      values: {
+        measureNumber: move.measureNumber,
+        measureNumberOffsetX: move.offsetX,
+        measureNumberOffsetY: move.offsetY,
+      },
+    })),
   };
 }

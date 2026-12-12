@@ -263,7 +263,11 @@ describe('incremental bar passes', () => {
       for (let seed = 1; seed <= 4; seed++) {
         const rand = random(seed * 7919 + styleIndex);
         const elements = randomScore(rand, 600);
-        applyLegacyBarFields(elements, style);
+        // A bar before the first element in every other score.
+        const startBar = seed % 2 === 0 ? randomBar(rand) : null;
+        const pass = (changes?: BarChanges) =>
+          applyLegacyBarFields(elements, style, changes, startBar);
+        pass();
 
         for (let step = 0; step < 60; step++) {
           const drawnBefore = drawn(elements);
@@ -274,7 +278,7 @@ describe('incremental bar passes', () => {
             generation: getBarGeneration(elements)!,
             objects: randomEdit(rand, elements),
           };
-          const changed = applyLegacyBarFields(elements, style, changes);
+          const changed = pass(changes);
           const incremental = drawn(elements);
           const analysis = JSON.stringify(getLastBarAnalysis(elements));
 
@@ -287,12 +291,28 @@ describe('incremental bar passes', () => {
             }
           });
 
-          expect(applyLegacyBarFields(elements, style).size).toBe(0);
+          expect(pass().size).toBe(0);
           expect(drawn(elements)).toEqual(incremental);
           expect(JSON.stringify(getLastBarAnalysis(elements))).toBe(analysis);
         }
       }
     });
+  });
+
+  it('redoes everything when the start bar changes', () => {
+    const style = pageSetup(styles[0]);
+    const elements = [new NoteElement(), new NoteElement()];
+    applyLegacyBarFields(elements, style);
+
+    const changed = applyLegacyBarFields(
+      elements,
+      style,
+      { generation: getBarGeneration(elements)!, objects: [] },
+      createBar(BarRole.MeasureEdge),
+    );
+
+    expect([...changed]).toEqual([elements[0]]);
+    expect(elements[0].measureBarLeft).not.toBeNull();
   });
 
   it('does nothing when nothing changed', () => {
@@ -340,7 +360,7 @@ describe('incremental bar passes', () => {
   it("draws the bars of a note's first alternate line", () => {
     const style = pageSetup(styles[0]);
     const elements = randomScore(random(8), 300);
-    applyStaffBarFields(elements, style);
+    applyStaffBarFields({ elements, startBar: null }, style);
     const note = elements.find(
       (element) =>
         element instanceof NoteElement && element.alternateLines.length === 0,
@@ -352,7 +372,7 @@ describe('incremental bar passes', () => {
     alternateLine.elements = [new NoteElement(), new NoteElement()];
     alternateLine.elements[0].barAfter = createBar(BarRole.MeasureEdge);
     note.alternateLines.push(alternateLine);
-    const changed = applyStaffBarFields(elements, style, {
+    const changed = applyStaffBarFields({ elements, startBar: null }, style, {
       generation: getBarGeneration(elements)!,
       objects: [note.alternateLines, alternateLine],
     });
@@ -362,7 +382,7 @@ describe('incremental bar passes', () => {
     expect(
       (alternateLine.elements[1] as NoteElement).measureBarLeft,
     ).not.toBeNull();
-    applyStaffBarFields(elements, style);
+    applyStaffBarFields({ elements, startBar: null }, style);
     expect(drawn(alternateLine.elements)).toEqual(incremental);
   });
 });
@@ -629,14 +649,23 @@ describe('rederiveMeasures on sparse scores', () => {
         const elements = sparseScore(rand, 1500, scenario);
         elements.forEach((element, index) => (element.index = index));
         let counts = countBeats(elements);
-        let derivation = deriveMeasures(elements, style, counts);
+        const startBar = styleIndex % 2 === 0 ? randomBar(rand) : null;
+        const derive = (beats: ElementBeatCount[]) =>
+          deriveMeasures(
+            elements,
+            style,
+            beats,
+            findSectionMarkers(elements),
+            startBar,
+          );
+        let derivation = derive(counts);
 
         for (let step = 0; step < 60; step++) {
           const edited = sparseEdit(rand, elements);
           elements.forEach((element, index) => (element.index = index));
           const recounted = countBeats(elements);
           const edit = widenToCounts(edited, counts, recounted);
-          const full = deriveMeasures(elements, style, recounted);
+          const full = derive(recounted);
           const result = rederiveMeasures(
             elements,
             style,
@@ -644,6 +673,7 @@ describe('rederiveMeasures on sparse scores', () => {
             derivation,
             edit,
             findSectionMarkers(elements),
+            startBar,
           );
 
           expect(result, `step ${step}`).not.toBeNull();
@@ -742,7 +772,7 @@ describe('clearing matching overrides after an edit', () => {
 
       let cleared = 0;
       for (let step = 0; step < 150; step++) {
-        applyStaffBarFields(elements, score.pageSetup);
+        applyStaffBarFields(score.staff, score.pageSetup);
         recordBarEdits(score, randomEdit(rand, elements));
         if (rand(3) === 0) {
           // Pasting can bring a saved glyph that the style draws anyway.

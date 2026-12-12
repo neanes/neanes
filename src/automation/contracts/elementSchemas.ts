@@ -14,6 +14,7 @@ import {
 } from '@/models/NeumeReplacements';
 import * as Neumes from '@/models/Neumes';
 
+import { startBarSchema } from './barProperties';
 import { elementContentPropertySchema } from './elementContentSchema';
 import { compactJsonSchema } from './jsonSchema';
 
@@ -86,6 +87,8 @@ export const elementPageShape = {
       number: z.number().int().positive().nullable(),
     })
     .optional(),
+  // The bar before the first element; omitted when there is none.
+  startBar: startBarSchema.optional(),
   collection: elementCollectionSchema,
   collectionSize: index,
   start: index,

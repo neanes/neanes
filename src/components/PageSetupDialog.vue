@@ -1518,212 +1518,248 @@
                       />
                     </div>
                   </div>
-                  <Field orientation="horizontal">
-                    <FieldContent>
-                      <FieldLabel for="page-setup-bar-style">{{
-                        $t(($) => $.dialog.pageSetup.barStyle, { ns: 'dialog' })
-                      }}</FieldLabel>
-                      <FieldDescription>{{
-                        $t(barStylePresetDescriptions[form.barStylePreset], {
+                  <FieldSet>
+                    <FieldLegend variant="label">
+                      {{
+                        $t(($) => $.dialog.pageSetup.barsMeasuresGroup, {
                           ns: 'dialog',
                         })
-                      }}</FieldDescription>
-                    </FieldContent>
-                    <Select
-                      :model-value="form.barStylePreset"
-                      @update:model-value="
-                        selectBarStylePreset(
-                          form,
-                          $event as BarStylePreset,
-                          pageSetup,
-                        )
-                      "
-                    >
-                      <SelectTrigger id="page-setup-bar-style"
-                        ><SelectValue
-                      /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem
-                          v-for="[value, label] in barStylePresetOptions"
-                          :key="value"
-                          :value="value"
-                          >{{ $t(label, { ns: 'dialog' }) }}</SelectItem
+                      }}
+                    </FieldLegend>
+                    <FieldGroup class="gap-4">
+                      <Field orientation="horizontal">
+                        <FieldContent>
+                          <FieldLabel for="page-setup-bar-style">{{
+                            $t(($) => $.dialog.pageSetup.barStyle, {
+                              ns: 'dialog',
+                            })
+                          }}</FieldLabel>
+                          <FieldDescription>{{
+                            $t(
+                              barStylePresetDescriptions[form.barStylePreset],
+                              {
+                                ns: 'dialog',
+                              },
+                            )
+                          }}</FieldDescription>
+                        </FieldContent>
+                        <Select
+                          :model-value="form.barStylePreset"
+                          @update:model-value="
+                            selectBarStylePreset(
+                              form,
+                              $event as BarStylePreset,
+                              pageSetup,
+                            )
+                          "
                         >
-                      </SelectContent>
-                    </Select>
-                  </Field>
-                  <Field v-if="!barsAreMarksOnly" orientation="horizontal">
-                    <FieldContent>
-                      <FieldLabel for="page-setup-bar-unbarred-stretch">{{
-                        $t(($) => $.dialog.pageSetup.barUnbarredStretch, {
+                          <SelectTrigger id="page-setup-bar-style"
+                            ><SelectValue
+                          /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem
+                              v-for="[value, label] in barStylePresetOptions"
+                              :key="value"
+                              :value="value"
+                              >{{ $t(label, { ns: 'dialog' }) }}</SelectItem
+                            >
+                          </SelectContent>
+                        </Select>
+                      </Field>
+                      <Field v-if="!barsAreMarksOnly" orientation="horizontal">
+                        <FieldContent>
+                          <FieldLabel for="page-setup-bar-unbarred-stretch">{{
+                            $t(($) => $.dialog.pageSetup.barUnbarredStretch, {
+                              ns: 'dialog',
+                            })
+                          }}</FieldLabel>
+                          <FieldDescription>{{
+                            $t(
+                              beatNumbersCounted
+                                ? ($) =>
+                                    $.dialog.pageSetup.barBeatNumbersCounted
+                                : ($) => $.dialog.pageSetup.barBeatNumbersTyped,
+                              { ns: 'dialog' },
+                            )
+                          }}</FieldDescription>
+                        </FieldContent>
+                        <Select
+                          :model-value="form.barUnbarredStretch"
+                          @update:model-value="
+                            setBarStyleOption(
+                              form,
+                              'barUnbarredStretch',
+                              $event as BarUnbarredStretch,
+                            )
+                          "
+                        >
+                          <SelectTrigger id="page-setup-bar-unbarred-stretch"
+                            ><SelectValue
+                          /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem
+                              v-for="[
+                                value,
+                                label,
+                              ] in barUnbarredStretchOptions"
+                              :key="value"
+                              :value="value"
+                              >{{ $t(label, { ns: 'dialog' }) }}</SelectItem
+                            >
+                          </SelectContent>
+                        </Select>
+                      </Field>
+                      <Field v-if="!barsAreMarksOnly" orientation="horizontal">
+                        <FieldLabel for="page-setup-bar-sides">{{
+                          $t(($) => $.dialog.pageSetup.barMeasureSides, {
+                            ns: 'dialog',
+                          })
+                        }}</FieldLabel>
+                        <Select
+                          :model-value="form.barMeasureSides"
+                          @update:model-value="
+                            setBarStyleOption(
+                              form,
+                              'barMeasureSides',
+                              $event as BarMeasureSides,
+                            )
+                          "
+                        >
+                          <SelectTrigger id="page-setup-bar-sides"
+                            ><SelectValue
+                          /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem
+                              v-for="[value, label] in barMeasureSidesOptions"
+                              :key="value"
+                              :value="value"
+                              >{{ $t(label, { ns: 'dialog' }) }}</SelectItem
+                            >
+                          </SelectContent>
+                        </Select>
+                      </Field>
+                      <Field v-if="!barsAreMarksOnly" orientation="horizontal">
+                        <Checkbox
+                          id="page-setup-bar-number-every-measure"
+                          :model-value="form.barNumberEveryMeasure"
+                          :disabled="!beatNumbersCounted"
+                          @update:model-value="
+                            setBarStyleOption(
+                              form,
+                              'barNumberEveryMeasure',
+                              $event === true,
+                            )
+                          "
+                        />
+                        <FieldLabel for="page-setup-bar-number-every-measure">{{
+                          $t(($) => $.dialog.pageSetup.barNumberEveryMeasure, {
+                            ns: 'dialog',
+                          })
+                        }}</FieldLabel>
+                      </Field>
+                    </FieldGroup>
+                  </FieldSet>
+                  <FieldSet>
+                    <FieldLegend variant="label">
+                      {{
+                        $t(($) => $.dialog.pageSetup.barsBarsGroup, {
                           ns: 'dialog',
                         })
-                      }}</FieldLabel>
-                      <FieldDescription>{{
-                        $t(
-                          beatNumbersCounted
-                            ? ($) => $.dialog.pageSetup.barBeatNumbersCounted
-                            : ($) => $.dialog.pageSetup.barBeatNumbersTyped,
-                          { ns: 'dialog' },
-                        )
-                      }}</FieldDescription>
-                    </FieldContent>
-                    <Select
-                      :model-value="form.barUnbarredStretch"
-                      @update:model-value="
-                        setBarStyleOption(
-                          form,
-                          'barUnbarredStretch',
-                          $event as BarUnbarredStretch,
-                        )
-                      "
-                    >
-                      <SelectTrigger id="page-setup-bar-unbarred-stretch"
-                        ><SelectValue
-                      /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem
-                          v-for="[value, label] in barUnbarredStretchOptions"
-                          :key="value"
-                          :value="value"
-                          >{{ $t(label, { ns: 'dialog' }) }}</SelectItem
+                      }}
+                    </FieldLegend>
+                    <FieldGroup class="gap-4">
+                      <Field orientation="horizontal">
+                        <FieldLabel for="page-setup-bar-height">{{
+                          $t(($) => $.dialog.pageSetup.barHeight, {
+                            ns: 'dialog',
+                          })
+                        }}</FieldLabel>
+                        <Select
+                          :model-value="form.barHeight"
+                          @update:model-value="
+                            setBarStyleOption(
+                              form,
+                              'barHeight',
+                              $event as BarHeight,
+                            )
+                          "
                         >
-                      </SelectContent>
-                    </Select>
-                  </Field>
-                  <Field orientation="horizontal">
-                    <FieldLabel for="page-setup-bar-height">{{
-                      $t(($) => $.dialog.pageSetup.barHeight, { ns: 'dialog' })
-                    }}</FieldLabel>
-                    <Select
-                      :model-value="form.barHeight"
-                      @update:model-value="
-                        setBarStyleOption(
-                          form,
-                          'barHeight',
-                          $event as BarHeight,
-                        )
-                      "
-                    >
-                      <SelectTrigger id="page-setup-bar-height"
-                        ><SelectValue
-                      /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem
-                          v-for="[value, label] in barHeightOptions"
-                          :key="value"
-                          :value="value"
-                          >{{ $t(label, { ns: 'dialog' }) }}</SelectItem
+                          <SelectTrigger id="page-setup-bar-height"
+                            ><SelectValue
+                          /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem
+                              v-for="[value, label] in barHeightOptions"
+                              :key="value"
+                              :value="value"
+                              >{{ $t(label, { ns: 'dialog' }) }}</SelectItem
+                            >
+                          </SelectContent>
+                        </Select>
+                      </Field>
+                      <Field orientation="horizontal">
+                        <FieldLabel for="page-setup-bar-martyria">{{
+                          $t(($) => $.dialog.pageSetup.barMartyriaPlacement, {
+                            ns: 'dialog',
+                          })
+                        }}</FieldLabel>
+                        <Select
+                          :model-value="form.barMartyriaPlacement"
+                          @update:model-value="
+                            setBarStyleOption(
+                              form,
+                              'barMartyriaPlacement',
+                              $event as BarMartyriaPlacement,
+                            )
+                          "
                         >
-                      </SelectContent>
-                    </Select>
-                  </Field>
-                  <Field v-if="!barsAreMarksOnly" orientation="horizontal">
-                    <FieldLabel for="page-setup-bar-sides">{{
-                      $t(($) => $.dialog.pageSetup.barMeasureSides, {
-                        ns: 'dialog',
-                      })
-                    }}</FieldLabel>
-                    <Select
-                      :model-value="form.barMeasureSides"
-                      @update:model-value="
-                        setBarStyleOption(
-                          form,
-                          'barMeasureSides',
-                          $event as BarMeasureSides,
-                        )
-                      "
-                    >
-                      <SelectTrigger id="page-setup-bar-sides"
-                        ><SelectValue
-                      /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem
-                          v-for="[value, label] in barMeasureSidesOptions"
-                          :key="value"
-                          :value="value"
-                          >{{ $t(label, { ns: 'dialog' }) }}</SelectItem
+                          <SelectTrigger id="page-setup-bar-martyria"
+                            ><SelectValue
+                          /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem
+                              v-for="[
+                                value,
+                                label,
+                              ] in barMartyriaPlacementOptions"
+                              :key="value"
+                              :value="value"
+                              >{{ $t(label, { ns: 'dialog' }) }}</SelectItem
+                            >
+                          </SelectContent>
+                        </Select>
+                      </Field>
+                      <Field orientation="horizontal">
+                        <FieldLabel for="page-setup-bar-line-break">{{
+                          $t(($) => $.dialog.pageSetup.barLineBreak, {
+                            ns: 'dialog',
+                          })
+                        }}</FieldLabel>
+                        <Select
+                          :model-value="form.barLineBreak"
+                          @update:model-value="
+                            setBarStyleOption(
+                              form,
+                              'barLineBreak',
+                              $event as BarLineBreak,
+                            )
+                          "
                         >
-                      </SelectContent>
-                    </Select>
-                  </Field>
-                  <Field v-if="!barsAreMarksOnly" orientation="horizontal">
-                    <Checkbox
-                      id="page-setup-bar-number-every-measure"
-                      :model-value="form.barNumberEveryMeasure"
-                      :disabled="!beatNumbersCounted"
-                      @update:model-value="
-                        setBarStyleOption(
-                          form,
-                          'barNumberEveryMeasure',
-                          $event === true,
-                        )
-                      "
-                    />
-                    <FieldLabel for="page-setup-bar-number-every-measure">{{
-                      $t(($) => $.dialog.pageSetup.barNumberEveryMeasure, {
-                        ns: 'dialog',
-                      })
-                    }}</FieldLabel>
-                  </Field>
-                  <Field orientation="horizontal">
-                    <FieldLabel for="page-setup-bar-martyria">{{
-                      $t(($) => $.dialog.pageSetup.barMartyriaPlacement, {
-                        ns: 'dialog',
-                      })
-                    }}</FieldLabel>
-                    <Select
-                      :model-value="form.barMartyriaPlacement"
-                      @update:model-value="
-                        setBarStyleOption(
-                          form,
-                          'barMartyriaPlacement',
-                          $event as BarMartyriaPlacement,
-                        )
-                      "
-                    >
-                      <SelectTrigger id="page-setup-bar-martyria"
-                        ><SelectValue
-                      /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem
-                          v-for="[value, label] in barMartyriaPlacementOptions"
-                          :key="value"
-                          :value="value"
-                          >{{ $t(label, { ns: 'dialog' }) }}</SelectItem
-                        >
-                      </SelectContent>
-                    </Select>
-                  </Field>
-                  <Field orientation="horizontal">
-                    <FieldLabel for="page-setup-bar-line-break">{{
-                      $t(($) => $.dialog.pageSetup.barLineBreak, {
-                        ns: 'dialog',
-                      })
-                    }}</FieldLabel>
-                    <Select
-                      :model-value="form.barLineBreak"
-                      @update:model-value="
-                        setBarStyleOption(
-                          form,
-                          'barLineBreak',
-                          $event as BarLineBreak,
-                        )
-                      "
-                    >
-                      <SelectTrigger id="page-setup-bar-line-break"
-                        ><SelectValue
-                      /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem
-                          v-for="[value, label] in barLineBreakOptions"
-                          :key="value"
-                          :value="value"
-                          >{{ $t(label, { ns: 'dialog' }) }}</SelectItem
-                        >
-                      </SelectContent>
-                    </Select>
-                  </Field>
+                          <SelectTrigger id="page-setup-bar-line-break"
+                            ><SelectValue
+                          /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem
+                              v-for="[value, label] in barLineBreakOptions"
+                              :key="value"
+                              :value="value"
+                              >{{ $t(label, { ns: 'dialog' }) }}</SelectItem
+                            >
+                          </SelectContent>
+                        </Select>
+                      </Field>
+                    </FieldGroup>
+                  </FieldSet>
                 </template>
 
                 <template v-else-if="section.value === 'neumeStyles'">

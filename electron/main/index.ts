@@ -2270,6 +2270,26 @@ function createMenu() {
             }
           },
         },
+        {
+          label: i18next.t(($) => $.menu.insert.barBefore),
+          accelerator: 'CmdOrCtrl+Alt+B',
+          click(menuItem, browserWindow, event) {
+            if (!event.triggeredByAccelerator) {
+              win?.webContents.send(IpcMainChannels.FileMenuInsertBarBefore);
+            }
+          },
+        },
+        {
+          label: i18next.t(($) => $.menu.insert.subdivisionBefore),
+          accelerator: 'CmdOrCtrl+Alt+Shift+B',
+          click(menuItem, browserWindow, event) {
+            if (!event.triggeredByAccelerator) {
+              win?.webContents.send(
+                IpcMainChannels.FileMenuInsertSubdivisionBefore,
+              );
+            }
+          },
+        },
         { type: 'separator' },
         {
           label: i18next.t(($) => $.menu.insert.dropCapBefore),

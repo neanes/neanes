@@ -250,6 +250,7 @@ import {
   getBarChangesForInsertionAtStart,
   getBarChangesForNeumeChange,
   getBarChangesForReplacement,
+  getBarTypeGlyph,
   getOwnedBar,
   getRemovalChanges,
   groupAsMeasure,
@@ -1123,6 +1124,12 @@ const selectedBarOwner = computed(
 
 const selectedBar = computed(() =>
   selectedBarOwner.value == null ? null : getOwnedBar(selectedBarOwner.value),
+);
+
+const selectedBarType = computed(() =>
+  selectedBar.value == null
+    ? null
+    : getBarTypeGlyph(selectedBar.value, score.value.pageSetup.barHeight),
 );
 
 function selectBar(owner: ScoreElement | Staff) {
@@ -11887,6 +11894,11 @@ function renderTabLabel(tab: Tab) {
       :neume-keyboard="neumeKeyboard"
       :can-undo="canUndo"
       :can-redo="canRedo"
+      :bar-style-preset="score.pageSetup.barStylePreset"
+      :selected-bar-type="selectedBarType"
+      @toggle-bar="toggleBar"
+      @toggle-bar-before="toggleBarBeforeSelection"
+      @select-bar-type="setBarType"
       @new-score="onFileMenuNewScore"
       @open-score="onClickOpenScore"
       @save-score="onFileMenuSave"
@@ -12277,8 +12289,6 @@ function renderTabLabel(tab: Tab) {
           @update:expression="
             setVocalExpression(inspectorContext.element, $event)
           "
-          @toggle-bar="toggleBar($event)"
-          @select-bar-type="setBarType($event)"
           @update:measure-number="
             setMeasureNumber(inspectorContext.element, $event)
           "
@@ -12304,8 +12314,6 @@ function renderTabLabel(tab: Tab) {
           @update:tempo-right="
             setMartyriaTempoRight(inspectorContext.element, $event)
           "
-          @toggle-bar="toggleBar($event)"
-          @select-bar-type="setBarType($event)"
           @update:quantitative-neume="
             setMartyriaQuantitativeNeume(inspectorContext.element, $event)
           "

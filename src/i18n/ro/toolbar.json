@@ -33,7 +33,11 @@
     "mixed": "Mixt",
     "inline": "În linie",
     "neume": "Neumă",
-    "subdivision": "Subdiviziune"
+    "subdivision": "Subdiviziune",
+    "after": "După",
+    "before": "Înainte",
+    "barPosition": "Poziția barei",
+    "subdivisionPosition": "Poziția subdiviziunii"
   },
   "main": {
     "auto": "Auto",

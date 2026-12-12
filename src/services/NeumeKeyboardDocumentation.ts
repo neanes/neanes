@@ -263,9 +263,7 @@ function getNeumeName(neume: Neume): string {
   }
 
   if (measureBars.has(neume)) {
-    return `Measure bar: ${translate(
-      getMeasureBarLabelSelector(neume as MeasureBar),
-    )}`;
+    return translate(getMeasureBarLabelSelector(neume as MeasureBar));
   }
 
   if (isons.has(neume)) {

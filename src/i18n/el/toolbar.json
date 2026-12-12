@@ -33,7 +33,11 @@
     "mixed": "Μικτό",
     "inline": "Εντός Γραμμής",
     "neume": "Ποσοτικό Σημείο",
-    "subdivision": "Υποδιαίρεση"
+    "subdivision": "Υποδιαίρεση",
+    "after": "Μετά",
+    "before": "Πριν",
+    "barPosition": "Θέση διαστολής",
+    "subdivisionPosition": "Θέση υποδιαίρεσης"
   },
   "main": {
     "auto": "Αυτόματο",

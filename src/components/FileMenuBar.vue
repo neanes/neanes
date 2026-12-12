@@ -210,6 +210,14 @@
             <PhDotsSixVertical />
             {{ $t(($) => $.menu.insert.subdivision, { ns: 'menu' }) }}
           </MenubarItem>
+          <MenubarItem @select="onClickInsertBarBefore">
+            <PhLineVertical />
+            {{ $t(($) => $.menu.insert.barBefore, { ns: 'menu' }) }}
+          </MenubarItem>
+          <MenubarItem @select="onClickInsertSubdivisionBefore">
+            <PhDotsSixVertical />
+            {{ $t(($) => $.menu.insert.subdivisionBefore, { ns: 'menu' }) }}
+          </MenubarItem>
           <MenubarSeparator />
           <MenubarItem @select="onClickAddDropCapBefore">
             <PhArticleNyTimes />
@@ -1076,6 +1084,14 @@ function onClickInsertBar() {
 
 function onClickInsertSubdivision() {
   EventBus.$emit(IpcMainChannels.FileMenuInsertSubdivision);
+}
+
+function onClickInsertBarBefore() {
+  EventBus.$emit(IpcMainChannels.FileMenuInsertBarBefore);
+}
+
+function onClickInsertSubdivisionBefore() {
+  EventBus.$emit(IpcMainChannels.FileMenuInsertSubdivisionBefore);
 }
 
 function onClickAddDropCapBefore() {

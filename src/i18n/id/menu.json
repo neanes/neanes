@@ -57,7 +57,9 @@
     "header": "Header",
     "footer": "Footer",
     "bar": "Garis Birama",
-    "subdivision": "Subdivisi"
+    "subdivision": "Subdivisi",
+    "barBefore": "Garis Birama Sebelum",
+    "subdivisionBefore": "Subdivisi Sebelum"
   },
   "format": {
     "root": "Format",

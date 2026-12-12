@@ -33,7 +33,11 @@
     "mixed": "Campuran",
     "inline": "Sebaris",
     "neume": "Neuma",
-    "subdivision": "Subdivisi"
+    "subdivision": "Subdivisi",
+    "after": "Setelah",
+    "before": "Sebelum",
+    "barPosition": "Posisi garis birama",
+    "subdivisionPosition": "Posisi subdivisi"
   },
   "main": {
     "auto": "Otomatis",

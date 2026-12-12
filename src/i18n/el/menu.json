@@ -57,7 +57,9 @@
     "header": "Κεφαλίδα",
     "footer": "Υποσέλιδο",
     "bar": "Διαστολή",
-    "subdivision": "Υποδιαίρεση"
+    "subdivision": "Υποδιαίρεση",
+    "barBefore": "Διαστολή Πριν",
+    "subdivisionBefore": "Υποδιαίρεση Πριν"
   },
   "format": {
     "root": "Μορφή",

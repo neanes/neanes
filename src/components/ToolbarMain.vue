@@ -1,6 +1,9 @@
 <template>
   <div class="main-toolbar chrome-toolbar">
-    <div class="toolbar-left">
+    <div
+      class="toolbar-left"
+      :class="barTypesOffered ? 'has-bar-types' : 'has-bar-buttons'"
+    >
       <Toolbar class="row chrome-toolbar-row" loop>
         <div class="toolbar-leading-group">
           <div class="toolbar-leading-section">
@@ -232,6 +235,13 @@
             />
           </div>
         </div>
+        <div v-if="!barTypesOffered" class="toolbar-aligned-group">
+          <ToolbarSeparator />
+          <ToolbarBarButtons
+            @toggle-after="$emit('toggle-bar', $event)"
+            @toggle-before="$emit('toggle-bar-before', $event)"
+          />
+        </div>
         <div class="toolbar-aligned-group">
           <ToolbarSeparator />
           <AppTooltip
@@ -398,6 +408,14 @@
           </AppTooltip>
         </div>
       </Toolbar>
+      <div v-if="barTypesOffered" class="toolbar-bar-types">
+        <div class="toolbar-bar-types-separator" />
+        <ToolbarBarTypes
+          :neume-keyboard="neumeKeyboard"
+          :selected-type="selectedBarType"
+          @select="$emit('select-bar-type', $event)"
+        />
+      </div>
     </div>
     <Toolbar
       class="toolbar-playback-section chrome-toolbar-row chrome-toolbar-row-fit"
@@ -519,8 +537,11 @@ import {
   ToolbarToggleGroup,
   ToolbarToggleItem,
 } from '@/components/ui/toolbar';
+import type { BarStylePreset } from '@/models/Bar';
+import { barTypesAreChosen } from '@/models/Bar';
 import { LineBreakType } from '@/models/Element';
 import { EntryMode } from '@/models/EntryMode';
+import type { MeasureBar } from '@/models/Neumes';
 import { TempoSign } from '@/models/Neumes';
 import {
   formatZoomPercent,
@@ -535,6 +556,8 @@ import { fraction0FormatOptions } from '@/utils/numberFormatOptions';
 import type { ButtonWithMenuOption } from './ButtonWithMenu.types';
 import ButtonWithMenu from './ButtonWithMenu.vue';
 import NeumeIcon from './NeumeIcon.vue';
+import ToolbarBarButtons from './ToolbarBarButtons.vue';
+import ToolbarBarTypes from './ToolbarBarTypes.vue';
 
 const tempoOptions: ButtonWithMenuOption[] = [
   {
@@ -616,6 +639,14 @@ const props = defineProps({
     type: Boolean,
     required: true,
   },
+  barStylePreset: {
+    type: String as PropType<BarStylePreset>,
+    required: true,
+  },
+  selectedBarType: {
+    type: String as PropType<MeasureBar | null>,
+    default: null,
+  },
 });
 
 const emit = defineEmits([
@@ -641,6 +672,9 @@ const emit = defineEmits([
   'print-score',
   'redo',
   'save-score',
+  'select-bar-type',
+  'toggle-bar',
+  'toggle-bar-before',
   'toggle-line-break',
   'toggle-page-break',
   'undo',
@@ -651,6 +685,10 @@ const emit = defineEmits([
 ]);
 
 const { t } = useTranslation();
+// Bars Only has a button for each bar type; the other styles choose the type,
+// so they have Bar and Subdivision.
+const barTypesOffered = computed(() => barTypesAreChosen(props.barStylePreset));
+
 const ZOOM_COMPARISON_EPSILON = 0.000001;
 const zoomOptions = ZOOM_LEVELS;
 const zoomText = ref('');
@@ -814,17 +852,34 @@ function resetZoomInput() {
   flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
-
-  --toolbar-left-min-width: 42rem;
 }
 
 .toolbar-left {
   display: grid;
-  flex: 0 1 var(--toolbar-left-min-width);
-  grid-template-columns: max-content max-content max-content minmax(0, 1fr);
+  flex: none;
+  grid-template-columns: repeat(5, max-content);
   row-gap: 3px;
-  max-width: 100%;
-  min-width: min(100%, var(--toolbar-left-min-width));
+}
+
+/* Bar and Subdivision sit below Undo and Redo, so the controls below Delete
+ * and the zoom take two columns. */
+.has-bar-buttons .toolbar-primary-group-zoom {
+  grid-column: 3 / span 2;
+}
+
+/* The bar types span both rows at the end. */
+.toolbar-bar-types {
+  display: flex;
+  grid-column: 5;
+  grid-row: 1 / span 2;
+  align-items: center;
+}
+
+.toolbar-bar-types-separator {
+  align-self: stretch;
+  width: 1px;
+  margin: 2px 6px;
+  background: var(--chrome-separator);
 }
 
 .row {
@@ -832,6 +887,10 @@ function resetZoomInput() {
   grid-column: 1 / -1;
   grid-template-columns: subgrid;
   align-items: center;
+}
+
+.has-bar-types > .row {
+  grid-column: 1 / span 4;
 }
 
 .toolbar-leading-group,

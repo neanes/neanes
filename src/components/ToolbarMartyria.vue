@@ -173,13 +173,6 @@
       </ToolbarButton>
     </AppTooltip>
     <ToolbarSeparator />
-    <ToolbarBarButtons
-      :bar-style-preset="pageSetup.barStylePreset"
-      :neume-keyboard="neumeKeyboard"
-      @toggle-bar="$emit('toggle-bar', $event)"
-      @select-bar-type="$emit('select-bar-type', $event)"
-    />
-    <ToolbarSeparator />
     <ButtonWithMenu
       class="btnMenuTempoLeft"
       img-size="28px"
@@ -295,7 +288,6 @@ import type { ButtonWithMenuOption } from './ButtonWithMenu.types';
 import ButtonWithMenu from './ButtonWithMenu.vue';
 import Neume from './NeumeGlyph.vue';
 import NeumeIcon from './NeumeIcon.vue';
-import ToolbarBarButtons from './ToolbarBarButtons.vue';
 
 const quantitativeNeumeOptionsList = [
   QuantitativeNeume.Hamili,
@@ -413,8 +405,6 @@ const emit = defineEmits([
   'update',
   'update:fthora',
   'update:innerNeume',
-  'select-bar-type',
-  'toggle-bar',
   'update:quantitativeNeume',
   'update:tempoLeft',
   'update:tempo',

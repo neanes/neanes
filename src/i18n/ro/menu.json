@@ -57,7 +57,9 @@
     "header": "Antet",
     "footer": "Subsol",
     "bar": "Bară de măsură",
-    "subdivision": "Subdiviziune"
+    "subdivision": "Subdiviziune",
+    "barBefore": "Bară de măsură înainte",
+    "subdivisionBefore": "Subdiviziune înainte"
   },
   "format": {
     "root": "Format",

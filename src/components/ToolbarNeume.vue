@@ -210,12 +210,6 @@
         </ToolbarButton>
       </AppTooltip>
       <ToolbarSeparator />
-      <ToolbarBarButtons
-        :bar-style-preset="pageSetup.barStylePreset"
-        :neume-keyboard="neumeKeyboard"
-        @toggle-bar="$emit('toggle-bar', $event)"
-        @select-bar-type="$emit('select-bar-type', $event)"
-      />
       <AppTooltip v-if="measureNumbersCounted" :tooltip="measureNumberTitle">
         <ToolbarButton
           variant="secondary"
@@ -578,7 +572,6 @@ import type { AppTooltipValue } from '@/components/AppTooltip.types';
 import AppTooltip from '@/components/AppTooltip.vue';
 import type { ButtonWithMenuOption } from '@/components/ButtonWithMenu.types';
 import ButtonWithMenu from '@/components/ButtonWithMenu.vue';
-import ToolbarBarButtons from '@/components/ToolbarBarButtons.vue';
 import {
   Toolbar,
   ToolbarButton,
@@ -892,8 +885,6 @@ const emit = defineEmits([
   'update:innerNeume',
   'update:ison',
   'update:klasma',
-  'select-bar-type',
-  'toggle-bar',
   'update:measureNumber',
   'update:secondaryAccidental',
   'update:secondaryFthora',

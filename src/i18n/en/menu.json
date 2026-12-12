@@ -57,7 +57,9 @@
     "header": "Header",
     "footer": "Footer",
     "bar": "Bar",
-    "subdivision": "Subdivision"
+    "subdivision": "Subdivision",
+    "barBefore": "Bar Before",
+    "subdivisionBefore": "Subdivision Before"
   },
   "format": {
     "root": "Format",

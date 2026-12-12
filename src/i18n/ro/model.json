@@ -136,12 +136,12 @@
       "spathi": "Hisar"
     },
     "measureBar": {
-      "right": "Dreapta",
-      "top": "Sus",
-      "double": "Dublă",
-      "shortDouble": "Dublă scurtă",
-      "theseos": "Theseos",
-      "shortTheseos": "Theseos scurt"
+      "right": "Bară simplă",
+      "top": "Bară simplă la jumătate de înălțime",
+      "double": "Bară dublă",
+      "shortDouble": "Bară dublă la jumătate de înălțime",
+      "theseos": "Bară theseos",
+      "shortTheseos": "Bară theseos la jumătate de înălțime"
     },
     "tempoSign": {
       "verySlow": "Foarte lent",

@@ -136,12 +136,12 @@
       "spathi": "Spathi"
     },
     "measureBar": {
-      "right": "Right",
-      "top": "Top",
-      "double": "Double",
-      "shortDouble": "Short Double",
-      "theseos": "Theseos",
-      "shortTheseos": "Short Theseos"
+      "right": "Single Bar",
+      "top": "Half-Height Single Bar",
+      "double": "Double Bar",
+      "shortDouble": "Half-Height Double Bar",
+      "theseos": "Theseos Bar",
+      "shortTheseos": "Half-Height Theseos Bar"
     },
     "tempoSign": {
       "verySlow": "Very Slow",

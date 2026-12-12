@@ -12,7 +12,7 @@
     "insertGorthmikon": "Insert Gorthmikon",
     "insertPelastikon": "Insert Pelastikon",
     "keepWithNext": "Keep with Next",
-    "measureBar": "Measure Bar",
+    "measureBar": "Bar",
     "outline": "Outline",
     "paragraphStyle": "Paragraph Style",
     "clearFormatting": "Clear Formatting",
@@ -33,7 +33,11 @@
     "mixed": "Mixed",
     "inline": "Inline",
     "neume": "Neume",
-    "subdivision": "Subdivision"
+    "subdivision": "Subdivision",
+    "after": "After",
+    "before": "Before",
+    "barPosition": "Bar position",
+    "subdivisionPosition": "Subdivision position"
   },
   "main": {
     "auto": "Auto",

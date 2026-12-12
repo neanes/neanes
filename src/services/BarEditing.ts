@@ -124,8 +124,13 @@ export interface BarType {
 function isBarType(bar: Bar, { glyph, barHeight }: BarType) {
   return (
     bar.role === getBarRoleForGlyph(glyph) &&
-    (bar.glyph ?? getPlainGlyph(bar.role, barHeight)) === glyph
+    getBarTypeGlyph(bar, barHeight) === glyph
   );
+}
+
+/** The glyph of the type a bar has in Bars Only. */
+export function getBarTypeGlyph(bar: Bar, barHeight: BarHeight): MeasureBar {
+  return bar.glyph ?? getPlainGlyph(bar.role, barHeight);
 }
 
 /**

@@ -430,7 +430,11 @@ describe('rederiveMeasures', () => {
     const elements = randomScore(random(3), 400);
     elements.forEach((element, index) => (element.index = index));
     const counts = countBeats(elements);
-    const derivation = deriveMeasures(elements, style, counts);
+    const derivation = deriveMeasures(
+      { elements, startBar: null },
+      style,
+      counts,
+    );
 
     expect(
       rederiveMeasures(
@@ -651,13 +655,7 @@ describe('rederiveMeasures on sparse scores', () => {
         let counts = countBeats(elements);
         const startBar = styleIndex % 2 === 0 ? randomBar(rand) : null;
         const derive = (beats: ElementBeatCount[]) =>
-          deriveMeasures(
-            elements,
-            style,
-            beats,
-            findSectionMarkers(elements),
-            startBar,
-          );
+          deriveMeasures({ elements, startBar }, style, beats);
         let derivation = derive(counts);
 
         for (let step = 0; step < 60; step++) {

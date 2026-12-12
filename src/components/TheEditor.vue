@@ -247,7 +247,7 @@ import {
   cycleBar,
   cycleBarType,
   getBarAt,
-  getBarChangesForInsertionAtStart,
+  getBarChangesForInsertion,
   getBarChangesForNeumeChange,
   getBarChangesForReplacement,
   getBarTypeGlyph,
@@ -1658,11 +1658,9 @@ const measureAnalysis = computed(() => {
   elements.forEach((element, index) => (element.index = index));
   const counts = countBeats(elements);
   const derivation = deriveMeasures(
-    elements,
+    { elements, startBar: toRaw(score.value.staff.startBar) },
     toRaw(score.value.pageSetup),
     counts,
-    undefined,
-    toRaw(score.value.staff.startBar),
   );
   return { elements, counts, derivation };
 });
@@ -3974,30 +3972,15 @@ function barMoveCommandsForInsertion(
   insertAtIndex: number,
   inserted: readonly ScoreElement[],
 ): Command[] {
-  if (insertAtIndex === 0) {
-    return selectedBarOwner.value == null
-      ? createBarChangeCommands(
-          getBarChangesForInsertionAtStart(activeStaff.value, inserted),
-        )
-      : [];
-  }
-  const previous = activeElements.value[insertAtIndex - 1];
-  const bar = previous?.barAfter;
-  const last = inserted.at(-1);
-  if (
-    bar == null ||
-    previous !== selectedElement.value ||
-    last === undefined ||
-    last.barAfter != null ||
-    (last.elementType !== ElementType.Note &&
-      last.elementType !== ElementType.Martyria)
-  ) {
+  if (selectedBarOwner.value != null) {
     return [];
   }
-  return createBarChangeCommands([
-    { element: previous, key: 'barAfter', value: null },
-    { element: last, key: 'barAfter', value: bar },
-  ]);
+  const previous = activeElements.value[insertAtIndex - 1];
+  return createBarChangeCommands(
+    getBarChangesForInsertion(activeStaff.value, insertAtIndex, inserted, {
+      insideMeasure: previous === selectedElement.value,
+    }),
+  );
 }
 
 function insertScoreElement(
@@ -7844,52 +7827,40 @@ function deleteSelectedBar() {
 // Ctrl/Cmd+Left/Right: select the previous or next bar, a measure at a time.
 function jumpToBar(forward: boolean) {
   const elements = activeElements.value;
-  // Positions: element i at i, the bar after it at i + 0.5, and the start bar
-  // at -0.5.
-  const hasBarAfter = (index: number) =>
-    getBarAt(activeStaff.value, { index, position: 'after' }) != null;
-  let position: number;
+  const step = forward ? 1 : -1;
+  // The first bar to try: the one after element `index`, or the start bar at
+  // -1.
+  let index: number;
   if (selectedBarOwner.value != null) {
-    position = indexOfSelectedBar() + 0.5;
-  } else if (selectedElement.value != null) {
-    position = selectedElementIndex.value;
-  } else if (selectionRange.value != null) {
-    // From the range's edge in the direction of travel; a range selected
-    // backward has its end before its start.
-    const { start, end } = selectionRange.value;
-    position = forward ? Math.max(start, end) : Math.min(start, end);
+    index = indexOfSelectedBar() + step;
   } else {
-    position = selectedWorkspace.value.insertAtStart ? -1 : elements.length;
+    let from: number;
+    if (selectedElement.value != null) {
+      from = selectedElementIndex.value;
+    } else if (selectionRange.value != null) {
+      // From the range's edge in the direction of travel; a range selected
+      // backward has its end before its start.
+      const { start, end } = selectionRange.value;
+      from = forward ? Math.max(start, end) : Math.min(start, end);
+    } else {
+      from = selectedWorkspace.value.insertAtStart ? -1 : elements.length;
+    }
+    index = forward ? from : from - 1;
   }
 
-  // The nearest bar past the position in the given direction.
-  let target: number | undefined;
-  if (forward) {
-    for (
-      let i = Math.max(Math.ceil(position - 0.5), -1);
-      i < elements.length;
-      i++
-    ) {
-      if (hasBarAfter(i) && i + 0.5 > position) {
-        target = i;
-        break;
-      }
-    }
-  } else {
-    for (
-      let i = Math.min(Math.floor(position - 0.5), elements.length - 1);
-      i >= -1;
-      i--
-    ) {
-      if (hasBarAfter(i) && i + 0.5 < position) {
-        target = i;
-        break;
-      }
-    }
+  // Raw, because a long score can have no bar for many elements.
+  const { startBar } = activeStaff.value;
+  const list = { elements: toRaw(elements), startBar };
+  while (
+    index >= -1 &&
+    index < elements.length &&
+    getBarAt(list, { index, position: 'after' }) == null
+  ) {
+    index += step;
   }
-  if (target !== undefined) {
+  if (index >= -1 && index < elements.length) {
     blurSelectedTextElement(selectedElementIndex.value);
-    selectBar(target < 0 ? activeStaff.value : elements[target]);
+    selectBar(index < 0 ? activeStaff.value : elements[index]);
   }
 }
 

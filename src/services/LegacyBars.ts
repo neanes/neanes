@@ -14,6 +14,7 @@ import {
 import type { MartyriaElement, NoteElement } from '@/models/Element';
 import {
   ElementType,
+  isInlineMartyria,
   isRightAlignedMartyria,
   ScoreElement,
 } from '@/models/Element';
@@ -28,12 +29,13 @@ import type { PageSetup } from '@/models/PageSetup';
 import type { Score } from '@/models/Score';
 import { isSectionMarker } from '@/utils/runningMarkers';
 
-import type { BarChange, BarList } from './BarEditing';
+import type { BarChange, BarHolder, BarList } from './BarEditing';
 import {
   applyBarChanges,
   getBarAt,
   getDrawnPosition,
-  goesAboveNext,
+  getSettledPosition,
+  holdsBars,
   isHalfHeight,
   mergeBars,
   toBarChange,
@@ -84,15 +86,6 @@ import {
 // (getOverrideClears, getBarHeightChanges, getDoubleBarChanges). Those rules
 // are permanent; they are here because getOverrideClears reuses the last pass's
 // measures and the others share its helpers.
-
-type BarHolder = NoteElement | MartyriaElement;
-
-function isBarHolder(element: ScoreElement | undefined): element is BarHolder {
-  return (
-    element?.elementType === ElementType.Note ||
-    element?.elementType === ElementType.Martyria
-  );
-}
 
 function barFromLegacyGlyph(
   glyph: MeasureBar,
@@ -363,7 +356,6 @@ export function applyLegacyBarFields(
   changes?: BarChanges,
   startBar: Bar | null = null,
 ): Set<ScoreElement> {
-  const styleValues = barStyleKeys.map((key) => style[key]);
   const cache = caches.get(elements);
   const reusable =
     changes !== undefined &&
@@ -377,7 +369,7 @@ export function applyLegacyBarFields(
   const { analysis, markers, alternateNotes } = result.state;
   caches.set(elements, {
     generation: nextGeneration++,
-    style: styleValues,
+    style: pickBarStyle(style),
     elements: elements.slice(),
     startBar,
     analysis,
@@ -400,12 +392,21 @@ export function applyLegacyBarFields(
  * Only bars that were not there, between the same two elements, in the last
  * pass are moved, so a score keeps the bars it was saved with. Changing the
  * bar height settles every half-height bar.
+ *
+ * Runs after every edit, so it skips a staff where no edit since the last
+ * pass can have moved a bar (see recordBarEdits).
  */
 export function getBarSettlements(score: Score): BarChange[] {
-  const { pageSetup } = toRaw(score);
-  return getBarLists(score).flatMap((list) =>
-    getListSettlements(list, toRaw(pageSetup).barHeight),
-  );
+  const { staves, pageSetup } = toRaw(score);
+  const { barHeight } = toRaw(pageSetup);
+  return staves.flatMap((staff) => {
+    const cache = caches.get(toRaw(toRaw(staff).elements));
+    return cache?.pending?.size === 0 && cache.style.barHeight === barHeight
+      ? []
+      : withAlternateLines(toRaw(staff)).flatMap((list) =>
+          getListSettlements(list, barHeight),
+        );
+  });
 }
 
 function getListSettlements(list: BarList, barHeight: BarHeight): BarChange[] {
@@ -413,8 +414,7 @@ function getListSettlements(list: BarList, barHeight: BarHeight): BarChange[] {
   const raw: BarList = { elements, startBar: list.startBar };
   const cache = caches.get(elements);
   const heightChanged =
-    cache !== undefined &&
-    cache.style[barStyleKeys.indexOf('barHeight')] !== barHeight;
+    cache !== undefined && cache.style.barHeight !== barHeight;
   const changes: BarChange[] = [];
 
   for (let index = -1; index < elements.length - 1; index++) {
@@ -422,12 +422,16 @@ function getListSettlements(list: BarList, barHeight: BarHeight): BarChange[] {
     if (bar == null) {
       continue;
     }
-    const half = isHalfHeight(bar, barHeight);
     const drawn = getDrawnPosition(elements, index);
-    if (
-      drawn === null ||
-      (drawn === index && !(half && goesAboveNext(elements, index)))
-    ) {
+    if (drawn === null) {
+      continue;
+    }
+    const target = getSettledPosition(
+      elements,
+      drawn,
+      isHalfHeight(bar, barHeight),
+    );
+    if (target.index === index) {
       continue;
     }
     const kept =
@@ -436,10 +440,6 @@ function getListSettlements(list: BarList, barHeight: BarHeight): BarChange[] {
       continue;
     }
 
-    const target: BeatBoundary =
-      half && goesAboveNext(elements, drawn)
-        ? { index: drawn + 1, position: 'inside' }
-        : { index: drawn, position: 'after' };
     changes.push(
       toBarChange(list, { index, position: 'after' }, null),
       toBarChange(list, target, mergeBars(getBarAt(raw, target), bar)),
@@ -457,7 +457,11 @@ function isBoundaryUnchanged(
   cache: BarCache,
 ) {
   const next = elements[index + 1];
-  const previousIndex = cache.elements.indexOf(next);
+  // An element's index is its position in the last pass, unless it moved.
+  const previousIndex =
+    cache.elements[next.index] === next
+      ? next.index
+      : cache.elements.indexOf(next);
   const neume =
     next.elementType === ElementType.Note
       ? (next as NoteElement).quantitativeNeume
@@ -494,6 +498,8 @@ export const barStyleKeys = [
   'barMartyriaPlacement',
   'barMeasureSides',
 ] as const satisfies readonly (keyof LegacyBarStyle)[];
+
+type BarStyleValues = Pick<LegacyBarStyle, (typeof barStyleKeys)[number]>;
 
 /**
  * What changed since the pass that `generation` names (see
@@ -551,7 +557,7 @@ function hasAlternateLines(element: ScoreElement): element is NoteElement {
 // what an edit affects.
 interface BarCache extends BarState {
   generation: number;
-  style: unknown[];
+  style: BarStyleValues;
   elements: ScoreElement[];
   startBar: Bar | null;
   /**
@@ -563,8 +569,14 @@ interface BarCache extends BarState {
 const caches = new WeakMap<readonly ScoreElement[], BarCache>();
 let nextGeneration = 1;
 
+function pickBarStyle(style: LegacyBarStyle) {
+  return Object.fromEntries(
+    barStyleKeys.map((key) => [key, style[key]]),
+  ) as BarStyleValues;
+}
+
 function hasStyle(cache: BarCache, style: LegacyBarStyle) {
-  return barStyleKeys.every((key, i) => cache.style[i] === style[key]);
+  return barStyleKeys.every((key) => cache.style[key] === style[key]);
 }
 
 /** The generation of the last pass over `elements`, or null if none ran. */
@@ -607,7 +619,12 @@ function applyAll(
 
   const counts = countBeats(elements);
   const markers = findSectionMarkers(elements);
-  const derivation = deriveMeasures(elements, style, counts, markers, startBar);
+  const derivation = deriveMeasures(
+    { elements, startBar },
+    style,
+    counts,
+    markers,
+  );
   resolveGlyphs(derivation, style);
   const changed = new Set<ScoreElement>();
   placeSlots(
@@ -641,9 +658,9 @@ interface DerivedEdit {
 }
 
 // Derives the measures around what changed since the pass that `cache`
-// records, with the same start bar, without writing to the elements other than their index. Returns
-// 'unchanged' if no bar input changed, and null when only a full derivation
-// will do.
+// records, with the same start bar, without writing to the elements other than
+// their index. Returns 'unchanged' if no bar input changed, and null when only
+// a full derivation will do.
 function deriveEdit(
   elements: readonly ScoreElement[],
   style: BarStyle,
@@ -934,7 +951,7 @@ function deriveList(list: BarList, style: BarStyle) {
   const elements = toRaw(list.elements);
   // Beat counting identifies elements by index.
   elements.forEach((element, index) => (element.index = index));
-  return deriveMeasures(elements, style, undefined, undefined, list.startBar);
+  return deriveMeasures({ elements, startBar: list.startBar }, style);
 }
 
 function toOverrideClears(
@@ -1010,7 +1027,7 @@ function placeSlots(
   const slots: (LegacySlots | null)[] = [];
   for (let index = sourceFrom; index < slotEnd; index++) {
     slots.push(
-      isBarHolder(elements[index])
+      holdsBars(elements[index])
         ? { left: null, right: null, leftBar: null, rightBar: null }
         : null,
     );
@@ -1034,9 +1051,6 @@ function placeSlots(
     }
   }
 
-  const isInlineMartyria = (element: ScoreElement | undefined) =>
-    element?.elementType === ElementType.Martyria &&
-    !isRightAlignedMartyria(element);
   const barsAfterMartyriae =
     style.barMartyriaPlacement === BarMartyriaPlacement.After;
 

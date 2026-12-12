@@ -1,6 +1,6 @@
 <template>
   <Toolbar
-    class="bar-types grid h-auto w-auto auto-rows-max grid-cols-3 gap-x-0 gap-y-[3px] p-0"
+    class="grid h-auto w-auto auto-rows-max grid-cols-3 gap-x-0 gap-y-[3px] p-0"
     loop
   >
     <AppTooltip

@@ -72,7 +72,6 @@ export const startBarSchema = z.strictObject({
   offsetX: z.number().nullable().default(null),
   offsetY: z.number().nullable().default(null),
 });
-export type StartBar = z.infer<typeof startBarSchema>;
 
 export const barAfterProperties = barShape('barAfter');
 export const barInsideProperties = barShape('barInside');

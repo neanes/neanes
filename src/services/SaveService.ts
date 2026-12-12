@@ -2137,15 +2137,15 @@ export class SaveService {
       this.LoadFooter_v1(score.footers.firstPage, s.footers.firstPage);
     }
 
-    score.staff.elements = this.LoadElements_v1(
-      s.staff.elements,
+    const hadLegacyBars = this.LoadStaffElements_v1(
+      score.staff,
+      s.staff,
       score.pageSetup,
       score.initialMartyriaStyles,
     );
-    score.staff.startBar = this.LoadBar_v1(s.staff.startBar);
     // Legacy bars were drawn at both ends of a line break. Footnotes follow
     // the main staff.
-    if (migrateLegacyBars(score.staff)) {
+    if (hadLegacyBars) {
       score.pageSetup.barLineBreak = BarLineBreak.Both;
     }
     score.footnotes = (s.footnotes ?? []).map((saved) =>
@@ -2188,15 +2188,31 @@ export class SaveService {
     const footnote = new Footnote();
     footnote.id = saved.id;
     footnote.marker = saved.marker ?? null;
-    footnote.staff.elements = this.LoadElements_v1(
-      saved.staff.elements,
+    this.LoadStaffElements_v1(
+      footnote.staff,
+      saved.staff,
       pageSetup,
       initialMartyriaStyles,
     );
-    footnote.staff.startBar = this.LoadBar_v1(saved.staff.startBar);
-    migrateLegacyBars(footnote.staff);
     this.LoadLyricSetup_v1(footnote.staff.lyrics, saved.staff.lyrics);
     return footnote;
+  }
+
+  // Loads a staff's elements and bars; returns whether it had legacy bars.
+  // Migrating them can merge one into the start bar, so that is loaded first.
+  private static LoadStaffElements_v1(
+    staff: Staff,
+    saved: Staff_v1,
+    pageSetup: PageSetup,
+    initialMartyriaStyles: InitialMartyriaStyle[],
+  ) {
+    staff.elements = this.LoadElements_v1(
+      saved.elements,
+      pageSetup,
+      initialMartyriaStyles,
+    );
+    staff.startBar = this.LoadBar_v1(saved.startBar);
+    return migrateLegacyBars(staff);
   }
 
   public static LoadElements_v1(

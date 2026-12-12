@@ -1,10 +1,10 @@
 import type { Bar } from '@/models/Bar';
 import { BarRole, createBar } from '@/models/Bar';
-import type { NoteElement, ScoreElement } from '@/models/Element';
+import type { ScoreElement } from '@/models/Element';
 import { ElementType } from '@/models/Element';
 
 import type { BarChange } from './BarEditing';
-import { toElementBarChange } from './BarEditing';
+import { getElementBar, toElementBarChange } from './BarEditing';
 import type { BeatBoundary, Beats, ElementBeatCount } from './BeatCounting';
 import { beatsBetween, knownBeatsUpTo } from './BeatCounting';
 import type { Measure, MeasureDerivation } from './MeasureDerivation';
@@ -424,13 +424,6 @@ export function getGhostBars(derivation: MeasureDerivation): GhostBar[] {
   });
 }
 
-function barAt(elements: readonly ScoreElement[], position: BeatBoundary) {
-  const element = elements[position.index];
-  return position.position === 'inside'
-    ? ((element as NoteElement).barInside ?? null)
-    : (element.barAfter ?? null);
-}
-
 function setBarAt(
   elements: readonly ScoreElement[],
   { index, position }: BeatBoundary,
@@ -475,7 +468,7 @@ export function getFitBarChanges(
     }
   }
 
-  const existing = barAt(elements, target);
+  const existing = getElementBar(elements[target.index], target.position);
   if (existing?.role !== BarRole.MeasureEdge) {
     changes.push(setBarAt(elements, target, bar));
   }

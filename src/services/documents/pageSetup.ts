@@ -76,21 +76,17 @@ function createCountedMeasureNumberCommands(
 ): Command[] {
   const factory = new CommandFactory<NoteElement>();
   return score.staves.flatMap((staff) =>
-    getCountedMeasureNumbers(
-      staff.elements,
-      score.pageSetup,
-      next,
-      staff.startBar,
-    ).map(({ note, measureNumber, offsetX, offsetY }) =>
-      factory.create('update-properties', {
-        // As in createBarChangeCommands.
-        target: reactive(note) as NoteElement,
-        newValues: {
-          measureNumber,
-          measureNumberOffsetX: offsetX,
-          measureNumberOffsetY: offsetY,
-        },
-      }),
+    getCountedMeasureNumbers(staff, score.pageSetup, next).map(
+      ({ note, measureNumber, offsetX, offsetY }) =>
+        factory.create('update-properties', {
+          // As in createBarChangeCommands.
+          target: reactive(note) as NoteElement,
+          newValues: {
+            measureNumber,
+            measureNumberOffsetX: offsetX,
+            measureNumberOffsetY: offsetY,
+          },
+        }),
     ),
   );
 }

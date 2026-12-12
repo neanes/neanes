@@ -1,4 +1,3 @@
-import type { Bar } from '@/models/Bar';
 import {
   BarRole,
   BarStylePreset,
@@ -11,6 +10,7 @@ import type { MeasureNumber } from '@/models/Neumes';
 import type { PageSetup } from '@/models/PageSetup';
 import { isSectionMarker } from '@/utils/runningMarkers';
 
+import type { BarList } from './BarEditing';
 import type { BarStyle, Measure, MeasureDerivation } from './MeasureDerivation';
 import { beatNumbersAreCounted, deriveMeasures } from './MeasureDerivation';
 
@@ -180,10 +180,9 @@ interface TargetNumber {
  * again anyway.
  */
 export function getCountedMeasureNumbers(
-  elements: readonly ScoreElement[],
+  list: BarList,
   previous: MeasureNumberStyle,
   next: BarStyle,
-  startBar: Bar | null = null,
 ): CountedMeasureNumber[] {
   const result: CountedMeasureNumber[] = [];
   if (!beatNumbersAreCounted(previous) || beatNumbersAreCounted(next)) {
@@ -191,10 +190,11 @@ export function getCountedMeasureNumbers(
   }
   const startsMeasures = numbersStartMeasures(next);
 
-  const visit = (list: readonly ScoreElement[], listStartBar: Bar | null) => {
+  const visit = (visited: BarList) => {
+    const { elements } = visited;
     let typed = false;
     const withAlternates: NoteElement[] = [];
-    for (const element of list) {
+    for (const element of elements) {
       if (isNote(element)) {
         typed ||= element.measureNumber != null;
         if (element.alternateLines.length > 0) {
@@ -205,18 +205,12 @@ export function getCountedMeasureNumbers(
 
     if (typed || previous.barNumberEveryMeasure) {
       // Beat counting identifies elements by index.
-      list.forEach((element, index) => (element.index = index));
-      const derivation = deriveMeasures(
-        list,
-        previous,
-        undefined,
-        undefined,
-        listStartBar,
-      );
+      elements.forEach((element, index) => (element.index = index));
+      const derivation = deriveMeasures(visited, previous);
       const targets = startsMeasures
-        ? getMeasureStartNumbers(list, derivation, previous)
-        : getDrawnTargets(list, derivation, previous);
-      for (const element of list) {
+        ? getMeasureStartNumbers(elements, derivation, previous)
+        : getDrawnTargets(elements, derivation, previous);
+      for (const element of elements) {
         if (!isNote(element)) {
           continue;
         }
@@ -235,9 +229,7 @@ export function getCountedMeasureNumbers(
     }
 
     for (const note of withAlternates) {
-      note.alternateLines.forEach((line) =>
-        visit(line.elements, line.startBar),
-      );
+      note.alternateLines.forEach(visit);
     }
   };
   const write = (
@@ -254,7 +246,7 @@ export function getCountedMeasureNumbers(
       result.push({ note, measureNumber, offsetX, offsetY });
     }
   };
-  visit(elements, startBar);
+  visit(list);
   return result;
 }
 

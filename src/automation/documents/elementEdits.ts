@@ -36,7 +36,7 @@ import type { Workspace } from '@/models/Workspace';
 import type { BarList } from '@/services/BarEditing';
 import {
   applyBarChanges,
-  getBarChangesForInsertionAtStart,
+  getBarChangesForInsertion,
   getBarChangesForNeumeChange,
   getBarChangesForReplacement,
   getOwnedBar,
@@ -659,11 +659,9 @@ export function planElementEdits(
       const inserted = action.elements.map((item) =>
         create(item, undefined, collection),
       );
-      if (index === 0) {
-        applyBarChanges(
-          getBarChangesForInsertionAtStart(barListOf(collection), inserted),
-        );
-      }
+      applyBarChanges(
+        getBarChangesForInsertion(barListOf(collection), index, inserted),
+      );
       collection.splice(index, 0, ...inserted);
     } else if (action.action === 'update') {
       const element = resolve(action.elementRef);

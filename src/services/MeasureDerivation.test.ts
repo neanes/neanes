@@ -90,7 +90,7 @@ function sectionMarker() {
 
 function derive(elements: ScoreElement[], style: BarStyle) {
   elements.forEach((element, index) => (element.index = index));
-  return deriveMeasures(elements, style);
+  return deriveMeasures({ elements, startBar: null }, style);
 }
 
 describe('deriveMeasures, every stretch a measure', () => {

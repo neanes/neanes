@@ -69,7 +69,7 @@ function drawn(elements: ScoreElement[], style: MeasureNumberStyle) {
   elements.forEach((element, index) => (element.index = index));
   const numbers = getDrawnMeasureNumbers(
     elements,
-    deriveMeasures(elements, style),
+    deriveMeasures({ elements, startBar: null }, style),
     style,
   );
   return elements.map((element) =>
@@ -168,8 +168,8 @@ describe('getDrawnMeasureNumbers', () => {
 describe('getEveryMeasureNumberIndex', () => {
   function indices(elements: ScoreElement[], style: MeasureNumberStyle) {
     elements.forEach((element, index) => (element.index = index));
-    return deriveMeasures(elements, style).measures.map((measure) =>
-      getEveryMeasureNumberIndex(elements, measure, style),
+    return deriveMeasures({ elements, startBar: null }, style).measures.map(
+      (measure) => getEveryMeasureNumberIndex(elements, measure, style),
     );
   }
 
@@ -244,18 +244,26 @@ describe('getCountedMeasureNumbers', () => {
       [alternate.elements[0], MeasureNumber.Three],
     ];
     expect(
-      pairs(getCountedMeasureNumbers(elements, KARAS, NUMBERED_ONLY)),
+      pairs(
+        getCountedMeasureNumbers(
+          { elements, startBar: null },
+          KARAS,
+          NUMBERED_ONLY,
+        ),
+      ),
     ).toEqual(expected);
-    expect(pairs(getCountedMeasureNumbers(elements, KARAS, NONE))).toEqual(
-      expected,
-    );
+    expect(
+      pairs(
+        getCountedMeasureNumbers({ elements, startBar: null }, KARAS, NONE),
+      ),
+    ).toEqual(expected);
   });
 
   // Lays out `elements` in each style and compares the drawn numbers and
   // the measures.
   function layout(elements: ScoreElement[], style: MeasureNumberStyle) {
     elements.forEach((element, index) => (element.index = index));
-    const derivation = deriveMeasures(elements, style);
+    const derivation = deriveMeasures({ elements, startBar: null }, style);
     return {
       numbers: drawn(elements, style),
       measures: derivation.measures.map(({ start, end, beats }) => ({
@@ -284,7 +292,11 @@ describe('getCountedMeasureNumbers', () => {
 
     // The 7 and 2 sit mid-measure in a 4-beat measure: one 4 goes on its
     // first neume and the rest are removed.
-    const changes = getCountedMeasureNumbers(elements, KARAS, SIMONOS_PETRAS);
+    const changes = getCountedMeasureNumbers(
+      { elements, startBar: null },
+      KARAS,
+      SIMONOS_PETRAS,
+    );
     expect(pairs(changes)).toEqual([
       [elements[0], MeasureNumber.Four],
       [elements[1], null],
@@ -318,7 +330,9 @@ describe('getCountedMeasureNumbers', () => {
     for (const next of [SIMONOS_PETRAS, NONE]) {
       const elements = score();
       const before = layout(elements, style);
-      apply(getCountedMeasureNumbers(elements, style, next));
+      apply(
+        getCountedMeasureNumbers({ elements, startBar: null }, style, next),
+      );
       const after = layout(elements, next);
 
       // 2 and 3 beats, then an open measure, which draws nothing.
@@ -354,7 +368,11 @@ describe('getCountedMeasureNumbers', () => {
     // typed number can start it there.
     expect(counted.measures[1].start).toBe(1);
     expect(counted.numbers[2]).not.toBeNull();
-    const changes = getCountedMeasureNumbers(elements, style, SIMONOS_PETRAS);
+    const changes = getCountedMeasureNumbers(
+      { elements, startBar: null },
+      style,
+      SIMONOS_PETRAS,
+    );
     expect(pairs(changes)).toEqual([[elements[3], null]]);
     apply(changes);
     expect(layout(elements, SIMONOS_PETRAS).numbers).toEqual([
@@ -373,9 +391,11 @@ describe('getCountedMeasureNumbers', () => {
       n({ bar: true }),
     ];
 
-    expect(pairs(getCountedMeasureNumbers(elements, KARAS, NONE))).toEqual([
-      [elements[1], MeasureNumber.Three],
-    ]);
+    expect(
+      pairs(
+        getCountedMeasureNumbers({ elements, startBar: null }, KARAS, NONE),
+      ),
+    ).toEqual([[elements[1], MeasureNumber.Three]]);
   });
 
   it('removes typed numbers that draw nothing while counted', () => {
@@ -384,7 +404,9 @@ describe('getCountedMeasureNumbers', () => {
 
     for (const next of [SIMONOS_PETRAS, NONE]) {
       const elements = score();
-      apply(getCountedMeasureNumbers(elements, KARAS, next));
+      apply(
+        getCountedMeasureNumbers({ elements, startBar: null }, KARAS, next),
+      );
       expect(layout(elements, next)).toEqual({
         numbers: [null, null, null],
         measures: [],
@@ -405,7 +427,13 @@ describe('getCountedMeasureNumbers', () => {
     elements[2].measureNumberOffsetY = 7;
 
     // The first typed number's offsets move with it; the others are cleared.
-    expect(getCountedMeasureNumbers(elements, KARAS, SIMONOS_PETRAS)).toEqual([
+    expect(
+      getCountedMeasureNumbers(
+        { elements, startBar: null },
+        KARAS,
+        SIMONOS_PETRAS,
+      ),
+    ).toEqual([
       {
         note: elements[0],
         measureNumber: MeasureNumber.Four,
@@ -420,7 +448,7 @@ describe('getCountedMeasureNumbers', () => {
     // place.
     expect(
       getCountedMeasureNumbers(
-        elements,
+        { elements, startBar: null },
         { ...KARAS, barNumberEveryMeasure: true },
         SIMONOS_PETRAS,
       )[0],
@@ -436,14 +464,18 @@ describe('getCountedMeasureNumbers', () => {
     const { elements } = karasScore();
 
     expect(
-      getCountedMeasureNumbers(elements, KARAS, {
+      getCountedMeasureNumbers({ elements, startBar: null }, KARAS, {
         ...KARAS,
         barStylePreset: BarStylePreset.Custom,
       }),
     ).toEqual([]);
-    expect(getCountedMeasureNumbers(elements, SIMONOS_PETRAS, NONE)).toEqual(
-      [],
-    );
+    expect(
+      getCountedMeasureNumbers(
+        { elements, startBar: null },
+        SIMONOS_PETRAS,
+        NONE,
+      ),
+    ).toEqual([]);
   });
 });
 
@@ -463,7 +495,10 @@ describe('getTypedMeasureStarts', () => {
       n({ number: MeasureNumber.Three }),
     ];
     elements.forEach((element, index) => (element.index = index));
-    const derivation = deriveMeasures(elements, SIMONOS_PETRAS);
+    const derivation = deriveMeasures(
+      { elements, startBar: null },
+      SIMONOS_PETRAS,
+    );
 
     // Not at the start of the score or of a section, nor after a bar.
     expect(

@@ -53,7 +53,7 @@ function score(pattern: string) {
 }
 
 function glyphs(elements: ScoreElement[], style = glyphStyle()) {
-  const derivation = deriveMeasures(elements, KARAS_STYLE);
+  const derivation = deriveMeasures({ elements, startBar: null }, KARAS_STYLE);
   const resolved = resolveBarGlyphs(derivation, style);
   return derivation.boundaries.map((boundary) => resolved.get(boundary)!);
 }

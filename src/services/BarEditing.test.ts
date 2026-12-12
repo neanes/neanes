@@ -13,7 +13,7 @@ import {
   changeBarType,
   cycleBar,
   cycleBarType,
-  getBarChangesForInsertionAtStart,
+  getBarChangesForInsertion,
   getBarChangesForNeumeChange,
   getBarChangesForRemoval,
   getBarChangesForReplacement,
@@ -312,15 +312,31 @@ describe('cycleBarType', () => {
   });
 });
 
-describe('getBarChangesForInsertionAtStart', () => {
+describe('getBarChangesForInsertion', () => {
   it('keeps the start bar before the element it was before', () => {
     const list = parse('|x');
     const inserted = [note(), new TextBoxElement()];
 
-    applyBarChanges(getBarChangesForInsertionAtStart(list, inserted));
+    applyBarChanges(getBarChangesForInsertion(list, 0, inserted));
 
     expect(draw(listOf([...inserted, ...list.elements]))).toBe('xt|x');
     expect(list.startBar).toBeNull();
+  });
+
+  it('moves the bar after the previous neume only inside its measure', () => {
+    const insert = (inserted: ScoreElement[], insideMeasure: boolean) => {
+      const list = parse('x|x');
+      applyBarChanges(
+        getBarChangesForInsertion(list, 1, inserted, { insideMeasure }),
+      );
+      const [first, ...rest] = list.elements;
+      return draw(listOf([first, ...inserted, ...rest]));
+    };
+
+    expect(insert([note(), note()], true)).toBe('xxx|x');
+    expect(insert([note()], false)).toBe('x|xx');
+    // A text box cannot hold the bar.
+    expect(insert([new TextBoxElement()], true)).toBe('x|tx');
   });
 });
 

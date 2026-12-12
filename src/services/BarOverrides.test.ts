@@ -323,13 +323,7 @@ describe('the start bar', () => {
 
     staff.startBar = edge();
     applyBarStylePreset(pageSetup, BarStylePreset.Karas);
-    const { measures } = deriveMeasures(
-      elements,
-      pageSetup,
-      undefined,
-      undefined,
-      staff.startBar,
-    );
+    const { measures } = deriveMeasures(staff, pageSetup);
     expect(measures).toMatchObject([
       { startBar: true, endBar: false, start: { index: -1 } },
     ]);

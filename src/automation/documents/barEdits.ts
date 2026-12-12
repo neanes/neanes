@@ -3,7 +3,6 @@ import {
   barFieldKeys,
   barFields,
   barSlots,
-  type StartBar,
 } from '@/automation/contracts/barProperties';
 import type { Bar, BarRole, BarStylePreset } from '@/models/Bar';
 import { barTypesAreChosen, createBar, getBarRoleForGlyph } from '@/models/Bar';
@@ -118,23 +117,18 @@ export function applyBarProperties(
  */
 export function setStartBar(
   list: BarList,
-  bar: StartBar | null,
+  bar: Bar | null,
   barStylePreset: BarStylePreset,
 ) {
-  if (bar === null) {
-    list.startBar = null;
-    return;
-  }
-  if (!holdsBars(list.elements[0])) {
+  if (bar !== null && !holdsBars(list.elements[0])) {
     throw new Error(
       'INVALID_ELEMENT_EDIT: A start bar needs a Note or Martyria as the first element; elsewhere use barAfter on the element before the bar.',
     );
   }
-  const startBar = createBar(bar.role, bar);
-  if (startBar.glyph != null) {
-    checkGlyph('glyph', 'role', startBar.glyph, startBar, barStylePreset);
+  if (bar?.glyph != null) {
+    checkGlyph('glyph', 'role', bar.glyph, bar, barStylePreset);
   }
-  list.startBar = startBar;
+  list.startBar = bar;
 }
 
 /** The editor's removal rules (see getRemovalChanges). Call before removing. */

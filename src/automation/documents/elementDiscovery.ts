@@ -188,12 +188,14 @@ export class ElementDiscovery {
     throw new Error('ELEMENT_NOT_FOUND');
   }
 
+  // The elements of a collection and, for a staff or alternate line, the bar
+  // before the first of them.
   private collection(
     score: Score,
     selector: ElementCollection,
-  ): ScoreElement[] {
+  ): { elements: ScoreElement[]; startBar: Bar | null } {
     if (selector.kind === 'staff') {
-      return score.staff.elements;
+      return score.staff;
     }
     if (selector.kind === 'footnote') {
       const footnote = score.footnotes.find(
@@ -202,10 +204,11 @@ export class ElementDiscovery {
       if (footnote === undefined) {
         throw new Error('INVALID_ELEMENT_COLLECTION');
       }
-      return footnote.staff.elements;
+      return footnote.staff;
     }
     if (selector.kind === 'headers' || selector.kind === 'footers') {
-      return score[selector.kind][selector.variant].elements;
+      const { elements } = score[selector.kind][selector.variant];
+      return { elements, startBar: null };
     }
     const pending = [
       ...score.staves.map((staff) => staff.elements),
@@ -218,28 +221,14 @@ export class ElementDiscovery {
           if (!Object.hasOwn(children, selector.collection)) {
             throw new Error('INVALID_ELEMENT_COLLECTION');
           }
-          return children[selector.collection];
+          return selector.collection === 'elements'
+            ? (element as AlternateLineElement)
+            : { elements: children[selector.collection], startBar: null };
         }
         pending.push(...Object.values(children));
       }
     }
     throw new Error('ELEMENT_NOT_FOUND');
-  }
-
-  // The bar before the first element of a staff or alternate line.
-  private startBar(score: Score, selector: ElementCollection): Bar | null {
-    if (selector.kind === 'staff') {
-      return score.staff.startBar;
-    }
-    if (selector.kind === 'footnote') {
-      return score.footnotes.find((body) => body.id === selector.footnoteId)!
-        .staff.startBar;
-    }
-    if (selector.kind === 'children' && selector.collection === 'elements') {
-      const { element } = this.entry(score, selector.parentRef);
-      return (element as AlternateLineElement).startBar;
-    }
-    return null;
   }
 
   private *walk(
@@ -366,7 +355,7 @@ export class ElementDiscovery {
     return scope.kind === 'document'
       ? this.entries(score)
       : this.walk(
-          this.collection(score, scope.collection),
+          this.collection(score, scope.collection).elements,
           scope.collection,
           scope.includeDescendants,
         );
@@ -485,7 +474,10 @@ export class ElementDiscovery {
       includeContent?: boolean;
     },
   ) {
-    const collection = this.collection(score, query.collection);
+    const { elements: collection, startBar } = this.collection(
+      score,
+      query.collection,
+    );
     const end = query.end ?? collection.length;
     if (query.start > end || end > collection.length) {
       throw new Error('INVALID_ELEMENT_RANGE');
@@ -505,7 +497,6 @@ export class ElementDiscovery {
       (index) => this.project(collection[index], index, query),
       elementPageEntrySize,
     );
-    const startBar = this.startBar(score, query.collection);
     const footnoteId =
       query.collection.kind === 'footnote' ? query.collection.footnoteId : null;
     const entry =

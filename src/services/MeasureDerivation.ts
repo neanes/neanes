@@ -10,6 +10,7 @@ import { ElementType } from '@/models/Element';
 import type { PageSetup } from '@/models/PageSetup';
 import { isSectionMarker } from '@/utils/runningMarkers';
 
+import type { BarList } from './BarEditing';
 import type {
   BeatBoundary,
   Beats,
@@ -181,8 +182,8 @@ function totalsSource(totals: BeatTotals): BeatSource {
 }
 
 /**
- * Derives measures from the boundaries stored on `elements` and the score's
- * bar style. Pass the whole staff; `counts` defaults to countBeats(elements).
+ * Derives measures from the boundaries stored in a list and the score's bar
+ * style. Pass the whole staff; `counts` defaults to countBeats(elements).
  *
  * - Sections start at section markers and number their measures from 1.
  * - Every stretch is a measure (Karas): each stretch between measure edges,
@@ -193,15 +194,12 @@ function totalsSource(totals: BeatTotals): BeatSource {
  *   section end. A first stretch holding a single neume (a pick-up) is a
  *   measure too.
  * - The None preset has no measures.
- *
- * `startBar` is the bar before the first element (see Staff.startBar).
  */
 export function deriveMeasures(
-  elements: readonly ScoreElement[],
+  { elements, startBar }: BarList,
   style: BarStyle,
   counts: readonly ElementBeatCount[] = countBeats(elements),
   markers: readonly number[] = findSectionMarkers(elements),
-  startBar: Bar | null = null,
 ): MeasureDerivation {
   const result: MeasureDerivation = {
     boundaries: [],

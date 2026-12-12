@@ -87,7 +87,10 @@ function notes(pattern: string) {
 function derive(elements: ScoreElement[], style: BarStyle) {
   elements.forEach((element, index) => (element.index = index));
   const counts = countBeats(elements);
-  return { derivation: deriveMeasures(elements, style, counts), counts };
+  return {
+    derivation: deriveMeasures({ elements, startBar: null }, style, counts),
+    counts,
+  };
 }
 
 describe('getMeasureStatus', () => {

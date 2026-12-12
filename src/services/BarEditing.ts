@@ -6,12 +6,8 @@ import {
   getBarRoleForGlyph,
   getBarStrength,
 } from '@/models/Bar';
-import type { ScoreElement } from '@/models/Element';
-import {
-  ElementType,
-  isRightAlignedMartyria,
-  NoteElement,
-} from '@/models/Element';
+import type { MartyriaElement, ScoreElement } from '@/models/Element';
+import { ElementType, isInlineMartyria, NoteElement } from '@/models/Element';
 import { isMeasureBarAbove } from '@/models/NeumeReplacements';
 import type { MeasureBar, QuantitativeNeume } from '@/models/Neumes';
 import { Staff } from '@/models/Staff';
@@ -62,17 +58,22 @@ export function toBarChange(
     : toElementBarChange(list.elements[index], position, value);
 }
 
+/** The bar after or inside an element. */
+export function getElementBar(
+  element: ScoreElement,
+  position: BeatBoundary['position'],
+): Bar | null {
+  return position === 'inside'
+    ? (element as NoteElement).barInside
+    : element.barAfter;
+}
+
 /** The bar at a position; index -1 is the start bar. */
 export function getBarAt(
   { elements, startBar }: BarList,
   { index, position }: BeatBoundary,
 ): Bar | null {
-  if (index < 0) {
-    return startBar;
-  }
-  return position === 'inside'
-    ? (elements[index] as NoteElement).barInside
-    : elements[index].barAfter;
+  return index < 0 ? startBar : getElementBar(elements[index], position);
 }
 
 /** The bar an owner holds: an element's `barAfter` or a staff's `startBar`. */
@@ -138,14 +139,15 @@ export function getBarTypeGlyph(bar: Bar, barHeight: BarHeight): MeasureBar {
  * bars without a glyph override draw.
  */
 export function isHalfHeight(bar: Bar, barHeight: BarHeight) {
-  return (
-    (bar.glyph == null ? barHeight : getGlyphHeight(bar.glyph)) ===
-    BarHeight.Half
-  );
+  return getGlyphHeight(getBarTypeGlyph(bar, barHeight)) === BarHeight.Half;
 }
 
+export type BarHolder = NoteElement | MartyriaElement;
+
 /** Whether bars can be drawn on an element: a neume or a martyria. */
-export function holdsBars(element: ScoreElement | undefined) {
+export function holdsBars(
+  element: ScoreElement | undefined,
+): element is BarHolder {
   return (
     element?.elementType === ElementType.Note ||
     element?.elementType === ElementType.Martyria
@@ -162,10 +164,10 @@ export function getDrawnPosition(
   elements: readonly ScoreElement[],
   index: number,
 ): number | null {
-  if (holdsBars(elements[index]) || holdsBars(elements[index + 1])) {
+  if (holdsBars(elements[index])) {
     return index;
   }
-  for (let next = index + 2; next < elements.length; next++) {
+  for (let next = index + 1; next < elements.length; next++) {
     if (holdsBars(elements[next])) {
       return next - 1;
     }
@@ -178,18 +180,28 @@ export function getDrawnPosition(
  * neume: one with a split point never has a half-height bar directly before
  * it. A bar on an inline martyria stays with the martyria.
  */
-export function goesAboveNext(
-  elements: readonly ScoreElement[],
-  index: number,
-) {
-  const element = elements[index];
+function goesAboveNext(elements: readonly ScoreElement[], index: number) {
   const next = elements[index + 1];
   return (
     next !== undefined &&
     hasSplitPoint(next) &&
-    (element?.elementType !== ElementType.Martyria ||
-      isRightAlignedMartyria(element))
+    !isInlineMartyria(elements[index])
   );
+}
+
+/**
+ * Where a bar goes whose drawn position (see getDrawnPosition) is after
+ * element `drawn`: above the next neume at half height if goesAboveNext, else
+ * right there.
+ */
+export function getSettledPosition(
+  elements: readonly ScoreElement[],
+  drawn: number,
+  half: boolean,
+): BeatBoundary {
+  return half && goesAboveNext(elements, drawn)
+    ? { index: drawn + 1, position: 'inside' }
+    : { index: drawn, position: 'after' };
 }
 
 // Where the bar before a neume or martyria goes: above a neume with a split
@@ -216,10 +228,8 @@ function positionAfter(
     return null;
   }
   const position: BeatBoundary = { index: drawn, position: 'after' };
-  return half &&
-    getBarAt(list, position) == null &&
-    goesAboveNext(list.elements, drawn)
-    ? { index: drawn + 1, position: 'inside' }
+  return getBarAt(list, position) == null
+    ? getSettledPosition(list.elements, drawn, half)
     : position;
 }
 
@@ -518,25 +528,35 @@ function mergeBarBefore(list: BarList, index: number, bar: Bar): BarChange[] {
 }
 
 /**
- * Keeps the start bar before the element it was before when others are
- * inserted at the start: it goes after the last of them. Compute before
+ * Keeps bars in place when elements are inserted at `index`. Compute before
  * inserting.
+ *
+ * - At the start, they go before the start bar, which moves after the last of
+ *   them.
+ * - With `insideMeasure`, they join the measure of the element before them:
+ *   the bar after that element moves after the last of them, if that can hold
+ *   a bar and has none.
  */
-export function getBarChangesForInsertionAtStart(
+export function getBarChangesForInsertion(
   list: BarList,
+  index: number,
   inserted: readonly ScoreElement[],
+  { insideMeasure = false } = {},
 ): BarChange[] {
   const last = inserted.at(-1);
-  return list.startBar == null || last === undefined
-    ? []
-    : [
-        { list, key: 'startBar', value: null },
-        {
-          element: last,
-          key: 'barAfter',
-          value: mergeBars(last.barAfter, list.startBar),
-        },
-      ];
+  const position: BeatBoundary = { index: index - 1, position: 'after' };
+  const bar = last === undefined ? null : getBarAt(list, position);
+  if (
+    last === undefined ||
+    bar == null ||
+    (index > 0 && (!insideMeasure || last.barAfter != null || !holdsBars(last)))
+  ) {
+    return [];
+  }
+  return [
+    toBarChange(list, position, null),
+    { element: last, key: 'barAfter', value: mergeBars(last.barAfter, bar) },
+  ];
 }
 
 /**

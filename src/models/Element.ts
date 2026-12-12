@@ -1751,6 +1751,13 @@ export function isRightAlignedMartyria(element: ScoreElement | null): boolean {
   );
 }
 
+export function isInlineMartyria(element: ScoreElement | undefined) {
+  return (
+    element?.elementType === ElementType.Martyria &&
+    !(element as MartyriaElement).alignRight
+  );
+}
+
 // These marks tie two notes together. Automatic breaks across them are
 // prohibited, and collisions with them should not add space between the neumes
 // because that would ruin the position of the ties.

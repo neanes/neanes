@@ -11,7 +11,11 @@ import {
   createBar,
   getBarRoleForGlyph,
 } from '@/models/Bar';
-import type { MartyriaElement, NoteElement } from '@/models/Element';
+import type {
+  AlternateLineElement,
+  MartyriaElement,
+  NoteElement,
+} from '@/models/Element';
 import {
   ElementType,
   isInlineMartyria,
@@ -361,10 +365,10 @@ export function applyLegacyBarFields(
     changes !== undefined &&
     cache !== undefined &&
     cache.generation === changes.generation &&
-    cache.startBar === startBar &&
     hasStyle(cache, style);
   const result =
-    (reusable && applyEdit(elements, style, cache, changes.objects)) ||
+    (reusable &&
+      applyEdit(elements, startBar, style, cache, changes.objects)) ||
     applyAll(elements, style, startBar);
   const { analysis, markers, alternateNotes } = result.state;
   caches.set(elements, {
@@ -395,23 +399,48 @@ export function applyLegacyBarFields(
  * pass are moved, so a score keeps the bars it was saved with. Changing the
  * bar height settles every half-height bar.
  *
- * Runs after every edit, so it skips a staff where no edit since the last
- * pass can have moved a bar (see recordBarEdits).
+ * Runs after every edit, so it looks only near the edits since the last pass
+ * (see recordBarEdits), or at every bar when they are unknown or the bar
+ * height changed.
  */
 export function getBarSettlements(score: Score): BarChange[] {
   const { staves, pageSetup } = toRaw(score);
   const { barHeight } = toRaw(pageSetup);
-  return staves.flatMap((staff) => {
-    const cache = caches.get(toRaw(toRaw(staff).elements));
-    return cache?.pending?.size === 0 && cache.style.barHeight === barHeight
-      ? []
-      : withAlternateLines(toRaw(staff)).flatMap((list) =>
-          getListSettlements(list, barHeight),
-        );
+  return staves.map(toRaw).flatMap((staff) => {
+    const elements = toRaw(staff.elements);
+    const cache = caches.get(elements);
+    if (!cache?.pending || cache.style.barHeight !== barHeight) {
+      return withAlternateLines(staff).flatMap((list) =>
+        getListSettlements(list, barHeight),
+      );
+    }
+    if (cache.pending.size === 0) {
+      return [];
+    }
+    const { first, end } = findEditedRange(
+      elements,
+      staff.startBar,
+      cache,
+      cache.pending,
+    );
+    // A bar settles only if it or a neighbor changed, or if its neighbors
+    // were not next to each other.
+    return [
+      ...getListSettlements(staff, barHeight, first - 1, end),
+      ...getEditedAlternateLines(elements, cache, cache.pending).flatMap(
+        (line) => getListSettlements(line, barHeight),
+      ),
+    ];
   });
 }
 
-function getListSettlements(list: BarList, barHeight: BarHeight): BarChange[] {
+// Settles the bars after the elements in [from, to); -1 is the start bar.
+function getListSettlements(
+  list: BarList,
+  barHeight: BarHeight,
+  from = -1,
+  to = Infinity,
+): BarChange[] {
   const elements = toRaw(list.elements);
   const raw: BarList = { elements, startBar: list.startBar };
   const cache = caches.get(elements);
@@ -419,7 +448,8 @@ function getListSettlements(list: BarList, barHeight: BarHeight): BarChange[] {
     cache !== undefined && cache.style.barHeight !== barHeight;
   const moves: { index: number; bar: Bar; target: BeatBoundary }[] = [];
 
-  for (let index = -1; index < elements.length - 1; index++) {
+  const last = Math.min(to, elements.length - 1);
+  for (let index = Math.max(from, -1); index < last; index++) {
     const bar = index < 0 ? list.startBar : elements[index].barAfter;
     if (bar == null) {
       continue;
@@ -665,27 +695,28 @@ function applyAll(
   };
 }
 
-interface DerivedEdit {
-  // The elements [first, end) differ from [first, previousEnd) of the last
-  // pass.
+interface EditedRange {
+  // The elements [first, end) differ from [first, end - shift) of the last
+  // pass. Nothing changed if first >= end and shift is 0.
   first: number;
   end: number;
-  previousEnd: number;
+  shift: number;
+}
+
+interface DerivedEdit extends EditedRange {
   counts: ElementBeatCount[];
   rederivation: Rederivation;
   markers: number[];
 }
 
-// Derives the measures around what changed since the pass that `cache`
-// records, with the same start bar, without writing to the elements other than
-// their index. Returns 'unchanged' if no bar input changed, and null when only
-// a full derivation will do.
-function deriveEdit(
+// Finds the elements that moved or whose bar inputs changed since the pass
+// that `cache` records. Writes only the index of those that moved.
+function findEditedRange(
   elements: readonly ScoreElement[],
-  style: BarStyle,
+  startBar: Bar | null,
   cache: BarCache,
   objects: Iterable<object>,
-): DerivedEdit | 'unchanged' | null {
+): EditedRange {
   // Elements before `first` and from `end` on are those of the last pass.
   const previous = cache.elements;
   const shorter = Math.min(previous.length, elements.length);
@@ -737,6 +768,31 @@ function deriveEdit(
     }
   }
 
+  // The start bar counts as an input of the first element.
+  if (startBar !== cache.startBar && elements.length > 0) {
+    first = 0;
+    end = Math.max(end, 1);
+  }
+  return { first, end, shift };
+}
+
+// Derives the measures around what changed since the pass that `cache`
+// records, without writing to the elements other than their index. Returns
+// 'unchanged' if no bar input changed, and null when only a full derivation
+// will do.
+function deriveEdit(
+  elements: readonly ScoreElement[],
+  startBar: Bar | null,
+  style: BarStyle,
+  cache: BarCache,
+  objects: Iterable<object>,
+): DerivedEdit | 'unchanged' | null {
+  const { first, end, shift } = findEditedRange(
+    elements,
+    startBar,
+    cache,
+    objects,
+  );
   const { analysis } = cache;
   if (first >= end && shift === 0) {
     return 'unchanged';
@@ -792,14 +848,14 @@ function deriveEdit(
     analysis.derivation,
     { from, to, shift },
     markers,
-    cache.startBar,
+    startBar,
   );
   return rederivation === null
     ? null
     : {
         first,
         end,
-        previousEnd,
+        shift,
         counts: recount.counts,
         rederivation,
         markers,
@@ -809,21 +865,22 @@ function deriveEdit(
 // Redoes only what the edit affects, or returns null when it cannot.
 function applyEdit(
   elements: readonly ScoreElement[],
+  startBar: Bar | null,
   style: LegacyBarStyle,
   cache: BarCache,
   objects: Iterable<object>,
 ): PassResult | null {
-  const edit = deriveEdit(elements, style, cache, objects);
+  const edit = deriveEdit(elements, startBar, style, cache, objects);
   if (edit === null) {
     return null;
   }
   if (edit === 'unchanged') {
     return { changed: new Set(), state: cache };
   }
-  const { first, end, previousEnd, counts, rederivation, markers } = edit;
+  const { first, end, shift, counts, rederivation, markers } = edit;
 
   const alternateNotes = new Set(cache.alternateNotes);
-  for (let index = first; index < previousEnd; index++) {
+  for (let index = first; index < end - shift; index++) {
     alternateNotes.delete(cache.elements[index] as NoteElement);
   }
   for (let index = first; index < end; index++) {
@@ -843,7 +900,7 @@ function applyEdit(
     Math.min(elements.length, rederivation.end + 2),
     derivation,
     style,
-    cache.startBar,
+    startBar,
     changed,
   );
   return {
@@ -858,7 +915,8 @@ function applyEdit(
 
 /**
  * Notes the objects an edit changed (null when unknown), so that
- * getOverrideClears looks only near the edits since the last pass.
+ * getBarSettlements and getOverrideClears look only near the edits since the
+ * last pass.
  */
 export function recordBarEdits(
   score: Score,
@@ -910,18 +968,14 @@ function getStaffOverrideClears(
   const elements = toRaw(staff.elements);
   const cache = caches.get(elements);
   const pending =
-    cache !== undefined &&
-    cache.startBar === staff.startBar &&
-    hasStyle(cache, style)
-      ? cache.pending
-      : null;
+    cache !== undefined && hasStyle(cache, style) ? cache.pending : null;
   if (cache === undefined || pending === null) {
     return withAlternateLines(staff).flatMap((list) =>
       getAllOverrideClears(list, style),
     );
   }
 
-  const edit = deriveEdit(elements, style, cache, pending);
+  const edit = deriveEdit(elements, staff.startBar, style, cache, pending);
   const changes =
     edit === 'unchanged'
       ? []
@@ -930,6 +984,19 @@ function getStaffOverrideClears(
         : toOverrideClears(staff, edit.rederivation.changed, style);
 
   // Alternate lines are short; derive the edited ones in full.
+  return changes.concat(
+    getEditedAlternateLines(elements, cache, pending).flatMap((line) =>
+      getAllOverrideClears(line, style),
+    ),
+  );
+}
+
+// The alternate lines of a staff's notes that the edits reach.
+function getEditedAlternateLines(
+  elements: readonly ScoreElement[],
+  cache: BarCache,
+  pending: ReadonlySet<object>,
+): AlternateLineElement[] {
   const notes = new Set(cache.alternateNotes);
   for (const object of pending) {
     const note =
@@ -938,7 +1005,7 @@ function getStaffOverrideClears(
       notes.add(note);
     }
   }
-  for (const note of notes) {
+  return [...notes].flatMap((note) => {
     const noteEdited = pending.has(note) || pending.has(note.alternateLines);
     const lines = note.alternateLines.filter(
       (line) =>
@@ -947,13 +1014,8 @@ function getStaffOverrideClears(
         pending.has(line.elements) ||
         line.elements.some((element) => pending.has(element)),
     );
-    if (lines.length > 0 && elements.includes(note)) {
-      changes.push(
-        ...lines.flatMap((line) => getAllOverrideClears(line, style)),
-      );
-    }
-  }
-  return changes;
+    return lines.length > 0 && elements.includes(note) ? lines : [];
+  });
 }
 
 function getAllOverrideClears(

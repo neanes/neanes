@@ -799,9 +799,10 @@ export function rederiveMeasures(
   } else if (everyStretch) {
     leftItems.push(edgeItemBefore(previous, left, section, counts, startBar));
   } else if (!none) {
-    // A measure crossing the left edge.
+    // A measure crossing the left edge, or a pick-up starting at it (no typed
+    // number does).
     const i =
-      lowerBound(previous.measures, (m) => compare(m.start, left) < 0) - 1;
+      lowerBound(previous.measures, (m) => compare(m.start, left) <= 0) - 1;
     const crossing = previous.measures[i];
     if (
       crossing?.section === section.number &&

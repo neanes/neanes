@@ -36,6 +36,7 @@ import {
   applyLegacyBarFields,
   applyStaffBarFields,
   getBarGeneration,
+  getBarSettlements,
   getLastBarAnalysis,
   getOverrideClears,
   recordBarEdits,
@@ -263,8 +264,8 @@ describe('incremental bar passes', () => {
       for (let seed = 1; seed <= 4; seed++) {
         const rand = random(seed * 7919 + styleIndex);
         const elements = randomScore(rand, 600);
-        // A bar before the first element in every other score.
-        const startBar = seed % 2 === 0 ? randomBar(rand) : null;
+        // A bar before the first element comes and goes.
+        let startBar = seed % 2 === 0 ? randomBar(rand) : null;
         const pass = (changes?: BarChanges) =>
           applyLegacyBarFields(elements, style, changes, startBar);
         pass();
@@ -278,6 +279,9 @@ describe('incremental bar passes', () => {
             generation: getBarGeneration(elements)!,
             objects: randomEdit(rand, elements),
           };
+          if (rand(4) === 0) {
+            startBar = startBar == null ? randomBar(rand) : null;
+          }
           const changed = pass(changes);
           const incremental = drawn(elements);
           const analysis = JSON.stringify(getLastBarAnalysis(elements));
@@ -299,10 +303,11 @@ describe('incremental bar passes', () => {
     });
   });
 
-  it('redoes everything when the start bar changes', () => {
+  it('redoes only the start of the staff when the start bar changes', () => {
     const style = pageSetup(styles[0]);
-    const elements = [new NoteElement(), new NoteElement()];
+    const elements = Array.from({ length: 100 }, () => new NoteElement());
     applyLegacyBarFields(elements, style);
+    const { counts } = getLastBarAnalysis(elements)!;
 
     const changed = applyLegacyBarFields(
       elements,
@@ -313,6 +318,8 @@ describe('incremental bar passes', () => {
 
     expect([...changed]).toEqual([elements[0]]);
     expect(elements[0].measureBarLeft).not.toBeNull();
+    // A full pass counts every element again.
+    expect(getLastBarAnalysis(elements)!.counts[99]).toBe(counts[99]);
   });
 
   it('does nothing when nothing changed', () => {
@@ -746,6 +753,37 @@ describe('long measures', () => {
     });
 
     expect(getLastBarAnalysis(elements)).toBe(analysis);
+  });
+});
+
+describe('settling bars after an edit', () => {
+  it('moves every bar a full scan would', () => {
+    const score = new Score();
+    score.pageSetup.barHeight = BarHeight.Half;
+    const rand = random(47);
+    const { staff } = score;
+    staff.elements = randomScore(rand, 400);
+
+    let moved = 0;
+    for (let step = 0; step < 400; step++) {
+      applyStaffBarFields(staff, score.pageSetup);
+      for (let edit = rand(3); edit >= 0; edit--) {
+        if (rand(5) === 0) {
+          staff.startBar = staff.startBar == null ? randomBar(rand) : null;
+          recordBarEdits(score, [staff]);
+        } else {
+          // Commands that add or remove elements report the list too.
+          const { elements } = staff;
+          recordBarEdits(score, [...randomEdit(rand, elements), elements]);
+        }
+      }
+      const settlements = getBarSettlements(score);
+      recordBarEdits(score, null);
+      expect(settlements, `step ${step}`).toEqual(getBarSettlements(score));
+      moved += settlements.length;
+      applyBarChanges(settlements);
+    }
+    expect(moved).toBeGreaterThan(50);
   });
 });
 

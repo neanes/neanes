@@ -676,6 +676,8 @@ export class LayoutService {
     return objects;
   }
 
+  // A main staff change is an edit to the bar before its first element, which
+  // draws on that element; any other drawn bar it changes is in barChanges.
   // Footnote bodies are prepared in full on every pass, and they reach the
   // main staff only through pagination. A body change therefore stands for
   // its reference, whose paragraph gives the pass a range. The footnote list
@@ -687,7 +689,12 @@ export class LayoutService {
     footnoteObjects: Map<object, Footnote>,
     previousFootnoteObjects: Map<object, Footnote>,
   ): ReadonlySet<object> {
-    if (footnoteObjects.size === 0 && previousFootnoteObjects.size === 0) {
+    const { staff } = score;
+    if (
+      footnoteObjects.size === 0 &&
+      previousFootnoteObjects.size === 0 &&
+      !changes.has(staff)
+    ) {
       return changes;
     }
     const referenceById = new Map(
@@ -696,6 +703,12 @@ export class LayoutService {
     const result = new Set<object>();
     for (const changed of changes) {
       if (changed === score.footnotes) {
+        continue;
+      }
+      if (changed === staff) {
+        if (staff.elements.length > 0) {
+          result.add(staff.elements[0]);
+        }
         continue;
       }
       const footnote =

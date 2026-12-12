@@ -164,7 +164,9 @@ process each privately, saving to a separate output path when copies are wanted.
   This changes the letter size; `lineSpan` controls Lines to Drop separately.
 - **Barlines:** find elements where `barAfterRole` or (on notes)
   `barInsideRole` is not null, then set those properties to null. Use document
-  search scope to include alternate lines as well as the main staff.
+  search scope to include alternate lines as well as the main staff. A bar
+  before the first neume is the collection's `startBar` in `get_elements`;
+  clear it with the `set_start_bar` action.
 - **Ison indicators:** find `Note` elements with
   `where: { field: "ison", op: "isNotNull" }` and update each with
   `properties: { ison: null }`. This clears the indicators; the quantitative
@@ -658,6 +660,7 @@ Actions:
 - `remove`: supplies `elementRef`.
 - `remove_range`: supplies `collection`, `start`, and `end` (inclusive/exclusive). Ranges and insertion indexes refer to the current draft after earlier actions, not the original document.
 - `assign_lyrics`: supplies `text` and optional `collection`, `start` (default zero), and `end` (default collection size). It uses the same lyric tokenizer, melisma/hyphen handling, RTL rules, and Greek handling as the editor. Supports staff or alternate-line note collections; preserves explicit element formatting. Locked staff lyrics reject assignments to the main staff; alternate-line assignments remain independent.
+- `set_start_bar`: supplies `collection` and `bar`, the bar before the first neume or martyria of a staff or alternate line; `bar: null` removes it.
 - `set_staff_lyrics`: supplies the complete lyrics-manager state, `text` and `locked`. Assigns that text across the staff using the shared lyric service in the same undo step. When locked, later structural changes reassign the authoritative text; direct main-staff note lyric/melisma and drop-cap content edits are rejected. Alternate-line notes remain independently editable. Unlock with this action before editing individual main-staff lyrics. Unlocked staff text is derived from element lyrics during normal settlement.
 
 On creation/replacement of `Tempo`, `Martyria`, or `ModeKey`, a supplied tempo

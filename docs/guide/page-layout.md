@@ -89,7 +89,7 @@ The **Miscellaneous** section contains score-wide notation and layout choices:
 
 ### Choose a bar style
 
-The **Bar Lines** section chooses how bars are drawn throughout the score. You place bars where measures start and end; the style decides their glyphs, except in **Bars Only**, where you choose them. Pick a style, then adjust its options; changing an option of a named style makes it **Custom**. The sample shows the result.
+The **Bars and Measures** section chooses how bars are drawn and measures are counted throughout the score. You place bars where measures start and end; the style decides their glyphs, except in **Bars Only**, where you choose them. Pick a style, then adjust its options; changing an option of a named style makes it **Custom**. The sample shows the result.
 
 - **Bars Only:** bars appear where you place them, and you choose the type of each one: single, double, or theseos, at full or half height. The bars do not form measures, so Neanes does not count beats, and any numbers you add are only marks. When you switch to it from another style, double bars stay double. At a line break, a bar that the other style drew as a single on one line and a double on the other becomes double on both.
 - **Simonos Petras:** only unusual measures are marked, with a number on their first neume and a full bar after their last beat.
@@ -101,7 +101,7 @@ In the other styles, a measure with a subdivision always gets double bars around
 
 A score from an earlier version opens with **Bars Only** and the bar height that most of its bars have. Single bars and subdivisions at that height follow the options you choose here; double bars and bars of the other height keep their old glyphs until the style draws the same ones. When you change the bar height, old glyphs at the previous height change with it.
 
-The **Measures** option also decides where beat numbers come from. When every stretch between bars is a measure, Neanes counts each number from the bars, and **Number every measure** adds one to each measure; otherwise you type them. When you switch from counted to typed numbers (including to **Bars Only**), Neanes writes the numbers it shows onto the neumes and removes the typed numbers it does not show, so the numbers look the same. When only numbered stretches are measures, each numbered measure gets its count on its first neume, since that is where a typed number starts a measure, and a number moved there keeps its position adjustments. A measure that starts at a bar inside a neume cannot start at a typed number, so it is left without a number.
+The **What counts as a measure** option also decides where beat numbers come from. When every stretch between bars is a measure, Neanes counts each number from the bars, and **Number every measure** adds one to each measure; otherwise you type them. When you switch from counted to typed numbers (including to **Bars Only**), Neanes writes the numbers it shows onto the neumes and removes the typed numbers it does not show, so the numbers look the same. When only numbered stretches are measures, each numbered measure gets its count on its first neume, since that is where a typed number starts a measure, and a number moved there keeps its position adjustments. A measure that starts at a bar inside a neume cannot start at a typed number, so it is left without a number.
 
 ### Choose how accidentals are interpreted
 

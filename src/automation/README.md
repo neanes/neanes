@@ -87,10 +87,19 @@ Measures, beat counts and drawn glyphs derive from bars and the
 page setup bar style (`barStylePreset` and its options), so the legacy
 `measureBarLeft`/`measureBarRight` fields are not exposed.
 
+A staff or alternate line that begins with a neume or martyria can also have a
+bar before it, `startBar`. It belongs to the collection, not to an element:
+`get_elements` returns it beside the page's elements, and the `edit_elements`
+action `set_start_bar` sets or clears it. After any other first element the
+bar is that element's `barAfter`.
+
 Edits follow the editor's rules (`src/services/BarEditing.ts`,
 `src/services/MeasureNumbers.ts`): removing elements keeps bars in place,
 changing a neume to one without a split point moves the bar inside it to
-before it, and in the Simonos Petras style a removed note's `measureNumber`
+before it, a half-height bar directly before a neume with a split point goes
+inside it (except one on an inline martyria), a bar that could not be drawn
+where it is goes just before the next neume or martyria (see
+`getBarSettlements` in `src/services/LegacyBars.ts`), and in the Simonos Petras style a removed note's `measureNumber`
 moves to the next note. A `barInside` on a neume without a split point is
 rejected.
 

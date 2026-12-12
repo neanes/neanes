@@ -77,6 +77,8 @@ same with `barInside`. The other fields need a bar; changing the role drops the
 saved glyph. An edit or page setup change that makes the style draw the saved
 glyph clears it in the same undo step (see `getOverrideClears` in
 `src/services/LegacyBars.ts`), so it can be gone without being edited.
+Changing `barHeight` switches saved glyphs at the old height to the same shape
+at the new one.
 Measures, beat counts and drawn glyphs derive from bars and the
 page setup bar style (`barStylePreset` and its options), so the legacy
 `measureBarLeft`/`measureBarRight` fields are not exposed.

@@ -388,7 +388,8 @@ describe('saved glyphs that match the style', () => {
       undefined,
       MeasureBarDouble,
       undefined,
-      MeasureBarShortTheseos,
+      // Switched to full height, which the style draws.
+      null,
       undefined,
       undefined,
       undefined,
@@ -421,6 +422,119 @@ describe('saved glyphs that match the style', () => {
     layOut(workspace);
     expect(elements[4].measureBarLeft).toBe(MeasureBarShortDouble);
     expect(elements[4].lineBreakBarEnd).toBe(MeasureBarTop);
+  });
+
+  // One bar of each kind in the staff, with the same double in a footnote, an
+  // alternate line and a neume.
+  function everywhere(glyphs: MeasureBar[], double: MeasureBar) {
+    const owner = note();
+    const line = new AlternateLineElement();
+    line.elements = notes(2);
+    line.elements[0].barAfter = saved(double);
+    owner.alternateLines = [line];
+    const inside = note(QuantitativeNeume.RunningElaphron);
+    inside.barInside = createBar(BarRole.MeasureEdge, {
+      glyph: double,
+      hidden: true,
+      offsetX: 0.5,
+    });
+    const bars = glyphs.map((glyph) => {
+      const element = note();
+      element.barAfter = saved(glyph);
+      return element;
+    });
+    const workspace = workspaceWith(
+      [owner, inside, ...bars, note()],
+      BarStylePreset.None,
+    );
+    const body = createFootnote(owner, false);
+    owner.footnoteId = body.id;
+    body.staff.elements = notes(2);
+    body.staff.elements[0].barAfter = saved(double);
+    workspace.score.footnotes = [body];
+    const read = () => ({
+      staff: bars.map((element) => element.barAfter!.glyph),
+      footnote: body.staff.elements[0].barAfter,
+      alternateLine: line.elements[0].barAfter,
+      inside: inside.barInside,
+    });
+    return { workspace, read };
+  }
+
+  it.each([
+    {
+      name: 'full to half',
+      from: BarHeight.Full,
+      to: BarHeight.Half,
+      double: MeasureBarDouble,
+      converted: MeasureBarShortDouble,
+      // The minority half bar keeps its glyph, which the style now draws.
+      minority: MeasureBarTop,
+      minorityDouble: MeasureBarShortDouble,
+    },
+    {
+      name: 'half to full',
+      from: BarHeight.Half,
+      to: BarHeight.Full,
+      double: MeasureBarShortDouble,
+      converted: MeasureBarDouble,
+      minority: MeasureBarRight,
+      minorityDouble: MeasureBarDouble,
+    },
+  ])(
+    'follow the bar height from $name, in one undo step',
+    ({ from, to, double, converted, minority, minorityDouble }) => {
+      const { workspace, read } = everywhere(
+        [double, minority, minorityDouble],
+        double,
+      );
+      workspace.score.pageSetup.barHeight = from;
+      layOut(workspace);
+      const before = read();
+
+      updatePageSetup(workspace, { barHeight: to }, 'page');
+
+      expect(read()).toEqual({
+        staff: [converted, null, minorityDouble],
+        footnote: saved(converted),
+        alternateLine: saved(converted),
+        inside: { ...before.inside, glyph: converted },
+      });
+
+      workspace.commandService.undo();
+      expect(read()).toEqual(before);
+      expect(workspace.score.pageSetup.barHeight).toBe(from);
+      workspace.commandService.redo();
+      expect(read().staff).toEqual([converted, null, minorityDouble]);
+    },
+  );
+
+  it('change height and go when a style draws them at the new height', () => {
+    const elements = notes(12);
+    elements[3].barAfter = saved(MeasureBarDouble);
+    elements[5].barAfter = subdivision();
+    elements[7].barAfter = saved(MeasureBarDouble);
+    // Not beside a measure with a subdivision, so it stays.
+    elements[9].barAfter = saved(MeasureBarDouble);
+    const workspace = workspaceWith(elements, BarStylePreset.None);
+    workspace.score.pageSetup.barHeight = BarHeight.Full;
+    layOut(workspace);
+
+    updatePageSetup(
+      workspace,
+      {
+        barStylePreset: BarStylePreset.Karas,
+        barUnbarredStretch: BarUnbarredStretch.Measure,
+        barHeight: BarHeight.Half,
+      },
+      'page',
+    );
+
+    expect([3, 7, 9].map((i) => elements[i].barAfter)).toEqual([
+      edge(),
+      edge(),
+      saved(MeasureBarShortDouble),
+    ]);
   });
 
   it('stay on an edit that does not read bars', () => {

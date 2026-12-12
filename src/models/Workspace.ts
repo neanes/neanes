@@ -1,8 +1,7 @@
 import { v4 as uuidv4 } from 'uuid';
-import { reactive, toRaw } from 'vue';
+import { toRaw } from 'vue';
 
 import { EntryMode } from '@/models/EntryMode';
-import type { BarChange } from '@/services/BarEditing';
 import { ContentChangeTracker } from '@/services/ContentChangeTracker';
 import { createBarChangeCommands } from '@/services/elementEditing';
 import {
@@ -77,7 +76,8 @@ export class Workspace {
   public sourceSize: number | null = null;
   public commandService: CommandService = new CommandService(
     this.contentChanges,
-    () => this.createOverrideClearCommands(),
+    // A bar's glyph override goes once the bar style draws the same glyph.
+    () => createBarChangeCommands(getOverrideClears(this._score)),
   );
   public selectedElement: ScoreElement | null = null;
   // A selected bar: the element whose barAfter it is. Never set together
@@ -104,17 +104,6 @@ export class Workspace {
   constructor() {
     this.commandService.subscribeChanges((affected) =>
       recordBarEdits(this._score, affected),
-    );
-  }
-
-  // A bar's glyph override goes once the bar style draws the same glyph.
-  private createOverrideClearCommands() {
-    return createBarChangeCommands(
-      getOverrideClears(this._score).map((change) => ({
-        ...change,
-        // The editor watches elements through their reactive proxies.
-        element: reactive(change.element),
-      })) as BarChange[],
     );
   }
 

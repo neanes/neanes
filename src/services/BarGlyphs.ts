@@ -63,6 +63,15 @@ export function getGlyphHeight(glyph: MeasureBar) {
     : BarHeight.Half;
 }
 
+/** The glyph of the same shape at `height`. */
+export function withGlyphHeight(glyph: MeasureBar, height: BarHeight) {
+  const inline = toInlineMeasureBar(glyph);
+  const shape = [SINGLE, DOUBLE, THESEOS].find((glyphs) =>
+    Object.values(glyphs).includes(inline),
+  )!;
+  return shape[height];
+}
+
 /** Precedence on one line: double over single over theseos. */
 function glyphRank(glyph: MeasureBar | null) {
   if (glyph == null) {

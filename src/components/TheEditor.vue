@@ -263,7 +263,7 @@ import {
   type InitialMartyriaStyleUpdate,
   replaceInitialMartyriaStyles,
 } from '@/services/documents/initialMartyriaStyles';
-import { createCountedMeasureNumberCommands } from '@/services/documents/pageSetup';
+import { createBarStyleChangeCommands } from '@/services/documents/pageSetup';
 import {
   createBarChangeCommands,
   createMartyriaUpdateCommand,
@@ -8743,9 +8743,10 @@ function updatePageSetupFromDialog(pageSetup: PageSetup) {
 function updatePageSetup(pageSetup: PageSetup) {
   const currentPageSetup = score.value.pageSetup;
 
-  // Counted beat numbers are rewritten before the style stops counting them.
+  // Counted beat numbers and saved bar glyphs are rewritten before the bar
+  // style changes.
   const updateCommands: Command[] = [
-    ...createCountedMeasureNumberCommands(toRaw(score.value), pageSetup),
+    ...createBarStyleChangeCommands(toRaw(score.value), pageSetup),
     pageSetupCommandFactory.create('update-properties', {
       target: currentPageSetup,
       newValues: pageSetup,

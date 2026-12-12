@@ -132,6 +132,8 @@
     "flat": "Ύφεση",
     "sharp": "Δίεση",
     "measureNumber": "Αριθμός Μέτρου",
+    "measureNumberCounted": "Αριθμός Μέτρου, μετρημένος από τις διαστολές",
+    "measureNumberAutomatic": "Η «Αρίθμηση κάθε μέτρου» αριθμεί ήδη αυτόν τον χαρακτήρα",
     "noteIndicator": "Δείκτης Παραλλαγής",
     "isonIndicator": "Δείκτης Ισοκρατήματος",
     "acceptsLyrics": "Δέχεται Στίχους",

@@ -132,6 +132,8 @@
     "flat": "Flat",
     "sharp": "Sharp",
     "measureNumber": "Measure Number",
+    "measureNumberCounted": "Measure Number, counted from the bars",
+    "measureNumberAutomatic": "“Number every measure” already numbers this neume",
     "noteIndicator": "Note Indicator",
     "isonIndicator": "Ison Indicator",
     "acceptsLyrics": "Accepts Lyrics",

@@ -315,6 +315,7 @@ import {
   getWarningAnchors,
   indexMeasureSpans,
 } from '@/services/MeasureFeedback';
+import { getEveryMeasureNumberIndex } from '@/services/MeasureNumbers';
 import { createParagraphStyleUpdateCommands } from '@/services/paragraphStyles';
 import {
   classifyRecoveryCandidates,
@@ -1672,6 +1673,43 @@ const currentMeasures = computed((): Measure[] => {
   }
   const measure = findMeasureAtElement(derivation.measures, focus.index);
   return measure == null ? [] : [measure];
+});
+
+// Whether "Number every measure" already numbers the neume, from the measures
+// of the last layout. The toolbar and shortcuts edit the selected alternate
+// line when it has neumes (see selectedElementForNeumeToolbar), and layout
+// derives measures for each alternate line on its own.
+function isMeasureNumberAutomatic(note: NoteElement) {
+  const alternateLine = selectedWorkspace.value.selectedAlternateLineElement;
+  const elements = toRaw(
+    alternateLine != null && alternateLine.elements.length > 0
+      ? alternateLine.elements
+      : activeElements.value,
+  );
+  const element = toRaw(note);
+  const analysis = getLastBarAnalysis(elements);
+  // The neume may not be laid out yet.
+  if (analysis == null || elements[element.index] !== element) {
+    return false;
+  }
+  const measure = findMeasureAtElement(
+    analysis.derivation.measures,
+    element.index,
+  );
+  return (
+    measure != null &&
+    getEveryMeasureNumberIndex(elements, measure, score.value.pageSetup) ===
+      element.index
+  );
+}
+
+// For the neume in the toolbar. Each layout replaces `pages`.
+const measureNumberAutomatic = computed(() => {
+  void pages.value;
+  return (
+    inspectorContext.value.kind === 'neume' &&
+    isMeasureNumberAutomatic(inspectorContext.value.element)
+  );
 });
 
 const statusMeasureLabel = computed(() => {
@@ -7520,8 +7558,12 @@ function setTimeNeume(element: NoteElement, neume: TimeNeume) {
 }
 
 // Where beat numbers are counted, any number asks for the count, so choosing
-// a number on a neume that has one removes it.
+// a number on a neume that has one removes it. Where "Number every measure"
+// already numbers the neume, neither would show, so nothing changes.
 function setMeasureNumber(element: NoteElement, neume: MeasureNumber) {
+  if (isMeasureNumberAutomatic(element)) {
+    return;
+  }
   if (
     neume === element.measureNumber ||
     (element.measureNumber != null &&
@@ -12022,6 +12064,7 @@ function renderTabLabel(tab: Tab) {
           :page-setup="score.pageSetup"
           :neume-keyboard="neumeKeyboard"
           :inner-neume="toolbarInnerNeume"
+          :measure-number-automatic="measureNumberAutomatic"
           @update="updateNoteAndSave(inspectorContext.element, $event)"
           @update:inner-neume="toolbarInnerNeume = $event"
           @update:accidental="setAccidental(inspectorContext.element, $event)"

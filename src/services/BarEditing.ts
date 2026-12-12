@@ -5,6 +5,7 @@ import { ElementType, NoteElement } from '@/models/Element';
 import { isMeasureBarAbove } from '@/models/NeumeReplacements';
 import type { QuantitativeNeume } from '@/models/Neumes';
 
+import type { BeatBoundary } from './BeatCounting';
 import type { MeasureNumberStyle } from './MeasureNumbers';
 import { getMeasureNumberMovesForRemoval } from './MeasureNumbers';
 
@@ -15,6 +16,17 @@ import { getMeasureNumberMovesForRemoval } from './MeasureNumbers';
 export type BarChange =
   | { element: ScoreElement; key: 'barAfter'; value: Bar | null }
   | { element: NoteElement; key: 'barInside'; value: Bar | null };
+
+/** The change that puts `value` after or inside an element. */
+export function toBarChange(
+  element: ScoreElement,
+  position: BeatBoundary['position'],
+  value: Bar | null,
+): BarChange {
+  return position === 'inside'
+    ? { element: element as NoteElement, key: 'barInside', value }
+    : { element, key: 'barAfter', value };
+}
 
 /** Applies changes directly; the editor wraps them in undoable commands. */
 export function applyBarChanges(changes: readonly BarChange[]) {

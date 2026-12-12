@@ -111,7 +111,11 @@ import { Staff } from '@/models/Staff';
 import { isEnumValue } from '@/services/BarStyles';
 import { fontCatalog } from '@/services/FontCatalog';
 import { repairFootnoteReferences } from '@/services/FootnoteReferences';
-import { migrateLegacyBars, settleMigratedBars } from '@/services/LegacyBars';
+import {
+  barStyleKeys,
+  migrateLegacyBars,
+  settleMigratedBars,
+} from '@/services/LegacyBars';
 import { removeRichTextFootnoteFillers } from '@/services/RichTextFootnotes';
 import { DEFAULT_FONT_STYLE } from '@/utils/fontConstants';
 import { applyLegacyStyle, normalizeFontStyle } from '@/utils/fontStyle';
@@ -2159,15 +2163,7 @@ export class SaveService {
       );
     };
     return (
-      [
-        pageSetup.barStylePreset,
-        pageSetup.barUnbarredStretch,
-        pageSetup.barHeight,
-        pageSetup.barNumberEveryMeasure,
-        pageSetup.barLineBreak,
-        pageSetup.barMeasureSides,
-        pageSetup.barMartyriaPlacement,
-      ].some((value) => value != null) ||
+      barStyleKeys.some((key) => pageSetup[key] != null) ||
       [s.staff, ...(s.footnotes ?? []).map((footnote) => footnote.staff)].some(
         (staff) => staff.elements.some(hasBar),
       )

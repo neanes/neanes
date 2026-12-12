@@ -175,7 +175,7 @@
     <ToolbarSeparator />
     <ToolbarBarButtons
       :bar-style-preset="pageSetup.barStylePreset"
-      :type-tooltip="tooltip(MeasureBar.MeasureBarRight)"
+      :neume-keyboard="neumeKeyboard"
       @toggle-bar="$emit('toggle-bar', $event)"
       @select-bar-type="$emit('select-bar-type', $event)"
     />
@@ -279,7 +279,6 @@ import type { MartyriaElement } from '@/models/Element';
 import { getFthoraLabelSelector } from '@/models/NeumeI18nMappings';
 import {
   Fthora,
-  MeasureBar,
   NeumeSelection,
   Note,
   QuantitativeNeume,
@@ -568,16 +567,8 @@ const alignRightTooltip = computed((): AppTooltipValue => ({
   shortcut: props.neumeKeyboard.getMartyriaRightAlignTooltipKeys(),
 }));
 
-function translateNeumeDisplayName(neume: Fthora | MeasureBar.MeasureBarRight) {
-  if (neume === MeasureBar.MeasureBarRight) {
-    return t(($) => $.toolbar.common.measureBar, { ns: 'toolbar' });
-  }
-
-  return t(getFthoraLabelSelector(neume), { ns: 'model' });
-}
-
-function tooltip(neume: Fthora | MeasureBar.MeasureBarRight): AppTooltipValue {
-  const label = translateNeumeDisplayName(neume);
+function tooltip(neume: Fthora): AppTooltipValue {
+  const label = t(getFthoraLabelSelector(neume), { ns: 'model' });
   const mapping = props.neumeKeyboard.findMappingForNeume(neume);
   if (mapping) {
     return {

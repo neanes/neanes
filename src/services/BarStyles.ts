@@ -43,8 +43,8 @@ type MeasureOption =
 /**
  * The options each named preset sets. Custom keeps whatever options the
  * score has. Bars Only sets just the ones that need measures, which it does
- * not offer; it has no convention for the others. Simonos Petras and Karas follow the conventions in
- * neanes/neanes#151.
+ * not offer; it has no convention for the others. Simonos Petras and Karas
+ * follow the conventions in neanes/neanes#151.
  */
 export const barStylePresets: Record<
   BarStylePreset.SimonosPetras | BarStylePreset.Karas,

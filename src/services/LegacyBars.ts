@@ -72,8 +72,9 @@ import {
 //   boundaries directly. It is temporary and goes away with that change.
 //
 // It also keeps saved glyph overrides in line with the bar style
-// (getOverrideClears, getBarHeightChanges, getDoubleBarChanges). Those rules are permanent; they
-// are here because they reuse the last pass's measures.
+// (getOverrideClears, getBarHeightChanges, getDoubleBarChanges). Those rules
+// are permanent; they are here because getOverrideClears reuses the last pass's
+// measures and the others share its helpers.
 
 type BarHolder = NoteElement | MartyriaElement;
 
@@ -240,7 +241,7 @@ export function getDoubleBarChanges(
   score: Score,
   next: BarStyle & BarGlyphStyle,
 ): BarChange[] {
-  const { staves, pageSetup } = toRaw(score);
+  const { pageSetup } = toRaw(score);
   if (
     next.barStylePreset !== BarStylePreset.None ||
     pageSetup.barStylePreset === BarStylePreset.None
@@ -248,21 +249,22 @@ export function getDoubleBarChanges(
     return [];
   }
   const glyph = withGlyphHeight(MeasureBar.MeasureBarDouble, next.barHeight);
-  return staves
-    .flatMap((staff) => withAlternateLines(toRaw(toRaw(staff).elements)))
-    .flatMap((elements) =>
-      findStyleDoubles(deriveList(elements, pageSetup), pageSetup).map(
-        ({ position, bar }) =>
-          toBarChange(elements[position.index], position.position, {
-            ...bar,
-            glyph,
-          }),
-      ),
-    );
+  return getBarLists(score).flatMap((elements) =>
+    findStyleDoubles(deriveList(elements, pageSetup), pageSetup).map(
+      ({ position, bar }) =>
+        toBarChange(elements[position.index], position.position, {
+          ...bar,
+          glyph,
+        }),
+    ),
+  );
 }
 
+// Every element list that holds bars in the score, as raw objects.
 function getBarLists(score: Score) {
-  return score.staves.flatMap(({ elements }) => withAlternateLines(elements));
+  return toRaw(score).staves.flatMap((staff) =>
+    withAlternateLines(toRaw(toRaw(staff).elements)),
+  );
 }
 
 // The element lists that hold a staff's bars: the staff itself and the

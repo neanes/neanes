@@ -86,6 +86,14 @@ export enum BarStylePreset {
 }
 
 /**
+ * Whether the user chooses the glyph of each bar, as in Bars Only. In the
+ * other styles the style decides, and a glyph override can only be cleared.
+ */
+export function barTypesAreChosen(preset: BarStylePreset) {
+  return preset === BarStylePreset.None;
+}
+
+/**
  * What a stretch between two boundaries means: a measure (every measure is
  * marked, as in Karas) or unmarked unless something says it is a measure
  * (only unusual measures are marked, as in Simonos Petras).

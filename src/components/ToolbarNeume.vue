@@ -212,7 +212,7 @@
       <ToolbarSeparator />
       <ToolbarBarButtons
         :bar-style-preset="pageSetup.barStylePreset"
-        :type-tooltip="tooltip(MeasureBar.MeasureBarRight)"
+        :neume-keyboard="neumeKeyboard"
         @toggle-bar="$emit('toggle-bar', $event)"
         @select-bar-type="$emit('select-bar-type', $event)"
       />
@@ -591,7 +591,6 @@ import {
   getFthoraLabelSelector,
   getGorgonNeumeLabelSelector,
   getIsonLabelSelector,
-  getMeasureBarLabelSelector,
   getNoteIndicatorLabelSelector,
   getTimeNeumeLabelSelector,
   getVocalExpressionNeumeLabelSelector,
@@ -608,7 +607,6 @@ import {
   Fthora,
   GorgonNeume,
   Ison,
-  MeasureBar,
   MeasureNumber,
   NeumeSelection,
   NoteIndicator,
@@ -632,7 +630,6 @@ type ToolbarNeumeTooltipNeume =
   | TimeNeume
   | VocalExpressionNeume
   | GorgonNeume
-  | MeasureBar
   | NoteIndicator
   | Ison
   | Tie.YfenBelow
@@ -644,7 +641,6 @@ const fthoraValues = Object.values(Fthora);
 const timeNeumeValues = Object.values(TimeNeume);
 const vocalExpressionNeumeValues = Object.values(VocalExpressionNeume);
 const gorgonNeumeValues = Object.values(GorgonNeume);
-const measureBarValues = Object.values(MeasureBar);
 const noteIndicatorValues = Object.values(NoteIndicator);
 const isonValues = Object.values(Ison);
 const neumeSelectionValues = Object.values(NeumeSelection);
@@ -1075,8 +1071,6 @@ function translateNeumeDisplayName(neume: ToolbarNeumeTooltipNeume) {
       return t(($) => $.toolbar.neume.flat, { ns: 'toolbar' });
     case Accidental.Sharp_2_Left:
       return t(($) => $.toolbar.neume.sharp, { ns: 'toolbar' });
-    case MeasureBar.MeasureBarRight:
-      return t(($) => $.toolbar.common.measureBar, { ns: 'toolbar' });
     case MeasureNumber.Two:
       return measureNumbersCounted.value
         ? t(($) => $.toolbar.neume.measureNumberCounted, { ns: 'toolbar' })
@@ -1107,10 +1101,6 @@ function translateNeumeDisplayName(neume: ToolbarNeumeTooltipNeume) {
 
   if (isOneOf(gorgonNeumeValues, neume)) {
     return t(getGorgonNeumeLabelSelector(neume), { ns: 'model' });
-  }
-
-  if (isOneOf(measureBarValues, neume)) {
-    return t(getMeasureBarLabelSelector(neume), { ns: 'model' });
   }
 
   if (isOneOf(noteIndicatorValues, neume)) {

@@ -4,8 +4,8 @@ import {
   barFields,
   barSlots,
 } from '@/automation/contracts/barProperties';
-import type { Bar, BarRole } from '@/models/Bar';
-import { BarStylePreset, createBar, getBarRoleForGlyph } from '@/models/Bar';
+import type { Bar, BarRole, BarStylePreset } from '@/models/Bar';
+import { barTypesAreChosen, createBar, getBarRoleForGlyph } from '@/models/Bar';
 import type { ScoreElement } from '@/models/Element';
 import type { MeasureBar } from '@/models/Neumes';
 import {
@@ -70,7 +70,7 @@ export function applyBarProperties(
         );
       }
       if (field === 'Glyph' && value != null) {
-        if (barStylePreset !== BarStylePreset.None) {
+        if (!barTypesAreChosen(barStylePreset)) {
           throw new Error(
             `INVALID_ELEMENT_EDIT: ${slot}Glyph can be set only when barStylePreset is None; in other styles the style chooses the glyph, and ${slot}Glyph can only be cleared.`,
           );

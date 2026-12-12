@@ -61,11 +61,6 @@ export function getPlainGlyph(role: BarRole, height: BarHeight) {
   return role === BarRole.Subdivision ? THESEOS[height] : SINGLE[height];
 }
 
-/** Whether a glyph is a double bar, inline or above. */
-export function isDoubleGlyph(glyph: MeasureBar) {
-  return doubles.has(toInlineMeasureBar(glyph));
-}
-
 /** The glyph of the same shape at `height`. */
 export function withGlyphHeight(glyph: MeasureBar, height: BarHeight) {
   const inline = toInlineMeasureBar(glyph);
@@ -171,11 +166,9 @@ export function resolveBarGlyphs(
     const startOverride = sorted[sorted.length - 1].bar.glyph;
 
     const styleGlyph = (measure: Measure | undefined) =>
-      boundary.role === BarRole.Subdivision
-        ? THESEOS[height]
-        : measure != null
-          ? getMeasureEdgeGlyph(measure, style)
-          : SINGLE[height];
+      measure != null && boundary.role === BarRole.MeasureEdge
+        ? getMeasureEdgeGlyph(measure, style)
+        : getPlainGlyph(boundary.role, height);
 
     const key = positionKey(boundary.position);
     const end =
@@ -249,7 +242,7 @@ export function findStyleDoubles(
     hidden: false,
   })).filter(
     ({ bar, glyph }) =>
-      bar.glyph == null && glyph != null && isDoubleGlyph(glyph),
+      bar.glyph == null && glyph != null && doubles.has(glyph),
   );
 }
 

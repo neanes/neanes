@@ -1,5 +1,4 @@
-import type { Bar } from '@/models/Bar';
-import type { BarHeight } from '@/models/Bar';
+import type { Bar, BarHeight } from '@/models/Bar';
 import {
   BarRole,
   createBar,
@@ -53,16 +52,15 @@ export function hasSplitPoint(element: ScoreElement): element is NoteElement {
   );
 }
 
-/**
- * A bar changed to another role or type. A glyph override belongs to the old
- * role, so it is dropped unless a new one is given.
- */
-export function withRole(
-  bar: Bar,
-  role: BarRole,
-  glyph: MeasureBar | null = null,
-): Bar {
-  return { ...bar, role, glyph };
+// A bar with the other role. A glyph override belongs to the old role, so it
+// is dropped.
+export function withRole(bar: Bar, role: BarRole): Bar {
+  return { ...bar, role, glyph: null };
+}
+
+// A bar with another glyph override and the role it implies.
+function withGlyph(bar: Bar, glyph: MeasureBar): Bar {
+  return { ...bar, role: getBarRoleForGlyph(glyph), glyph };
 }
 
 /**
@@ -104,26 +102,52 @@ export function mergeBars(existing: Bar | null, incoming: Bar | null) {
  * - A bar with the other role (after, or else inside): switches its role.
  * - A bar after a neume with a split point: moves it inside the neume.
  * - Otherwise removes the bar.
- *
- * With a bar type (see cycleBarType), a bar of another type changes to it, and
- * a new bar gets its glyph.
  */
-export function cycleBar(
+export function cycleBar(element: ScoreElement, role: BarRole): BarChange[] {
+  return cycle(element, {
+    added: createBar(role),
+    matches: (bar) => bar.role === role,
+    change: (bar) => withRole(bar, role),
+  });
+}
+
+/**
+ * The same cycle for a bar type in Bars Only: a bar of another type changes to
+ * it. The glyph is always written; one that Bars Only draws anyway clears
+ * itself in the same undo step (see Workspace).
+ */
+export function cycleBarType(
   element: ScoreElement,
-  role: BarRole,
-  type?: BarType,
+  type: BarType,
 ): BarChange[] {
-  const glyph = type?.glyph ?? null;
-  const matches = (bar: Bar) =>
-    type === undefined ? bar.role === role : isBarType(bar, type);
+  const { glyph } = type;
+  return cycle(element, {
+    added: createBar(getBarRoleForGlyph(glyph), { glyph }),
+    matches: (bar) => isBarType(bar, type),
+    change: (bar) => withGlyph(bar, glyph),
+  });
+}
+
+// `matches` says whether a bar is already the chosen kind, and `change` makes
+// it that kind.
+function cycle(
+  element: ScoreElement,
+  {
+    added,
+    matches,
+    change,
+  }: {
+    added: Bar;
+    matches: (bar: Bar) => boolean;
+    change: (bar: Bar) => Bar;
+  },
+): BarChange[] {
   const after = element.barAfter;
   const inside = hasSplitPoint(element) ? element.barInside : null;
 
   if (after != null) {
     if (!matches(after)) {
-      return [
-        { element, key: 'barAfter', value: withRole(after, role, glyph) },
-      ];
+      return [{ element, key: 'barAfter', value: change(after) }];
     }
     if (hasSplitPoint(element) && inside == null) {
       return [
@@ -139,23 +163,12 @@ export function cycleBar(
       {
         element: element as NoteElement,
         key: 'barInside',
-        value: matches(inside) ? null : withRole(inside, role, glyph),
+        value: matches(inside) ? null : change(inside),
       },
     ];
   }
 
-  return [{ element, key: 'barAfter', value: createBar(role, { glyph }) }];
-}
-
-/**
- * The cycle for a bar type in Bars Only. The glyph is always written; one that
- * Bars Only draws anyway clears itself in the same undo step (see Workspace).
- */
-export function cycleBarType(
-  element: ScoreElement,
-  type: BarType,
-): BarChange[] {
-  return cycleBar(element, getBarRoleForGlyph(type.glyph), type);
+  return [{ element, key: 'barAfter', value: added }];
 }
 
 /** Changes the type of the bar after an element. */
@@ -167,14 +180,7 @@ export function changeBarType(
   if (bar == null || isBarType(bar, type)) {
     return [];
   }
-  const { glyph } = type;
-  return [
-    {
-      element,
-      key: 'barAfter',
-      value: withRole(bar, getBarRoleForGlyph(glyph), glyph),
-    },
-  ];
+  return [{ element, key: 'barAfter', value: withGlyph(bar, type.glyph) }];
 }
 
 /** Switches a bar between measure edge and subdivision. */

@@ -141,7 +141,7 @@ import {
   IpcMainChannels,
   IpcRendererChannels,
 } from '@/ipc/ipcChannels';
-import { BarRole, BarStylePreset } from '@/models/Bar';
+import { BarRole, barTypesAreChosen } from '@/models/Bar';
 import type { EditorPaneLayout } from '@/models/EditorEnvironment';
 import {
   DEFAULT_PANE_ACCORDION_STATE,
@@ -7690,7 +7690,7 @@ function applyBarCycle(element: ScoreElement, changes: readonly BarChange[]) {
 function setBarType(glyph: MeasureBar) {
   const { barStylePreset, barHeight } = score.value.pageSetup;
   if (
-    barStylePreset !== BarStylePreset.None ||
+    !barTypesAreChosen(barStylePreset) ||
     selectedWorkspace.value.selectedAlternateLineElement != null
   ) {
     return;

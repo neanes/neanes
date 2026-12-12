@@ -19,6 +19,7 @@ import {
   getBarStyle,
   getBarStyleSample,
   parseBarStyle,
+  selectBarStylePreset,
   setBarStyleOption,
 } from './BarStyles';
 
@@ -96,6 +97,27 @@ describe('applyBarStylePreset', () => {
       barHeight: BarHeight.Full,
     });
   });
+});
+
+describe('selectBarStylePreset', () => {
+  it.each([BarStylePreset.None, BarStylePreset.Custom])(
+    'restores the options of a %s score when its preset is chosen again',
+    (preset) => {
+      const scoreStyle = {
+        ...style(BarStylePreset.None),
+        barStylePreset: preset,
+        barHeight: BarHeight.Full,
+        barLineBreak: BarLineBreak.Both,
+      };
+      const form = { ...scoreStyle };
+
+      selectBarStylePreset(form, BarStylePreset.Karas, scoreStyle);
+      expect(form).toEqual(style(BarStylePreset.Karas));
+
+      selectBarStylePreset(form, preset, scoreStyle);
+      expect(form).toEqual(scoreStyle);
+    },
+  );
 });
 
 describe('setBarStyleOption', () => {

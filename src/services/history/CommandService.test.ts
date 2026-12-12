@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { reactive, toRaw } from 'vue';
 
+import { ContentChangeTracker } from '@/services/ContentChangeTracker';
+
 import { AddToCollectionCommand } from './commands/AddToCollectionCommand';
 import { CompositeCommand } from './commands/CompositeCommand';
 import { RemoveFromCollectionCommand } from './commands/RemoveFromCollectionCommand';
@@ -168,5 +170,27 @@ describe('change subscriptions', () => {
     history.undo();
 
     expect(changes).toEqual([null, null, null]);
+  });
+});
+
+describe('follow-up commands', () => {
+  it('keeps the edit undoable when the follow-up fails', () => {
+    const changes = new ContentChangeTracker();
+    const history = new CommandService(changes, () => {
+      throw new Error('follow-up failed');
+    });
+    const target = { title: 'Before' };
+
+    expect(() =>
+      history.execute(
+        new UpdatePropertiesCommand({ target, newValues: { title: 'After' } }),
+      ),
+    ).toThrow('follow-up failed');
+    expect(target.title).toBe('After');
+    expect(changes.hasUnsavedChanges).toBe(true);
+
+    history.undo();
+    expect(target.title).toBe('Before');
+    expect(changes.hasUnsavedChanges).toBe(false);
   });
 });

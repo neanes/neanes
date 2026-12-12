@@ -1,3 +1,4 @@
+import { reactive } from 'vue';
 import type { z } from 'zod';
 
 import type { NoteElement } from '@/models/Element';
@@ -69,7 +70,8 @@ function createCountedMeasureNumberCommands(
     getCountedMeasureNumbers(staff.elements, score.pageSetup, next).map(
       ({ note, measureNumber, offsetX, offsetY }) =>
         factory.create('update-properties', {
-          target: note,
+          // As in createBarChangeCommands.
+          target: reactive(note) as NoteElement,
           newValues: {
             measureNumber,
             measureNumberOffsetX: offsetX,

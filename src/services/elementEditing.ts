@@ -1,10 +1,6 @@
 import { reactive } from 'vue';
 
-import type {
-  MartyriaElement,
-  NoteElement,
-  ScoreElement,
-} from '@/models/Element';
+import type { MartyriaElement, NoteElement } from '@/models/Element';
 import { getDefaultChromaticFthoraNote } from '@/models/NeumeReplacements';
 import type { Fthora } from '@/models/Neumes';
 import type { BarChange } from '@/services/BarEditing';
@@ -85,16 +81,12 @@ export function createMartyriaUpdateCommand(
 export function createBarChangeCommands(
   changes: readonly BarChange[],
 ): Command[] {
-  return changes.map((change) =>
-    change.key === 'barAfter'
-      ? new UpdatePropertiesCommand<ScoreElement>({
-          target: reactive(change.element),
-          newValues: { barAfter: change.value },
-        })
-      : createNoteUpdateCommand({
-          target: reactive(change.element) as NoteElement,
-          newValues: { barInside: change.value },
-        }),
+  return changes.map(
+    ({ element, key, value }) =>
+      new UpdatePropertiesCommand<NoteElement>({
+        target: reactive(element) as NoteElement,
+        newValues: { [key]: value },
+      }),
   );
 }
 

@@ -53,16 +53,6 @@ const theseis = new Set<MeasureBar>([
   MeasureBar.MeasureBarShortTheseos,
 ]);
 
-/** Whether a glyph is full or half height. */
-export function getGlyphHeight(glyph: MeasureBar) {
-  const inline = toInlineMeasureBar(glyph);
-  return [SINGLE, DOUBLE, THESEOS].some(
-    (glyphs) => glyphs[BarHeight.Full] === inline,
-  )
-    ? BarHeight.Full
-    : BarHeight.Half;
-}
-
 /** The glyph of the same shape at `height`. */
 export function withGlyphHeight(glyph: MeasureBar, height: BarHeight) {
   const inline = toInlineMeasureBar(glyph);
@@ -70,6 +60,13 @@ export function withGlyphHeight(glyph: MeasureBar, height: BarHeight) {
     Object.values(glyphs).includes(inline),
   )!;
   return shape[height];
+}
+
+/** Whether a glyph is full or half height. */
+export function getGlyphHeight(glyph: MeasureBar) {
+  return withGlyphHeight(glyph, BarHeight.Full) === toInlineMeasureBar(glyph)
+    ? BarHeight.Full
+    : BarHeight.Half;
 }
 
 /** Precedence on one line: double over single over theseos. */

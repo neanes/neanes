@@ -4,6 +4,7 @@ import type { NoteElement, ScoreElement } from '@/models/Element';
 import { ElementType } from '@/models/Element';
 
 import type { BarChange } from './BarEditing';
+import { toBarChange } from './BarEditing';
 import type { BeatBoundary, Beats, ElementBeatCount } from './BeatCounting';
 import { beatsBetween, knownBeatsUpTo } from './BeatCounting';
 import type { Measure, MeasureDerivation } from './MeasureDerivation';
@@ -432,13 +433,10 @@ function barAt(elements: readonly ScoreElement[], position: BeatBoundary) {
 
 function setBarAt(
   elements: readonly ScoreElement[],
-  position: BeatBoundary,
+  { index, position }: BeatBoundary,
   value: Bar | null,
-): BarChange {
-  const element = elements[position.index];
-  return position.position === 'inside'
-    ? { element: element as NoteElement, key: 'barInside', value }
-    : { element, key: 'barAfter', value };
+) {
+  return toBarChange(elements[index], position, value);
 }
 
 /**

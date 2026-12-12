@@ -26,7 +26,9 @@ import {
   TimeNeume,
 } from '@/models/Neumes';
 import { PageSetup } from '@/models/PageSetup';
+import { Score } from '@/models/Score';
 
+import { applyBarChanges } from './BarEditing';
 import type { ElementBeatCount } from './BeatCounting';
 import { countBeats, recountBeats, sameBeatCount } from './BeatCounting';
 import type { BarChanges } from './LegacyBars';
@@ -35,6 +37,8 @@ import {
   applyStaffBarFields,
   getBarGeneration,
   getLastBarAnalysis,
+  getOverrideClears,
+  recordBarEdits,
 } from './LegacyBars';
 import type { BarStyle } from './MeasureDerivation';
 import {
@@ -715,4 +719,51 @@ describe('long measures', () => {
 
     expect(getLastBarAnalysis(elements)).toBe(analysis);
   });
+});
+
+describe('clearing matching overrides after an edit', () => {
+  it.each(styles.map((_, i) => i))(
+    'clears everything a full scan would (style %i)',
+    (styleIndex) => {
+      const score = new Score();
+      Object.assign(score.pageSetup, styles[styleIndex]);
+      const rand = random(31 + styleIndex);
+      const elements = randomScore(rand, 400);
+      // More saved doubles than randomBar gives.
+      for (const element of elements) {
+        if (element.barAfter != null && rand(3) === 0) {
+          element.barAfter = createBar(BarRole.MeasureEdge, {
+            glyph: MeasureBar.MeasureBarShortDouble,
+          });
+        }
+      }
+      score.staff.elements = elements;
+      applyBarChanges(getOverrideClears(score));
+
+      let cleared = 0;
+      for (let step = 0; step < 150; step++) {
+        applyStaffBarFields(elements, score.pageSetup);
+        recordBarEdits(score, randomEdit(rand, elements));
+        if (rand(3) === 0) {
+          // Pasting can bring a saved glyph that the style draws anyway.
+          const element = elements[rand(elements.length)];
+          element.barAfter = createBar(BarRole.MeasureEdge, {
+            glyph: MeasureBar.MeasureBarTop,
+          });
+          recordBarEdits(score, [element]);
+        }
+        if (rand(4) === 0) {
+          // A second edit before the next layout.
+          recordBarEdits(score, randomEdit(rand, elements));
+        }
+        const clears = getOverrideClears(score);
+        cleared += clears.length;
+        applyBarChanges(clears);
+
+        recordBarEdits(score, null);
+        expect(getOverrideClears(score), `step ${step}`).toEqual([]);
+      }
+      expect(cleared).toBeGreaterThan(0);
+    },
+  );
 });

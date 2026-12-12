@@ -422,7 +422,7 @@ try {
     ...placementArgs,
     expectedRevision: (await call('get_document_properties', placementArgs))
       .revision,
-    changes: { footnoteReferenceParentheses: true },
+    changes: { footnoteReferenceParentheses: true, barHeight: 'Full' },
   });
   const placementInitial = await call('get_elements', placementArgs);
   await placementEdit([
@@ -562,10 +562,7 @@ try {
       // Stored after the first anchor, the bar is drawn as the second
       // anchor's left bar.
       elementRef: anchors[0].elementRef,
-      properties: {
-        barAfterRole: 'MeasureEdge',
-        barAfterGlyph: 'MeasureBarRight',
-      },
+      properties: { barAfterRole: 'MeasureEdge' },
     },
   ]);
   for (const [index, anchor] of anchors.entries()) {

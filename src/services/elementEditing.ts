@@ -1,6 +1,11 @@
-import type { MartyriaElement, NoteElement } from '@/models/Element';
+import type {
+  MartyriaElement,
+  NoteElement,
+  ScoreElement,
+} from '@/models/Element';
 import { getDefaultChromaticFthoraNote } from '@/models/NeumeReplacements';
 import type { Fthora } from '@/models/Neumes';
+import type { BarChange } from '@/services/BarEditing';
 import { CompositeCommand } from '@/services/history/commands/CompositeCommand';
 import type { StateEdit } from '@/services/history/commands/StateEditCommand';
 import { StateEditCommand } from '@/services/history/commands/StateEditCommand';
@@ -71,6 +76,22 @@ export function createMartyriaUpdateCommand(
     capture: () => args.target.captureNotationState(),
     restore: (state) => args.target.restoreNotationState(state),
   });
+}
+
+export function createBarChangeCommands(
+  changes: readonly BarChange[],
+): Command[] {
+  return changes.map((change) =>
+    change.key === 'barAfter'
+      ? new UpdatePropertiesCommand<ScoreElement>({
+          target: change.element,
+          newValues: { barAfter: change.value },
+        })
+      : createNoteUpdateCommand({
+          target: change.element,
+          newValues: { barInside: change.value },
+        }),
+  );
 }
 
 export const fthoraInterpretationKeys = {

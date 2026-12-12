@@ -1,3 +1,4 @@
+import type { Bar } from '@/models/Bar';
 import { BarHeight, BarRole } from '@/models/Bar';
 import { toInlineMeasureBar } from '@/models/NeumeReplacements';
 import { MeasureBar } from '@/models/Neumes';
@@ -51,6 +52,16 @@ const theseis = new Set<MeasureBar>([
   MeasureBar.MeasureBarTheseos,
   MeasureBar.MeasureBarShortTheseos,
 ]);
+
+/** Whether a glyph is full or half height. */
+export function getGlyphHeight(glyph: MeasureBar) {
+  const inline = toInlineMeasureBar(glyph);
+  return [SINGLE, DOUBLE, THESEOS].some(
+    (glyphs) => glyphs[BarHeight.Full] === inline,
+  )
+    ? BarHeight.Full
+    : BarHeight.Half;
+}
 
 /** Precedence on one line: double over single over theseos. */
 function glyphRank(glyph: MeasureBar | null) {
@@ -161,4 +172,62 @@ export function resolveBarGlyphs(
   }
 
   return result;
+}
+
+/**
+ * The glyph drawn at bar `i` of the `count` bars of a boundary when no line
+ * breaks there. A boundary written as several bars across zero-beat elements
+ * (a bar at the end of a section and again after the next drop cap) draws its
+ * end glyph at the first bar and its start glyph at the last.
+ */
+export function getGlyphAtBar(
+  { inline, end, start }: BoundaryGlyphs,
+  i: number,
+  count: number,
+) {
+  return count === 1
+    ? inline
+    : i === 0
+      ? end
+      : i === count - 1
+        ? start
+        : inline;
+}
+
+/**
+ * The bars whose glyph override is what the style would draw there anyway on
+ * one line, so that dropping the override changes nothing on that line. At a
+ * line break, each side then follows the measure on that side. Whether a bar
+ * is hidden makes no difference.
+ */
+export function findMatchingOverrides(
+  derivation: Pick<MeasureDerivation, 'boundaries' | 'measures'>,
+  style: BarGlyphStyle,
+): { position: BeatBoundary; bar: Bar }[] {
+  const overridden = derivation.boundaries.filter((boundary) =>
+    boundary.bars.some(({ bar }) => bar.glyph != null),
+  );
+  if (overridden.length === 0) {
+    return [];
+  }
+
+  const plain = overridden.map((boundary) => ({
+    ...boundary,
+    bars: boundary.bars.map(({ position, bar }) => ({
+      position,
+      bar: { ...bar, glyph: null, hidden: false },
+    })),
+  }));
+  const resolved = resolveBarGlyphs(
+    { boundaries: plain, measures: derivation.measures },
+    style,
+  );
+  return overridden.flatMap(({ bars }, b) => {
+    const glyphs = resolved.get(plain[b])!;
+    return bars.filter(
+      ({ bar }, i) =>
+        bar.glyph != null &&
+        toInlineMeasureBar(bar.glyph) === getGlyphAtBar(glyphs, i, bars.length),
+    );
+  });
 }

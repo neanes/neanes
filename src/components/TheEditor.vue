@@ -265,6 +265,7 @@ import {
 } from '@/services/documents/initialMartyriaStyles';
 import { createCountedMeasureNumberCommands } from '@/services/documents/pageSetup';
 import {
+  createBarChangeCommands,
   createMartyriaUpdateCommand,
   createNoteUpdateCommand,
   getFthoraChange,
@@ -3923,7 +3924,7 @@ function barMoveCommandsForInsertion(
   ) {
     return [];
   }
-  return barChangeCommands([
+  return createBarChangeCommands([
     { element: previous, key: 'barAfter', value: null },
     { element: last, key: 'barAfter', value: bar },
   ]);
@@ -7595,26 +7596,12 @@ function setMeasureNumber(element: NoteElement, neume: MeasureNumber) {
   }
 }
 
-function barChangeCommands(changes: readonly BarChange[]): Command[] {
-  return changes.map((change) =>
-    change.key === 'barAfter'
-      ? scoreElementCommandFactory.create('update-properties', {
-          target: change.element,
-          newValues: { barAfter: change.value },
-        })
-      : noteElementCommandFactory.create('update-properties', {
-          target: change.element,
-          newValues: { barInside: change.value },
-        }),
-  );
-}
-
 // Each bar action is one undo step.
 function applyBarEdit(changes: readonly BarChange[]) {
   if (changes.length === 0) {
     return;
   }
-  commandService.value.executeAsBatch(barChangeCommands(changes));
+  commandService.value.executeAsBatch(createBarChangeCommands(changes));
   save();
 }
 
@@ -7807,7 +7794,7 @@ function replaceScoreElement(element: ScoreElement, replaceAtIndex: number) {
     commands.push(...footnoteRemovalCommands(score.value, [previousElement]));
   }
   commands.push(
-    ...barChangeCommands(
+    ...createBarChangeCommands(
       getBarChangesForReplacement(
         activeElements.value,
         previousElement,
@@ -7839,7 +7826,7 @@ function removalCommands(
   const changes = getRemovalChanges(collection, removed, score.value.pageSetup);
   const numbers = moveMeasureNumbers ? changes.numbers : [];
   return [
-    ...barChangeCommands(changes.bars),
+    ...createBarChangeCommands(changes.bars),
     ...numbers.map(({ note, values }) =>
       noteElementCommandFactory.create('update-properties', {
         target: note,
@@ -7893,7 +7880,7 @@ function updateNote(element: NoteElement, newValues: Partial<NoteElement>) {
           newValues.quantitativeNeume,
         );
   commandService.value.executeAsBatch([
-    ...barChangeCommands(barChanges),
+    ...createBarChangeCommands(barChanges),
     noteElementCommandFactory.create('update-properties', {
       target: element,
       newValues: newValues,

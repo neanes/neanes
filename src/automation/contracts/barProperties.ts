@@ -52,7 +52,7 @@ function barShape(slot: BarSlot) {
       .enum(inlineGlyphs)
       .optional()
       .describe(
-        'Glyph override; unset draws the bar style glyph. Requires the bar to exist (Role).',
+        'A glyph saved in an older score that the bar style would not draw; unset draws the bar style glyph. Edits can only clear it (null), not set it, and it clears itself once the style draws the same glyph.',
       ),
     [`${slot}Hidden`]: z
       .boolean()
@@ -65,6 +65,11 @@ function barShape(slot: BarSlot) {
 
 export const barAfterProperties = barShape('barAfter');
 export const barInsideProperties = barShape('barInside');
+
+/** Fields an edit can only clear (null): glyphs are never chosen. */
+export const clearOnlyBarKeys: ReadonlySet<string> = new Set(
+  barSlots.map((slot) => `${slot}Glyph`),
+);
 
 export function parseBarPropertyKey(
   key: string,

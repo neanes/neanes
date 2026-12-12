@@ -31,7 +31,7 @@ import {
   isMeasureBarAbove,
 } from '@/models/NeumeReplacements';
 import type { Fthora, QuantitativeNeume } from '@/models/Neumes';
-import type { Staff } from '@/models/Staff';
+import { Staff } from '@/models/Staff';
 import type { Workspace } from '@/models/Workspace';
 import type { BarList } from '@/services/BarEditing';
 import {
@@ -39,6 +39,7 @@ import {
   getBarChangesForInsertionAtStart,
   getBarChangesForNeumeChange,
   getBarChangesForReplacement,
+  getOwnedBar,
 } from '@/services/BarEditing';
 import {
   createBarChangeCommands,
@@ -1071,6 +1072,16 @@ export function applyElementEdits(workspace: Workspace, plan: ElementEditPlan) {
     ],
     toRaw,
   );
+  const barOwner = workspace.selectedBarOwner;
+  if (
+    barOwner != null &&
+    (getOwnedBar(barOwner) == null ||
+      !(barOwner instanceof Staff
+        ? workspace.score.staves.includes(barOwner)
+        : reachable.has(toRaw(barOwner))))
+  ) {
+    workspace.selectedBarOwner = null;
+  }
   for (const key of [
     'selectedElement',
     'selectedLyrics',

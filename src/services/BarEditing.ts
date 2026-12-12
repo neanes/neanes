@@ -14,6 +14,7 @@ import {
 } from '@/models/Element';
 import { isMeasureBarAbove } from '@/models/NeumeReplacements';
 import type { MeasureBar, QuantitativeNeume } from '@/models/Neumes';
+import { Staff } from '@/models/Staff';
 
 import { getGlyphHeight, getPlainGlyph } from './BarGlyphs';
 import type { BeatBoundary } from './BeatCounting';
@@ -72,6 +73,11 @@ export function getBarAt(
   return position === 'inside'
     ? (elements[index] as NoteElement).barInside
     : elements[index].barAfter;
+}
+
+/** The bar an owner holds: an element's `barAfter` or a staff's `startBar`. */
+export function getOwnedBar(owner: ScoreElement | Staff): Bar | null {
+  return owner instanceof Staff ? owner.startBar : owner.barAfter;
 }
 
 /** Applies changes directly; the editor wraps them in undoable commands. */

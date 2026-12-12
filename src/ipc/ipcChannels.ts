@@ -74,6 +74,8 @@ export enum IpcMainChannels {
   FileMenuInsertModeKey = 'FileMenuInsertModeKey',
   FileMenuInsertBar = 'FileMenuInsertBar',
   FileMenuInsertSubdivision = 'FileMenuInsertSubdivision',
+  FileMenuInsertBarBefore = 'FileMenuInsertBarBefore',
+  FileMenuInsertSubdivisionBefore = 'FileMenuInsertSubdivisionBefore',
   FileMenuInsertDropCapBefore = 'FileMenuInsertDropCapBefore',
   FileMenuInsertDropCapAfter = 'FileMenuInsertDropCapAfter',
   FileMenuInsertImage = 'FileMenuInsertImage',

@@ -1,5 +1,6 @@
 import { toRaw } from 'vue';
 
+import { measuresAreMarked } from '@/models/Bar';
 import { ElementType, type ScoreElement } from '@/models/Element';
 import type { Footnote } from '@/models/Footnote';
 import type { Score } from '@/models/Score';
@@ -11,6 +12,10 @@ import {
   prepareFootnotePaste,
 } from '@/services/FootnoteService';
 import { CommandFactory } from '@/services/history/CommandService';
+import {
+  dropPartialMeasures,
+  insertsInsideMeasure,
+} from '@/services/MarkedMeasures';
 import { collectClipboardInitialMartyriaStylesFromElements } from '@/utils/clipboardInitialMartyriaStyles';
 import {
   collectClipboardParagraphStyleIdsFromElements,
@@ -109,6 +114,16 @@ export function planElementCopy(
   const copies = elements.map((element) =>
     copyElement(element, range.includeLyrics ?? true),
   );
+  if (measuresAreMarked(destination.score.pageSetup.barStylePreset)) {
+    dropPartialMeasures(
+      copies,
+      insertsInsideMeasure(
+        destination.score.staff,
+        { index: index - 1, position: 'after' },
+        false,
+      ),
+    );
+  }
   const footnotes = prepareFootnotePaste(
     copies,
     captureFootnotes(source.score, elements),

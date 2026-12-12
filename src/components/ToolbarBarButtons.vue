@@ -5,13 +5,14 @@
     >
       <ToolbarButton
         variant="secondary"
-        class="chrome-button rounded-r-none!"
+        class="chrome-button"
+        :class="{ 'rounded-r-none!': button.hasPositions }"
         @click="$emit('toggle-after', button.role)"
       >
         <NeumeIcon :name="button.icon" />
       </ToolbarButton>
     </AppTooltip>
-    <DropdownMenu>
+    <DropdownMenu v-if="button.hasPositions">
       <DropdownMenuTrigger as-child>
         <ToolbarButton
           variant="secondary"
@@ -57,6 +58,11 @@ import { ToolbarButton } from '@/components/ui/toolbar';
 import { useEditorServices } from '@/composables/useEditorServices';
 import { BarRole } from '@/models/Bar';
 
+const props = defineProps<{
+  // Bar marks the selected neumes as a measure, so it has no position.
+  marksMeasures: boolean;
+}>();
+
 defineEmits<{
   'toggle-after': [role: BarRole];
   'toggle-before': [role: BarRole];
@@ -71,7 +77,10 @@ const buttons = computed(() => {
     {
       role: BarRole.MeasureEdge,
       icon: 'barline-single' as const,
-      label: t(($) => $.toolbar.common.measureBar, { ns: 'toolbar' }),
+      hasPositions: !props.marksMeasures,
+      label: props.marksMeasures
+        ? t(($) => $.toolbar.common.markMeasure, { ns: 'toolbar' })
+        : t(($) => $.toolbar.common.measureBar, { ns: 'toolbar' }),
       menuLabel: t(($) => $.toolbar.common.barPosition, { ns: 'toolbar' }),
       shortcutAfter: [modifier, 'B'],
       shortcutBefore: [modifier, 'Alt', 'B'],
@@ -79,6 +88,7 @@ const buttons = computed(() => {
     {
       role: BarRole.Subdivision,
       icon: 'barline-theseos' as const,
+      hasPositions: true,
       label: t(($) => $.toolbar.common.subdivision, { ns: 'toolbar' }),
       menuLabel: t(($) => $.toolbar.common.subdivisionPosition, {
         ns: 'toolbar',

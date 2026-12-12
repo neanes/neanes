@@ -7,6 +7,7 @@ import {
   BarMartyriaPlacement,
   BarMeasureSides,
   BarRole,
+  barsArePrinted,
   BarStylePreset,
   createBar,
   getBarRoleForGlyph,
@@ -245,7 +246,8 @@ export function getBarHeightChanges(
  * Bars Only, which has no measures and so draws none itself: each bar the
  * current style draws as a double on one line gets a double override at the
  * new bar height. Bars with an override keep it (see getBarHeightChanges).
- * A subdivision drawn as a double, because it shares a boundary with a measure
+ * Bars that were not printed have no glyph to keep. A subdivision drawn as a
+ * double, because it shares a boundary with a measure
  * edge (across a martyria, say), becomes a measure edge too.
  */
 export function getDoubleBarChanges(
@@ -255,7 +257,8 @@ export function getDoubleBarChanges(
   const { pageSetup } = toRaw(score);
   if (
     next.barStylePreset !== BarStylePreset.None ||
-    pageSetup.barStylePreset === BarStylePreset.None
+    pageSetup.barStylePreset === BarStylePreset.None ||
+    !barsArePrinted(pageSetup.barStylePreset)
   ) {
     return [];
   }
@@ -391,7 +394,7 @@ export function applyLegacyBarFields(
  * - A bar among elements that cannot hold bars (after a text box before a mode
  *   key, say) goes just before the next neume or martyria, where it is drawn.
  * - A half-height bar directly before a neume with a split point goes above
- *   it (see goesAboveNext).
+ *   it (see goesAboveNext), unless bars are not printed.
  *
  * Where bars meet, the stronger one stays (see mergeBars).
  *
@@ -411,7 +414,7 @@ export function getBarSettlements(score: Score): BarChange[] {
     const cache = caches.get(elements);
     if (!cache?.pending || cache.style.barHeight !== barHeight) {
       return withAlternateLines(staff).flatMap((list) =>
-        getListSettlements(list, barHeight),
+        getListSettlements(list, pageSetup),
       );
     }
     const { first, end } = findEditedRange(
@@ -423,9 +426,9 @@ export function getBarSettlements(score: Score): BarChange[] {
     // A bar settles only if it or a neighbor changed, or if its neighbors
     // were not next to each other.
     return [
-      ...getListSettlements(staff, barHeight, first - 1, end),
+      ...getListSettlements(staff, pageSetup, first - 1, end),
       ...getEditedAlternateLines(elements, cache, cache.pending).flatMap(
-        (line) => getListSettlements(line, barHeight),
+        (line) => getListSettlements(line, pageSetup),
       ),
     ];
   });
@@ -434,7 +437,10 @@ export function getBarSettlements(score: Score): BarChange[] {
 // Settles the bars after the elements in [from, to); -1 is the start bar.
 function getListSettlements(
   list: BarList,
-  barHeight: BarHeight,
+  {
+    barStylePreset,
+    barHeight,
+  }: Pick<LegacyBarStyle, 'barStylePreset' | 'barHeight'>,
   from = -1,
   to = Infinity,
 ): BarChange[] {
@@ -443,6 +449,7 @@ function getListSettlements(
   const cache = caches.get(elements);
   const heightChanged =
     cache !== undefined && cache.style.barHeight !== barHeight;
+  const printed = barsArePrinted(barStylePreset);
   const moves: { index: number; bar: Bar; target: BeatBoundary }[] = [];
 
   const last = Math.min(to, elements.length - 1);
@@ -458,7 +465,7 @@ function getListSettlements(
     const target = getSettledPosition(
       elements,
       drawn,
-      isHalfHeight(bar, barHeight),
+      printed && isHalfHeight(bar, barHeight),
     );
     if (target.index === index) {
       continue;
@@ -950,9 +957,15 @@ export function recordBarEdits(
  * notes. Looks only at bars near the edits recorded since the last pass
  * (see recordBarEdits); without a pass to start from, or after a bar style
  * change, it looks at every bar.
+ *
+ * Where bars are not printed, the style draws none, so overrides stay for a
+ * style that does.
  */
 export function getOverrideClears(score: Score): BarChange[] {
   const { staves, pageSetup } = toRaw(score);
+  if (!barsArePrinted(pageSetup.barStylePreset)) {
+    return [];
+  }
   return staves.flatMap((staff) =>
     getStaffOverrideClears(toRaw(staff), toRaw(pageSetup)),
   );
@@ -1041,16 +1054,19 @@ function toOverrideClears(
   );
 }
 
+const noGlyphs: BoundaryGlyphs = { inline: null, end: null, start: null };
+
 // Records the glyphs of the boundaries' bars, using the measures on their
-// sides.
+// sides. Bars that are not printed have none.
 function resolveGlyphs(
   derivation: Pick<MeasureDerivation, 'boundaries' | 'measures'>,
   style: LegacyBarStyle,
 ) {
-  const resolved = resolveBarGlyphs(derivation, style);
+  const resolved = barsArePrinted(style.barStylePreset)
+    ? resolveBarGlyphs(derivation, style)
+    : null;
   for (const boundary of derivation.boundaries) {
-    // A hidden boundary resolves every glyph to null.
-    const glyphs = resolved.get(boundary)!;
+    const glyphs = resolved === null ? noGlyphs : resolved.get(boundary)!;
     const bars = boundary.bars;
     bars.forEach(({ bar }, i) => {
       barGlyphs.set(bar, {

@@ -9,6 +9,7 @@ export enum BarStylePreset {
   None = 'None',
   SimonosPetras = 'SimonosPetras',
   Karas = 'Karas',
+  NotPrinted = 'NotPrinted',
   Custom = 'Custom',
 }
 
@@ -50,7 +51,7 @@ export enum BarMartyriaPlacement {
 export class Bar {
   public role: BarRole = BarRole.MeasureEdge;
   public glyph: MeasureBar | undefined = undefined;
-  public hidden: boolean | undefined = undefined;
+  public startsMeasure: boolean | undefined = undefined;
   public offsetX: number | undefined = undefined;
   public offsetY: number | undefined = undefined;
 }

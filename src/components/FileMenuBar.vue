@@ -387,6 +387,12 @@
           >
             {{ $t(($) => $.menu.view.showMeasures, { ns: 'menu' }) }}
           </MenubarCheckboxItem>
+          <MenubarCheckboxItem
+            :model-value="props.unprintedBarsVisible"
+            @update:model-value="onToggleUnprintedBarsClick($event === true)"
+          >
+            {{ $t(($) => $.menu.view.showUnprintedBars, { ns: 'menu' }) }}
+          </MenubarCheckboxItem>
           <MenubarSeparator />
           <MenubarItem @select="onResetLayoutClick">
             <PhArrowCounterClockwise />
@@ -545,6 +551,7 @@ import type {
   FileMenuViewMeasuresVisibilityArgs,
   FileMenuViewPaneVisibilityArgs,
   FileMenuViewStatusBarVisibilityArgs,
+  FileMenuViewUnprintedBarsVisibilityArgs,
   FileMenuViewZoomArgs,
 } from '@/ipc/ipcChannels';
 import {
@@ -569,6 +576,7 @@ const props = defineProps<{
   showDeveloperPanels: boolean;
   statusBarVisible: boolean;
   measuresVisible: boolean;
+  unprintedBarsVisible: boolean;
   zoom: number;
   zoomFitMode: ZoomFitMode | null;
 }>();
@@ -1011,6 +1019,12 @@ function onToggleMeasuresClick(visible?: boolean) {
   EventBus.$emit(IpcMainChannels.FileMenuViewMeasuresVisibility, {
     visible,
   } as FileMenuViewMeasuresVisibilityArgs);
+}
+
+function onToggleUnprintedBarsClick(visible?: boolean) {
+  EventBus.$emit(IpcMainChannels.FileMenuViewUnprintedBarsVisibility, {
+    visible,
+  } as FileMenuViewUnprintedBarsVisibilityArgs);
 }
 
 function onResetLayoutClick() {

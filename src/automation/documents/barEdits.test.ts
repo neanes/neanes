@@ -100,6 +100,30 @@ describe('MCP bar edits', () => {
     expect(notes()[0].barAfter).toBeNull();
   });
 
+  it('marks a measure, and keeps what is left of it', () => {
+    const { workspace, notes, update, edit, ref } = document(
+      Array<string>(4).fill('Ison'),
+    );
+    workspace.score.pageSetup.barStylePreset = BarStylePreset.NotPrinted;
+    const start = createBar(BarRole.MeasureEdge, { startsMeasure: true });
+
+    expect(() =>
+      update(0, { barAfterRole: 'Subdivision', barAfterStartsMeasure: true }),
+    ).toThrow('barAfterStartsMeasure');
+    update(0, { barAfterRole: 'MeasureEdge', barAfterStartsMeasure: true });
+    update(2, { barAfterRole: 'MeasureEdge' });
+    expect(notes()[0].barAfter).toEqual(start);
+
+    edit([{ action: 'remove', elementRef: ref(1) }]);
+    expect(notes().map(({ barAfter }) => barAfter)).toEqual([
+      start,
+      createBar(BarRole.MeasureEdge),
+      null,
+    ]);
+    edit([{ action: 'remove', elementRef: ref(1) }]);
+    expect(notes().map(({ barAfter }) => barAfter)).toEqual([null, null]);
+  });
+
   it('sets the bar before the first element', () => {
     const { discovery, edit, workspace } = document(['Ison', 'Oligon']);
     const { staff } = workspace.score;
@@ -195,7 +219,7 @@ describe('MCP bar edits', () => {
   it('needs a bar before its other fields', () => {
     const { update } = document(['Ison']);
 
-    expect(() => update(0, { barAfterHidden: true })).toThrow(
+    expect(() => update(0, { barAfterOffsetX: 1 })).toThrow(
       'INVALID_ELEMENT_EDIT',
     );
   });
@@ -334,18 +358,18 @@ describe('MCP bar edits', () => {
 
   it('reads bars as flat properties', () => {
     const { discovery, workspace, update } = document(['Ison']);
-    update(0, { barAfterRole: 'MeasureEdge', barAfterHidden: true });
+    update(0, { barAfterRole: 'MeasureEdge', barAfterOffsetX: 1 });
 
     const read = discovery.find(
       workspace.score,
       z.strictObject(elementSearchShape).parse({
-        properties: ['barAfterRole', 'barAfterHidden', 'barAfterGlyph'],
+        properties: ['barAfterRole', 'barAfterOffsetX', 'barAfterGlyph'],
       }),
     );
 
     expect(read.elements[0].properties).toEqual({
       barAfterRole: 'MeasureEdge',
-      barAfterHidden: true,
+      barAfterOffsetX: 1,
     });
   });
 });

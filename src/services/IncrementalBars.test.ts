@@ -86,14 +86,13 @@ function randomBar(rand: Random) {
     rand(3) === 0 ? BarRole.Subdivision : BarRole.MeasureEdge,
   );
   if (rand(10) === 0) {
-    bar.hidden = true;
-  }
-  if (rand(10) === 0) {
     bar.glyph = MeasureBar.MeasureBarDouble;
   }
   if (rand(10) === 0) {
     bar.offsetX = rand(5);
   }
+  // Only the Not Printed style uses it.
+  bar.startsMeasure = bar.role === BarRole.MeasureEdge && rand(2) === 0;
   return bar;
 }
 
@@ -250,6 +249,10 @@ const styles = [
     barStylePreset: BarStylePreset.Karas,
     barUnbarredStretch: BarUnbarredStretch.Measure,
     barNumberEveryMeasure: false,
+  },
+  {
+    barStylePreset: BarStylePreset.NotPrinted,
+    barUnbarredStretch: BarUnbarredStretch.Unmarked,
   },
 ];
 
@@ -603,7 +606,13 @@ function sparseEdit(rand: Random, elements: ScoreElement[]): Edited {
   }
 }
 
-const sparseStyles: BarStyle[] = [styles[0], styles[1], styles[2], styles[3]];
+const sparseStyles: BarStyle[] = [
+  styles[0],
+  styles[1],
+  styles[2],
+  styles[3],
+  styles[5],
+];
 
 describe('incremental bar passes on sparse scores', () => {
   sparseScenarios.forEach((scenario, scenarioIndex) => {
@@ -788,7 +797,8 @@ describe('settling bars after an edit', () => {
 });
 
 describe('clearing matching overrides after an edit', () => {
-  it.each(styles.map((_, i) => i))(
+  // Style 5 does not print bars, so it clears nothing.
+  it.each([0, 1, 2, 3, 4])(
     'clears everything a full scan would (style %i)',
     (styleIndex) => {
       const score = new Score();

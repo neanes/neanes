@@ -46,6 +46,7 @@ import type {
   FileMenuViewMeasuresVisibilityArgs,
   FileMenuViewPaneVisibilityArgs,
   FileMenuViewStatusBarVisibilityArgs,
+  FileMenuViewUnprintedBarsVisibilityArgs,
   FileMenuViewZoomArgs,
   ListRecoveryCandidatesReplyArgs,
   OpenWorkspaceFromArgvArgs,
@@ -180,6 +181,7 @@ let copyElementLinkMenuEnabled = false;
 let paneMenuVisibility = createDefaultPaneVisibility();
 let statusBarMenuVisible = true;
 let measuresMenuVisible = false;
+let unprintedBarsMenuVisible = true;
 let workspaceTabNavigationMenuEnabled = false;
 let zoomMenuState: WorkspaceZoomState = {
   zoom: 1,
@@ -204,6 +206,7 @@ const zoomFitMenuItemIds: Record<ZoomFitMode, string> = {
 const copyElementLinkMenuItemId = 'edit-copy-element-link';
 const statusBarMenuItemId = 'view-status-bar';
 const measuresMenuItemId = 'view-measures';
+const unprintedBarsMenuItemId = 'view-unprinted-bars';
 const workspaceTabNavigationMenuItemIds = [
   'window-previous-tab',
   'window-next-tab',
@@ -1620,6 +1623,18 @@ function syncMeasuresMenuItem(isVisible: boolean) {
   }
 }
 
+function syncUnprintedBarsMenuItem(isVisible: boolean) {
+  unprintedBarsMenuVisible = isVisible;
+
+  const item = Menu.getApplicationMenu()?.getMenuItemById(
+    unprintedBarsMenuItemId,
+  );
+
+  if (item != null) {
+    item.checked = isVisible;
+  }
+}
+
 function syncCopyElementLinkMenuItemEnabled(isEnabled: boolean) {
   copyElementLinkMenuEnabled = isEnabled;
 
@@ -1817,6 +1832,28 @@ function createMeasuresMenuItem(label: string): MenuItemConstructorOptions {
       win?.webContents.send(IpcMainChannels.FileMenuViewMeasuresVisibility, {
         visible: requestedVisibility,
       } as FileMenuViewMeasuresVisibilityArgs);
+    },
+  };
+}
+
+function createUnprintedBarsMenuItem(
+  label: string,
+): MenuItemConstructorOptions {
+  return {
+    checked: unprintedBarsMenuVisible,
+    id: unprintedBarsMenuItemId,
+    label,
+    type: 'checkbox',
+    click(menuItem) {
+      const requestedVisibility = menuItem.checked;
+
+      menuItem.checked = unprintedBarsMenuVisible;
+      win?.webContents.send(
+        IpcMainChannels.FileMenuViewUnprintedBarsVisibility,
+        {
+          visible: requestedVisibility,
+        } as FileMenuViewUnprintedBarsVisibilityArgs,
+      );
     },
   };
 }
@@ -2458,6 +2495,9 @@ function createMenu() {
         { type: 'separator' },
         createStatusBarMenuItem(i18next.t(($) => $.menu.view.statusBar)),
         createMeasuresMenuItem(i18next.t(($) => $.menu.view.showMeasures)),
+        createUnprintedBarsMenuItem(
+          i18next.t(($) => $.menu.view.showUnprintedBars),
+        ),
         { type: 'separator' },
         {
           label: i18next.t(($) => $.menu.view.resetLayout),
@@ -2747,6 +2787,13 @@ ipcMain.on(
   IpcRendererChannels.SetMeasuresVisibility,
   (event, isVisible: boolean) => {
     syncMeasuresMenuItem(isVisible);
+  },
+);
+
+ipcMain.on(
+  IpcRendererChannels.SetUnprintedBarsVisibility,
+  (event, isVisible: boolean) => {
+    syncUnprintedBarsMenuItem(isVisible);
   },
 );
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Bar } from '@/models/Bar';
-import { BarHeight, BarRole, createBar } from '@/models/Bar';
+import { BarHeight, BarRole, BarStylePreset, createBar } from '@/models/Bar';
 import type { ScoreElement } from '@/models/Element';
 import { MartyriaElement, NoteElement, TextBoxElement } from '@/models/Element';
 import { MeasureBar, QuantitativeNeume } from '@/models/Neumes';
@@ -17,6 +17,7 @@ import {
   getBarChangesForNeumeChange,
   getBarChangesForRemoval,
   getBarChangesForReplacement,
+  getPlacementHeight,
   groupAsMeasure,
   hasSplitPoint,
   switchBarRole,
@@ -24,7 +25,10 @@ import {
 } from './BarEditing';
 import { getGlyphHeight } from './BarGlyphs';
 import { updatePageSetup } from './documents/pageSetup';
-import { createNoteUpdateCommand } from './elementEditing';
+import {
+  createBarChangeCommands,
+  createNoteUpdateCommand,
+} from './elementEditing';
 import type { Command } from './history/CommandService';
 import { CommandFactory } from './history/CommandService';
 import { applyStaffBarFields } from './LegacyBars';
@@ -252,7 +256,7 @@ describe('cycleBarType', () => {
   it('changes a bar of another type in place, keeping its other fields', () => {
     const list = parse('xx');
     const [first, second] = list.elements;
-    first.barAfter = edge({ offsetX: 0.5, hidden: true });
+    first.barAfter = edge({ offsetX: 0.5 });
 
     applyBarChanges(
       cycleBarType(list, second, {
@@ -261,7 +265,7 @@ describe('cycleBarType', () => {
       }),
     );
     expect(first.barAfter).toEqual(
-      edge({ glyph: MeasureBarDouble, offsetX: 0.5, hidden: true }),
+      edge({ glyph: MeasureBarDouble, offsetX: 0.5 }),
     );
     expect(second.barAfter).toBeNull();
   });
@@ -346,11 +350,13 @@ describe('settling bars after an edit', () => {
     before: string,
     change: (elements: ScoreElement[], list: BarList) => Command[],
     barHeight = BarHeight.Half,
+    barStylePreset = BarStylePreset.None,
   ) {
     const workspace = new Workspace();
     const { staff, pageSetup } = workspace.score;
     Object.assign(staff, parse(before));
     pageSetup.barHeight = barHeight;
+    pageSetup.barStylePreset = barStylePreset;
     applyStaffBarFields(staff, pageSetup);
     workspace.commandService.executeAsBatch(change(staff.elements, staff));
     const after = draw(staff);
@@ -395,6 +401,32 @@ describe('settling bars after an edit', () => {
       edit('x|', (elements) => [add(elements, 1, 'e')], BarHeight.Full),
     ).toBe('x|e');
     expect(edit('M|', (elements) => [add(elements, 1, 'e')])).toBe('M|e');
+  });
+
+  it('leaves bars that are not printed in place', () => {
+    const preset = BarStylePreset.NotPrinted;
+    expect(
+      edit('x|', (elements) => [add(elements, 1, 'e')], undefined, preset),
+    ).toBe('x|e');
+    expect(
+      edit(
+        'xe',
+        (elements, list) =>
+          createBarChangeCommands(
+            cycleBar(
+              list,
+              elements[0],
+              BarRole.MeasureEdge,
+              getPlacementHeight({
+                barStylePreset: preset,
+                barHeight: BarHeight.Half,
+              }),
+            ),
+          ),
+        undefined,
+        preset,
+      ),
+    ).toBe('x|e');
   });
 
   it('leaves the bars a score was saved with, until the height changes', () => {

@@ -123,7 +123,6 @@ function positionKey({ index, position }: BeatBoundary) {
  *
  * - A bar with a glyph override draws that glyph. Where bars were merged, the
  *   end side uses the first bar's override and the start side the last's.
- * - A boundary whose bars are all hidden draws nothing.
  * - A subdivision draws a theseos.
  * - A measure edge draws, on each side, a double bar if the measure on that
  *   side has double outer bars (see hasDoubleOuterBars), otherwise a single
@@ -152,11 +151,6 @@ export function resolveBarGlyphs(
   }
 
   for (const boundary of derivation.boundaries) {
-    if (boundary.bars.every(({ bar }) => bar.hidden)) {
-      result.set(boundary, { inline: null, end: null, start: null });
-      continue;
-    }
-
     // Each side takes its override from the bar on that side: a bar written
     // at the end of one line and again at the start of the next keeps both.
     const sorted = [...boundary.bars].sort((a, b) =>
@@ -209,8 +203,7 @@ export function getGlyphAtBar(
 /**
  * The bars whose glyph override is what the style would draw there anyway on
  * one line, so that dropping the override changes nothing on that line. At a
- * line break, each side then follows the measure on that side. Whether a bar
- * is hidden makes no difference.
+ * line break, each side then follows the measure on that side.
  */
 export function findMatchingOverrides(
   derivation: Pick<MeasureDerivation, 'boundaries' | 'measures'>,
@@ -222,7 +215,7 @@ export function findMatchingOverrides(
   return getGlyphsOnOneLine(
     { boundaries, measures: derivation.measures },
     style,
-    (bar) => ({ ...bar, glyph: null, hidden: false }),
+    (bar) => ({ ...bar, glyph: null }),
   ).filter(
     ({ bar, glyph }) =>
       bar.glyph != null && toInlineMeasureBar(bar.glyph) === glyph,
@@ -231,16 +224,13 @@ export function findMatchingOverrides(
 
 /**
  * The bars without a glyph override that the style draws as doubles on one
- * line, hidden or not.
+ * line.
  */
 export function findStyleDoubles(
   derivation: Pick<MeasureDerivation, 'boundaries' | 'measures'>,
   style: BarGlyphStyle,
 ): { position: BeatBoundary; bar: Bar }[] {
-  return getGlyphsOnOneLine(derivation, style, (bar) => ({
-    ...bar,
-    hidden: false,
-  })).filter(
+  return getGlyphsOnOneLine(derivation, style, (bar) => bar).filter(
     ({ bar, glyph }) =>
       bar.glyph == null && glyph != null && doubles.has(glyph),
   );

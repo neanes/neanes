@@ -275,7 +275,7 @@ describe('the start bar', () => {
     const score = new Score();
     const body = createFootnote(owner, false);
     body.staff.elements = notes(1);
-    body.staff.startBar = createBar(BarRole.MeasureEdge, { hidden: true });
+    body.staff.startBar = createBar(BarRole.MeasureEdge, { offsetX: 2 });
     owner.footnoteId = body.id;
     score.staff.elements = [owner];
     score.staff.startBar = createBar(BarRole.MeasureEdge, { offsetX: 1 });
@@ -588,7 +588,7 @@ describe('saved glyphs that match the style', () => {
     expect(bars()).toEqual([edge(), subdivision(), subdivision(), edge()]);
   });
 
-  it('keep doubles at the new height, hidden and in every list', () => {
+  it('keep doubles at the new height in every list', () => {
     const owner = note();
     const line = new AlternateLineElement();
     line.elements = twoMeasures();
@@ -596,7 +596,6 @@ describe('saved glyphs that match the style', () => {
     owner.alternateLines = [line];
     const inside = note(QuantitativeNeume.RunningElaphron);
     inside.barInside = createBar(BarRole.MeasureEdge, {
-      hidden: true,
       offsetX: 0.5,
     });
     const elements = [owner, note(), inside, note(), note(), note(), note()];
@@ -622,7 +621,6 @@ describe('saved glyphs that match the style', () => {
     expect(inside.barInside).toEqual(
       createBar(BarRole.MeasureEdge, {
         glyph: MeasureBarDouble,
-        hidden: true,
         offsetX: 0.5,
       }),
     );
@@ -635,6 +633,34 @@ describe('saved glyphs that match the style', () => {
         edge(),
       ]);
     }
+  });
+
+  it('stay while bars are not printed, which draw nothing', () => {
+    const elements = twoMeasures();
+    elements[9].barAfter = subdivision();
+    const workspace = workspaceWith(elements, BarStylePreset.None);
+    layOut(workspace);
+    const bars = () => elements.map(({ barAfter }) => barAfter);
+    const before = bars();
+    const slots = () =>
+      elements.flatMap((element) => {
+        const { measureBarLeft, measureBarRight } = element as NoteElement;
+        return [measureBarLeft, measureBarRight].filter((bar) => bar != null);
+      });
+    const drawn = slots();
+    expect(drawn).toHaveLength(4);
+
+    switchStyle(workspace, BarStylePreset.NotPrinted);
+    expect(slots()).toEqual([]);
+    setBar(workspace, elements[0], edge());
+    layOut(workspace);
+    expect(slots()).toEqual([]);
+    setBar(workspace, elements[0], null);
+    expect(bars()).toEqual(before);
+
+    switchStyle(workspace, BarStylePreset.None);
+    expect(bars()).toEqual(before);
+    expect(slots()).toEqual(drawn);
   });
 
   it('leave Simonos Petras full and after the martyria in Bars Only', () => {
@@ -701,7 +727,6 @@ describe('saved glyphs that match the style', () => {
     const inside = note(QuantitativeNeume.RunningElaphron);
     inside.barInside = createBar(BarRole.MeasureEdge, {
       glyph: double,
-      hidden: true,
       offsetX: 0.5,
     });
     const bars = glyphs.map((glyph) => {

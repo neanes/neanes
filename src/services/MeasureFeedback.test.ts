@@ -18,6 +18,7 @@ import { MeasureNumber, QuantitativeNeume } from '@/models/Neumes';
 import { applyBarChanges } from './BarEditing';
 import type { BeatBoundary } from './BeatCounting';
 import { countBeats } from './BeatCounting';
+import type { MeasureEnd } from './MarkedMeasures';
 import type { BarStyle } from './MeasureDerivation';
 import { deriveMeasures } from './MeasureDerivation';
 import type { MeasureSpan } from './MeasureFeedback';
@@ -26,6 +27,7 @@ import {
   findMeasureAtElement,
   findMeasureSpans,
   findNextWarning,
+  getBarTicks,
   getBeatsLabel,
   getFitBarChanges,
   getGhostBars,
@@ -464,5 +466,66 @@ describe('findMeasureSpans', () => {
     expect(findMeasureSpans(index, 5, 11)).toEqual([1, 2, 4]);
     expect(findMeasureSpans(index, 0, 0)).toEqual([0]);
     expect(findMeasureSpans(index, 21, 30)).toEqual([]);
+  });
+});
+
+describe('getBarTicks', () => {
+  const at = (element: ScoreElement, left: number, right: number) => ({
+    element,
+    left,
+    right,
+  });
+  const bar = () => createBar(BarRole.MeasureEdge);
+
+  it('puts bars between elements, inside neumes and at the line edges', () => {
+    const [first, second, third] = [0, 1, 2].map(() => new NoteElement());
+    const startBar = bar();
+    first.barAfter = createBar(BarRole.Subdivision);
+    second.barInside = bar();
+    third.barAfter = bar();
+
+    const ticks = getBarTicks(
+      [at(first, 10, 20), at(second, 30, 50), at(third, 60, 70)],
+      startBar,
+      true,
+      () => null,
+      8,
+    );
+
+    expect(ticks).toEqual([
+      { bar: startBar, kind: 'other', inside: false, x: 10 },
+      { bar: first.barAfter, kind: 'subdivision', inside: false, x: 25 },
+      { bar: second.barInside, kind: 'other', inside: true, x: 40 },
+      { bar: third.barAfter, kind: 'other', inside: false, x: 70 },
+    ]);
+  });
+
+  it('stays near the measure beside a wide gap', () => {
+    const [first, second] = [new NoteElement(), new MartyriaElement()];
+    first.barAfter = bar();
+    const line = [at(first, 10, 20), at(second, 300, 310)];
+    const x = (kind: MeasureEnd) =>
+      getBarTicks(line, null, true, () => kind, 8)[0].x;
+
+    expect(x('end')).toBe(28);
+    expect(x('start')).toBe(292);
+  });
+
+  it('draws each end on the line its measure is on', () => {
+    const last = new NoteElement();
+    const next = new NoteElement();
+    last.barAfter = bar();
+    const draw = (kind: MeasureEnd | null) => {
+      const ends = () => kind;
+      return [
+        getBarTicks([at(last, 10, 20)], null, true, ends, 8),
+        getBarTicks([at(next, 5, 15)], last.barAfter, false, ends, 8),
+      ].map((ticks) => ticks.map(({ kind: drawn, x }) => [drawn, x]));
+    };
+
+    expect(draw('end')).toEqual([[['end', 20]], []]);
+    expect(draw('start')).toEqual([[], [['start', 5]]]);
+    expect(draw('both')).toEqual([[['end', 20]], [['start', 5]]]);
+    expect(draw(null)).toEqual([[['other', 20]], []]);
   });
 });

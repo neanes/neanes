@@ -145,15 +145,6 @@ describe('resolveBarGlyphs', () => {
       start: MeasureBarRight,
     });
   });
-
-  it('draws nothing for a hidden bar', () => {
-    const elements = score('x x | x x');
-    elements[1].barAfter = createBar(BarRole.MeasureEdge, { hidden: true });
-
-    expect(glyphs(elements)).toEqual([
-      { inline: null, end: null, start: null },
-    ]);
-  });
 });
 
 describe('strongerGlyph', () => {

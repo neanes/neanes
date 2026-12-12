@@ -15,7 +15,7 @@ export type BarSlot = (typeof barSlots)[number];
 export const barFields = [
   'Role',
   'Glyph',
-  'Hidden',
+  'StartsMeasure',
   'OffsetX',
   'OffsetY',
 ] as const;
@@ -25,7 +25,7 @@ export type BarField = (typeof barFields)[number];
 export const barFieldKeys = {
   Role: 'role',
   Glyph: 'glyph',
-  Hidden: 'hidden',
+  StartsMeasure: 'startsMeasure',
   OffsetX: 'offsetX',
   OffsetY: 'offsetY',
 } as const satisfies Record<BarField, keyof Bar>;
@@ -54,10 +54,10 @@ function barShape(slot: BarSlot) {
       .describe(
         'Overrides the bar style glyph; null clears it. Set only when barStylePreset is None: theseos for Subdivision, others for MeasureEdge. Clears itself once the style draws the same glyph.',
       ),
-    [`${slot}Hidden`]: z
+    [`${slot}StartsMeasure`]: z
       .boolean()
       .optional()
-      .describe('A hidden bar still divides measures but is not drawn.'),
+      .describe('NotPrinted: a measure starts here.'),
     [`${slot}OffsetX`]: z.number().optional(),
     [`${slot}OffsetY`]: z.number().optional(),
   };
@@ -68,7 +68,7 @@ function barShape(slot: BarSlot) {
 export const startBarSchema = z.strictObject({
   role: z.enum(BarRole),
   glyph: z.enum(inlineGlyphs).nullable().default(null),
-  hidden: z.boolean().default(false),
+  startsMeasure: z.boolean().default(false),
   offsetX: z.number().nullable().default(null),
   offsetY: z.number().nullable().default(null),
 });

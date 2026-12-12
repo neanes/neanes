@@ -4,17 +4,18 @@ import {
   barFields,
   barSlots,
 } from '@/automation/contracts/barProperties';
-import type { Bar, BarRole, BarStylePreset } from '@/models/Bar';
-import { barTypesAreChosen, createBar, getBarRoleForGlyph } from '@/models/Bar';
+import type { Bar, BarStylePreset } from '@/models/Bar';
+import {
+  BarRole,
+  barTypesAreChosen,
+  createBar,
+  getBarRoleForGlyph,
+} from '@/models/Bar';
 import type { ScoreElement } from '@/models/Element';
 import type { MeasureBar } from '@/models/Neumes';
 import type { BarList } from '@/services/BarEditing';
-import {
-  applyBarChanges,
-  getRemovalChanges,
-  holdsBars,
-  withRole,
-} from '@/services/BarEditing';
+import { applyBarChanges, holdsBars, withRole } from '@/services/BarEditing';
+import { getRemovalChanges } from '@/services/elementRemoval';
 import type { MeasureNumberStyle } from '@/services/MeasureNumbers';
 
 // A Glyph can be set only in Bars Only, as in the editor, and must be one for
@@ -92,6 +93,15 @@ export function applyBarProperties(
           `INVALID_ELEMENT_EDIT: ${slot}${field} needs a bar; set ${slot}Role.`,
         );
       }
+      if (
+        field === 'StartsMeasure' &&
+        value === true &&
+        bar.role !== BarRole.MeasureEdge
+      ) {
+        throw new Error(
+          `INVALID_ELEMENT_EDIT: ${slot}StartsMeasure needs ${slot}Role MeasureEdge.`,
+        );
+      }
       if (field === 'Glyph' && value != null) {
         checkGlyph(
           `${slot}Glyph`,
@@ -127,6 +137,11 @@ export function setStartBar(
   }
   if (bar?.glyph != null) {
     checkGlyph('glyph', 'role', bar.glyph, bar, barStylePreset);
+  }
+  if (bar?.startsMeasure && bar.role !== BarRole.MeasureEdge) {
+    throw new Error(
+      'INVALID_ELEMENT_EDIT: startsMeasure needs role MeasureEdge.',
+    );
   }
   list.startBar = bar;
 }

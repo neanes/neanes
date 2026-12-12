@@ -375,10 +375,9 @@ describe('applyLegacyBarFields', () => {
     ]);
   });
 
-  it('carries offsets and hides hidden bars', () => {
+  it('carries offsets', () => {
     const elements = [note(), note(), note()];
     elements[0].barAfter = bar(MeasureBarTop, { offsetX: 1, offsetY: 2 });
-    elements[1].barAfter = bar(MeasureBarTop, { hidden: true });
 
     applyLegacyBarFields(elements, style(BarHeight.Half));
 
@@ -387,7 +386,6 @@ describe('applyLegacyBarFields', () => {
       second.measureBarLeftOffsetX,
       second.measureBarLeftOffsetY,
     ]).toEqual([1, 2]);
-    expect(slots(elements)[2]).toEqual([null, null]);
   });
 
   it('gives bars without a glyph a default glyph for the bar height', () => {
@@ -561,7 +559,7 @@ describe('bar serialization', () => {
     const second = note(QuantitativeNeume.RunningElaphron);
     second.barInside = bar(MeasureBarShortTheseos);
     const third = martyria();
-    third.barAfter = createBar(BarRole.Subdivision, { hidden: true });
+    third.barAfter = createBar(BarRole.Subdivision, { offsetX: 1 });
     score.staff.elements = [first, second, third];
 
     const saved = save(score);
@@ -571,7 +569,6 @@ describe('bar serialization', () => {
     expect((saved.staff.elements[0] as NoteElement_v1).barAfter).toEqual({
       role: 'MeasureEdge',
       glyph: MeasureBarShortDouble,
-      hidden: undefined,
       offsetX: undefined,
       offsetY: 0.5,
     });

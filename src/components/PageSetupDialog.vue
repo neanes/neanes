@@ -1566,7 +1566,10 @@
                           </SelectContent>
                         </Select>
                       </Field>
-                      <Field v-if="!barsAreMarksOnly" orientation="horizontal">
+                      <Field
+                        v-if="measureOptionsOffered"
+                        orientation="horizontal"
+                      >
                         <FieldContent>
                           <FieldLabel for="page-setup-bar-unbarred-stretch">{{
                             $t(($) => $.dialog.pageSetup.barUnbarredStretch, {
@@ -1609,7 +1612,10 @@
                           </SelectContent>
                         </Select>
                       </Field>
-                      <Field v-if="!barsAreMarksOnly" orientation="horizontal">
+                      <Field
+                        v-if="measureOptionsOffered"
+                        orientation="horizontal"
+                      >
                         <FieldLabel for="page-setup-bar-sides">{{
                           $t(($) => $.dialog.pageSetup.barMeasureSides, {
                             ns: 'dialog',
@@ -1638,7 +1644,10 @@
                           </SelectContent>
                         </Select>
                       </Field>
-                      <Field v-if="!barsAreMarksOnly" orientation="horizontal">
+                      <Field
+                        v-if="measureOptionsOffered"
+                        orientation="horizontal"
+                      >
                         <Checkbox
                           id="page-setup-bar-number-every-measure"
                           :model-value="form.barNumberEveryMeasure"
@@ -1659,7 +1668,7 @@
                       </Field>
                     </FieldGroup>
                   </FieldSet>
-                  <FieldSet>
+                  <FieldSet v-if="barOptionsOffered">
                     <FieldLegend variant="label">
                       {{
                         $t(($) => $.dialog.pageSetup.barsBarsGroup, {
@@ -1996,6 +2005,7 @@ import {
   BarLineBreak,
   BarMartyriaPlacement,
   BarMeasureSides,
+  barsArePrinted,
   BarStylePreset,
   BarUnbarredStretch,
 } from '@/models/Bar';
@@ -2282,6 +2292,7 @@ const barStylePresetOptions = new Map<BarStylePreset, DialogSelector>([
     ($) => $.dialog.pageSetup.barStyleSimonosPetras,
   ],
   [BarStylePreset.Karas, ($) => $.dialog.pageSetup.barStyleKaras],
+  [BarStylePreset.NotPrinted, ($) => $.dialog.pageSetup.barStyleNotPrinted],
   [BarStylePreset.Custom, ($) => $.dialog.pageSetup.barStyleCustom],
 ]);
 
@@ -2290,6 +2301,8 @@ const barStylePresetDescriptions: Record<BarStylePreset, DialogSelector> = {
   [BarStylePreset.SimonosPetras]: ($) =>
     $.dialog.pageSetup.barStyleSimonosPetrasDescription,
   [BarStylePreset.Karas]: ($) => $.dialog.pageSetup.barStyleKarasDescription,
+  [BarStylePreset.NotPrinted]: ($) =>
+    $.dialog.pageSetup.barStyleNotPrintedDescription,
   [BarStylePreset.Custom]: ($) => $.dialog.pageSetup.barStyleCustomDescription,
 };
 
@@ -2335,10 +2348,16 @@ const numeralsOptions = new Map<PageNumerals, DialogSelector>([
 
 const form = ref(new PageSetup());
 const footnoteSymbolValid = ref(true);
+// Where bars are not printed, nothing about how they look can be chosen.
+const barOptionsOffered = computed(() =>
+  barsArePrinted(form.value.barStylePreset),
+);
 // With the None style, bars are marks only and no measures are derived, so the
-// options that need measures are hidden.
-const barsAreMarksOnly = computed(
-  () => form.value.barStylePreset === BarStylePreset.None,
+// options that need measures are hidden too.
+const measureOptionsOffered = computed(
+  () =>
+    barOptionsOffered.value &&
+    form.value.barStylePreset !== BarStylePreset.None,
 );
 // Whether beat numbers are counted from the bars, which "Number every
 // measure" needs.
@@ -2408,7 +2427,12 @@ const previewNeumes = computed(() => {
       neume: 'Moderate',
     },
     ...previewNoteConfigs.map((config) =>
-      createPreviewNote(config, measureBarSpacing),
+      createPreviewNote(
+        barsArePrinted(form.value.barStylePreset)
+          ? config
+          : { ...config, measureBarLeft: null, measureBarRight: null },
+        measureBarSpacing,
+      ),
     ),
     {
       elementType: ElementType.Martyria,

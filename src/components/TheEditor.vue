@@ -130,6 +130,7 @@ import type {
   FileMenuViewMeasuresVisibilityArgs,
   FileMenuViewPaneVisibilityArgs,
   FileMenuViewStatusBarVisibilityArgs,
+  FileMenuViewUnprintedBarsVisibilityArgs,
   FileMenuViewZoomArgs,
   RecoveryCandidateArgs,
   RecoverySnapshotArgs,
@@ -141,7 +142,12 @@ import {
   IpcMainChannels,
   IpcRendererChannels,
 } from '@/ipc/ipcChannels';
-import { BarRole, barTypesAreChosen } from '@/models/Bar';
+import {
+  BarRole,
+  barsArePrinted,
+  barTypesAreChosen,
+  measuresAreMarked,
+} from '@/models/Bar';
 import type { EditorPaneLayout } from '@/models/EditorEnvironment';
 import {
   DEFAULT_PANE_ACCORDION_STATE,
@@ -252,7 +258,7 @@ import {
   getBarChangesForReplacement,
   getBarTypeGlyph,
   getOwnedBar,
-  getRemovalChanges,
+  getPlacementHeight,
   groupAsMeasure,
   switchBarRole,
   toBarChange,
@@ -282,6 +288,7 @@ import {
   getFthoraChange,
   getMartyriaAlignmentChange,
 } from '@/services/elementEditing';
+import { getRemovalChanges } from '@/services/elementRemoval';
 import { fontCatalog } from '@/services/FontCatalog';
 import {
   captureFootnotes,
@@ -307,6 +314,14 @@ import {
   type OverlayDiagnosticsContext,
 } from '@/services/LayoutService';
 import { getLastBarAnalysis } from '@/services/LegacyBars';
+import {
+  cycleMarkedSubdivision,
+  deleteMarkedBar,
+  dropPartialMeasures,
+  insertsInsideMeasure,
+  toggleMarkedMeasure,
+  toggleMarkedSubdivisionBefore,
+} from '@/services/MarkedMeasures';
 import type { Measure } from '@/services/MeasureDerivation';
 import {
   beatNumbersAreCounted,
@@ -1663,6 +1678,9 @@ const measureAnalysis = computed(() => {
 });
 
 const measuresAreVisible = ref(editorEnvironment.value.measuresAreVisible);
+const unprintedBarsAreVisible = ref(
+  editorEnvironment.value.unprintedBarsAreVisible,
+);
 const showCurrentMeasure = computed(
   () => editorPreferences.value.showCurrentMeasure,
 );
@@ -1888,6 +1906,11 @@ const measureFeedback = computed((): MeasureFeedbackView => {
       ),
     ),
     ...measureMarks.value,
+    barTicks: barsArePrinted(score.value.pageSetup.barStylePreset)
+      ? null
+      : unprintedBarsAreVisible.value
+        ? 'all'
+        : 'selected',
   };
 });
 
@@ -2272,8 +2295,21 @@ watch(
   { immediate: true },
 );
 
+watch(
+  unprintedBarsAreVisible,
+  (visible) => {
+    EventBus.$emit(IpcRendererChannels.SetUnprintedBarsVisibility, visible);
+  },
+  { immediate: true },
+);
+
 watch(measuresAreVisible, (visible) => {
   editorEnvironment.value.measuresAreVisible = visible;
+  saveEditorEnvironment();
+});
+
+watch(unprintedBarsAreVisible, (visible) => {
+  editorEnvironment.value.unprintedBarsAreVisible = visible;
   saveEditorEnvironment();
 });
 
@@ -2412,6 +2448,10 @@ onMounted(() => {
   EventBus.$on(
     IpcMainChannels.FileMenuViewMeasuresVisibility,
     onFileMenuViewMeasuresVisibility,
+  );
+  EventBus.$on(
+    IpcMainChannels.FileMenuViewUnprintedBarsVisibility,
+    onFileMenuViewUnprintedBarsVisibility,
   );
   EventBus.$on(
     IpcMainChannels.FileMenuGoToNextMeasureWarning,
@@ -2562,6 +2602,10 @@ onBeforeUnmount(() => {
     onFileMenuViewMeasuresVisibility,
   );
   EventBus.$off(
+    IpcMainChannels.FileMenuViewUnprintedBarsVisibility,
+    onFileMenuViewUnprintedBarsVisibility,
+  );
+  EventBus.$off(
     IpcMainChannels.FileMenuGoToNextMeasureWarning,
     onFileMenuGoToNextMeasureWarning,
   );
@@ -2693,7 +2737,7 @@ async function initialize() {
               activeStaff.value,
               element,
               role,
-              score.value.pageSetup.barHeight,
+              getPlacementHeight(score.value.pageSetup),
             ),
           );
         },
@@ -3976,6 +4020,7 @@ function barMoveCommandsForInsertion(
   return createBarChangeCommands(
     getBarChangesForInsertion(activeStaff.value, insertAtIndex, inserted, {
       insideMeasure: previous === selectedElement.value,
+      merges: measuresAreMarked(score.value.pageSetup.barStylePreset),
     }),
   );
 }
@@ -5976,6 +6021,18 @@ function cloneClipboardForPaste(
     rewriteClipboardElementStyleReferences(clone, importedStyles);
     return clone;
   });
+  if (measuresAreMarked(score.value.pageSetup.barStylePreset)) {
+    const index = insertionIndexAfterSelection() - 1;
+    dropPartialMeasures(
+      elements,
+      insertsInsideMeasure(
+        activeStaff.value,
+        { index, position: 'after' },
+        selectedBarOwner.value == null &&
+          activeElements.value[index] === selectedElement.value,
+      ),
+    );
+  }
   const footnotes = prepareFootnotePaste(elements, clipboard.value.footnotes);
   for (const footnote of footnotes) {
     footnote.staff.elements.forEach((element) =>
@@ -7689,12 +7746,20 @@ function applyBarEdit(changes: readonly BarChange[]) {
 // element. The element stays selected, so it can still be edited and pressing
 // again moves or removes the bar (see cycleBar). With a range selected, Bar
 // makes the range a measure.
+//
+// Where the user marks measures, Bar always acts on measures: it makes the
+// selected neumes one, or removes the one they are. Subdivision divides them.
 function toggleBar(role: BarRole) {
   if (selectedWorkspace.value.selectedAlternateLineElement != null) {
     return;
   }
 
-  const { barHeight } = score.value.pageSetup;
+  if (measuresAreMarked(score.value.pageSetup.barStylePreset)) {
+    toggleMarkedBar(role);
+    return;
+  }
+
+  const barHeight = getPlacementHeight(score.value.pageSetup);
   if (selectionRange.value != null) {
     if (role === BarRole.MeasureEdge) {
       const { start, end } = selectionRange.value;
@@ -7750,20 +7815,49 @@ function toggleBar(role: BarRole) {
   applyBarEdit(cycleBar(activeStaff.value, element, role, barHeight));
 }
 
+function toggleMarkedBar(role: BarRole) {
+  const element = selectedBarOwner.value == null ? selectedElement.value : null;
+  if (role === BarRole.Subdivision) {
+    if (selectionRange.value == null && element != null) {
+      applyBarEdit(cycleMarkedSubdivision(activeStaff.value, element));
+    }
+    return;
+  }
+  const index = element == null ? null : activeElements.value.indexOf(element);
+  const { start, end } =
+    selectionRange.value ?? (index == null ? {} : { start: index, end: index });
+  if (start != null && end != null) {
+    applyBarEdit(
+      toggleMarkedMeasure(
+        activeStaff.value,
+        Math.min(start, end),
+        Math.max(start, end),
+      ),
+    );
+  }
+}
+
 // Bar Before (Ctrl/Cmd+Alt+B) and Subdivision Before (Ctrl/Cmd+Alt+Shift+B).
-// The element stays selected, so pressing again removes the bar.
+// The element stays selected, so pressing again removes the bar. Where the
+// user marks measures, there are no single bars to put before an element.
 function toggleBarBeforeSelection(role: BarRole) {
   const element = selectedElement.value;
   if (
     element != null &&
     selectedWorkspace.value.selectedAlternateLineElement == null
   ) {
+    if (measuresAreMarked(score.value.pageSetup.barStylePreset)) {
+      if (role === BarRole.Subdivision) {
+        applyBarEdit(toggleMarkedSubdivisionBefore(activeStaff.value, element));
+      }
+      return;
+    }
     applyBarEdit(
       toggleBarBefore(
         activeStaff.value,
         element,
         role,
-        score.value.pageSetup.barHeight,
+        getPlacementHeight(score.value.pageSetup),
       ),
     );
   }
@@ -7799,17 +7893,26 @@ function setBarType(glyph: MeasureBar) {
   }
 }
 
+function getBarDeletion(position: BeatBoundary) {
+  return measuresAreMarked(score.value.pageSetup.barStylePreset)
+    ? deleteMarkedBar(activeStaff.value, position)
+    : [toBarChange(activeStaff.value, position, null)];
+}
+
 // Removes the selected bar and selects the neume before it, or goes to the
 // start of the staff.
 function deleteSelectedBar() {
   const owner = selectedBarOwner.value!;
+  const changes = getBarDeletion({
+    index: indexOfSelectedBar(),
+    position: 'after',
+  });
   if (owner instanceof Staff) {
     goToStartOfStaff();
-    applyBarEdit([{ list: owner, key: 'startBar', value: null }]);
   } else {
     selectedElement.value = owner;
-    applyBarEdit([{ element: owner, key: 'barAfter', value: null }]);
   }
+  applyBarEdit(changes);
 }
 
 // Ctrl/Cmd+Left/Right: select the previous or next bar, a measure at a time.
@@ -8772,7 +8875,7 @@ function deletePreviousElement() {
     (index > 0 || (index === 0 && selectedElement.value != null)) &&
     getBarAt(activeStaff.value, position) != null
   ) {
-    applyBarEdit([toBarChange(activeStaff.value, position, null)]);
+    applyBarEdit(getBarDeletion(position));
     return;
   }
 
@@ -11093,6 +11196,14 @@ function onFileMenuViewMeasuresVisibility({
   }
 }
 
+function onFileMenuViewUnprintedBarsVisibility({
+  visible,
+}: FileMenuViewUnprintedBarsVisibilityArgs) {
+  if (!dialogOpen.value) {
+    unprintedBarsAreVisible.value = visible ?? !unprintedBarsAreVisible.value;
+  }
+}
+
 function onFileMenuGoToNextMeasureWarning() {
   if (!dialogOpen.value) {
     goToNextMeasureWarning();
@@ -11832,6 +11943,7 @@ function renderTabLabel(tab: Tab) {
       :show-developer-panels="showDeveloperPanels"
       :status-bar-visible="statusBarIsVisible"
       :measures-visible="measuresAreVisible"
+      :unprinted-bars-visible="unprintedBarsAreVisible"
       :zoom="zoom"
       :zoom-fit-mode="zoomFitMode"
     />

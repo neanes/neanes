@@ -122,7 +122,16 @@ Choose a type to add a bar before the selected element, choose it again to move 
 
 A bar can also go before the first neume of a score. Moving left from that neume selects the bar, and moving left again goes to the start of the score.
 
-In the other styles, Neanes chooses how each bar is drawn from the bar style in Page Setup and the measures on either side. A measure with a subdivision gets double bars (unless it is longer than 12 beats), and a bar next to a martyria is drawn above it, unless the martyria is aligned right. When a line breaks at a bar, the bar is drawn at the end of the line. Deleting neumes never moves bars: deleting every neume of a measure leaves one bar, the stronger of the two.
+In the styles that mark measures, Neanes chooses how each bar is drawn from the bar style in Page Setup and the measures on either side. A measure with a subdivision gets double bars (unless it is longer than 12 beats), and a bar next to a martyria is drawn above it, unless the martyria is aligned right. When a line breaks at a bar, the bar is drawn at the end of the line. Deleting neumes never moves bars: deleting every neume of a measure leaves one bar, the stronger of the two.
+
+In a classical score, which prints no bars, choose the **Not Printed** bar style and mark only the measures you want to:
+
+- **Mark a measure:** select one or more neumes and press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>B</kbd>, or choose **Mark as Measure** in the main toolbar. A thin gray bracket shows each end. Nothing else becomes a measure. If some of the neumes were in another measure, the new one replaces it. A measure has at most 12 beats: if you select more, only the first 12 become one.
+- **On the beat:** in a neume such as Running Elaphron, the beat can fall inside the neume. Select the neumes before it, and the measure ends inside it; start a selection with it, and the measure starts inside it. A short bracket above the neume shows this. To remove it, use the other end or select the same neumes again.
+- **Remove it:** select the same neumes and do it again, or delete the bracket at either end. Deleting the bracket between two measures that touch joins them.
+- **Divide it:** with a neume inside the measure selected, add a subdivision as above. It shows as a dotted line. Outside a measure, a subdivision does nothing.
+
+To hide the brackets, turn off `View > Show Unprinted Bars`; a selected one always shows. Copying neumes copies the measures that are wholly among them, with the neume before each one.
 
 In a score from an earlier version, where you chose each bar's glyph, a bar keeps its old glyph wherever the bar style would draw a different one, so the score looks the same when you open it. Once an edit or a new bar style draws the same glyph, the bar follows the style from then on. To fix a bar that still looks different, choose its type in **Bars Only**; in the other styles, delete it and add it again. If it should be a double bar, add the missing subdivision to its measure, in a style where that measure counts.
 
@@ -130,7 +139,7 @@ On a selected quantitative neume, the **Measure Number** control adds a number a
 
 - **Only numbered stretches are measures** (Simonos Petras): you type the number. It starts a measure of that many beats at its neume, and the bar after its last beat ends it. If you delete the numbered neume, the number moves to the next neume.
 - **Every stretch between bars is a measure** (Karas): Neanes counts the number. **Measure Number** is a single button that adds or removes the number. The number shows the beats of the measure it is in, and it updates when you move the bars. To number every measure, turn on **Number every measure** in the bar style; the button and its shortcuts then do nothing on neumes that are already numbered.
-- With the **Bars Only** style, the number is printed as you typed it.
+- With the **Bars Only** or **Not Printed** style, the number is printed as you typed it.
 
 ### Follow measures as you write
 

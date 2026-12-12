@@ -1,5 +1,6 @@
 import {
   BarRole,
+  barsArePrinted,
   BarStylePreset,
   BarUnbarredStretch,
   measureNumberBeats,
@@ -45,6 +46,7 @@ function endsMeasure(element: ScoreElement) {
 export function numbersStartMeasures(style: BarStyle) {
   return (
     style.barStylePreset !== BarStylePreset.None &&
+    barsArePrinted(style.barStylePreset) &&
     style.barUnbarredStretch === BarUnbarredStretch.Unmarked
   );
 }
@@ -170,7 +172,7 @@ interface TargetNumber {
  *   the offsets of the number drawn there or else of its first typed number,
  *   so the measure keeps its length. A measure starting inside a neume is
  *   left unnumbered (see getMeasureStartNumbers).
- * - Otherwise (the None style) every drawn number is written where it is
+ * - Otherwise (None, or bars not printed) every drawn number is written where it is
  *   drawn.
  *
  * Every other typed number is removed with its offsets: it draws nothing

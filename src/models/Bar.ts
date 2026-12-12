@@ -26,8 +26,12 @@ export interface Bar {
    * sits inside a neume.
    */
   glyph: MeasureBar | null;
-  /** Hides the bar without removing the boundary. */
-  hidden: boolean;
+  /**
+   * On a measure edge, whether the user marked a measure that starts here and
+   * runs to the next measure edge. Only a style that does not print bars uses
+   * it (see measuresAreMarked); the others find measures their own way.
+   */
+  startsMeasure: boolean;
   offsetX: number | null;
   offsetY: number | null;
 }
@@ -36,7 +40,7 @@ export function createBar(role: BarRole, overrides: Partial<Bar> = {}): Bar {
   return {
     role,
     glyph: null,
-    hidden: false,
+    startsMeasure: false,
     offsetX: null,
     offsetY: null,
     ...overrides,
@@ -82,7 +86,28 @@ export enum BarStylePreset {
   None = 'None',
   SimonosPetras = 'SimonosPetras',
   Karas = 'Karas',
+  /**
+   * Bars mark measures for editing and layout, and are never drawn in the
+   * score (classical scores).
+   */
+  NotPrinted = 'NotPrinted',
   Custom = 'Custom',
+}
+
+/**
+ * Whether bars are drawn. Otherwise they have no glyphs, take no room, and
+ * only the editor shows them.
+ */
+export function barsArePrinted(preset: BarStylePreset) {
+  return preset !== BarStylePreset.NotPrinted;
+}
+
+/**
+ * Whether only the stretches that the user marks are measures (see
+ * Bar.startsMeasure), as in classical scores.
+ */
+export function measuresAreMarked(preset: BarStylePreset) {
+  return preset === BarStylePreset.NotPrinted;
 }
 
 /**

@@ -75,6 +75,7 @@
     "lyrics": "Текст песнопения",
     "statusBar": "Строка состояния",
     "showMeasures": "Показывать такты",
+    "showUnprintedBars": "Показывать непечатаемые черты",
     "showDeveloperPanels": "Показывать панели разработчика",
     "zoom": {
       "root": "Масштаб",

@@ -60,6 +60,9 @@ export interface MeasureFeedbackView {
   spans: MeasureSpanIndex;
   ghosts: ReadonlyMap<ScoreElement, GhostBarView>;
   warnings: ReadonlyMap<ScoreElement, BarWarningView>;
+  // The bars to mark in a style that does not print them: all of them, or
+  // only the selected one. Null when bars are printed.
+  barTicks: 'all' | 'selected' | null;
 }
 
 // Explicit events preserve the editor's existing mutation and focus operations.

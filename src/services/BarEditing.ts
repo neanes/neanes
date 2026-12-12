@@ -2,6 +2,7 @@ import type { Bar } from '@/models/Bar';
 import {
   BarHeight,
   BarRole,
+  barsArePrinted,
   createBar,
   getBarRoleForGlyph,
   getBarStrength,
@@ -10,12 +11,11 @@ import type { MartyriaElement, ScoreElement } from '@/models/Element';
 import { ElementType, isInlineMartyria, NoteElement } from '@/models/Element';
 import { isMeasureBarAbove } from '@/models/NeumeReplacements';
 import type { MeasureBar, QuantitativeNeume } from '@/models/Neumes';
+import type { PageSetup } from '@/models/PageSetup';
 import { Staff } from '@/models/Staff';
 
 import { getGlyphHeight, getPlainGlyph } from './BarGlyphs';
 import type { BeatBoundary } from './BeatCounting';
-import type { MeasureNumberStyle } from './MeasureNumbers';
-import { getMeasureNumberMovesForRemoval } from './MeasureNumbers';
 
 /**
  * A list of elements and the bar before the first of them: a staff or an
@@ -102,14 +102,19 @@ export function hasSplitPoint(element: ScoreElement): element is NoteElement {
 }
 
 // A bar with the other role. A glyph override belongs to the old role, so it
-// is dropped.
+// is dropped, and only a measure edge starts a measure.
 export function withRole(bar: Bar, role: BarRole): Bar {
-  return { ...bar, role, glyph: null };
+  return {
+    ...bar,
+    role,
+    glyph: null,
+    startsMeasure: bar.startsMeasure && role === BarRole.MeasureEdge,
+  };
 }
 
 // A bar with another glyph override and the role it implies.
 export function withGlyph(bar: Bar, glyph: MeasureBar): Bar {
-  return { ...bar, role: getBarRoleForGlyph(glyph), glyph };
+  return { ...withRole(bar, getBarRoleForGlyph(glyph)), glyph };
 }
 
 /**
@@ -140,6 +145,18 @@ export function getBarTypeGlyph(bar: Bar, barHeight: BarHeight): MeasureBar {
  */
 export function isHalfHeight(bar: Bar, barHeight: BarHeight) {
   return getGlyphHeight(getBarTypeGlyph(bar, barHeight)) === BarHeight.Half;
+}
+
+/**
+ * The bar height that decides where new bars go. Only a bar drawn at half
+ * height goes above a neume with a split point (see goesAboveNext), so bars
+ * that are not printed go where full-height ones do: where they were put.
+ */
+export function getPlacementHeight({
+  barStylePreset,
+  barHeight,
+}: Pick<PageSetup, 'barStylePreset' | 'barHeight'>) {
+  return barsArePrinted(barStylePreset) ? barHeight : BarHeight.Full;
 }
 
 export type BarHolder = NoteElement | MartyriaElement;
@@ -236,15 +253,19 @@ function positionAfter(
 /**
  * The keep-the-stronger rule where two bars meet at one boundary: a measure
  * edge beats a subdivision, a double bar beats a single one, and the existing
- * bar wins a tie.
+ * bar wins a tie. It starts a measure if either did.
  */
 export function mergeBars(existing: Bar | null, incoming: Bar | null) {
   if (existing == null || incoming == null) {
     return existing ?? incoming;
   }
-  return getBarStrength(incoming) > getBarStrength(existing)
-    ? incoming
-    : existing;
+  const [stronger, weaker] =
+    getBarStrength(incoming) > getBarStrength(existing)
+      ? [incoming, existing]
+      : [existing, incoming];
+  return weaker.startsMeasure && !stronger.startsMeasure
+    ? { ...stronger, startsMeasure: true }
+    : stronger;
 }
 
 /**
@@ -465,10 +486,18 @@ export function groupAsMeasure(
  * elements and inside removed neumes go with them. At the start of the staff
  * the bar becomes the start bar if the run has no neumes; else it closed
  * their measure and goes too, unless a start bar is there to merge with.
+ *
+ * `getBarBeforeRun` can give the bar before the run of elements first..last
+ * instead, or undefined for this rule.
  */
 export function getBarChangesForRemoval(
   list: BarList,
   removed: ReadonlySet<ScoreElement>,
+  getBarBeforeRun: (
+    list: BarList,
+    first: number,
+    last: number,
+  ) => Bar | null | undefined = () => undefined,
 ): BarChange[] {
   const { elements } = list;
   const changes: BarChange[] = [];
@@ -484,6 +513,14 @@ export function getBarChangesForRemoval(
     let first = index;
     while (first > 0 && removed.has(elements[first - 1])) {
       first--;
+    }
+    const given = getBarBeforeRun(list, first, index);
+    if (given !== undefined) {
+      const position: BeatBoundary = { index: first - 1, position: 'after' };
+      if (getBarAt(list, position) !== given) {
+        changes.push(toBarChange(list, position, given));
+      }
+      continue;
     }
     const closesRemovedMeasure =
       first === 0 &&
@@ -535,13 +572,13 @@ function mergeBarBefore(list: BarList, index: number, bar: Bar): BarChange[] {
  *   them.
  * - With `insideMeasure`, they join the measure of the element before them:
  *   the bar after that element moves after the last of them, if that can hold
- *   a bar and has none.
+ *   a bar and has none. With `merges`, it merges with a bar there instead.
  */
 export function getBarChangesForInsertion(
   list: BarList,
   index: number,
   inserted: readonly ScoreElement[],
-  { insideMeasure = false } = {},
+  { insideMeasure = false, merges = false } = {},
 ): BarChange[] {
   const last = inserted.at(-1);
   const position: BeatBoundary = { index: index - 1, position: 'after' };
@@ -549,7 +586,10 @@ export function getBarChangesForInsertion(
   if (
     last === undefined ||
     bar == null ||
-    (index > 0 && (!insideMeasure || last.barAfter != null || !holdsBars(last)))
+    (index > 0 &&
+      (!insideMeasure ||
+        (last.barAfter != null && !merges) ||
+        !holdsBars(last)))
   ) {
     return [];
   }
@@ -583,32 +623,4 @@ export function getBarChangesForReplacement(
     list.elements.indexOf(replaced),
     replaced.barInside,
   );
-}
-
-/**
- * What removing elements does to bars and typed measure numbers: bars stay
- * in place (see getBarChangesForRemoval) and a typed number moves to the next
- * neume (see getMeasureNumberMovesForRemoval). Compute before removing.
- */
-export function getRemovalChanges(
-  list: BarList,
-  removed: readonly ScoreElement[],
-  style: MeasureNumberStyle,
-) {
-  const removedSet = new Set(removed);
-  return {
-    bars: getBarChangesForRemoval(list, removedSet),
-    numbers: getMeasureNumberMovesForRemoval(
-      list.elements,
-      removedSet,
-      style,
-    ).map((move) => ({
-      note: move.note,
-      values: {
-        measureNumber: move.measureNumber,
-        measureNumberOffsetX: move.offsetX,
-        measureNumberOffsetY: move.offsetY,
-      },
-    })),
-  };
 }

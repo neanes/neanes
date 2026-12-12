@@ -1,12 +1,13 @@
 import type { Bar } from '@/models/Bar';
 import { BarRole, createBar } from '@/models/Bar';
-import type { ScoreElement } from '@/models/Element';
+import type { NoteElement, ScoreElement } from '@/models/Element';
 import { ElementType } from '@/models/Element';
 
 import type { BarChange } from './BarEditing';
 import { getElementBar, toElementBarChange } from './BarEditing';
 import type { BeatBoundary, Beats, ElementBeatCount } from './BeatCounting';
 import { beatsBetween, knownBeatsUpTo } from './BeatCounting';
+import type { MeasureEnd } from './MarkedMeasures';
 import type { Measure, MeasureDerivation } from './MeasureDerivation';
 import {
   after,
@@ -378,6 +379,107 @@ export function getMeasureBand(
     continuesBefore: head.index > span.first,
     continuesAfter: tail.index < span.last,
   };
+}
+
+/** An element on a line with the edges of what it draws, for bar ticks. */
+export interface TickElement {
+  element: ScoreElement;
+  left: number;
+  right: number;
+}
+
+/** A bar that is not printed, as the editor marks it on a line. */
+export interface BarTick {
+  bar: Bar;
+  /** Which end of a marked measure it is, or what else. */
+  kind: MeasureEnd | 'subdivision' | 'other';
+  /** Whether it is inside a neume, at its split point. */
+  inside: boolean;
+  x: number;
+}
+
+/**
+ * The bars on a line, for a style that does not print them. They take no
+ * room, so nothing in the layout says where they are:
+ *
+ * - Between two elements, halfway, but at most `maxGap` from the one the bar
+ *   belongs to (a right-aligned martyria can be far away): the next one for
+ *   the start of a measure, else the one before it.
+ * - Inside a neume, at its middle.
+ * - At a line break, the end of a measure at the line's end and the start of
+ *   one at the next line's start.
+ *
+ * `barBefore` is the bar before the line's first element, and
+ * `startsStaff` says whether no line comes before this one.
+ */
+export function getBarTicks(
+  line: readonly TickElement[],
+  barBefore: Bar | null,
+  startsStaff: boolean,
+  getMeasureEnd: (position: BeatBoundary) => MeasureEnd | null,
+  maxGap: number,
+): BarTick[] {
+  const ticks: BarTick[] = [];
+  const kindOf = (bar: Bar, position: BeatBoundary) =>
+    bar.role === BarRole.Subdivision
+      ? 'subdivision'
+      : (getMeasureEnd(position) ?? 'other');
+
+  if (barBefore != null && line.length > 0) {
+    const kind = kindOf(barBefore, after(line[0].element.index - 1));
+    const starts = kind === 'start' || kind === 'both';
+    if (starts || startsStaff) {
+      ticks.push({
+        bar: barBefore,
+        kind: starts ? 'start' : kind,
+        inside: false,
+        x: line[0].left,
+      });
+    }
+  }
+  line.forEach(({ element, left, right }, i) => {
+    const barInside =
+      element.elementType === ElementType.Note
+        ? (element as NoteElement).barInside
+        : null;
+    if (barInside != null) {
+      ticks.push({
+        bar: barInside,
+        kind: kindOf(barInside, {
+          index: element.index,
+          position: 'inside',
+        }),
+        inside: true,
+        x: (left + right) / 2,
+      });
+    }
+    const bar = element.barAfter;
+    if (bar == null) {
+      return;
+    }
+    const kind = kindOf(bar, after(element.index));
+    const next = line[i + 1];
+    if (next !== undefined) {
+      const middle = (right + next.left) / 2;
+      ticks.push({
+        bar,
+        kind,
+        inside: false,
+        x:
+          kind === 'start'
+            ? Math.max(middle, next.left - maxGap)
+            : Math.min(middle, right + maxGap),
+      });
+    } else if (kind !== 'start') {
+      ticks.push({
+        bar,
+        kind: kind === 'both' ? 'end' : kind,
+        inside: false,
+        x: right,
+      });
+    }
+  });
+  return ticks;
 }
 
 /** A dashed bar where a typed number's beats run out (Simonos Petras). */

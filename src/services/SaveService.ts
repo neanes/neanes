@@ -2341,7 +2341,7 @@ export class SaveService {
     const saved = new Bar_v1();
     saved.role = bar.role as unknown as BarRole_v1;
     saved.glyph = bar.glyph ?? undefined;
-    saved.hidden = bar.hidden || undefined;
+    saved.startsMeasure = bar.startsMeasure || undefined;
     saved.offsetX = bar.offsetX ?? undefined;
     saved.offsetY = bar.offsetY ?? undefined;
     return saved;
@@ -2360,7 +2360,7 @@ export class SaveService {
         glyph: isEnumValue(MeasureBar, saved.glyph)
           ? toInlineMeasureBar(saved.glyph)
           : null,
-        hidden: saved.hidden === true,
+        startsMeasure: saved.startsMeasure === true,
         offsetX: saved.offsetX ?? null,
         offsetY: saved.offsetY ?? null,
       },

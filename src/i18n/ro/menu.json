@@ -75,6 +75,7 @@
     "lyrics": "Versuri",
     "statusBar": "Bară de stare",
     "showMeasures": "Afișează măsurile",
+    "showUnprintedBars": "Afișează barele neimprimate",
     "showDeveloperPanels": "Arată panourile pentru dezvoltatori",
     "zoom": {
       "root": "Zoom",

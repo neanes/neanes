@@ -1,9 +1,11 @@
 import type { Bar } from '@/models/Bar';
 import {
   BarRole,
+  barsArePrinted,
   BarStylePreset,
   BarUnbarredStretch,
   measureNumberBeats,
+  measuresAreMarked,
 } from '@/models/Bar';
 import type { NoteElement, ScoreElement } from '@/models/Element';
 import { ElementType } from '@/models/Element';
@@ -194,6 +196,9 @@ function totalsSource(totals: BeatTotals): BeatSource {
  *   section end. A first stretch holding a single neume (a pick-up) is a
  *   measure too.
  * - The None preset has no measures.
+ * - Where bars are not printed, the user marks each measure: of the stretches
+ *   that every stretch would give, those from a bar with `startsMeasure` to
+ *   another bar.
  */
 export function deriveMeasures(
   { elements, startBar }: BarList,
@@ -247,7 +252,15 @@ export function deriveMeasures(
 export function beatNumbersAreCounted(style: BarStyle) {
   return (
     style.barStylePreset !== BarStylePreset.None &&
+    barsArePrinted(style.barStylePreset) &&
     style.barUnbarredStretch === BarUnbarredStretch.Measure
+  );
+}
+
+// Whether measures lie between bars and do not come from typed numbers.
+function usesStretches(style: BarStyle) {
+  return (
+    measuresAreMarked(style.barStylePreset) || beatNumbersAreCounted(style)
   );
 }
 
@@ -272,11 +285,18 @@ function deriveItemMeasures(
   source: BeatSource,
   options: UnusualOptions,
 ) {
-  return style.barStylePreset === BarStylePreset.None
-    ? []
-    : style.barUnbarredStretch === BarUnbarredStretch.Measure
-      ? deriveEveryStretch(items, section, source)
-      : deriveUnusualOnly(elements, items, section, source, options);
+  if (style.barStylePreset === BarStylePreset.None) {
+    return [];
+  }
+  if (!usesStretches(style)) {
+    return deriveUnusualOnly(elements, items, section, source, options);
+  }
+  return deriveEveryStretch(
+    items,
+    section,
+    source,
+    measuresAreMarked(style.barStylePreset),
+  );
 }
 
 /** The positions of the section markers (see isSectionMarker). */
@@ -429,6 +449,15 @@ function hasEdgeBar(item: Item) {
   return item.bars.some((entry) => entry.bar.role === BarRole.MeasureEdge);
 }
 
+// Among merged bars, the last measure edge is the one before the music that
+// follows.
+function startsMeasure(item: Item) {
+  return (
+    item.bars.findLast((entry) => entry.bar.role === BarRole.MeasureEdge)?.bar
+      .startsMeasure === true
+  );
+}
+
 function buildMeasure(
   section: Section,
   start: Item | { position: BeatBoundary; bars: [] },
@@ -490,6 +519,7 @@ function deriveEveryStretch(
   items: Item[],
   section: Section,
   source: BeatSource,
+  markedOnly: boolean,
 ) {
   const measures: Measure[] = [];
   let startIndex = 0;
@@ -505,7 +535,9 @@ function deriveEveryStretch(
 
     if (
       source.between(start.position, end.position) !== 0 &&
-      (hasEdgeBar(start) || hasEdgeBar(end))
+      (markedOnly
+        ? startsMeasure(start) && hasEdgeBar(end)
+        : hasEdgeBar(start) || hasEdgeBar(end))
     ) {
       const measure = buildMeasure(
         section,
@@ -740,7 +772,7 @@ export function rederiveMeasures(
     return null;
   }
   const none = style.barStylePreset === BarStylePreset.None;
-  const everyStretch = beatNumbersAreCounted(style);
+  const everyStretch = usesStretches(style);
   const limit = none ? -1 : MAX_MEASURE_BEATS * 12;
 
   // A window edge must keep the bars on its two sides from merging, and
@@ -949,7 +981,7 @@ export function rederiveMeasures(
           shiftMeasure(measure, shift),
         ),
       ),
-      numbered: everyStretch,
+      numbered: previous.numbered,
     },
     changed: {
       boundaries,

@@ -4,6 +4,7 @@ import {
   BarMartyriaPlacement,
   BarMeasureSides,
   BarRole,
+  barsArePrinted,
   BarStylePreset,
   BarUnbarredStretch,
   createBar,
@@ -43,16 +44,27 @@ type MeasureOption =
 /**
  * The options each named preset sets. Custom keeps whatever options the
  * score has. Bars Only sets just the ones that need measures, which it does
- * not offer; it has no convention for the others. Simonos Petras and Karas
+ * not offer; it has no convention for the others. Not Printed offers no
+ * options, so it does the same. Simonos Petras and Karas
  * follow the conventions in neanes/neanes#151.
  */
 export const barStylePresets: Record<
   BarStylePreset.SimonosPetras | BarStylePreset.Karas,
   BarStyleOptions
 > &
-  Record<BarStylePreset.None, Pick<BarStyleOptions, MeasureOption>> = {
+  Record<
+    BarStylePreset.None | BarStylePreset.NotPrinted,
+    Pick<BarStyleOptions, MeasureOption>
+  > = {
   // Bars are marks only: no measures are derived.
   [BarStylePreset.None]: {
+    barUnbarredStretch: BarUnbarredStretch.Unmarked,
+    barMeasureSides: BarMeasureSides.End,
+    barNumberEveryMeasure: false,
+  },
+  // Bars are never drawn, so what they would look like does not matter; it is
+  // kept for going back to a style that draws them.
+  [BarStylePreset.NotPrinted]: {
     barUnbarredStretch: BarUnbarredStretch.Unmarked,
     barMeasureSides: BarMeasureSides.End,
     barNumberEveryMeasure: false,
@@ -212,11 +224,14 @@ function createSampleMartyria() {
   return martyria;
 }
 
-// Apart from None, the sample follows the options, not the preset name, so
-// that Custom styles get the one that fits them.
+// Apart from None and Not Printed, the sample follows the options, not the
+// preset name, so that Custom styles get the one that fits them.
 function createSampleElements(style: BarStyleSettings) {
-  // Bars are marks only.
-  if (style.barStylePreset === BarStylePreset.None) {
+  // Bars are marks only, or not drawn at all.
+  if (
+    style.barStylePreset === BarStylePreset.None ||
+    !barsArePrinted(style.barStylePreset)
+  ) {
     return [
       ...createSamplePart(4, BarRole.MeasureEdge),
       ...createSamplePart(4, BarRole.MeasureEdge),

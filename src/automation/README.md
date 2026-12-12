@@ -75,7 +75,7 @@ Elaphron. MCP exposes each as flat fields: `barAfterRole` (`MeasureEdge` or
 differs from the bar style; it can be set only in Bars Only, where
 `barStylePreset` is `None`, and must fit the role: a theseos for a
 `Subdivision`, any other for a `MeasureEdge`; other styles can only clear it),
-`barAfterHidden`, `barAfterOffsetX` and `barAfterOffsetY`, and the
+`barAfterOffsetX` and `barAfterOffsetY`, and the
 same with `barInside`. The other fields need a bar; changing the role drops the
 saved glyph. An edit or page setup change that makes the style draw the saved
 glyph clears it in the same undo step (see `getOverrideClears` in
@@ -83,6 +83,13 @@ glyph clears it in the same undo step (see `getOverrideClears` in
 Changing `barHeight` switches saved glyphs at the old height to the same shape
 at the new one, and changing to Bars Only saves a double glyph on every bar the
 old style drew as a double.
+Bars are not drawn or exported while `barStylePreset` is `NotPrinted`
+(classical scores), and saved glyphs are kept for a style that draws them.
+There, the only measures are those the user marks: `barAfterStartsMeasure`
+(also on `barInside` and `startBar`) is true on the `MeasureEdge` at the start
+of one, which runs to the next `MeasureEdge`. Removing elements keeps what is
+left of such a measure, and copying drops bars that mark no whole measure (see
+`src/services/MarkedMeasures.ts`). Other styles keep the field but ignore it.
 Measures, beat counts and drawn glyphs derive from bars and the
 page setup bar style (`barStylePreset` and its options), so the legacy
 `measureBarLeft`/`measureBarRight` fields are not exposed.
@@ -94,9 +101,9 @@ action `set_start_bar` sets or clears it. After any other first element the
 bar is that element's `barAfter`.
 
 Edits follow the editor's rules (`src/services/BarEditing.ts`,
-`src/services/MeasureNumbers.ts`): removing elements keeps bars in place,
+`src/services/elementRemoval.ts`): removing elements keeps bars in place,
 changing a neume to one without a split point moves the bar inside it to
-before it, a half-height bar directly before a neume with a split point goes
+before it, a printed half-height bar directly before a neume with a split point goes
 inside it (except one on an inline martyria), a bar that could not be drawn
 where it is goes just before the next neume or martyria (see
 `getBarSettlements` in `src/services/LegacyBars.ts`), and in the Simonos Petras style a removed note's `measureNumber`

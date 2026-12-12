@@ -487,6 +487,36 @@ describe('saved glyphs that match the style', () => {
     expect(bars()).toEqual(karas);
   });
 
+  it('make a subdivision that shares a double boundary a measure edge', () => {
+    const elements = [...notes(6), new MartyriaElement(), ...notes(2)];
+    elements[0].barAfter = edge();
+    elements[2].barAfter = subdivision();
+    elements[5].barAfter = subdivision();
+    elements[6].barAfter = edge();
+    const workspace = workspaceWith(elements, BarStylePreset.Karas);
+    layOut(workspace);
+    const bars = () => [0, 2, 5, 6].map((i) => elements[i].barAfter);
+    const slots = () =>
+      elements.map((element) => {
+        const { measureBarLeft, measureBarRight } = element as NoteElement;
+        return [measureBarLeft, measureBarRight];
+      });
+    const drawn = slots();
+
+    switchStyle(workspace, BarStylePreset.None);
+    const double = saved(MeasureBarShortDouble);
+    expect(bars()).toEqual([double, subdivision(), double, edge()]);
+    expect(slots()).toEqual(drawn);
+
+    switchStyle(workspace, BarStylePreset.Karas);
+    expect(bars()).toEqual([edge(), subdivision(), edge(), edge()]);
+    expect(slots()).toEqual(drawn);
+
+    workspace.commandService.undo();
+    workspace.commandService.undo();
+    expect(bars()).toEqual([edge(), subdivision(), subdivision(), edge()]);
+  });
+
   it('keep doubles at the new height, hidden and in every list', () => {
     const owner = note();
     const line = new AlternateLineElement();

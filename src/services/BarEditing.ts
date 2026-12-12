@@ -59,7 +59,7 @@ export function withRole(bar: Bar, role: BarRole): Bar {
 }
 
 // A bar with another glyph override and the role it implies.
-function withGlyph(bar: Bar, glyph: MeasureBar): Bar {
+export function withGlyph(bar: Bar, glyph: MeasureBar): Bar {
   return { ...bar, role: getBarRoleForGlyph(glyph), glyph };
 }
 

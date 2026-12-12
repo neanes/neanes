@@ -29,7 +29,12 @@ import type { Score } from '@/models/Score';
 import { isSectionMarker } from '@/utils/runningMarkers';
 
 import type { BarChange } from './BarEditing';
-import { applyBarChanges, mergeBars, toBarChange } from './BarEditing';
+import {
+  applyBarChanges,
+  mergeBars,
+  toBarChange,
+  withGlyph,
+} from './BarEditing';
 import type { BarGlyphStyle, BoundaryGlyphs } from './BarGlyphs';
 import {
   findMatchingOverrides,
@@ -236,6 +241,8 @@ export function getBarHeightChanges(
  * Bars Only, which has no measures and so draws none itself: each bar the
  * current style draws as a double on one line gets a double override at the
  * new bar height. Bars with an override keep it (see getBarHeightChanges).
+ * A subdivision drawn as a double, because it shares a boundary with a measure
+ * edge (across a martyria, say), becomes a measure edge too.
  */
 export function getDoubleBarChanges(
   score: Score,
@@ -252,10 +259,11 @@ export function getDoubleBarChanges(
   return getBarLists(score).flatMap((elements) =>
     findStyleDoubles(deriveList(elements, pageSetup), pageSetup).map(
       ({ position, bar }) =>
-        toBarChange(elements[position.index], position.position, {
-          ...bar,
-          glyph,
-        }),
+        toBarChange(
+          elements[position.index],
+          position.position,
+          withGlyph(bar, glyph),
+        ),
     ),
   );
 }

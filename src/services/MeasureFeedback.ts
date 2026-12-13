@@ -409,13 +409,11 @@ export interface BarTick {
  * - At a line break, the end of a measure at the line's end and the start of
  *   one at the next line's start.
  *
- * `barBefore` is the bar before the line's first element, and
- * `startsStaff` says whether no line comes before this one.
+ * `barBefore` is the bar before the line's first element.
  */
 export function getBarTicks(
   line: readonly TickElement[],
   barBefore: Bar | null,
-  startsStaff: boolean,
   getMeasureEnd: (position: BeatBoundary) => MeasureEnd | null,
   maxGap: number,
 ): BarTick[] {
@@ -426,9 +424,10 @@ export function getBarTicks(
       : (getMeasureEnd(position) ?? 'other');
 
   if (barBefore != null && line.length > 0) {
-    const kind = kindOf(barBefore, after(line[0].element.index - 1));
+    const { index } = line[0].element;
+    const kind = kindOf(barBefore, after(index - 1));
     const starts = kind === 'start' || kind === 'both';
-    if (starts || startsStaff) {
+    if (starts || index === 0) {
       ticks.push({
         bar: barBefore,
         kind: starts ? 'start' : kind,

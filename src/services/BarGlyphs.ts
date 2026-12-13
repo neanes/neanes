@@ -230,7 +230,7 @@ export function findStyleDoubles(
   derivation: Pick<MeasureDerivation, 'boundaries' | 'measures'>,
   style: BarGlyphStyle,
 ): { position: BeatBoundary; bar: Bar }[] {
-  return getGlyphsOnOneLine(derivation, style, (bar) => bar).filter(
+  return getGlyphsOnOneLine(derivation, style).filter(
     ({ bar, glyph }) =>
       bar.glyph == null && glyph != null && doubles.has(glyph),
   );
@@ -241,7 +241,7 @@ export function findStyleDoubles(
 function getGlyphsOnOneLine(
   { boundaries, measures }: Pick<MeasureDerivation, 'boundaries' | 'measures'>,
   style: BarGlyphStyle,
-  change: (bar: Bar) => Bar,
+  change: (bar: Bar) => Bar = (bar) => bar,
 ) {
   const changed = boundaries.map((boundary) => ({
     ...boundary,

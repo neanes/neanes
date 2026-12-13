@@ -1,7 +1,6 @@
 import type { Bar } from '@/models/Bar';
 import {
   BarRole,
-  barsArePrinted,
   BarStylePreset,
   BarUnbarredStretch,
   measureNumberBeats,
@@ -245,23 +244,28 @@ export function deriveMeasures(
 }
 
 /**
+ * Where the measures of a style come from: nowhere, the stretches between
+ * bars, only the stretches the user marks, or typed measure numbers.
+ */
+export function getMeasureSource(style: BarStyle) {
+  if (style.barStylePreset === BarStylePreset.None) {
+    return 'none';
+  }
+  if (measuresAreMarked(style.barStylePreset)) {
+    return 'marked';
+  }
+  return style.barUnbarredStretch === BarUnbarredStretch.Measure
+    ? 'everyStretch'
+    : 'typedNumbers';
+}
+
+/**
  * Whether beat numbers are counted from the bars in this style: every
  * stretch between bars is a measure (as in Karas). Otherwise a number is
  * drawn as typed.
  */
 export function beatNumbersAreCounted(style: BarStyle) {
-  return (
-    style.barStylePreset !== BarStylePreset.None &&
-    barsArePrinted(style.barStylePreset) &&
-    style.barUnbarredStretch === BarUnbarredStretch.Measure
-  );
-}
-
-// Whether measures lie between bars and do not come from typed numbers.
-function usesStretches(style: BarStyle) {
-  return (
-    measuresAreMarked(style.barStylePreset) || beatNumbersAreCounted(style)
-  );
+  return getMeasureSource(style) === 'everyStretch';
 }
 
 function isEdgeBoundary(boundary: MeasureBoundary) {
@@ -285,18 +289,20 @@ function deriveItemMeasures(
   source: BeatSource,
   options: UnusualOptions,
 ) {
-  if (style.barStylePreset === BarStylePreset.None) {
-    return [];
+  const measureSource = getMeasureSource(style);
+  switch (measureSource) {
+    case 'none':
+      return [];
+    case 'typedNumbers':
+      return deriveUnusualOnly(elements, items, section, source, options);
+    default:
+      return deriveEveryStretch(
+        items,
+        section,
+        source,
+        measureSource === 'marked',
+      );
   }
-  if (!usesStretches(style)) {
-    return deriveUnusualOnly(elements, items, section, source, options);
-  }
-  return deriveEveryStretch(
-    items,
-    section,
-    source,
-    measuresAreMarked(style.barStylePreset),
-  );
 }
 
 /** The positions of the section markers (see isSectionMarker). */
@@ -771,8 +777,11 @@ export function rederiveMeasures(
   if (section === undefined) {
     return null;
   }
-  const none = style.barStylePreset === BarStylePreset.None;
-  const everyStretch = usesStretches(style);
+  const measureSource = getMeasureSource(style);
+  const none = measureSource === 'none';
+  // Whether measures lie between bars and do not come from typed numbers.
+  const everyStretch =
+    measureSource === 'everyStretch' || measureSource === 'marked';
   const limit = none ? -1 : MAX_MEASURE_BEATS * 12;
 
   // A window edge must keep the bars on its two sides from merging, and

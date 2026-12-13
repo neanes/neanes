@@ -17,7 +17,6 @@ import {
   getBarChangesForNeumeChange,
   getBarChangesForRemoval,
   getBarChangesForReplacement,
-  getPlacementHeight,
   groupAsMeasure,
   hasSplitPoint,
   switchBarRole,
@@ -25,10 +24,7 @@ import {
 } from './BarEditing';
 import { getGlyphHeight } from './BarGlyphs';
 import { updatePageSetup } from './documents/pageSetup';
-import {
-  createBarChangeCommands,
-  createNoteUpdateCommand,
-} from './elementEditing';
+import { createNoteUpdateCommand } from './elementEditing';
 import type { Command } from './history/CommandService';
 import { CommandFactory } from './history/CommandService';
 import { applyStaffBarFields } from './LegacyBars';
@@ -407,25 +403,6 @@ describe('settling bars after an edit', () => {
     const preset = BarStylePreset.NotPrinted;
     expect(
       edit('x|', (elements) => [add(elements, 1, 'e')], undefined, preset),
-    ).toBe('x|e');
-    expect(
-      edit(
-        'xe',
-        (elements, list) =>
-          createBarChangeCommands(
-            cycleBar(
-              list,
-              elements[0],
-              BarRole.MeasureEdge,
-              getPlacementHeight({
-                barStylePreset: preset,
-                barHeight: BarHeight.Half,
-              }),
-            ),
-          ),
-        undefined,
-        preset,
-      ),
     ).toBe('x|e');
   });
 

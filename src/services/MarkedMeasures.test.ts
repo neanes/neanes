@@ -23,7 +23,6 @@ import {
   deleteMarkedBar,
   dropPartialMeasures,
   getMeasureEnd,
-  insertsInsideMeasure,
   toggleMarkedMeasure,
   toggleMarkedSubdivisionBefore,
 } from './MarkedMeasures';
@@ -266,8 +265,7 @@ describe('removing and inserting elements', () => {
   function paste(text: string, index: number, pasted: string) {
     const list = parse(text);
     const { elements } = parse(pasted);
-    const position = { index, position: 'after' } as const;
-    dropPartialMeasures(elements, insertsInsideMeasure(list, position, true));
+    dropPartialMeasures(elements, list, index + 1, true);
     applyBarChanges(
       getBarChangesForInsertion(list, index + 1, elements, {
         insideMeasure: true,
@@ -311,11 +309,7 @@ describe('getMeasureEnd', () => {
         list.elements.splice(start, removed.length);
       } else if (kind === 1) {
         const elements = parse(['x', 'x[xx|', 'M', 'e'][rand(4)]).elements;
-        const position = { index: start, position: 'after' } as const;
-        dropPartialMeasures(
-          elements,
-          insertsInsideMeasure(list, position, true),
-        );
+        dropPartialMeasures(elements, list, start + 1, true);
         applyBarChanges(
           getBarChangesForInsertion(list, start + 1, elements, {
             insideMeasure: true,

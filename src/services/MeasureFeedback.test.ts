@@ -487,7 +487,6 @@ describe('getBarTicks', () => {
     const ticks = getBarTicks(
       [at(first, 10, 20), at(second, 30, 50), at(third, 60, 70)],
       startBar,
-      true,
       () => null,
       8,
     );
@@ -504,8 +503,7 @@ describe('getBarTicks', () => {
     const [first, second] = [new NoteElement(), new MartyriaElement()];
     first.barAfter = bar();
     const line = [at(first, 10, 20), at(second, 300, 310)];
-    const x = (kind: MeasureEnd) =>
-      getBarTicks(line, null, true, () => kind, 8)[0].x;
+    const x = (kind: MeasureEnd) => getBarTicks(line, null, () => kind, 8)[0].x;
 
     expect(x('end')).toBe(28);
     expect(x('start')).toBe(292);
@@ -514,12 +512,13 @@ describe('getBarTicks', () => {
   it('draws each end on the line its measure is on', () => {
     const last = new NoteElement();
     const next = new NoteElement();
+    next.index = 1;
     last.barAfter = bar();
     const draw = (kind: MeasureEnd | null) => {
       const ends = () => kind;
       return [
-        getBarTicks([at(last, 10, 20)], null, true, ends, 8),
-        getBarTicks([at(next, 5, 15)], last.barAfter, false, ends, 8),
+        getBarTicks([at(last, 10, 20)], null, ends, 8),
+        getBarTicks([at(next, 5, 15)], last.barAfter, ends, 8),
       ].map((ticks) => ticks.map(({ kind: drawn, x }) => [drawn, x]));
     };
 

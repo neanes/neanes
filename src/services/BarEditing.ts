@@ -2,7 +2,6 @@ import type { Bar } from '@/models/Bar';
 import {
   BarHeight,
   BarRole,
-  barsArePrinted,
   createBar,
   getBarRoleForGlyph,
   getBarStrength,
@@ -11,7 +10,6 @@ import type { MartyriaElement, ScoreElement } from '@/models/Element';
 import { ElementType, isInlineMartyria, NoteElement } from '@/models/Element';
 import { isMeasureBarAbove } from '@/models/NeumeReplacements';
 import type { MeasureBar, QuantitativeNeume } from '@/models/Neumes';
-import type { PageSetup } from '@/models/PageSetup';
 import { Staff } from '@/models/Staff';
 
 import { getGlyphHeight, getPlainGlyph } from './BarGlyphs';
@@ -94,6 +92,12 @@ export function applyBarChanges(changes: readonly BarChange[]) {
   }
 }
 
+export function isNote(
+  element: ScoreElement | undefined,
+): element is NoteElement {
+  return element?.elementType === ElementType.Note;
+}
+
 export function hasSplitPoint(element: ScoreElement): element is NoteElement {
   return (
     element.elementType === ElementType.Note &&
@@ -145,18 +149,6 @@ export function getBarTypeGlyph(bar: Bar, barHeight: BarHeight): MeasureBar {
  */
 export function isHalfHeight(bar: Bar, barHeight: BarHeight) {
   return getGlyphHeight(getBarTypeGlyph(bar, barHeight)) === BarHeight.Half;
-}
-
-/**
- * The bar height that decides where new bars go. Only a bar drawn at half
- * height goes above a neume with a split point (see goesAboveNext), so bars
- * that are not printed go where full-height ones do: where they were put.
- */
-export function getPlacementHeight({
-  barStylePreset,
-  barHeight,
-}: Pick<PageSetup, 'barStylePreset' | 'barHeight'>) {
-  return barsArePrinted(barStylePreset) ? barHeight : BarHeight.Full;
 }
 
 export type BarHolder = NoteElement | MartyriaElement;
@@ -493,11 +485,11 @@ export function groupAsMeasure(
 export function getBarChangesForRemoval(
   list: BarList,
   removed: ReadonlySet<ScoreElement>,
-  getBarBeforeRun: (
+  getBarBeforeRun?: (
     list: BarList,
     first: number,
     last: number,
-  ) => Bar | null | undefined = () => undefined,
+  ) => Bar | null | undefined,
 ): BarChange[] {
   const { elements } = list;
   const changes: BarChange[] = [];
@@ -514,7 +506,7 @@ export function getBarChangesForRemoval(
     while (first > 0 && removed.has(elements[first - 1])) {
       first--;
     }
-    const given = getBarBeforeRun(list, first, index);
+    const given = getBarBeforeRun?.(list, first, index);
     if (given !== undefined) {
       const position: BeatBoundary = { index: first - 1, position: 'after' };
       if (getBarAt(list, position) !== given) {

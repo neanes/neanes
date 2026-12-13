@@ -12,10 +12,7 @@ import {
   prepareFootnotePaste,
 } from '@/services/FootnoteService';
 import { CommandFactory } from '@/services/history/CommandService';
-import {
-  dropPartialMeasures,
-  insertsInsideMeasure,
-} from '@/services/MarkedMeasures';
+import { dropPartialMeasures } from '@/services/MarkedMeasures';
 import { collectClipboardInitialMartyriaStylesFromElements } from '@/utils/clipboardInitialMartyriaStyles';
 import {
   collectClipboardParagraphStyleIdsFromElements,
@@ -115,14 +112,7 @@ export function planElementCopy(
     copyElement(element, range.includeLyrics ?? true),
   );
   if (measuresAreMarked(destination.score.pageSetup.barStylePreset)) {
-    dropPartialMeasures(
-      copies,
-      insertsInsideMeasure(
-        destination.score.staff,
-        { index: index - 1, position: 'after' },
-        false,
-      ),
-    );
+    dropPartialMeasures(copies, destination.score.staff, index, false);
   }
   const footnotes = prepareFootnotePaste(
     copies,

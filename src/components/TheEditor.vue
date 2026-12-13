@@ -258,7 +258,6 @@ import {
   getBarChangesForReplacement,
   getBarTypeGlyph,
   getOwnedBar,
-  getPlacementHeight,
   groupAsMeasure,
   switchBarRole,
   toBarChange,
@@ -318,7 +317,6 @@ import {
   cycleMarkedSubdivision,
   deleteMarkedBar,
   dropPartialMeasures,
-  insertsInsideMeasure,
   toggleMarkedMeasure,
   toggleMarkedSubdivisionBefore,
 } from '@/services/MarkedMeasures';
@@ -2737,7 +2735,7 @@ async function initialize() {
               activeStaff.value,
               element,
               role,
-              getPlacementHeight(score.value.pageSetup),
+              score.value.pageSetup.barHeight,
             ),
           );
         },
@@ -6022,15 +6020,13 @@ function cloneClipboardForPaste(
     return clone;
   });
   if (measuresAreMarked(score.value.pageSetup.barStylePreset)) {
-    const index = insertionIndexAfterSelection() - 1;
+    const index = insertionIndexAfterSelection();
     dropPartialMeasures(
       elements,
-      insertsInsideMeasure(
-        activeStaff.value,
-        { index, position: 'after' },
-        selectedBarOwner.value == null &&
-          activeElements.value[index] === selectedElement.value,
-      ),
+      activeStaff.value,
+      index,
+      selectedBarOwner.value == null &&
+        activeElements.value[index - 1] === selectedElement.value,
     );
   }
   const footnotes = prepareFootnotePaste(elements, clipboard.value.footnotes);
@@ -7759,7 +7755,7 @@ function toggleBar(role: BarRole) {
     return;
   }
 
-  const barHeight = getPlacementHeight(score.value.pageSetup);
+  const { barHeight } = score.value.pageSetup;
   if (selectionRange.value != null) {
     if (role === BarRole.MeasureEdge) {
       const { start, end } = selectionRange.value;
@@ -7823,10 +7819,8 @@ function toggleMarkedBar(role: BarRole) {
     }
     return;
   }
-  const index = element == null ? null : activeElements.value.indexOf(element);
-  const { start, end } =
-    selectionRange.value ?? (index == null ? {} : { start: index, end: index });
-  if (start != null && end != null) {
+  if (selectionRange.value != null) {
+    const { start, end } = selectionRange.value;
     applyBarEdit(
       toggleMarkedMeasure(
         activeStaff.value,
@@ -7834,6 +7828,9 @@ function toggleMarkedBar(role: BarRole) {
         Math.max(start, end),
       ),
     );
+  } else if (element != null) {
+    const index = activeElements.value.indexOf(element);
+    applyBarEdit(toggleMarkedMeasure(activeStaff.value, index, index));
   }
 }
 
@@ -7857,7 +7854,7 @@ function toggleBarBeforeSelection(role: BarRole) {
         activeStaff.value,
         element,
         role,
-        getPlacementHeight(score.value.pageSetup),
+        score.value.pageSetup.barHeight,
       ),
     );
   }

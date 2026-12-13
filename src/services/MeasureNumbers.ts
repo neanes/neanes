@@ -1,19 +1,17 @@
-import {
-  BarRole,
-  barsArePrinted,
-  BarStylePreset,
-  BarUnbarredStretch,
-  measureNumberBeats,
-} from '@/models/Bar';
+import { BarRole, measureNumberBeats } from '@/models/Bar';
 import type { NoteElement, ScoreElement } from '@/models/Element';
-import { ElementType } from '@/models/Element';
 import type { MeasureNumber } from '@/models/Neumes';
 import type { PageSetup } from '@/models/PageSetup';
 import { isSectionMarker } from '@/utils/runningMarkers';
 
 import type { BarList } from './BarEditing';
+import { isNote } from './BarEditing';
 import type { BarStyle, Measure, MeasureDerivation } from './MeasureDerivation';
-import { beatNumbersAreCounted, deriveMeasures } from './MeasureDerivation';
+import {
+  beatNumbersAreCounted,
+  deriveMeasures,
+  getMeasureSource,
+} from './MeasureDerivation';
 
 // Typed measure numbers (Simonos Petras): a number on a neume starts a
 // measure of that many beats there. The number itself is the measure's start
@@ -30,10 +28,6 @@ const beatsToNumber = new Map(
   ),
 );
 
-function isNote(element: ScoreElement | undefined): element is NoteElement {
-  return element?.elementType === ElementType.Note;
-}
-
 // Whether a measure edge follows the element or sits inside it.
 function endsMeasure(element: ScoreElement) {
   return (
@@ -44,11 +38,7 @@ function endsMeasure(element: ScoreElement) {
 
 /** Whether typed numbers start measures in this style. */
 export function numbersStartMeasures(style: BarStyle) {
-  return (
-    style.barStylePreset !== BarStylePreset.None &&
-    barsArePrinted(style.barStylePreset) &&
-    style.barUnbarredStretch === BarUnbarredStretch.Unmarked
-  );
+  return getMeasureSource(style) === 'typedNumbers';
 }
 
 /** The first note that starts at or after the measure's start. */
@@ -172,8 +162,8 @@ interface TargetNumber {
  *   the offsets of the number drawn there or else of its first typed number,
  *   so the measure keeps its length. A measure starting inside a neume is
  *   left unnumbered (see getMeasureStartNumbers).
- * - Otherwise (None, or bars not printed) every drawn number is written where it is
- *   drawn.
+ * - Otherwise (None, or bars not printed) every drawn number is written where
+ *   it is drawn.
  *
  * Every other typed number is removed with its offsets: it draws nothing
  * while counted, and would draw or start a measure once typed. Covers the

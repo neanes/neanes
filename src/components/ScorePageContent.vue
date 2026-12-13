@@ -808,6 +808,7 @@ import {
   resolveParagraphStyle,
 } from '@/models/ParagraphStyle';
 import type { Score } from '@/models/Score';
+import { getBarAt } from '@/services/BarEditing';
 import {
   FOOTNOTE_OVERFLOW_NOTICE_HEIGHT,
   footnoteBodyMarkerText,
@@ -1481,6 +1482,15 @@ function richTextGeometry({ width, height, y }: RichTextBoxElement) {
   }
 }
 
+// A neume is centered in its box, which lyrics may widen.
+function getNeumeExtent(element: ScoreElement) {
+  const { neumeWidth } = element as NoteElement | MartyriaElement;
+  return {
+    x: element.x + (element.width - neumeWidth) / 2,
+    width: neumeWidth,
+  };
+}
+
 // Editor-only measure tint behind the neumes of each main-staff line.
 function getMeasureBands(line: Line) {
   const feedback = props.interaction?.measureFeedback;
@@ -1498,15 +1508,10 @@ function getMeasureBands(line: Line) {
   if (neumes.length === 0) {
     return [];
   }
-  // The neume is centered in its box, which lyrics may widen.
-  const bandElements = neumes.map((element) => {
-    const { neumeWidth } = element as NoteElement | MartyriaElement;
-    return {
-      index: element.index,
-      x: element.x + (element.width - neumeWidth) / 2,
-      width: neumeWidth,
-    };
-  });
+  const bandElements = neumes.map((element) => ({
+    index: element.index,
+    ...getNeumeExtent(element),
+  }));
   const top = Math.min(...neumes.map((element) => element.y));
   // One line of the neume font: the height of a neume box, which inherits
   // the same line height.
@@ -1547,25 +1552,28 @@ function getMeasureBands(line: Line) {
 function getLineBarTicks(line: Line) {
   const { measureFeedback, selectedBar = null } = props.interaction ?? {};
   const show = measureFeedback?.barTicks;
-  if (props.printMode || show == null || line.elements.length === 0) {
+  if (
+    props.printMode ||
+    show == null ||
+    (show === 'selected' && selectedBar == null) ||
+    line.elements.length === 0
+  ) {
     return [];
   }
 
   const { elements } = line;
   const tickElements = elements.map((element) => {
-    // A neume is centered in its box, which lyrics may widen.
-    const width = isTintedElement(element)
-      ? (element as NoteElement | MartyriaElement).neumeWidth
-      : element.width;
-    const left = element.x + (element.width - width) / 2;
-    return { element, left, right: left + width };
+    const { x, width } = isTintedElement(element)
+      ? getNeumeExtent(element)
+      : element;
+    return { element, left: x, right: x + width };
   });
   // A line's first element can start a measure.
-  const { index } = elements[0];
   const staff = props.score.getStaffForElement(elements[0]);
   const barBefore =
-    (index === 0 ? staff?.startBar : staff?.elements[index - 1].barAfter) ??
-    null;
+    staff === undefined
+      ? null
+      : getBarAt(staff, { index: elements[0].index - 1, position: 'after' });
   const neumes = elements.filter(isTintedElement);
   const top = Math.min(
     ...(neumes.length > 0 ? neumes : elements).map((element) => element.y),
@@ -1576,7 +1584,6 @@ function getLineBarTicks(line: Line) {
   return getBarTicks(
     tickElements,
     barBefore,
-    index === 0,
     (position) => (staff === undefined ? null : getMeasureEnd(staff, position)),
     neumeDefaultFontSize / 2,
   ).flatMap(({ bar, kind, inside, x }, i) => {

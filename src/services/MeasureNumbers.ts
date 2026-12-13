@@ -94,7 +94,7 @@ export function getEveryMeasureNumberIndex(
 export interface MeasureNumberChange {
   note: NoteElement;
   measureNumber: MeasureNumber | null;
-  /** The note's measureNumberPending; unchanged if left out. */
+  /** The note's measureNumberPending; false if left out. */
   measureNumberPending?: boolean;
 }
 

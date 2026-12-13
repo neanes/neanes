@@ -89,6 +89,8 @@ function createMeasureNumberCommands(score: Score, next: BarStyle): Command[] {
         target: reactive(note) as NoteElement,
         newValues: {
           measureNumber,
+          // A note with a number does not wait for one.
+          ...(measureNumber != null && { measureNumberPending: false }),
           measureNumberOffsetX: offsetX,
           measureNumberOffsetY: offsetY,
         },

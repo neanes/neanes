@@ -26,6 +26,8 @@ import { createNumberedMeasureCommands } from './elementEditing';
 import { getRemovalChanges } from './elementRemoval';
 import { CommandFactory } from './history/CommandService';
 import { applyStaffBarFields, getLastBarAnalysis } from './LegacyBars';
+import { findMeasureAtElement } from './MeasureFeedback';
+import { getCountedNumberToggle } from './MeasureNumbers';
 import type { NumberedMeasureEdit } from './NumberedMeasures';
 import {
   canFitBar,
@@ -86,6 +88,7 @@ function document(elements: ScoreElement[]) {
     staff,
     layout,
     analysis,
+    apply,
     toggle: (first: number, last: number) =>
       apply(toggleNumberedMeasure(staff, analysis(), first, last)),
     remove: (position: BeatBoundary) =>
@@ -225,6 +228,21 @@ describe('toggleNumberedMeasure', () => {
   });
 });
 
+describe('a selected bar that closes a numbered measure', () => {
+  it('gives way to the next neume when its number goes', () => {
+    const score = document([n({ number: MeasureNumber.Three }), ...isons(5)]);
+    const { workspace, staff } = score;
+    workspace.selectedBarOwner = staff.elements[2];
+    workspace.reselectMovedBar();
+    expect(workspace.selectedBarOwner).toBe(staff.elements[2]);
+
+    score.update(0, { measureNumber: null });
+    workspace.reselectMovedBar();
+    expect(workspace.selectedBarOwner).toBeNull();
+    expect(workspace.selectedElement).toBe(staff.elements[3]);
+  });
+});
+
 describe('a measure that waits for its number', () => {
   it('gets it in the undo step that makes the beats whole', () => {
     const score = document(isons(12));
@@ -257,6 +275,43 @@ describe('a measure that waits for its number', () => {
     expect(notes[1].measureNumberPending).toBe(true);
     expect(notes[2].measureNumberPending).toBe(false);
     expect(notes[9].barAfter).not.toBeNull();
+  });
+
+  it('stops waiting when a number is put on it and removed in Karas', () => {
+    const score = document(isons(12));
+    score.toggle(1, 9);
+    const { pageSetup } = score.workspace.score;
+    const setStretch = (
+      barStylePreset: BarStylePreset,
+      barUnbarredStretch: BarUnbarredStretch,
+    ) => {
+      updatePageSetup(
+        score.workspace,
+        { barStylePreset, barUnbarredStretch },
+        'page',
+      );
+      score.layout();
+    };
+    setStretch(BarStylePreset.Karas, BarUnbarredStretch.Measure);
+    for (const expected of [MeasureNumber.Two, null]) {
+      const { derivation } = score.analysis();
+      const note = score.staff.elements[1] as NoteElement;
+      score.apply({
+        bars: [],
+        numbers: getCountedNumberToggle(
+          toRaw(score.staff.elements),
+          findMeasureAtElement(derivation.measures, 1),
+          note,
+          pageSetup,
+          MeasureNumber.Two,
+        ),
+      });
+      expect(note.measureNumber).toBe(expected);
+      expect(note.measureNumberPending).toBe(false);
+    }
+
+    setStretch(BarStylePreset.SimonosPetras, BarUnbarredStretch.Unmarked);
+    expect(score.text()).not.toMatch(/\?/);
   });
 
   it('is dropped from pasted neumes without its bar', () => {

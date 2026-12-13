@@ -6985,6 +6985,9 @@ function publishAndSettleLayout(preserveLyricDraft: boolean) {
   profile('editor.publishLayout', () =>
     publishLayout(processedPages, null, lyricSelection),
   );
+  // Layout works out the bars that close numbered measures, so only now is it
+  // known whether the selected bar is still there, whatever made the edit.
+  selectedWorkspace.value.reselectMovedBar();
   profile('editor.liveLayoutSchedule', () => liveLayout.schedule());
 
   profile('editor.persistLayoutRecovery', () =>
@@ -7788,18 +7791,7 @@ function setMeasureNumber(element: NoteElement, neume: MeasureNumber) {
     return;
   }
   const changes = getMeasureNumberToggle(element, neume);
-  if (changes.length === 0) {
-    return;
-  }
-  commandService.value.executeAsBatch(
-    changes.map(({ note, measureNumber }) =>
-      noteElementCommandFactory.create('update-properties', {
-        target: note,
-        newValues: { measureNumber },
-      }),
-    ),
-  );
-  save();
+  applyMeasureEdit({ bars: [], numbers: changes });
 }
 
 // Each bar action is one undo step.
@@ -7812,9 +7804,7 @@ function applyMeasureEdit(edit: NumberedMeasureEdit) {
     return;
   }
   commandService.value.executeAsBatch(createNumberedMeasureCommands(edit));
-  // Layout works out which closing bars there are, so it goes first.
   save();
-  selectedWorkspace.value.reselectMovedBar();
 }
 
 // The measures of the active staff from the last layout, where numbers start
@@ -9152,7 +9142,6 @@ function updatePageSetup(pageSetup: PageSetup) {
   commandService.value.executeAsBatch(updateCommands);
 
   save();
-  selectedWorkspace.value.reselectMovedBar();
 }
 
 /*
@@ -10928,8 +10917,7 @@ function reselectAfterHistoryReplay(previousIndex: number) {
 }
 
 // Keep a selected bar only while it still exists.
-function reselectBarAfterHistoryReplay() {
-  const owner = selectedBarOwner.value;
+function reselectBarAfterHistoryReplay(owner: ScoreElement | Staff | null) {
   if (owner == null) {
     return;
   }
@@ -10978,9 +10966,11 @@ function replayHistory(action: 'undo' | 'redo') {
     reselectAfterHistoryReplay(currentIndex);
   });
 
+  // Layout selects the next neume when the bar is gone; here it is the one
+  // before.
+  const barOwner = selectedBarOwner.value;
   save();
-  // Layout works out which closing bars there are, so it goes first.
-  reselectBarAfterHistoryReplay();
+  reselectBarAfterHistoryReplay(barOwner);
   if (trailingCaretPageNumber() !== previousTrailingPage) {
     scrollInsertionCaretIntoView();
   }

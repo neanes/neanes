@@ -3,6 +3,7 @@ import { BarRole } from '@/models/Bar';
 import type { NoteElement, ScoreElement } from '@/models/Element';
 import { ElementType } from '@/models/Element';
 
+import { findNote } from './BarEditing';
 import type { BeatBoundary, Beats, ElementBeatCount } from './BeatCounting';
 import { beatsBetween, knownBeatsUpTo } from './BeatCounting';
 import type { ImplicitMeasures } from './ImplicitMeasures';
@@ -21,6 +22,7 @@ import type {
 import {
   after,
   compare,
+  findBoundaryAt,
   getMeasureNumber,
   getSectionMeasureCount,
   isLongMeasure,
@@ -54,17 +56,8 @@ function getBoundaryPositions(
   derivation: MeasureDerivation,
   bar: BeatBoundary,
 ): BeatBoundary[] {
-  // Merged boundaries do not overlap: the one holding `bar` is the first
-  // whose last bar is not before it.
-  const boundary =
-    derivation.boundaries[
-      lowerBound(
-        derivation.boundaries,
-        (candidate) => compare(candidate.bars.at(-1)!.position, bar) < 0,
-      )
-    ];
-  return boundary === undefined ||
-    !boundary.bars.some((entry) => compare(entry.position, bar) === 0)
+  const boundary = findBoundaryAt(derivation.boundaries, bar);
+  return boundary === undefined
     ? [bar]
     : [boundary.position, ...boundary.bars.map((entry) => entry.position)];
 }
@@ -572,32 +565,6 @@ export interface MeasureWarningAnchor {
   onBar: boolean;
 }
 
-function firstNoteIndex(
-  elements: readonly ScoreElement[],
-  from: number,
-  to: number,
-) {
-  for (let index = from + 1; index <= to; index++) {
-    if (elements[index]?.elementType === ElementType.Note) {
-      return index;
-    }
-  }
-  return null;
-}
-
-function lastNoteIndex(
-  elements: readonly ScoreElement[],
-  from: number,
-  to: number,
-) {
-  for (let index = to; index > from; index--) {
-    if (elements[index]?.elementType === ElementType.Note) {
-      return index;
-    }
-  }
-  return null;
-}
-
 /**
  * The warning markers, in score order: on the measure's closing bar, on the
  * first neume of a numbered measure without one (it can run on for long), or
@@ -640,8 +607,8 @@ export function getWarningAnchors(
     const to = end.position === 'inside' ? end.index - 1 : end.index;
     const index =
       !measure.endBar && startsAtNumber(measure)
-        ? firstNoteIndex(elements, from, to)
-        : lastNoteIndex(elements, from, to);
+        ? findNote(elements, from + 1, to, 1)
+        : findNote(elements, to, from + 1, -1);
     if (index != null) {
       anchors.push({ measure, index, position: 'after', onBar: false });
     }

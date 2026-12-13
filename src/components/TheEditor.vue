@@ -270,7 +270,7 @@ import { countBeats } from '@/services/BeatCounting';
 import type { CopiedMeasures } from '@/services/CopiedMeasures';
 import {
   captureCopiedMeasures,
-  convertCopiedMeasures,
+  fitCopiedMeasures,
 } from '@/services/CopiedMeasures';
 import {
   type DocumentSaveResult,
@@ -321,7 +321,6 @@ import {
 import {
   cycleMarkedSubdivision,
   deleteMarkedBar,
-  dropPartialMeasures,
   toggleMarkedMeasure,
   toggleMarkedSubdivisionBefore,
 } from '@/services/MarkedMeasures';
@@ -354,7 +353,6 @@ import {
   canFitNumber,
   closesNumberedMeasure,
   deleteNumberedBar,
-  dropOpenPendingMeasures,
   fitNumberedMeasure,
   toggleNumberedMeasure,
 } from '@/services/NumberedMeasures';
@@ -1939,16 +1937,31 @@ const measureWarnings = computed(() => {
   return warnings;
 });
 
-const measureFeedback = computed((): MeasureFeedbackView => {
+// The spans of every measure can be many, so they too stay the same while the
+// selection moves.
+const allMeasureSpans = computed(() => {
   const { elements, derivation, implicit } = measureAnalysis.value;
+  return indexMeasureSpans(
+    getMeasureSpans(
+      elements,
+      derivation,
+      [],
+      measuresAreVisible.value,
+      implicit,
+    ),
+  );
+});
+
+const measureFeedback = computed((): MeasureFeedbackView => {
+  const { elements, derivation } = measureAnalysis.value;
   return {
-    spans: indexMeasureSpans(
+    spans: allMeasureSpans.value,
+    currentSpans: indexMeasureSpans(
       getMeasureSpans(
         elements,
         derivation,
         showCurrentMeasure.value ? currentMeasures.value : [],
-        measuresAreVisible.value,
-        implicit,
+        false,
       ),
     ),
     warnings: measureWarnings.value,
@@ -5971,6 +5984,7 @@ function createClipboardState(elementsToCopy: ScoreElement[]): ClipboardState {
       first + elements.length - 1,
       score.value.pageSetup,
       false,
+      getNumberedMeasures()?.derivation.measures,
     ),
     footnotes,
     paragraphStyleIds: collectClipboardParagraphStyleIdsFromElements(
@@ -6063,23 +6077,20 @@ function cloneClipboardForPaste(
     rewriteClipboardElementStyleReferences(clone, importedStyles);
     return clone;
   });
-  const capturedFootnotes = convertCopiedMeasures(
+  const index = insertionIndexAfterSelection();
+  const capturedFootnotes = fitCopiedMeasures(
     elements,
     clipboard.value.footnotes,
     clipboard.value.measures,
     score.value.pageSetup,
-  );
-  if (measuresAreMarked(score.value.pageSetup.barStylePreset)) {
-    const index = insertionIndexAfterSelection();
-    dropPartialMeasures(
-      elements,
-      activeStaff.value,
+    {
+      destination: activeStaff.value,
       index,
-      selectedBarOwner.value == null &&
+      beforeBar:
+        selectedBarOwner.value == null &&
         activeElements.value[index - 1] === selectedElement.value,
-    );
-  }
-  dropOpenPendingMeasures(elements);
+    },
+  );
   const footnotes = prepareFootnotePaste(elements, capturedFootnotes);
   for (const footnote of footnotes) {
     footnote.staff.elements.forEach((element) =>
@@ -8030,12 +8041,11 @@ function jumpToBar(forward: boolean) {
   }
 
   // Raw, because a long score can have no bar for many elements.
-  const { startBar } = activeStaff.value;
   const raw = toRaw(elements);
   while (
     index >= -1 &&
     index < elements.length &&
-    (index < 0 ? startBar : getBarStop(raw[index])) == null
+    getOwnedBar(index < 0 ? activeStaff.value : raw[index]) == null
   ) {
     index += step;
   }
@@ -8963,9 +8973,9 @@ function deletePreviousElement() {
   const position: BeatBoundary = { index: index - 1, position: 'after' };
   if (
     (index > 0 || (index === 0 && selectedElement.value != null)) &&
-    (position.index < 0
-      ? activeStaff.value.startBar
-      : getBarStop(activeElements.value[position.index])) != null
+    getOwnedBar(
+      index === 0 ? activeStaff.value : activeElements.value[index - 1],
+    ) != null
   ) {
     applyMeasureEdit(getBarDeletion(position));
     return;

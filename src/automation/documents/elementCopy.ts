@@ -1,6 +1,5 @@
 import { toRaw } from 'vue';
 
-import { measuresAreMarked } from '@/models/Bar';
 import { ElementType, type ScoreElement } from '@/models/Element';
 import type { Footnote } from '@/models/Footnote';
 import type { Score } from '@/models/Score';
@@ -8,7 +7,7 @@ import type { Workspace } from '@/models/Workspace';
 import { getBarChangesForInsertion } from '@/services/BarEditing';
 import {
   captureCopiedMeasures,
-  convertCopiedMeasures,
+  fitCopiedMeasures,
 } from '@/services/CopiedMeasures';
 import { createBarChangeCommands } from '@/services/elementEditing';
 import {
@@ -16,8 +15,6 @@ import {
   prepareFootnotePaste,
 } from '@/services/FootnoteService';
 import { CommandFactory } from '@/services/history/CommandService';
-import { dropPartialMeasures } from '@/services/MarkedMeasures';
-import { dropOpenPendingMeasures } from '@/services/NumberedMeasures';
 import { collectClipboardInitialMartyriaStylesFromElements } from '@/utils/clipboardInitialMartyriaStyles';
 import {
   collectClipboardParagraphStyleIdsFromElements,
@@ -118,7 +115,7 @@ export function planElementCopy(
   );
   // As in the editor, numbered measures keep their bars in another bar style.
   // Here the bar after the last element is copied too.
-  const capturedFootnotes = convertCopiedMeasures(
+  const capturedFootnotes = fitCopiedMeasures(
     copies,
     captureFootnotes(source.score, elements),
     captureCopiedMeasures(
@@ -129,11 +126,8 @@ export function planElementCopy(
       true,
     ),
     destination.score.pageSetup,
+    { destination: destination.score.staff, index, beforeBar: false },
   );
-  if (measuresAreMarked(destination.score.pageSetup.barStylePreset)) {
-    dropPartialMeasures(copies, destination.score.staff, index, false);
-  }
-  dropOpenPendingMeasures(copies);
   const footnotes = prepareFootnotePaste(copies, capturedFootnotes);
   const content = [
     ...copies,

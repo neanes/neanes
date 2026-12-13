@@ -1,11 +1,16 @@
 import { toRaw } from 'vue';
 
-import type { Bar } from '@/models/Bar';
-import { BarRole, createBar } from '@/models/Bar';
 import type { NoteElement, ScoreElement } from '@/models/Element';
 
 import type { BarChange, BarList } from './BarEditing';
-import { getBarAt, isNote, toBarChange, withRole } from './BarEditing';
+import {
+  findNote,
+  getBarAt,
+  isMeasureEdge,
+  isNote,
+  toBarChange,
+  toMeasureEdge,
+} from './BarEditing';
 import type { BeatBoundary, Beats, ElementBeatCount } from './BeatCounting';
 import { beatsBetween, isZeroBeatsBetween } from './BeatCounting';
 import { BarChangeSet } from './MarkedMeasures';
@@ -13,6 +18,7 @@ import type { Measure, MeasureDerivation } from './MeasureDerivation';
 import {
   after,
   compare,
+  findBoundaryAt,
   hasMeasureNumber,
   isAtSectionStart,
   isMeasureBreak,
@@ -42,12 +48,14 @@ export interface MeasureAnalysis {
 
 const noEdit: NumberedMeasureEdit = { bars: [], numbers: [] };
 
-const isEdge = (bar: Bar | null): bar is Bar =>
-  bar?.role === BarRole.MeasureEdge;
-
-// The note with the number, or waiting for one, that starts a measure. What
-// lies before it in the measure takes no beats.
-function getNumberedNote(elements: readonly ScoreElement[], measure: Measure) {
+/**
+ * The note with the number, or waiting for one, that starts a measure. What
+ * lies before it in the measure takes no beats.
+ */
+export function getNumberedNote(
+  elements: readonly ScoreElement[],
+  measure: Measure,
+) {
   for (
     let index = measure.start.index + 1;
     index <= measure.end.index;
@@ -67,19 +75,9 @@ export function getEndBarRemovals(
   boundaries: MeasureDerivation['boundaries'],
   { end }: Measure,
 ): BarChange[] {
-  const boundary =
-    boundaries[
-      lowerBound(
-        boundaries,
-        ({ bars }) => compare(bars.at(-1)!.position, end) < 0,
-      )
-    ];
-  return boundary === undefined ||
-    !boundary.bars.some(({ position }) => compare(position, end) === 0)
-    ? []
-    : boundary.bars
-        .filter(({ bar }) => isEdge(bar))
-        .map(({ position }) => toBarChange(list, position, null));
+  return (findBoundaryAt(boundaries, end)?.bars ?? [])
+    .filter(({ bar }) => isMeasureEdge(bar))
+    .map(({ position }) => toBarChange(list, position, null));
 }
 
 const clearNumber = (note: NoteElement): MeasureNumberChange => ({
@@ -145,7 +143,7 @@ export function deleteNumberedBar(
   if (
     measure !== null &&
     endsAtItsBar(measure) &&
-    (stored === null || isEdge(stored))
+    (stored === null || isMeasureEdge(stored))
   ) {
     const edit = removeMeasure(list, analysis!, measure);
     if (edit.numbers.length > 0) {
@@ -175,7 +173,7 @@ export function closesNumberedMeasure(
     endsAtItsBar(before) &&
     (before.closedByNumber
       ? compare(before.end, position) === 0
-      : isEdge(getBarAt(list, position)))
+      : isMeasureEdge(getBarAt(list, position)))
   );
 }
 
@@ -216,21 +214,6 @@ export function canFitNumber(measure: Measure) {
     measure.warnings.includes('beatsMismatch') &&
     getNumberForBeats(measure.beats) !== null
   );
-}
-
-// The first note at or after `index`, up to `last`, going by `step`.
-function findNote(
-  elements: readonly ScoreElement[],
-  index: number,
-  last: number,
-  step: 1 | -1,
-) {
-  for (let i = index; step > 0 ? i <= last : i >= last; i += step) {
-    if (isNote(elements[i])) {
-      return i;
-    }
-  }
-  return null;
 }
 
 // Where the selected notes end, and their beats. When the next neume has a
@@ -338,7 +321,7 @@ export function toggleNumberedMeasure(
       }
     }
   }
-  changes.clearBetween(from, to, isEdge);
+  changes.clearBetween(from, to, isMeasureEdge);
 
   // The stored bars at the end, which can be past elements without beats.
   const atEnd: BeatBoundary[] = [];
@@ -353,20 +336,16 @@ export function toggleNumberedMeasure(
     !isMeasureBreak(elements[index]);
     index++
   ) {
-    if (isEdge(elements[index].barAfter)) {
+    if (isMeasureEdge(elements[index].barAfter)) {
       atEnd.push(after(index));
     }
   }
-  const edgeAtEnd = atEnd.find((position) => isEdge(getBarAt(list, position)));
+  const edgeAtEnd = atEnd.find((position) =>
+    isMeasureEdge(getBarAt(list, position)),
+  );
   const keepBar = () => {
     if (edgeAtEnd === undefined) {
-      const bar = getBarAt(list, to);
-      changes.set(
-        to,
-        bar === null
-          ? createBar(BarRole.MeasureEdge)
-          : withRole(bar, BarRole.MeasureEdge),
-      );
+      changes.set(to, toMeasureEdge(getBarAt(list, to)));
     } else {
       changes.set(edgeAtEnd, getBarAt(list, edgeAtEnd));
     }
@@ -424,11 +403,11 @@ export function dropOpenPendingMeasures(elements: readonly ScoreElement[]) {
         drop();
         open = element.measureNumber == null ? element : null;
       }
-      if (isEdge(element.barInside) && open !== element) {
+      if (isMeasureEdge(element.barInside) && open !== element) {
         open = null;
       }
     }
-    if (isEdge(element.barAfter)) {
+    if (isMeasureEdge(element.barAfter)) {
       open = null;
     }
   }

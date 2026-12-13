@@ -1500,7 +1500,8 @@ function getMeasureBands(line: Line) {
   if (
     props.printMode ||
     feedback == null ||
-    feedback.spans.spans.length === 0 ||
+    (feedback.spans.spans.length === 0 &&
+      feedback.currentSpans.spans.length === 0) ||
     line.footnoteId != null ||
     line.elements.length === 0
   ) {
@@ -1522,33 +1523,35 @@ function getMeasureBands(line: Line) {
   const first = neumes[0].index;
   const last = neumes[neumes.length - 1].index;
 
-  return findMeasureSpans(feedback.spans, first, last).flatMap((spanIndex) => {
-    const span = feedback.spans.spans[spanIndex];
-    const band = getMeasureBand(bandElements, span);
-    if (band == null) {
-      return [];
-    }
-    return [
-      {
-        key: `measure-${spanIndex}-${first}`,
-        classes: [
-          `measure-tint-${span.kind}`,
-          {
-            'continues-before': band.continuesBefore,
-            'continues-after': band.continuesAfter,
-            open: span.open && !band.continuesAfter,
-          },
-        ],
-        style: {
-          [rtl.value ? 'right' : 'left']: withZoom(band.left),
-          top: withZoom(top),
-          width: withZoom(band.right - band.left),
-          fontSize,
-          height: '1lh',
-        } as StyleValue,
-      },
-    ];
-  });
+  return [feedback.spans, feedback.currentSpans].flatMap((index) =>
+    findMeasureSpans(index, first, last).flatMap((spanIndex) => {
+      const span = index.spans[spanIndex];
+      const band = getMeasureBand(bandElements, span);
+      if (band == null) {
+        return [];
+      }
+      return [
+        {
+          key: `measure-${span.kind}-${spanIndex}-${first}`,
+          classes: [
+            `measure-tint-${span.kind}`,
+            {
+              'continues-before': band.continuesBefore,
+              'continues-after': band.continuesAfter,
+              open: span.open && !band.continuesAfter,
+            },
+          ],
+          style: {
+            [rtl.value ? 'right' : 'left']: withZoom(band.left),
+            top: withZoom(top),
+            width: withZoom(band.right - band.left),
+            fontSize,
+            height: '1lh',
+          } as StyleValue,
+        },
+      ];
+    }),
+  );
 }
 
 // Editor-only marks for bars that the style does not print.

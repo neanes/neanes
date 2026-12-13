@@ -1,5 +1,3 @@
-import type { ScoreElement } from '@/models/Element';
-
 import type {
   BeatBoundary,
   Beats,
@@ -10,16 +8,11 @@ import {
   beatsBetween,
   beatsBetweenSums,
   getBeatSums,
+  snap,
   updateBeatSums,
 } from './BeatCounting';
 import type { Measure, MeasureDerivation } from './MeasureDerivation';
-import {
-  after,
-  compare,
-  isMeasureBreak,
-  lowerBound,
-  shiftMeasure,
-} from './MeasureDerivation';
+import { after, compare, lowerBound, shiftMeasure } from './MeasureDerivation';
 
 // Where numbers start measures (see numbersStartMeasures), only unusual
 // measures are marked, and the music between them goes by twos. These two-beat
@@ -41,7 +34,7 @@ export interface ImplicitMeasures {
   derivation: MeasureDerivation;
   sums: BeatSums;
   /** The positions of the mode keys and section markers. */
-  breaks: number[];
+  breaks: readonly number[];
   /**
    * The last measures of the stretches that end at a bar or number with beats
    * left over, in score order. Each has the `oddBeats` warning.
@@ -61,18 +54,15 @@ interface Stretch {
 
 const isBefore = (a: BeatBoundary, b: BeatBoundary) => compare(a, b) < 0;
 
-/** Finds the implicit measures of a whole staff. */
+/**
+ * Finds the implicit measures of a whole staff. `breaks` are the positions of
+ * its measure breaks (see findMeasureBreaks).
+ */
 export function deriveImplicitMeasures(
-  elements: readonly ScoreElement[],
   counts: readonly ElementBeatCount[],
   derivation: MeasureDerivation,
+  breaks: readonly number[],
 ): ImplicitMeasures {
-  const breaks: number[] = [];
-  elements.forEach((element, position) => {
-    if (isMeasureBreak(element)) {
-      breaks.push(position);
-    }
-  });
   const context = { counts, derivation, sums: getBeatSums(counts), breaks };
   return {
     ...context,
@@ -82,9 +72,7 @@ export function deriveImplicitMeasures(
 
 /** What an edit changed, in positions after it. */
 export interface ImplicitMeasuresEdit {
-  /** The elements in [first, end) differ from [first, end - shift). */
-  first: number;
-  end: number;
+  /** How many more elements there are. */
   shift: number;
   /** Counts, bars and measures differ only here (see Rederivation). */
   from: number;
@@ -93,32 +81,15 @@ export interface ImplicitMeasuresEdit {
 
 /**
  * deriveImplicitMeasures after an edit, reusing `previous` away from it.
- * `counts` and `derivation` are those after the edit.
+ * `counts`, `derivation` and `breaks` are those after the edit.
  */
 export function rederiveImplicitMeasures(
   previous: ImplicitMeasures,
-  elements: readonly ScoreElement[],
   counts: readonly ElementBeatCount[],
   derivation: MeasureDerivation,
-  { first, end, shift, from, to }: ImplicitMeasuresEdit,
+  breaks: readonly number[],
+  { shift, from, to }: ImplicitMeasuresEdit,
 ): ImplicitMeasures {
-  const breaks: number[] = [];
-  for (const position of previous.breaks) {
-    if (position < first) {
-      breaks.push(position);
-    }
-  }
-  for (let position = first; position < end; position++) {
-    if (isMeasureBreak(elements[position])) {
-      breaks.push(position);
-    }
-  }
-  for (const position of previous.breaks) {
-    if (position >= end - shift) {
-      breaks.push(position + shift);
-    }
-  }
-
   const context = {
     counts,
     derivation,
@@ -361,7 +332,7 @@ function walkStretch(
       return true;
     }
     reached = to;
-    total = round(total + beats);
+    total = snap(total + beats);
     return false;
   };
 
@@ -394,9 +365,6 @@ function walkStretch(
   }
   finish();
 }
-
-// Durations are multiples of 1/12 beat (see BeatCounting).
-const round = (beats: number) => Math.round(beats * 12) / 12;
 
 // The beats of a neume after its split point, which can be known when those
 // before it are not.
@@ -438,13 +406,13 @@ function findInStretch(
   while (before % IMPLICIT_MEASURE_BEATS !== 0) {
     const { duration, splitOffset } = counts[start.index];
     if (start.position === 'inside') {
-      before = round(before - splitOffset!);
+      before = snap(before - splitOffset!);
       start = after(start.index - 1);
     } else if (splitOffset === undefined) {
-      before = round(before - duration!);
+      before = snap(before - duration!);
       start = after(start.index - 1);
     } else {
-      before = round(before - afterSplit(counts, start.index)!);
+      before = snap(before - afterSplit(counts, start.index)!);
       start = { index: start.index, position: 'inside' };
     }
   }

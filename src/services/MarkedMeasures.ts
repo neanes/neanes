@@ -10,6 +10,7 @@ import {
   cycleBar,
   getBarAt,
   hasSplitPoint,
+  isMeasureEdge,
   isNote,
   toBarChange,
   toElementBarChange,
@@ -38,9 +39,6 @@ import {
 const MAX_REACH = 200;
 
 const samePosition = (a: BeatBoundary, b: BeatBoundary) => compare(a, b) === 0;
-
-const isEdge = (bar: Bar | null): bar is Bar =>
-  bar?.role === BarRole.MeasureEdge;
 
 // The positions before `from` in its section, nearest first.
 function* positionsBefore(
@@ -100,7 +98,7 @@ function findEdge(
 ): PlacedBar | null {
   for (const position of positions) {
     const bar = getBarAt(list, position);
-    if (isEdge(bar)) {
+    if (isMeasureEdge(bar)) {
       return { position, bar };
     }
   }
@@ -206,7 +204,7 @@ export class BarChangeSet {
 function edgeBeside(list: BarList, note: number, step: -1 | 1) {
   const { elements } = list;
   for (let index = step < 0 ? note - 1 : note; ; index += step) {
-    if (isEdge(getBarAt(list, after(index)))) {
+    if (isMeasureEdge(getBarAt(list, after(index)))) {
       return after(index);
     }
     const crossed = step < 0 ? elements[index] : elements[index + 1];
@@ -323,7 +321,7 @@ export function toggleMarkedMeasure(
   const endBar = getBarAt(list, endAt);
   const changes = new BarChangeSet(list);
 
-  if (isEdge(startBar) && startBar.startsMeasure) {
+  if (isMeasureEdge(startBar) && startBar.startsMeasure) {
     const next = edgeAfter(list, startAt);
     if (next !== null && samePosition(next.position, endAt)) {
       changes.removeMeasure(startAt, endAt);
@@ -336,18 +334,23 @@ export function toggleMarkedMeasure(
     [startAt, startBar],
     [endAt, endBar],
   ] as const) {
-    const around = isEdge(bar) ? null : measureAround(list, position);
+    const around = isMeasureEdge(bar) ? null : measureAround(list, position);
     if (around !== null) {
       changes.removeMeasure(around.start, around.end);
     }
   }
-  changes.clearBetween(startAt, endAt, isEdge);
-  const edge = isEdge(startBar) ? startBar : createBar(BarRole.MeasureEdge);
+  changes.clearBetween(startAt, endAt, isMeasureEdge);
+  const edge = isMeasureEdge(startBar)
+    ? startBar
+    : createBar(BarRole.MeasureEdge);
   changes.set(
     startAt,
     edge.startsMeasure ? edge : { ...edge, startsMeasure: true },
   );
-  changes.set(endAt, isEdge(endBar) ? endBar : createBar(BarRole.MeasureEdge));
+  changes.set(
+    endAt,
+    isMeasureEdge(endBar) ? endBar : createBar(BarRole.MeasureEdge),
+  );
   return changes.toBarChanges();
 }
 
@@ -357,7 +360,7 @@ function withinMeasure(list: BarList, changes: BarChange[]) {
   const allowed = changes.every((change) => {
     const position = getChangePosition(list, change);
     return (
-      !isEdge(getBarAt(list, position)) &&
+      !isMeasureEdge(getBarAt(list, position)) &&
       (change.value === null || measureAround(list, position) !== null)
     );
   });
@@ -373,7 +376,7 @@ export function cycleMarkedSubdivision(
   list: BarList,
   element: ScoreElement,
 ): BarChange[] {
-  if (!isEdge(element.barAfter)) {
+  if (!isMeasureEdge(element.barAfter)) {
     return withinMeasure(
       list,
       cycleBar(list, element, BarRole.Subdivision, BarHeight.Full),
@@ -441,10 +444,10 @@ export function getMarkedBarBeforeRun(
 ): Bar | null | undefined {
   const before = after(first - 1);
   const existing = getBarAt(list, before);
-  const edges: Bar[] = isEdge(existing) ? [existing] : [];
+  const edges: Bar[] = isMeasureEdge(existing) ? [existing] : [];
   for (const position of everyPosition(list.elements, first, last + 1)) {
     const bar = getBarAt(list, position);
-    if (isEdge(bar)) {
+    if (isMeasureEdge(bar)) {
       edges.push(bar);
     }
   }
@@ -474,7 +477,7 @@ function insertsInsideMeasure(
   beforeBar: boolean,
 ) {
   const bar = getBarAt(list, position);
-  if (!isEdge(bar)) {
+  if (!isMeasureEdge(bar)) {
     return measureAround(list, position) !== null;
   }
   return beforeBar
@@ -511,7 +514,7 @@ export function dropPartialMeasures(
       continue;
     }
     all.push({ position, bar });
-    if (!isEdge(bar)) {
+    if (!isMeasureEdge(bar)) {
       inner.push(bar);
       continue;
     }
@@ -523,7 +526,7 @@ export function dropPartialMeasures(
   }
   const changes = new BarChangeSet(list);
   for (const { position, bar } of all) {
-    const keeps = insideMeasure ? !isEdge(bar) : kept.has(bar);
+    const keeps = insideMeasure ? !isMeasureEdge(bar) : kept.has(bar);
     if (!keeps) {
       changes.set(position, null);
     } else if (bar === start) {
@@ -558,7 +561,7 @@ export function getMeasureEnd(
   position: BeatBoundary,
 ): MeasureEnd | null {
   const bar = getBarAt(list, position);
-  if (!isEdge(bar)) {
+  if (!isMeasureEdge(bar)) {
     return null;
   }
   const starts = startsMeasureAt(list, { position, bar });

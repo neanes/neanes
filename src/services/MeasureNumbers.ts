@@ -1,11 +1,11 @@
 import type { Bar } from '@/models/Bar';
-import { BarRole, measureNumberBeats } from '@/models/Bar';
+import { measureNumberBeats } from '@/models/Bar';
 import type { NoteElement, ScoreElement } from '@/models/Element';
 import type { MeasureNumber } from '@/models/Neumes';
 import type { PageSetup } from '@/models/PageSetup';
 
 import type { BarList } from './BarEditing';
-import { getBarAt, isNote } from './BarEditing';
+import { findNote, getBarAt, isMeasureEdge, isNote } from './BarEditing';
 import type { Beats } from './BeatCounting';
 import { countBeatsAround } from './BeatCounting';
 import type { BarStyle, Measure, MeasureDerivation } from './MeasureDerivation';
@@ -40,8 +40,8 @@ const beatsToNumber = new Map(
 // Whether a measure edge follows the element or sits inside it.
 function endsMeasure(element: ScoreElement) {
   return (
-    element.barAfter?.role === BarRole.MeasureEdge ||
-    (isNote(element) && element.barInside?.role === BarRole.MeasureEdge)
+    isMeasureEdge(element.barAfter) ||
+    (isNote(element) && isMeasureEdge(element.barInside))
   );
 }
 
@@ -65,16 +65,7 @@ export function getNumberForBeats(beats: Beats) {
 
 /** The first note that starts at or after the measure's start. */
 function firstNoteIndex(elements: readonly ScoreElement[], measure: Measure) {
-  for (
-    let index = measure.start.index + 1;
-    index <= measure.end.index;
-    index++
-  ) {
-    if (isNote(elements[index])) {
-      return index;
-    }
-  }
-  return null;
+  return findNote(elements, measure.start.index + 1, measure.end.index, 1);
 }
 
 /** The number a measure's count draws, if there is a glyph for it. */
@@ -479,7 +470,7 @@ export function getNumberedBarBeforeRun(
   last: number,
 ): Bar | null | undefined {
   const { elements } = list;
-  if (elements[last].barAfter?.role !== BarRole.MeasureEdge) {
+  if (!isMeasureEdge(elements[last].barAfter)) {
     return undefined;
   }
   let lastNote: number | null = null;
@@ -487,7 +478,7 @@ export function getNumberedBarBeforeRun(
     const element = elements[index];
     if (
       isMeasureBreak(element) ||
-      (index < last && element.barAfter?.role === BarRole.MeasureEdge)
+      (index < last && isMeasureEdge(element.barAfter))
     ) {
       return undefined;
     }
@@ -500,7 +491,7 @@ export function getNumberedBarBeforeRun(
         ? undefined
         : getBarAt(list, after(first - 1));
     }
-    if (element.barInside?.role === BarRole.MeasureEdge) {
+    if (isMeasureEdge(element.barInside)) {
       return undefined;
     }
   }

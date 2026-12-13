@@ -1,3 +1,4 @@
+import { measuresAreMarked } from '@/models/Bar';
 import type { ScoreElement } from '@/models/Element';
 import type { Footnote } from '@/models/Footnote';
 
@@ -8,16 +9,17 @@ import type { LegacyBarStyle } from './LegacyBars';
 import {
   getClosingBars,
   getNumberedMeasureBars,
-  getStartBars,
   pickBarStyle,
-  storeClosingBar,
   withAlternateLines,
 } from './LegacyBars';
+import { dropPartialMeasures } from './MarkedMeasures';
+import type { Measure } from './MeasureDerivation';
 import { after, compare } from './MeasureDerivation';
 import {
   getHiddenNumberRemovals,
   numbersStartMeasures,
 } from './MeasureNumbers';
+import { dropOpenPendingMeasures } from './NumberedMeasures';
 
 /**
  * What a copied passage needs to keep its numbered measures in a score where
@@ -35,7 +37,8 @@ export interface CopiedMeasures {
 /**
  * Records the numbered measures of the elements first..last of a list when
  * they are copied, or null where numbers do not start measures. `withEnd`
- * counts the bar after the last element as part of the passage.
+ * counts the bar after the last element as part of the passage. `measures` are
+ * those of the list, if already known.
  */
 export function captureCopiedMeasures(
   list: BarList,
@@ -43,13 +46,14 @@ export function captureCopiedMeasures(
   last: number,
   style: LegacyBarStyle,
   withEnd: boolean,
+  measures?: readonly Measure[],
 ): CopiedMeasures | null {
   if (!numbersStartMeasures(style)) {
     return null;
   }
   return {
     style: pickBarStyle(style),
-    closingBars: getClosingBars(list, style)
+    closingBars: getClosingBars(list, style, measures)
       .filter(
         ({ position }) =>
           position.index >= first &&
@@ -84,21 +88,17 @@ export function convertCopiedMeasures(
   );
   const passage: BarList = { elements, startBar: null };
   const [, ...lines] = withAlternateLines(passage);
+  const toChanges = (list: BarList, closing?: readonly PlacedBar[]) =>
+    getNumberedMeasureBars(list, style, next, closing).map(
+      ({ position, bar }) => toBarChange(list, position, bar),
+    );
   const changes = [
-    [
-      passage,
-      [
-        ...closingBars.map((bar) => storeClosingBar(bar, next)),
-        ...getStartBars(passage, style, next),
-      ],
-    ] as const,
+    ...toChanges(passage, closingBars),
     ...[
       ...lines,
       ...bodies.flatMap(({ staff }) => withAlternateLines(staff)),
-    ].map((list) => [list, getNumberedMeasureBars(list, style, next)] as const),
-  ].flatMap(([list, bars]) =>
-    bars.map(({ position, bar }) => toBarChange(list, position, bar)),
-  );
+    ].flatMap((list) => toChanges(list)),
+  ];
   applyBarChanges(changes);
 
   for (const list of [passage, ...bodies.map(({ staff }) => staff)]) {
@@ -109,4 +109,30 @@ export function convertCopiedMeasures(
     }
   }
   return bodies;
+}
+
+/**
+ * Makes the bars and numbers of a copied passage fit the score of the style
+ * `next` that it is about to be pasted into: into `destination` at `index`,
+ * before the bar there if `beforeBar`. Changes `elements`, and returns the
+ * footnotes changed the same way.
+ */
+export function fitCopiedMeasures(
+  elements: readonly ScoreElement[],
+  footnotes: Footnote[],
+  copied: CopiedMeasures | null,
+  next: LegacyBarStyle,
+  {
+    destination,
+    index,
+    beforeBar,
+  }: { destination: BarList; index: number; beforeBar: boolean },
+): Footnote[] {
+  // First, since it adds bars that the next step judges.
+  const converted = convertCopiedMeasures(elements, footnotes, copied, next);
+  if (measuresAreMarked(next.barStylePreset)) {
+    dropPartialMeasures(elements, destination, index, beforeBar);
+  }
+  dropOpenPendingMeasures(elements);
+  return converted;
 }

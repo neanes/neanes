@@ -114,6 +114,32 @@ export function isNote(
   return element?.elementType === ElementType.Note;
 }
 
+/** The first note from `index` to `last`, both included, going by `step`. */
+export function findNote(
+  elements: readonly ScoreElement[],
+  index: number,
+  last: number,
+  step: 1 | -1,
+) {
+  for (let i = index; step > 0 ? i <= last : i >= last; i += step) {
+    if (isNote(elements[i])) {
+      return i;
+    }
+  }
+  return null;
+}
+
+export function isMeasureEdge(bar: Bar | null): bar is Bar {
+  return bar?.role === BarRole.MeasureEdge;
+}
+
+/** The measure edge to store where `bar` is, or where there is no bar. */
+export function toMeasureEdge(bar: Bar | null): Bar {
+  return bar === null
+    ? createBar(BarRole.MeasureEdge)
+    : withRole(bar, BarRole.MeasureEdge);
+}
+
 export function hasSplitPoint(element: ScoreElement): element is NoteElement {
   return (
     element.elementType === ElementType.Note &&
@@ -471,16 +497,8 @@ export function groupAsMeasure(
       continue;
     }
     const bar = getBarAt(list, position);
-    if (bar?.role !== BarRole.MeasureEdge) {
-      changes.push(
-        toBarChange(
-          list,
-          position,
-          bar == null
-            ? createBar(BarRole.MeasureEdge)
-            : withRole(bar, BarRole.MeasureEdge),
-        ),
-      );
+    if (!isMeasureEdge(bar)) {
+      changes.push(toBarChange(list, position, toMeasureEdge(bar)));
     }
   }
   return changes;

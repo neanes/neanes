@@ -273,17 +273,6 @@ export function findBeatsEnd(
   return { kind: 'short' };
 }
 
-/** The boundary that findBeatsEnd finds, or null. */
-export function findBoundaryAfterBeats(
-  counts: readonly ElementBeatCount[],
-  from: BeatBoundary,
-  beats: number,
-  end = counts.length,
-): BeatBoundary | null {
-  const found = findBeatsEnd(counts, from, beats, end);
-  return found.kind === 'boundary' ? found.position : null;
-}
-
 /**
  * Whether no beats lie between two boundaries, `from` before or equal to
  * `to`. Stops at the first beat.
@@ -703,6 +692,6 @@ function sum(values: readonly Beats[]): Beats {
  * quarters). Snapping removes floating point drift so that whole-number totals
  * compare exactly.
  */
-function snap(beats: number) {
+export function snap(beats: number) {
   return Math.round(beats * 12) / 12;
 }

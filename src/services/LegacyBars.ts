@@ -44,8 +44,8 @@ import {
   isHalfHeight,
   mergeBars,
   toBarChange,
+  toMeasureEdge,
   withGlyph,
-  withRole,
 } from './BarEditing';
 import type { BarGlyphStyle, BoundaryGlyphs } from './BarGlyphs';
 import {
@@ -89,7 +89,7 @@ import {
   numbersStartMeasures,
 } from './MeasureNumbers';
 import type { NumberedMeasureEdit } from './NumberedMeasures';
-import { getEndBarRemovals } from './NumberedMeasures';
+import { getEndBarRemovals, getNumberedNote } from './NumberedMeasures';
 
 // Barlines v2 keeps bars as boundaries (Bar) on the element they follow
 // (barAfter) or at a neume's split point (barInside). Older files and the
@@ -304,32 +304,37 @@ export function getNumberedMeasureBarChanges(
 /**
  * The bars to store in a list that goes from a style where numbers start
  * measures to one where they do not: those that close numbered measures, and
- * those that start them (see getStartBars).
+ * those that start them (see getStartBars). `closingBars` replaces the list's
+ * own, for a passage copied from a longer list.
  */
 export function getNumberedMeasureBars(
   list: BarList,
   previous: BarStyle & BarGlyphStyle,
   next: BarStyle & BarGlyphStyle,
+  closingBars?: readonly PlacedBar[],
 ): PlacedBar[] {
-  return !numbersStartMeasures(previous) || numbersStartMeasures(next)
-    ? []
-    : [
-        ...getClosingBars(list, previous).map((bar) =>
-          storeClosingBar(bar, next),
-        ),
-        ...getStartBars(list, previous, next),
-      ];
+  if (!numbersStartMeasures(previous) || numbersStartMeasures(next)) {
+    return [];
+  }
+  const { measures } = deriveList(list, previous);
+  return [
+    ...(closingBars ?? getClosingBars(list, previous, measures)).map((bar) =>
+      storeClosingBar(bar, next),
+    ),
+    ...getStartBars(list, measures, next),
+  ];
 }
 
 /**
  * The bars that close numbered measures in a list (see
  * Measure.closedByNumber), with the glyph of those drawn as doubles.
+ * `measures` are those of the list, if already known.
  */
 export function getClosingBars(
   list: BarList,
   style: BarStyle & BarGlyphStyle,
+  measures: readonly Measure[] = deriveList(list, style).measures,
 ): PlacedBar[] {
-  const { measures } = deriveList(list, style);
   return measures
     .filter((measure) => measure.closedByNumber)
     .map(({ end }) => {
@@ -339,11 +344,9 @@ export function getClosingBars(
     });
 }
 
-/**
- * A bar of getClosingBars as stored in `style`. In Bars Only, which draws no
- * doubles itself, a double stays one.
- */
-export function storeClosingBar(
+// A bar of getClosingBars as stored in `style`. In Bars Only, which draws no
+// doubles itself, a double stays one.
+function storeClosingBar(
   { position, bar }: PlacedBar,
   { barStylePreset, barHeight }: BarStyle & BarGlyphStyle,
 ): PlacedBar {
@@ -354,34 +357,25 @@ export function storeClosingBar(
   return { position, bar: { ...bar, glyph } };
 }
 
-/**
- * The bars to store at the start of numbered measures where `next` makes every
- * stretch a measure, which else would run on from the music before. None goes
- * at the start of a section or where a measure edge already is.
- */
-export function getStartBars(
+// The bars to store at the start of numbered measures where `next` makes every
+// stretch a measure, which else would run on from the music before. None goes
+// at the start of a section or where a measure edge already is.
+function getStartBars(
   list: BarList,
-  previous: BarStyle,
+  measures: Measure[],
   next: BarStyle,
 ): PlacedBar[] {
   if (getMeasureSource(next) !== 'everyStretch') {
     return [];
   }
   const elements = toRaw(list.elements);
-  const { measures } = deriveList(list, previous);
   const counts = countBeats(elements);
   return getTypedMeasureStarts(elements, { measures })
     .filter(({ start }) => !isAtSectionStart(elements, counts, start.index + 1))
-    .map(({ start }) => {
-      const bar = getBarAt(list, start);
-      return {
-        position: start,
-        bar:
-          bar == null
-            ? createBar(BarRole.MeasureEdge)
-            : withRole(bar, BarRole.MeasureEdge),
-      };
-    });
+    .map(({ start }) => ({
+      position: start,
+      bar: toMeasureEdge(getBarAt(list, start)),
+    }));
 }
 
 // The glyphs of the bar that closes a numbered measure, as a stored bar there
@@ -506,12 +500,10 @@ export function applyLegacyBarFields(
     cache !== undefined &&
     cache.generation === changes.generation &&
     hasStyle(cache, style);
-  const result =
-    (reusable &&
-      applyEdit(elements, startBar, style, cache, changes.objects)) ||
-    applyAll(elements, startBar, style);
-  const { analysis, implicit, breaks, alternateNotes, pendingNotes } =
-    result.state;
+  const result = reusable
+    ? applyEdit(elements, startBar, style, cache, changes.objects)
+    : applyAll(elements, startBar, style);
+  const { analysis, implicit, breaks, alternateNotes } = result.state;
   caches.set(elements, {
     generation: nextGeneration++,
     style: pickBarStyle(style),
@@ -521,7 +513,6 @@ export function applyLegacyBarFields(
     implicit,
     breaks,
     alternateNotes,
-    pendingNotes,
     pending: new Set(),
   });
   return result.changed;
@@ -713,8 +704,6 @@ interface BarState {
   breaks: number[];
   /** The notes with alternate lines. */
   alternateNotes: Set<NoteElement>;
-  /** The notes that wait for a number (see measureNumberPending). */
-  pendingNotes: Set<NoteElement>;
 }
 
 /**
@@ -816,7 +805,7 @@ export function getLastImplicitMeasures(
     return null;
   }
   const { counts, derivation } = cache.analysis;
-  cache.implicit ??= deriveImplicitMeasures(elements, counts, derivation);
+  cache.implicit ??= deriveImplicitMeasures(counts, derivation, cache.breaks);
   return cache.implicit;
 }
 
@@ -868,7 +857,6 @@ function applyAll(
       implicit: null,
       breaks,
       alternateNotes: new Set(elements.filter(hasAlternateLines)),
-      pendingNotes: new Set(elements.filter(isPendingNote)),
     },
   };
 }
@@ -1047,38 +1035,30 @@ function deriveEdit(
   };
 }
 
-// Redoes only what the edit affects, or returns null when it cannot.
+// Redoes only what the edit affects.
 function applyEdit(
   elements: readonly ScoreElement[],
   startBar: Bar | null,
   style: LegacyBarStyle,
   cache: BarCache,
   objects: Iterable<object>,
-): PassResult | null {
+): PassResult {
   const edit = deriveEdit(elements, startBar, style, cache, objects);
   if (edit === 'unchanged') {
     return { changed: new Set(), state: cache };
   }
   const { first, end, shift, counts, rederivation, breaks } = edit;
 
-  const updateNotes = (
-    previous: ReadonlySet<NoteElement>,
-    belongs: (element: ScoreElement) => element is NoteElement,
-  ) => {
-    const notes = new Set(previous);
-    for (let index = first; index < end - shift; index++) {
-      notes.delete(cache.elements[index] as NoteElement);
+  const alternateNotes = new Set(cache.alternateNotes);
+  for (let index = first; index < end - shift; index++) {
+    alternateNotes.delete(cache.elements[index] as NoteElement);
+  }
+  for (let index = first; index < end; index++) {
+    const element = elements[index];
+    if (hasAlternateLines(element)) {
+      alternateNotes.add(element);
     }
-    for (let index = first; index < end; index++) {
-      const element = elements[index];
-      if (belongs(element)) {
-        notes.add(element);
-      }
-    }
-    return notes;
-  };
-  const alternateNotes = updateNotes(cache.alternateNotes, hasAlternateLines);
-  const pendingNotes = updateNotes(cache.pendingNotes, isPendingNote);
+  }
 
   const { derivation } = rederivation;
   resolveGlyphs(rederivation.changed, style);
@@ -1099,16 +1079,13 @@ function applyEdit(
       analysis: { counts, derivation },
       implicit:
         cache.implicit &&
-        rederiveImplicitMeasures(cache.implicit, elements, counts, derivation, {
-          first,
-          end,
+        rederiveImplicitMeasures(cache.implicit, counts, derivation, breaks, {
           shift,
           from: rederivation.first,
           to: rederivation.end,
         }),
       breaks,
       alternateNotes,
-      pendingNotes,
     },
   };
 }
@@ -1277,12 +1254,8 @@ export function getPendingNumberChanges(score: Score): NumberedMeasureEdit {
       if (number === null) {
         continue;
       }
-      let index = measure.start.index + 1;
-      while (!isPendingNote(list.elements[index])) {
-        index++;
-      }
       edit.numbers.push({
-        note: list.elements[index] as NoteElement,
+        note: getNumberedNote(list.elements, measure)!,
         measureNumber: number,
         measureNumberPending: false,
       });
@@ -1305,16 +1278,7 @@ export function getPendingNumberChanges(score: Score): NumberedMeasureEdit {
     if (pending.size === 0) {
       continue;
     }
-    const { first, end } = findEditedRange(
-      elements,
-      staff.startBar,
-      cache,
-      pending,
-    );
-    if (
-      cache.pendingNotes.size > 0 ||
-      elements.slice(first, Math.max(first, end)).some(isPendingNote)
-    ) {
+    if (elements.some(isPendingNote)) {
       const derived = deriveEdit(
         elements,
         staff.startBar,

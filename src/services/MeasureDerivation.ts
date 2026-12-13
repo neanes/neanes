@@ -1418,6 +1418,25 @@ export function lowerBound<T>(
   return low;
 }
 
+/** The boundary that a stored bar at a position is merged into. */
+export function findBoundaryAt(
+  boundaries: readonly MeasureBoundary[],
+  position: BeatBoundary,
+): MeasureBoundary | undefined {
+  // Merged boundaries do not overlap: the one holding the bar is the first
+  // whose last bar is not before it.
+  const boundary =
+    boundaries[
+      lowerBound(
+        boundaries,
+        ({ bars }) => compare(bars.at(-1)!.position, position) < 0,
+      )
+    ];
+  return boundary?.bars.some((bar) => compare(bar.position, position) === 0)
+    ? boundary
+    : undefined;
+}
+
 function shiftPosition(position: BeatBoundary, by: number): BeatBoundary {
   return by === 0
     ? position

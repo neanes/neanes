@@ -49,7 +49,10 @@ export interface BarWarningView {
 // Editor-only measure feedback; never printed or exported. The warnings are
 // keyed by raw elements.
 export interface MeasureFeedbackView {
+  // Every measure, with Show Measures.
   spans: MeasureSpanIndex;
+  // The current measures, drawn on top of `spans`.
+  currentSpans: MeasureSpanIndex;
   warnings: ReadonlyMap<ScoreElement, BarWarningView>;
   // The bars to mark in a style that does not print them: all of them, or
   // only the selected one. Null when bars are printed.

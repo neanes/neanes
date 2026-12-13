@@ -290,33 +290,44 @@ describe('countBeats split-point neumes', () => {
   });
 });
 
+describe('countBeats with a koronis', () => {
+  it('counts the written beats, not the longer hold of playback', () => {
+    const counts = count([
+      note(Oligon, { koronis: true }),
+      note(Oligon, { koronis: true, time: TimeNeume.Klasma_Top }),
+      note(Ison, { koronis: true }),
+      note(Apostrophos, { gorgon: GorgonNeume.Gorgon_Top, koronis: true }),
+    ]);
+
+    expect(counts.map((c) => c.duration)).toEqual([1, 2, 0.5, 0.5]);
+    expect(counts.every((c) => c.unknownReasons.length === 0)).toBe(true);
+  });
+
+  it('keeps the split offset of a split-point neume', () => {
+    const counts = count([note(Hyporoe, { koronis: true })]);
+
+    expect(counts[0]).toMatchObject({ atoms: [1, 1], splitOffset: 1 });
+  });
+});
+
 describe('countBeats unknown cases', () => {
-  it('treats a koronis as unknown without poisoning later spans', () => {
+  it('treats clashing gorgons as unknown without poisoning later spans', () => {
     const counts = count([
       note(Ison),
-      note(Oligon, { koronis: true }),
-      note(Ison),
+      note(Ison, { gorgon: GorgonNeume.Gorgon_Top }),
+      note(Ison, { gorgon: GorgonNeume.Gorgon_Top }),
       note(Ison),
     ]);
 
-    expect(startOf(counts, 1)).toBe(1);
+    expect(startOf(counts, 1)).toBe(0.5);
     expect(counts[1]).toMatchObject({
       duration: null,
       atoms: [null],
-      unknownReasons: ['koronis'],
+      unknownReasons: ['nonPositiveDuration'],
     });
     expect(startOf(counts, 2)).toBeNull();
     expect(beatsBetween(counts, START, after(1))).toBeNull();
-    expect(beatsBetween(counts, after(1), after(3))).toBe(2);
-  });
-
-  it('keeps the split offset of a koronis split-point neume', () => {
-    const counts = count([note(Hyporoe, { koronis: true })]);
-
-    expect(counts[0].atoms).toEqual([1, null]);
-    expect(counts[0].splitOffset).toBe(1);
-    expect(beatsBetween(counts, START, inside(0))).toBe(1);
-    expect(beatsBetween(counts, inside(0), after(0))).toBeNull();
+    expect(beatsBetween(counts, after(1), after(3))).toBe(1.5);
   });
 
   it('treats the dotted trigorgons as unknown', () => {

@@ -14,7 +14,12 @@ import {
   NoteElement,
   TextBoxElement,
 } from '@/models/Element';
-import { MeasureNumber, QuantitativeNeume, TimeNeume } from '@/models/Neumes';
+import {
+  GorgonNeume,
+  MeasureNumber,
+  QuantitativeNeume,
+  TimeNeume,
+} from '@/models/Neumes';
 
 import type { BeatBoundary } from './BeatCounting';
 import type { BarStyle } from './MeasureDerivation';
@@ -92,6 +97,14 @@ function sectionMarker() {
 function derive(elements: ScoreElement[], style: BarStyle) {
   elements.forEach((element, index) => (element.index = index));
   return deriveMeasures({ elements, startBar: null }, style);
+}
+
+// Two of these in a row leave the first with no beats, which cannot be
+// counted. The half beats on either side of it make one.
+function clashingGorgon() {
+  const note = n();
+  note.gorgonNeume = GorgonNeume.Gorgon_Top;
+  return note;
 }
 
 describe('deriveMeasures, every stretch a measure', () => {
@@ -216,16 +229,15 @@ describe('deriveMeasures, every stretch a measure', () => {
   });
 
   it('counts known beats only for the 12-beat limit', () => {
-    const koronis = n();
-    koronis.koronis = true;
+    const unknown = [clashingGorgon(), clashingGorgon()];
     // 13 known beats and an unknown one.
     const long = derive(
-      [...notes('x | x x x x x x x x x x x x'), koronis, ...notes('x |')],
+      [...notes('x | x x x x x x x x x x x x'), ...unknown, ...notes('x |')],
       KARAS,
     ).measures[1];
     // 12 known beats and an unknown one.
     const notLong = derive(
-      [...notes('x | x x x x x x x x x x x'), koronis, ...notes('x |')],
+      [...notes('x | x x x x x x x x x x x'), ...unknown, ...notes('x |')],
       KARAS,
     ).measures[1];
 
@@ -235,9 +247,12 @@ describe('deriveMeasures, every stretch a measure', () => {
   });
 
   it('reports unknown beats without warning', () => {
-    const koronis = n({ after: '|' });
-    koronis.koronis = true;
-    const { measures } = derive([n({ after: '|' }), n(), koronis], KARAS);
+    const last = clashingGorgon();
+    last.barAfter = createBar(BarRole.MeasureEdge);
+    const { measures } = derive(
+      [n({ after: '|' }), n(), clashingGorgon(), last],
+      KARAS,
+    );
 
     expect(measures[1]).toMatchObject({
       beats: null,
@@ -302,32 +317,27 @@ describe('deriveMeasures, only unusual measures marked', () => {
     });
   });
 
-  it('flags a bar that does not fit the typed number', () => {
-    const elements = [n({ number: MeasureNumber.Three }), ...notes('x x x |')];
+  it('closes a numbered measure where its beats run out', () => {
+    const elements = [
+      n(),
+      n({ number: MeasureNumber.Three, klasma: true }),
+      ...notes('x x'),
+    ];
 
-    const [measure] = derive(elements, SIMONOS_PETRAS).measures;
-
-    expect(measure).toMatchObject({
-      beats: 4,
-      fitPosition: after(2),
-      warnings: ['beatsMismatch'],
-    });
+    expect(derive(elements, SIMONOS_PETRAS).measures).toMatchObject([
+      {
+        start: after(0),
+        end: after(2),
+        endBar: true,
+        closedByNumber: true,
+        beats: 3,
+        fitPosition: after(2),
+        warnings: [],
+      },
+    ]);
   });
 
-  it('places the ghost bar of an unconfirmed number', () => {
-    const elements = [n({ number: MeasureNumber.Three, klasma: true }), n()];
-    elements.push(n());
-
-    const [measure] = derive(elements, SIMONOS_PETRAS).measures;
-
-    expect(measure).toMatchObject({
-      endBar: false,
-      fitPosition: after(1),
-      warnings: ['unconfirmedNumber'],
-    });
-  });
-
-  it('places the ghost bar inside a split-point neume', () => {
+  it('closes a numbered measure inside a split-point neume', () => {
     const elements = [
       n({ number: MeasureNumber.Two }),
       n(),
@@ -336,25 +346,100 @@ describe('deriveMeasures, only unusual measures marked', () => {
 
     // Ison 1 beat, ison shortened to half a beat by the running elaphron's
     // gorgon, then half a beat into the running elaphron.
-    expect(derive(elements, SIMONOS_PETRAS).measures[0].fitPosition).toEqual(
-      inside(2),
-    );
+    expect(derive(elements, SIMONOS_PETRAS).measures[0]).toMatchObject({
+      end: inside(2),
+      closedByNumber: true,
+      beats: 2,
+      warnings: [],
+    });
   });
 
-  it('ends a numbered measure at the next typed number', () => {
+  it('leaves a bar past the end of a numbered measure alone', () => {
+    const elements = [n({ number: MeasureNumber.Three }), ...notes('x x x |')];
+
+    expect(derive(elements, SIMONOS_PETRAS).measures).toMatchObject([
+      { end: after(2), closedByNumber: true, beats: 3, warnings: [] },
+    ]);
+  });
+
+  it('warns of a bar before the beats of the number run out', () => {
+    const elements = [n({ number: MeasureNumber.Four }), ...notes('x x | x x')];
+
+    expect(derive(elements, SIMONOS_PETRAS).measures).toMatchObject([
+      {
+        end: after(2),
+        closedByNumber: false,
+        beats: 3,
+        fitPosition: after(3),
+        warnings: ['beatsMismatch'],
+      },
+    ]);
+  });
+
+  it('leaves a numbered measure open until enough beats are typed', () => {
+    const elements = [n({ number: MeasureNumber.Four }), n()];
+
+    expect(derive(elements, SIMONOS_PETRAS).measures).toMatchObject([
+      { endBar: false, closedByNumber: false, fitPosition: null, warnings: [] },
+    ]);
+  });
+
+  it('warns of a number that the next number cuts short', () => {
     const elements = [
+      n({ number: MeasureNumber.Three }),
+      n(),
       n({ number: MeasureNumber.Two }),
       n(),
-      n(),
-      n({ number: MeasureNumber.Two }),
-      n({ after: '|' }),
     ];
 
-    const { measures } = derive(elements, SIMONOS_PETRAS);
+    expect(derive(elements, SIMONOS_PETRAS).measures).toMatchObject([
+      {
+        end: after(1),
+        endBar: false,
+        fitPosition: null,
+        warnings: ['numberCutShort'],
+      },
+      { start: after(1), end: after(3), beats: 2, warnings: [] },
+    ]);
+  });
 
-    expect(measures.map((m) => [m.start, m.end, m.beats, m.warnings])).toEqual([
-      [after(-1), after(2), 3, ['unconfirmedNumber']],
-      [after(2), after(4), 2, []],
+  it('warns of a number whose beats end inside a neume', () => {
+    const elements = [
+      n({ number: MeasureNumber.Two }),
+      n({ klasma: true }),
+      n(),
+    ];
+    const [measure] = derive(elements, SIMONOS_PETRAS).measures;
+
+    expect(measure).toMatchObject({
+      endBar: false,
+      closedByNumber: false,
+      warnings: ['beatsEndInsideNeume'],
+    });
+
+    // A stored bar still closes it.
+    elements[1].barAfter = createBar(BarRole.MeasureEdge);
+    expect(derive(elements, SIMONOS_PETRAS).measures[0]).toMatchObject({
+      end: after(1),
+      endBar: true,
+      warnings: ['beatsMismatch'],
+    });
+  });
+
+  it('ends a measure that waits for its number at the next bar', () => {
+    const elements = notes('x x : x x x x x x x x | x');
+    elements[1].measureNumberPending = true;
+
+    expect(derive(elements, SIMONOS_PETRAS).measures).toMatchObject([
+      {
+        start: after(0),
+        end: after(9),
+        beats: 9,
+        parts: [1, 8],
+        pending: true,
+        expectedBeats: null,
+        warnings: ['noNumber'],
+      },
     ]);
   });
 
@@ -388,6 +473,48 @@ describe('deriveMeasures, only unusual measures marked', () => {
       beats: 1,
       expectedBeats: null,
     });
+  });
+});
+
+describe('the whole-beats warning', () => {
+  // Two isons, the second shortened to half a beat.
+  const uneven = (spec: NoteSpec = {}) => [
+    n(),
+    n(),
+    n({ neume: QuantitativeNeume.RunningElaphron, ...spec }),
+  ];
+  const warnings = (elements: ScoreElement[], style: BarStyle) =>
+    derive(elements, style).measures.map((measure) => measure.warnings);
+
+  it('warns of every closed measure whose beats are not whole', () => {
+    const elements = uneven({ after: '|' });
+    elements[1].barAfter = createBar(BarRole.MeasureEdge);
+
+    // 1 1/2 beats on each side of the bar.
+    expect(warnings(elements, KARAS)).toEqual([['notWhole'], ['notWhole']]);
+    elements[2].barAfter = null;
+    expect(warnings(elements, KARAS)).toEqual([['notWhole'], []]);
+  });
+
+  it('warns of a subdivision that splits a beat', () => {
+    const elements = [
+      n({ after: ':' }),
+      n({ after: ':' }),
+      n({ neume: QuantitativeNeume.RunningElaphron }),
+      n({ after: '|' }),
+    ];
+    const [measure] = derive(elements, KARAS).measures;
+
+    expect(measure.parts.some((beats) => !Number.isInteger(beats))).toBe(true);
+    expect(measure.warnings).toEqual(['notWhole']);
+  });
+
+  it('gives a numbered measure its own warning instead', () => {
+    const elements = uneven();
+    elements[0].measureNumber = MeasureNumber.Two;
+    elements[1].barAfter = createBar(BarRole.MeasureEdge);
+
+    expect(warnings(elements, SIMONOS_PETRAS)).toEqual([['beatsMismatch']]);
   });
 });
 

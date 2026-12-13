@@ -330,6 +330,7 @@
             :key="index"
             :element="alternateLine"
             :page-setup="score.pageSetup"
+            :editing="!printMode && interaction != null"
             :class="{
               selectedAlternateLine:
                 interaction?.selectedAlternateLineElement === alternateLine,
@@ -366,7 +367,7 @@
             :note="element as NoteElement"
             :page-setup="score.pageSetup"
             :selected-bar="interaction?.selectedBar ?? null"
-            :ghost-bar="getGhostBar(element)"
+            :editing="!printMode && interaction != null"
             :bar-warning="getBarWarning(element)"
             :class="[
               {
@@ -376,7 +377,9 @@
             ]"
             @select-single="emit('pressNeume', element)"
             @select-bar="emit('selectBar', $event)"
-            @fit-bar="(measure) => emit('fitMeasureBar', measure)"
+            @fit-measure="
+              (measure, change) => emit('fitMeasure', measure, change)
+            "
             @select-range="emit('pressNeumeRange', element)"
             @dblclick="emit('openSyllablePositioningDialog')"
           />
@@ -1605,12 +1608,6 @@ function getLineBarTicks(line: Line) {
       },
     ];
   });
-}
-
-function getGhostBar(element: ScoreElement) {
-  return props.printMode
-    ? null
-    : (props.interaction?.measureFeedback?.ghosts.get(toRaw(element)) ?? null);
 }
 
 function getBarWarning(element: ScoreElement) {

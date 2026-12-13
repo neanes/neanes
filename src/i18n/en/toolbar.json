@@ -90,13 +90,27 @@
   "measureFeedback": {
     "tooLong": "This measure has more than {{max}} beats.",
     "beatsMismatch": "This measure has {{beats}} beats, but its number says {{expected}}.",
-    "unconfirmedNumber": "The bar ending this {{expected}}-beat measure is not confirmed yet.",
+    "beatsMismatchLong": "This measure has more than {{max}} beats, but its number says {{expected}}.",
+    "beatsEndInsideNeume": "{{count}} beats end inside a neume, where a bar cannot go.",
+    "beatsEndInsideNeume_one": "{{count}} beat ends inside a neume, where a bar cannot go.",
+    "beatsEndInsideNeume_few": "{{count}} beats end inside a neume, where a bar cannot go.",
+    "beatsEndInsideNeume_many": "{{count}} beats end inside a neume, where a bar cannot go.",
+    "beatsEndInsideNeume_other": "{{count}} beats end inside a neume, where a bar cannot go.",
+    "beatsUnknown": "The beats of this measure cannot be counted.",
+    "numberCutShort": "Another number comes before these {{count}} beats are complete.",
+    "numberCutShort_one": "Another number comes before this {{count}} beat is complete.",
+    "numberCutShort_few": "Another number comes before these {{count}} beats are complete.",
+    "numberCutShort_many": "Another number comes before these {{count}} beats are complete.",
+    "numberCutShort_other": "Another number comes before these {{count}} beats are complete.",
+    "noNumber": "A beat number must be a whole number from 2 to 8, but this measure has {{beats}} beats.",
+    "notWhole": "The beats of this measure do not add up to a whole number: {{beats}}.",
+    "oddBeats": "Measures without a number have 2 beats, but here the total is {{beats}}.",
     "fitBar": "Fit bar to {{count}} beats",
     "fitBar_one": "Fit bar to {{count}} beat",
     "fitBar_few": "Fit bar to {{count}} beats",
     "fitBar_many": "Fit bar to {{count}} beats",
     "fitBar_other": "Fit bar to {{count}} beats",
-    "confirmGhostBar": "Click to confirm this bar, or select the neume before it and press"
+    "fitNumber": "Change number to {{number}}"
   },
   "dropCap": {
     "lineSpan": "Lines to Drop"

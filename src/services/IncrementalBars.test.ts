@@ -15,6 +15,7 @@ import {
   AlternateLineElement,
   DropCapElement,
   MartyriaElement,
+  ModeKeyElement,
   NoteElement,
   TextBoxElement,
 } from '@/models/Element';
@@ -29,8 +30,13 @@ import { PageSetup } from '@/models/PageSetup';
 import { Score } from '@/models/Score';
 
 import { applyBarChanges } from './BarEditing';
-import type { ElementBeatCount } from './BeatCounting';
+import type { BeatBoundary, ElementBeatCount } from './BeatCounting';
 import { countBeats, recountBeats, sameBeatCount } from './BeatCounting';
+import {
+  findImplicitMeasureAt,
+  findImplicitMeasuresAround,
+  getAllMeasures,
+} from './ImplicitMeasures';
 import type { BarChanges } from './LegacyBars';
 import {
   applyLegacyBarFields,
@@ -38,16 +44,19 @@ import {
   getBarGeneration,
   getBarSettlements,
   getLastBarAnalysis,
+  getLastImplicitMeasures,
   getOverrideClears,
+  getPendingNumberChanges,
   recordBarEdits,
 } from './LegacyBars';
 import type { BarStyle } from './MeasureDerivation';
 import {
   deriveMeasures,
-  findSectionMarkers,
+  findMeasureBreaks,
   isLongMeasure,
   rederiveMeasures,
 } from './MeasureDerivation';
+import { findMeasureAtElement } from './MeasureFeedback';
 
 // Incremental bar passes must give exactly what a full pass gives. These
 // tests edit random scores and compare the two after every edit.
@@ -103,6 +112,7 @@ function randomNote(rand: Random) {
   note.timeNeume = rand(6) === 0 ? TimeNeume.Klasma_Top : null;
   note.koronis = rand(40) === 0;
   note.measureNumber = rand(12) === 0 ? MeasureNumber.Three : null;
+  note.measureNumberPending = rand(25) === 0;
   note.barAfter = rand(3) === 0 ? randomBar(rand) : null;
   note.barInside = rand(8) === 0 ? randomBar(rand) : null;
   return note;
@@ -122,6 +132,9 @@ function randomElement(rand: Random): ScoreElement {
     martyria.alignRight = kind === 0;
     martyria.barAfter = rand(3) === 0 ? randomBar(rand) : null;
     return martyria;
+  }
+  if (kind === 4) {
+    return new ModeKeyElement();
   }
   if (kind === 3) {
     const dropCap = new DropCapElement();
@@ -152,8 +165,45 @@ function drawn(elements: readonly ScoreElement[]) {
       holder.measureBarLeftOffsetX,
       holder.measureBarRightOffsetX,
       holder.computedMeasureNumber,
+      holder.closingBarAfter != null,
+      holder.closingBarInside != null,
     ].join();
   });
+}
+
+// The two-beat measures of the last pass, which later passes then keep up to
+// date. Finding the one at each element gives those a walk of the staff finds.
+function implicitMeasures(elements: readonly ScoreElement[]) {
+  const implicit = getLastImplicitMeasures(elements);
+  if (implicit === null) {
+    return null;
+  }
+  const measures = getAllMeasures(implicit);
+  elements.forEach((_, index) => {
+    const measure = findMeasureAtElement(measures, index);
+    expect(findImplicitMeasureAt(implicit, index), `element ${index}`).toEqual(
+      measure?.implicit ? measure : null,
+    );
+  });
+  // The measures on the two sides of a bar.
+  for (const { position } of implicit.derivation.edges) {
+    const same = (other: BeatBoundary) =>
+      other.index === position.index && other.position === position.position;
+    expect(findImplicitMeasuresAround(implicit, position)).toEqual({
+      before:
+        measures.find((measure) => measure.implicit && same(measure.end)) ??
+        null,
+      after:
+        measures.find((measure) => measure.implicit && same(measure.start)) ??
+        null,
+    });
+  }
+  expect(implicit.leftovers).toEqual(
+    measures.filter(
+      ({ implicit, warnings }) => implicit && warnings.length > 0,
+    ),
+  );
+  return { breaks: implicit.breaks, measures };
 }
 
 // An edit at `index`: returns the objects it changed, as the editor reports
@@ -162,7 +212,7 @@ function randomEdit(rand: Random, elements: ScoreElement[]): ScoreElement[] {
   const index = rand(elements.length);
   const element = elements[index];
   const note = element instanceof NoteElement ? element : null;
-  switch (rand(12)) {
+  switch (rand(13)) {
     case 0: {
       const inserted = randomElement(rand);
       elements.splice(index, 0, inserted);
@@ -204,6 +254,11 @@ function randomEdit(rand: Random, elements: ScoreElement[]): ScoreElement[] {
     case 8:
       if (element instanceof MartyriaElement) {
         element.alignRight = !element.alignRight;
+      }
+      return [element];
+    case 10:
+      if (note) {
+        note.measureNumberPending = !note.measureNumberPending;
       }
       return [element];
     case 9: {
@@ -254,6 +309,12 @@ const styles = [
     barStylePreset: BarStylePreset.NotPrinted,
     barUnbarredStretch: BarUnbarredStretch.Unmarked,
   },
+  {
+    barStylePreset: BarStylePreset.Custom,
+    barUnbarredStretch: BarUnbarredStretch.Unmarked,
+    barMeasureSides: BarMeasureSides.End,
+    barPrintBeatNumbers: false,
+  },
 ];
 
 function pageSetup(overrides: Partial<PageSetup>) {
@@ -288,6 +349,7 @@ describe('incremental bar passes', () => {
           const changed = pass(changes);
           const incremental = drawn(elements);
           const analysis = JSON.stringify(getLastBarAnalysis(elements));
+          const implicit = implicitMeasures(elements);
 
           // Layout re-lays out the edited elements and those reported.
           const edited = new Set(changes.objects);
@@ -301,6 +363,7 @@ describe('incremental bar passes', () => {
           expect(pass().size).toBe(0);
           expect(drawn(elements)).toEqual(incremental);
           expect(JSON.stringify(getLastBarAnalysis(elements))).toBe(analysis);
+          expect(implicitMeasures(elements)).toEqual(implicit);
         }
       }
     });
@@ -397,6 +460,30 @@ describe('incremental bar passes', () => {
   });
 });
 
+describe('edits beside a mode key', () => {
+  it('redraw the bar before it when the neume between is deleted', () => {
+    const elements: ScoreElement[] = [0, 1, 2, 3, 4].map(() => {
+      const note = new NoteElement();
+      note.quantitativeNeume = QuantitativeNeume.Ison;
+      return note;
+    });
+    elements.splice(3, 0, new ModeKeyElement());
+    elements[1].barAfter = createBar(BarRole.Subdivision);
+    // The notes under it reach past the mode key once the neume is gone.
+    (elements[0] as NoteElement).gorgonNeume = GorgonNeume.Trigorgon;
+    const style = pageSetup(styles[3]);
+    applyLegacyBarFields(elements, style);
+
+    const generation = getBarGeneration(elements)!;
+    elements.splice(2, 1);
+    applyLegacyBarFields(elements, style, { generation, objects: [] });
+
+    const incremental = drawn(elements);
+    expect(applyLegacyBarFields(elements, style).size).toBe(0);
+    expect(drawn(elements)).toEqual(incremental);
+  });
+});
+
 describe('recountBeats', () => {
   it('matches countBeats around edits, including gorgons near them', () => {
     const rand = random(11);
@@ -435,7 +522,7 @@ describe('recountBeats', () => {
 });
 
 describe('rederiveMeasures', () => {
-  it('returns null for an edit across a section marker', () => {
+  it('returns null for an edit across a measure break', () => {
     const style = styles[0];
     const elements = randomScore(random(3), 400);
     elements.forEach((element, index) => (element.index = index));
@@ -625,14 +712,27 @@ describe('incremental bar passes on sparse scores', () => {
 
         for (let step = 0; step < 40; step++) {
           const generation = getBarGeneration(elements)!;
-          const { objects } = sparseEdit(rand, elements);
+          let { objects } = sparseEdit(rand, elements);
+          // A mode key comes or goes.
+          if (step % 5 === 0) {
+            const index = rand(elements.length);
+            if (elements[index] instanceof ModeKeyElement) {
+              elements.splice(index, 1);
+            } else {
+              const modeKey = new ModeKeyElement();
+              elements.splice(index, 0, modeKey);
+              objects = [...objects, modeKey];
+            }
+          }
           applyLegacyBarFields(elements, style, { generation, objects });
           const incremental = drawn(elements);
           const analysis = JSON.stringify(getLastBarAnalysis(elements));
+          const implicit = implicitMeasures(elements);
 
           applyLegacyBarFields(elements, style);
           expect(drawn(elements), `step ${step}`).toEqual(incremental);
           expect(JSON.stringify(getLastBarAnalysis(elements))).toBe(analysis);
+          expect(implicitMeasures(elements)).toEqual(implicit);
         }
       });
     });
@@ -686,7 +786,7 @@ describe('rederiveMeasures on sparse scores', () => {
             recounted,
             derivation,
             edit,
-            findSectionMarkers(elements),
+            findMeasureBreaks(elements),
             startBar,
           );
 
@@ -793,6 +893,46 @@ describe('settling bars after an edit', () => {
       applyBarChanges(settlements);
     }
     expect(moved).toBeGreaterThan(50);
+  });
+});
+
+describe('numbering waiting measures after an edit', () => {
+  it('numbers everything a full scan would', () => {
+    const score = new Score();
+    Object.assign(score.pageSetup, styles[1]);
+    const rand = random(77);
+    const elements = randomScore(rand, 400);
+    // Mostly whole beats, and many measures that wait.
+    for (const element of elements) {
+      if (element instanceof NoteElement) {
+        element.quantitativeNeume = QuantitativeNeume.Ison;
+        element.gorgonNeume = null;
+        element.measureNumberPending = rand(5) === 0;
+      }
+    }
+    score.staff.elements = elements;
+    const apply = (changes: ReturnType<typeof getPendingNumberChanges>) => {
+      applyBarChanges(changes.bars);
+      for (const { note, ...values } of changes.numbers) {
+        Object.assign(note, values);
+      }
+    };
+    apply(getPendingNumberChanges(score));
+
+    let numbered = 0;
+    for (let step = 0; step < 500; step++) {
+      // Edits before the next layout add up.
+      if (rand(4) !== 0) {
+        applyStaffBarFields(score.staff, score.pageSetup);
+      }
+      recordBarEdits(score, randomEdit(rand, elements));
+      const changes = getPendingNumberChanges(score);
+      recordBarEdits(score, null);
+      expect(changes, `step ${step}`).toEqual(getPendingNumberChanges(score));
+      numbered += changes.numbers.length;
+      apply(changes);
+    }
+    expect(numbered).toBeGreaterThan(5);
   });
 });
 

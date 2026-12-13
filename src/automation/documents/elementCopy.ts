@@ -6,6 +6,10 @@ import type { Footnote } from '@/models/Footnote';
 import type { Score } from '@/models/Score';
 import type { Workspace } from '@/models/Workspace';
 import { getBarChangesForInsertion } from '@/services/BarEditing';
+import {
+  captureCopiedMeasures,
+  convertCopiedMeasures,
+} from '@/services/CopiedMeasures';
 import { createBarChangeCommands } from '@/services/elementEditing';
 import {
   captureFootnotes,
@@ -13,6 +17,7 @@ import {
 } from '@/services/FootnoteService';
 import { CommandFactory } from '@/services/history/CommandService';
 import { dropPartialMeasures } from '@/services/MarkedMeasures';
+import { dropOpenPendingMeasures } from '@/services/NumberedMeasures';
 import { collectClipboardInitialMartyriaStylesFromElements } from '@/utils/clipboardInitialMartyriaStyles';
 import {
   collectClipboardParagraphStyleIdsFromElements,
@@ -111,13 +116,25 @@ export function planElementCopy(
   const copies = elements.map((element) =>
     copyElement(element, range.includeLyrics ?? true),
   );
+  // As in the editor, numbered measures keep their bars in another bar style.
+  // Here the bar after the last element is copied too.
+  const capturedFootnotes = convertCopiedMeasures(
+    copies,
+    captureFootnotes(source.score, elements),
+    captureCopiedMeasures(
+      toRaw(source.score.staff),
+      range.start,
+      end - 1,
+      source.score.pageSetup,
+      true,
+    ),
+    destination.score.pageSetup,
+  );
   if (measuresAreMarked(destination.score.pageSetup.barStylePreset)) {
     dropPartialMeasures(copies, destination.score.staff, index, false);
   }
-  const footnotes = prepareFootnotePaste(
-    copies,
-    captureFootnotes(source.score, elements),
-  );
+  dropOpenPendingMeasures(copies);
+  const footnotes = prepareFootnotePaste(copies, capturedFootnotes);
   const content = [
     ...copies,
     ...footnotes.flatMap((body) => body.staff.elements),

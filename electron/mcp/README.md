@@ -614,6 +614,10 @@ destination before copying; omission appends. At most 1000
 top-level elements can be copied per call. Invalid ranges and out-of-bounds insertion positions return `INVALID_ELEMENT_RANGE`.
 An empty range is a no-op, without a history entry or style imports.
 
+When numbers start measures in the source's bar style but not in the
+destination's, the copies get the bars of their numbered measures as stored
+bars and lose hidden beat numbers, as a bar style change does.
+
 Copies have fresh identities and include lyrics and their flags, break state,
 annotations, alternate lines and their notes, text-box panels, and embedded
 images. Calculated pitches and layout are recomputed in the destination.

@@ -53,10 +53,11 @@ describe('MCP token efficiency contracts', () => {
     // Detailed authoring guides remain opt-in, outside tools/list.
     // Includes initial martyria style schemas and the embedded key action.
     // Includes the start bar of a staff or alternate line.
-    expect(sizes.inventory).toBeLessThan(169500);
-    expect(sizes.inputs).toBeLessThan(57100);
+    // Includes the Print beat numbers page setting.
+    expect(sizes.inventory).toBeLessThan(169700);
+    expect(sizes.inputs).toBeLessThan(57200);
     expect(sizes.outputs).toBeLessThan(86500);
-    expect(sizes.inputView).toBeLessThan(79800);
+    expect(sizes.inputView).toBeLessThan(79900);
     expect(sizes.elementOutput).toBeLessThan(5150);
   });
 

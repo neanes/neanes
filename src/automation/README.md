@@ -106,9 +106,16 @@ changing a neume to one without a split point moves the bar inside it to
 before it, a printed half-height bar directly before a neume with a split point goes
 inside it (except one on an inline martyria), a bar that could not be drawn
 where it is goes just before the next neume or martyria (see
-`getBarSettlements` in `src/services/LegacyBars.ts`), and in the Simonos Petras style a removed note's `measureNumber`
-moves to the next note. A `barInside` on a neume without a split point is
-rejected.
+`getBarSettlements` in `src/services/LegacyBars.ts`), and in the Simonos Petras
+style a removed note's `measureNumber` moves to the next note. A `barInside` on
+a neume without a split point is rejected.
+
+Where numbers start measures (Simonos Petras), a `measureNumber` is enough to
+form a measure: the bar that closes it is worked out from the beats and drawn,
+but is not stored, so it does not appear as a `barAfter`. A stored bar before
+the number's beats run out ends the measure there, with a warning in the editor.
+`measureNumberPending` marks a measure that has no number because its beats are
+not a whole 2 to 8; it ends at a stored bar.
 
 ## Footnotes
 

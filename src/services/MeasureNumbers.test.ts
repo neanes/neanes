@@ -53,18 +53,21 @@ const SIMONOS_PETRAS = {
   barStylePreset: BarStylePreset.SimonosPetras,
   barUnbarredStretch: BarUnbarredStretch.Unmarked,
   barNumberEveryMeasure: false,
+  barPrintBeatNumbers: true,
 };
 
 const KARAS = {
   barStylePreset: BarStylePreset.Karas,
   barUnbarredStretch: BarUnbarredStretch.Measure,
   barNumberEveryMeasure: false,
+  barPrintBeatNumbers: true,
 };
 
 const NONE = {
   barStylePreset: BarStylePreset.None,
   barUnbarredStretch: BarUnbarredStretch.Unmarked,
   barNumberEveryMeasure: false,
+  barPrintBeatNumbers: true,
 };
 
 function drawn(elements: ScoreElement[], style: MeasureNumberStyle) {
@@ -100,6 +103,23 @@ describe('getDrawnMeasureNumbers', () => {
     expect(
       drawn(typed(), { ...SIMONOS_PETRAS, barNumberEveryMeasure: true }),
     ).toEqual([null, MeasureNumber.Three, null, null]);
+  });
+
+  it('draws no typed numbers without "Print beat numbers"', () => {
+    const hidden = { barPrintBeatNumbers: false };
+    expect(drawn(typed(), { ...SIMONOS_PETRAS, ...hidden })).toEqual([
+      null,
+      null,
+      null,
+      null,
+    ]);
+    // The option is only for styles where numbers start measures.
+    expect(drawn(typed(), { ...NONE, ...hidden })).toEqual([
+      null,
+      MeasureNumber.Three,
+      null,
+      null,
+    ]);
   });
 
   it('draws typed numbers as marks with the None style', () => {
@@ -545,12 +565,12 @@ describe('getCountedMeasureNumbers', () => {
 describe('getTypedMeasureStarts', () => {
   it('finds typed measures without a bar at their start', () => {
     const elements: ScoreElement[] = [
+      n({ number: MeasureNumber.Two }),
+      n(),
+      n(),
+      n({ number: MeasureNumber.Two }),
+      n(),
       n({ number: MeasureNumber.Three }),
-      n(),
-      n(),
-      n({ number: MeasureNumber.Three }),
-      n(),
-      n({ bar: true }),
       sectionMarker(),
       n({ number: MeasureNumber.Three }),
       n(),
@@ -563,7 +583,8 @@ describe('getTypedMeasureStarts', () => {
       SIMONOS_PETRAS,
     );
 
-    // Not at the start of the score or of a section, nor after a bar.
+    // Not at the start of the score or of a section, nor after a bar, which
+    // can be the one that ends the numbered measure before it.
     expect(
       getTypedMeasureStarts(elements, derivation).map(
         (measure) => measure.start,
@@ -643,6 +664,7 @@ describe('getMeasureNumberMovesForRemoval', () => {
       {
         note: elements[3],
         measureNumber: MeasureNumber.Three,
+        pending: false,
         offsetX: 0.5,
         offsetY: null,
       },
@@ -674,6 +696,7 @@ describe('getMeasureNumberMovesForRemoval', () => {
       {
         note: elements[2],
         measureNumber: MeasureNumber.Two,
+        pending: false,
         offsetX: null,
         offsetY: null,
       },
@@ -694,6 +717,41 @@ describe('getMeasureNumberMovesForRemoval', () => {
         SIMONOS_PETRAS,
       ),
     ).toEqual([]);
+  });
+
+  it('drops the number when its measure is removed up to where it ends', () => {
+    const elements = [n({ number: MeasureNumber.Two }), n(), n(), n()];
+    const move = (...removed: number[]) =>
+      getMeasureNumberMovesForRemoval(
+        elements,
+        new Set(removed.map((index) => elements[index])),
+        SIMONOS_PETRAS,
+      ).map((m) => elements.indexOf(m.note));
+
+    expect(move(0)).toEqual([1]);
+    expect(move(0, 1)).toEqual([]);
+    expect(move(0, 1, 2)).toEqual([]);
+  });
+
+  it('moves the start of a measure that waits for its number', () => {
+    const elements = [n(), n(), n({ bar: true })];
+    elements[0].measureNumberPending = true;
+
+    expect(
+      getMeasureNumberMovesForRemoval(
+        elements,
+        new Set([elements[0]]),
+        SIMONOS_PETRAS,
+      ),
+    ).toEqual([
+      {
+        note: elements[1],
+        measureNumber: null,
+        pending: true,
+        offsetX: null,
+        offsetY: null,
+      },
+    ]);
   });
 
   it('does not move a number past a section marker', () => {

@@ -83,28 +83,19 @@
       :style="measureNumberStyle"
     />
     <Neume
+      v-else-if="unprintedNumber != null"
+      class="unprinted-number"
+      :neume="unprintedNumber"
+      :style="measureNumberStyle"
+    />
+    <span v-else-if="isWaitingForNumber" class="uncounted-number">?</span>
+    <Neume
       v-if="hasMeasureBarLeft && isMeasureBarAbove"
       :neume="getMeasureBarLeft!"
       :style="measureBarLeftStyle"
       :class="{ 'selected-bar': isLeftBarSelected }"
       @click.exact="onClickBar($event, measureBarLeftSource)"
     />
-    <Neume
-      v-if="ghostBar?.inside && !hasMeasureBarLeft"
-      :neume="ghostBar.glyph"
-      :style="ghostBarStyle"
-      class="ghost-bar"
-      :tooltip="ghostBar.tooltip"
-      @click.exact.stop="emit('fit-bar', ghostBar.measure)"
-    />
-    <span
-      v-if="ghostBar != null && !ghostBar.inside"
-      class="ghost-bar ghost-bar-after"
-      :style="ghostBarStyle"
-      @click.exact.stop="emit('fit-bar', ghostBar.measure)"
-    >
-      <Neume :neume="ghostBar.glyph" :tooltip="ghostBar.tooltip" />
-    </span>
     <Popover v-if="barWarning != null">
       <PopoverTrigger as-child>
         <button
@@ -123,9 +114,17 @@
         <Button
           v-if="barWarning.fitLabel != null"
           size="sm"
-          @click="emit('fit-bar', barWarning.measure)"
+          @click="emit('fit-measure', barWarning.measure, 'bar')"
         >
           {{ barWarning.fitLabel }}
+        </Button>
+        <Button
+          v-if="barWarning.renumberLabel != null"
+          size="sm"
+          variant="outline"
+          @click="emit('fit-measure', barWarning.measure, 'number')"
+        >
+          {{ barWarning.renumberLabel }}
         </Button>
       </PopoverContent>
     </Popover>
@@ -152,10 +151,7 @@ import type { PropType, StyleValue } from 'vue';
 import { computed, toRaw } from 'vue';
 
 import Neume from '@/components/NeumeGlyph.vue';
-import type {
-  BarWarningView,
-  GhostBarView,
-} from '@/components/ScorePageContent.types';
+import type { BarWarningView } from '@/components/ScorePageContent.types';
 import { Button } from '@/components/ui/button';
 import {
   Popover,
@@ -171,6 +167,10 @@ import {
 } from '@/models/Neumes';
 import type { PageSetup } from '@/models/PageSetup';
 import type { Measure } from '@/services/MeasureDerivation';
+import {
+  numbersAreHidden,
+  numbersStartMeasures,
+} from '@/services/MeasureNumbers';
 import { withZoom } from '@/utils/withZoom';
 
 const props = defineProps({
@@ -190,11 +190,12 @@ const props = defineProps({
     type: Object as PropType<Bar | null>,
     default: null,
   },
-  // Editor-only measure feedback.
-  ghostBar: {
-    type: Object as PropType<GhostBarView | null>,
-    default: null,
+  // Whether the note is shown for editing, with marks that are not printed.
+  editing: {
+    type: Boolean,
+    default: false,
   },
+  // Editor-only measure feedback.
   barWarning: {
     type: Object as PropType<BarWarningView | null>,
     default: null,
@@ -207,17 +208,8 @@ const emit = defineEmits<{
   'select-single': [];
   'select-range': [];
   'select-bar': [bar: Bar];
-  'fit-bar': [measure: Measure];
+  'fit-measure': [measure: Measure, change: 'bar' | 'number'];
 }>();
-
-const ghostBarStyle = computed(
-  () =>
-    ({
-      webkitTextStrokeWidth: withZoom(
-        Math.max(props.pageSetup.measureBarDefaultStrokeWidth, 1),
-      ),
-    }) as StyleValue,
-);
 
 // The bars drawn in each slot, for selecting a bar from its glyph. A bar the
 // layout draws at a line start for a martyria before it has no source.
@@ -285,6 +277,19 @@ const isMeasureBarAbove = computed(() =>
   props.note.drawnMeasureBarLeft?.endsWith('Above'),
 );
 const hasMeasureNumber = computed(() => props.note.drawnMeasureNumber != null);
+// Where the style does not print numbers, the editor still shows them.
+const unprintedNumber = computed(() =>
+  props.editing && numbersAreHidden(props.pageSetup)
+    ? props.note.measureNumber
+    : null,
+);
+const isWaitingForNumber = computed(
+  () =>
+    props.editing &&
+    numbersStartMeasures(props.pageSetup) &&
+    props.note.measureNumberPending &&
+    props.note.measureNumber == null,
+);
 const hasIson = computed(() => props.note.ison != null);
 const hasTie = computed(() => props.note.tie != null);
 
@@ -584,21 +589,20 @@ const tieStyle = computed(() => {
 
 <!-- Add "scoped" attribute to limit CSS to this component only -->
 <style scoped>
-/* A ghost bar: the style's glyph, hollow in the accent color. */
-.ghost-bar {
-  color: transparent;
-  -webkit-text-stroke-color: var(--chrome-paper-ghost);
-  cursor: pointer;
+/* A beat number that is not printed. */
+.unprinted-number {
+  opacity: 0.35;
 }
 
-.ghost-bar:hover {
-  color: color-mix(in oklch, var(--chrome-paper-ghost) 35%, transparent);
-}
-
-.ghost-bar-after {
+/* A measure without a number: its beats are not a whole 2 to 8. */
+.uncounted-number {
   position: absolute;
-  inset-inline-start: 100%;
+  inset-inline-start: 0;
   top: 0;
+  font-family: var(--font-sans);
+  font-size: calc(14px * var(--zoom, 1));
+  line-height: 1;
+  opacity: 0.6;
 }
 
 /* A measure warning: an amber triangle above the bar or the last neume. */

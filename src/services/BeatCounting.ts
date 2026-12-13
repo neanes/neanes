@@ -2,7 +2,7 @@ import type { NoteElement, ScoreElement } from '@/models/Element';
 import { ElementType } from '@/models/Element';
 import { isMeasureBarAbove } from '@/models/NeumeReplacements';
 
-import type { TemporalNode } from './audio/AnalysisService';
+import type { NoteAtomNode, TemporalNode } from './audio/AnalysisService';
 import { AnalysisService, NodeType } from './audio/AnalysisService';
 
 /**
@@ -14,9 +14,6 @@ export type Beats = number | null;
 /**
  * Why an element's beats cannot be counted.
  *
- * - `koronis`: a koronis (fermata) is held freely. Playback doubles the note,
- *   but that is a performance choice, not a beat count. Only the note atom
- *   carrying the koronis (the last one) is unknown.
  * - `approximateGorgon`: playback only approximates the gorgon touching this
  *   note (the dotted trigorgons), or the gorgon needs more notes than the
  *   score has left.
@@ -25,7 +22,7 @@ export type Beats = number | null;
  *   neighboring notes. Playback's arithmetic gives no meaningful count here.
  */
 export type BeatCountUnknownReason =
-  'koronis' | 'approximateGorgon' | 'nonPositiveDuration';
+  'approximateGorgon' | 'nonPositiveDuration';
 
 export interface ElementBeatCount {
   /** Total beats of the element. Zero for elements that take no time. */
@@ -59,7 +56,8 @@ const SPLIT_ATOM_INDEX = 1;
 
 /**
  * Counts beats for a sequence of score elements using the durations that
- * playback uses (`AnalysisService`). Pass the whole score: a gorgon shortens
+ * playback uses (`AnalysisService`), except that a koronis adds no beats: how
+ * long it is held is up to the performer. Pass the whole score: a gorgon shortens
  * the note before it, so a slice can count differently at its edges.
  *
  * Elements are identified by their `index` property, which must be unique
@@ -94,22 +92,18 @@ export function countBeats(
     const nodes = temporalNodes[position];
     const unknownReasons = new Set<BeatCountUnknownReason>();
 
-    const koronis =
-      element.elementType === ElementType.Note &&
-      (element as NoteElement).koronis;
-
-    const atoms: Beats[] = nodes.map((node, atomIndex) => {
-      if (koronis && atomIndex === nodes.length - 1) {
-        unknownReasons.add('koronis');
-        return null;
-      }
+    const atoms: Beats[] = nodes.map((node) => {
       if (node.approximate) {
         unknownReasons.add('approximateGorgon');
         return null;
       }
       // Snap first: gorgons can leave a note a rounding error above zero.
-      const duration = snap(node.duration);
       const isRest = node.nodeType === NodeType.RestNode;
+      const duration = snap(
+        isRest
+          ? node.duration
+          : node.duration - (node as NoteAtomNode).koronisDuration,
+      );
       if (isRest ? duration < 0 : duration <= 0) {
         unknownReasons.add('nonPositiveDuration');
         return null;
@@ -137,6 +131,33 @@ export function countBeats(
   });
 
   return result;
+}
+
+// Elements on each side that can change a count: see GORGON_REACH_ATOMS.
+const COUNT_MARGIN = 8;
+
+/**
+ * Counts the beats of the elements from `first` to just before `end` without
+ * the rest of the score, by position. Only these and a few around them are
+ * counted: a gorgon shortens the note before it. Leaves the elements as they
+ * are, so they need not have been laid out.
+ */
+export function countBeatsAround(
+  elements: readonly ScoreElement[],
+  first: number,
+  end: number,
+) {
+  const from = Math.max(first - COUNT_MARGIN, 0);
+  const window = elements.slice(
+    from,
+    Math.min(end + COUNT_MARGIN, elements.length),
+  );
+  // Counting identifies elements by index.
+  const indices = window.map((element) => element.index);
+  window.forEach((element, i) => (element.index = i));
+  const counts = countBeats(window);
+  window.forEach((element, i) => (element.index = indices[i]));
+  return (index: number): ElementBeatCount | undefined => counts[index - from];
 }
 
 /**
@@ -185,27 +206,38 @@ export function beatsBetween(
 }
 
 /**
- * The first boundary exactly `beats` after `from` where a bar can go: after an
- * element, or at a split point. A point at the end of an element is reported
- * as after that element, before any zero-beat elements that follow. Null when
- * the beats run out in the middle of a note, inside a neume without a split
- * point, past an unknown atom, or at or past element `end` (by default the
- * end of the sequence).
+ * Where a number of beats runs out: a boundary where a bar can go, or why
+ * there is none. `index` is the element that decides it.
+ *
+ * - `insideNeume`: in the middle of a note, or inside a neume without a split
+ *   point.
+ * - `unknown`: past an atom that cannot be counted.
+ * - `short`: there are fewer beats.
  */
-export function findBoundaryAfterBeats(
+export type BeatsEnd =
+  | { kind: 'boundary'; position: BeatBoundary }
+  | { kind: 'insideNeume' | 'unknown'; index: number }
+  | { kind: 'short' };
+
+/**
+ * Finds the first boundary exactly `beats` after `from`, before element `end`
+ * (by default the end of the sequence). A point at the end of an element is
+ * reported as after that element, before any zero-beat elements that follow.
+ */
+export function findBeatsEnd(
   counts: readonly ElementBeatCount[],
   from: BeatBoundary,
   beats: number,
   end = counts.length,
-): BeatBoundary | null {
+): BeatsEnd {
   const start = atomPosition(counts, from);
 
   if (start == null) {
-    return null;
+    return { kind: 'unknown', index: from.index };
   }
 
   if (beats === 0) {
-    return from;
+    return { kind: 'boundary', position: from };
   }
 
   let total = 0;
@@ -214,25 +246,69 @@ export function findBoundaryAfterBeats(
     for (let a = e === start.element ? start.atom : 0; a < atoms.length; a++) {
       const atom = atoms[a];
       if (atom == null) {
-        return null;
+        return { kind: 'unknown', index: e };
       }
       total = snap(total + atom);
-      if (total > beats) {
-        return null;
+      if (total < beats) {
+        continue;
       }
       if (total === beats) {
         if (a === atoms.length - 1) {
-          return { index: e, position: 'after' };
+          return {
+            kind: 'boundary',
+            position: { index: e, position: 'after' },
+          };
         }
         if (a + 1 === SPLIT_ATOM_INDEX && counts[e].splitOffset !== undefined) {
-          return { index: e, position: 'inside' };
+          return {
+            kind: 'boundary',
+            position: { index: e, position: 'inside' },
+          };
         }
-        return null;
       }
+      return { kind: 'insideNeume', index: e };
     }
   }
 
-  return null;
+  return { kind: 'short' };
+}
+
+/** The boundary that findBeatsEnd finds, or null. */
+export function findBoundaryAfterBeats(
+  counts: readonly ElementBeatCount[],
+  from: BeatBoundary,
+  beats: number,
+  end = counts.length,
+): BeatBoundary | null {
+  const found = findBeatsEnd(counts, from, beats, end);
+  return found.kind === 'boundary' ? found.position : null;
+}
+
+/**
+ * Whether no beats lie between two boundaries, `from` before or equal to
+ * `to`. Stops at the first beat.
+ */
+export function isZeroBeatsBetween(
+  counts: readonly ElementBeatCount[],
+  from: BeatBoundary,
+  to: BeatBoundary,
+) {
+  const fromAtom = atomPosition(counts, from);
+  const toAtom = atomPosition(counts, to);
+  if (fromAtom == null || toAtom == null) {
+    return false;
+  }
+  const last = Math.min(toAtom.element, counts.length - 1);
+  for (let e = fromAtom.element; e <= last; e++) {
+    const { atoms } = counts[e];
+    const end = e === toAtom.element ? toAtom.atom : atoms.length;
+    for (let a = e === fromAtom.element ? fromAtom.atom : 0; a < end; a++) {
+      if (atoms[a] !== 0) {
+        return false;
+      }
+    }
+  }
+  return true;
 }
 
 /**
@@ -321,6 +397,121 @@ export function coversBoundary(totals: BeatTotals, boundary: BeatBoundary) {
   return boundary.position === 'after'
     ? boundary.index >= totals.first - 1 && boundary.index < totals.end
     : boundary.index >= totals.first && boundary.index < totals.end;
+}
+
+/**
+ * Beats of blocks of elements, for answering beatsBetween for boundaries far
+ * apart without walking what lies between them. Unlike BeatTotals, an edit
+ * updates only the blocks it touches (see updateBeatSums).
+ */
+export interface BeatSums {
+  counts: readonly ElementBeatCount[];
+  /** In order, covering every element. */
+  blocks: readonly BeatBlock[];
+}
+
+interface BeatBlock {
+  /** The elements [first, end). */
+  first: number;
+  end: number;
+  /** Their beats, or null if any is unknown. */
+  beats: Beats;
+}
+
+const BLOCK_SIZE = 256;
+
+export function getBeatSums(counts: readonly ElementBeatCount[]): BeatSums {
+  return { counts, blocks: getBlocks(counts, 0, counts.length) };
+}
+
+// Blocks of BLOCK_SIZE up to twice that, or one smaller.
+function getBlocks(
+  counts: readonly ElementBeatCount[],
+  first: number,
+  end: number,
+): BeatBlock[] {
+  const blocks: BeatBlock[] = [];
+  for (let from = first; from < end;) {
+    const to = end - from < 2 * BLOCK_SIZE ? end : from + BLOCK_SIZE;
+    blocks.push({
+      first: from,
+      end: to,
+      beats: beatsBetween(
+        counts,
+        { index: from - 1, position: 'after' },
+        { index: to - 1, position: 'after' },
+      ),
+    });
+    from = to;
+  }
+  return blocks;
+}
+
+/**
+ * The sums after an edit: `counts` differ from the previous ones only in
+ * [from, to), in positions after the edit, and those from `to` on are moved by
+ * `shift`.
+ */
+export function updateBeatSums(
+  { blocks }: BeatSums,
+  counts: readonly ElementBeatCount[],
+  from: number,
+  to: number,
+  shift: number,
+): BeatSums {
+  const before = blocks.filter((block) => block.end <= from);
+  const rest = blocks.filter((block) => block.first >= to - shift);
+  // Blocks shrink as elements go, so a small neighbor is summed again too.
+  while (
+    before.length > 0 &&
+    before[before.length - 1].end - before[before.length - 1].first < BLOCK_SIZE
+  ) {
+    before.pop();
+  }
+  return {
+    counts,
+    blocks: [
+      ...before,
+      ...getBlocks(
+        counts,
+        before.at(-1)?.end ?? 0,
+        rest.length > 0 ? rest[0].first + shift : counts.length,
+      ),
+      ...(shift === 0
+        ? rest
+        : rest.map((block) => ({
+            first: block.first + shift,
+            end: block.end + shift,
+            beats: block.beats,
+          }))),
+    ],
+  };
+}
+
+/** beatsBetween, answered from sums. */
+export function beatsBetweenSums(
+  { counts, blocks }: BeatSums,
+  from: BeatBoundary,
+  to: BeatBoundary,
+): Beats {
+  const within = blocks.filter(
+    ({ first, end }) => first > from.index && end - 1 <= to.index - 1,
+  );
+  if (within.length === 0) {
+    return beatsBetween(counts, from, to);
+  }
+  return sum([
+    beatsBetween(counts, from, {
+      index: within[0].first - 1,
+      position: 'after',
+    }),
+    ...within.map(({ beats }) => beats),
+    beatsBetween(
+      counts,
+      { index: within[within.length - 1].end - 1, position: 'after' },
+      to,
+    ),
+  ]);
 }
 
 // The first atom after a boundary for counting known beats. A boundary

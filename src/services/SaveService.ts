@@ -1829,6 +1829,8 @@ export class SaveService {
       element.measureNumber = e.measureNumber;
       element.measureNumberOffsetX = e.measureNumberOffsetX || undefined;
       element.measureNumberOffsetY = e.measureNumberOffsetY || undefined;
+    } else {
+      element.measureNumberPending = e.measureNumberPending || undefined;
     }
 
     if (e.noteIndicator != null) {
@@ -2383,6 +2385,10 @@ export class SaveService {
     pageSetup.barHeight = ifChanged(p.barHeight, defaults.barHeight) as
       BarHeight_v1 | undefined;
     pageSetup.barNumberEveryMeasure = p.barNumberEveryMeasure || undefined;
+    pageSetup.barPrintBeatNumbers = ifChanged(
+      p.barPrintBeatNumbers,
+      defaults.barPrintBeatNumbers,
+    );
     pageSetup.barLineBreak = ifChanged(
       p.barLineBreak,
       defaults.barLineBreak,
@@ -2416,6 +2422,7 @@ export class SaveService {
     );
     pageSetup.barHeight = pick(p.barHeight, BarHeight, pageSetup.barHeight);
     pageSetup.barNumberEveryMeasure = p.barNumberEveryMeasure === true;
+    pageSetup.barPrintBeatNumbers = p.barPrintBeatNumbers !== false;
     pageSetup.barLineBreak = pick(
       p.barLineBreak,
       BarLineBreak,
@@ -3041,6 +3048,8 @@ export class SaveService {
       element.measureNumber = e.measureNumber;
       element.measureNumberOffsetX = e.measureNumberOffsetX ?? null;
       element.measureNumberOffsetY = e.measureNumberOffsetY ?? null;
+    } else {
+      element.measureNumberPending = e.measureNumberPending === true;
     }
 
     element.barInside = this.LoadBar_v1(e.barInside);

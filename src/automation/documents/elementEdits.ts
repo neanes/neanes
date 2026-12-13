@@ -420,6 +420,14 @@ export function planElementEdits(
     if (element instanceof ImageBoxElement && typeof update.data === 'string') {
       element.data = update.data;
     }
+    // A note with a number does not wait for one.
+    if (
+      element.elementType === ElementType.Note &&
+      Object.hasOwn(update, 'measureNumber') &&
+      !Object.hasOwn(update, 'measureNumberPending')
+    ) {
+      update.measureNumberPending = false;
+    }
     // Bar fields edit one Bar value per slot (barAfter, barInside).
     applyBarProperties(
       element,

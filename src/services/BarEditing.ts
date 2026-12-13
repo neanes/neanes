@@ -24,6 +24,12 @@ export interface BarList {
   startBar: Bar | null;
 }
 
+/** A bar and where it is in a list. */
+export interface PlacedBar {
+  position: BeatBoundary;
+  bar: Bar;
+}
+
 /**
  * One bar edit: the new value of an element's `barAfter`, a note's
  * `barInside` or a list's `startBar`. Bars are values, so every edit replaces
@@ -74,9 +80,19 @@ export function getBarAt(
   return index < 0 ? startBar : getElementBar(elements[index], position);
 }
 
-/** The bar an owner holds: an element's `barAfter` or a staff's `startBar`. */
+/**
+ * The bar after an element that the editor can select: the stored one, or the
+ * one that closes a numbered measure there (see closingBarAfter).
+ */
+export function getBarStop(element: ScoreElement): Bar | null {
+  return isNote(element)
+    ? (element.closingBarAfter ?? element.barAfter)
+    : element.barAfter;
+}
+
+/** The selectable bar an owner holds (see getBarStop), or a staff's start bar. */
 export function getOwnedBar(owner: ScoreElement | Staff): Bar | null {
-  return owner instanceof Staff ? owner.startBar : owner.barAfter;
+  return owner instanceof Staff ? owner.startBar : getBarStop(owner);
 }
 
 /** Applies changes directly; the editor wraps them in undoable commands. */

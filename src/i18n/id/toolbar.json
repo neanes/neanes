@@ -90,13 +90,27 @@
   "measureFeedback": {
     "tooLong": "Birama ini memiliki lebih dari {{max}} ketukan.",
     "beatsMismatch": "Birama ini memiliki {{beats}} ketukan, tetapi angkanya menyatakan {{expected}}.",
-    "unconfirmedNumber": "Garis birama yang menutup birama {{expected}} ketukan ini belum dikonfirmasi.",
+    "beatsMismatchLong": "Birama ini memiliki lebih dari {{max}} ketukan, tetapi angkanya menyatakan {{expected}}.",
+    "beatsEndInsideNeume": "{{count}} ketukan berakhir di dalam neume, tempat garis birama tidak dapat diletakkan.",
+    "beatsEndInsideNeume_one": "{{count}} ketukan berakhir di dalam neume, tempat garis birama tidak dapat diletakkan.",
+    "beatsEndInsideNeume_few": "{{count}} ketukan berakhir di dalam neume, tempat garis birama tidak dapat diletakkan.",
+    "beatsEndInsideNeume_many": "{{count}} ketukan berakhir di dalam neume, tempat garis birama tidak dapat diletakkan.",
+    "beatsEndInsideNeume_other": "{{count}} ketukan berakhir di dalam neume, tempat garis birama tidak dapat diletakkan.",
+    "beatsUnknown": "Ketukan birama ini tidak dapat dihitung.",
+    "numberCutShort": "Ada angka lain sebelum {{count}} ketukan ini lengkap.",
+    "numberCutShort_one": "Ada angka lain sebelum {{count}} ketukan ini lengkap.",
+    "numberCutShort_few": "Ada angka lain sebelum {{count}} ketukan ini lengkap.",
+    "numberCutShort_many": "Ada angka lain sebelum {{count}} ketukan ini lengkap.",
+    "numberCutShort_other": "Ada angka lain sebelum {{count}} ketukan ini lengkap.",
+    "noNumber": "Angka ketukan harus bilangan bulat dari 2 sampai 8, tetapi birama ini memiliki {{beats}} ketukan.",
+    "notWhole": "Jumlah ketukan birama ini bukan bilangan bulat: {{beats}}.",
+    "oddBeats": "Birama tanpa angka memiliki 2 ketukan, tetapi jumlahnya di sini {{beats}}.",
     "fitBar": "Sesuaikan garis birama ke {{count}} ketukan",
     "fitBar_one": "Sesuaikan garis birama ke {{count}} ketukan",
     "fitBar_few": "Sesuaikan garis birama ke {{count}} ketukan",
     "fitBar_many": "Sesuaikan garis birama ke {{count}} ketukan",
     "fitBar_other": "Sesuaikan garis birama ke {{count}} ketukan",
-    "confirmGhostBar": "Klik untuk mengonfirmasi garis birama ini, atau pilih neume sebelumnya lalu tekan"
+    "fitNumber": "Ubah angka menjadi {{number}}"
   },
   "dropCap": {
     "lineSpan": "Baris untuk Turun"

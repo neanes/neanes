@@ -1,0 +1,299 @@
+import { describe, expect, it } from 'vitest';
+
+import { BarRole, BarStylePreset, createBar } from '@/models/Bar';
+import type { ScoreElement } from '@/models/Element';
+import {
+  DropCapElement,
+  MartyriaElement,
+  ModeKeyElement,
+  NoteElement,
+  TextBoxElement,
+} from '@/models/Element';
+import {
+  GorgonNeume,
+  MeasureNumber,
+  QuantitativeNeume,
+  TimeNeume,
+} from '@/models/Neumes';
+import { PageSetup } from '@/models/PageSetup';
+
+import { applyBarStylePreset } from './BarStyles';
+import type { ImplicitMeasures } from './ImplicitMeasures';
+import { getAllMeasures } from './ImplicitMeasures';
+import {
+  applyLegacyBarFields,
+  getLastBarAnalysis,
+  getLastImplicitMeasures,
+} from './LegacyBars';
+import { getMeasureNumber } from './MeasureDerivation';
+import type { MeasureFocus } from './MeasureFeedback';
+import {
+  findFocusedMeasures,
+  getMeasureSpans,
+  getMeasureStatus,
+  getWarningAnchors,
+  getWarningMessages,
+} from './MeasureFeedback';
+
+/**
+ * Elements written as tokens: x is a beat, X two (a held neume), g one with
+ * a gorgon (g g leaves the first with no beats, which cannot be counted), 3 a beat with that beat number, | a bar, and
+ * martyria, mode, drop, text and section the elements they name.
+ */
+function read(pattern: string) {
+  const elements: ScoreElement[] = [];
+  for (const token of pattern.split(' ')) {
+    if (token === '|') {
+      elements.at(-1)!.barAfter = createBar(BarRole.MeasureEdge);
+      continue;
+    }
+    const box = new TextBoxElement();
+    const others: Record<string, ScoreElement> = {
+      martyria: new MartyriaElement(),
+      mode: new ModeKeyElement(),
+      drop: new DropCapElement(),
+      text: box,
+      section: box,
+    };
+    if (token in others) {
+      if (token === 'section') {
+        box.runningMarkerRole = 'section';
+        box.content = 'Section';
+      }
+      elements.push(others[token]);
+      continue;
+    }
+    const note = new NoteElement();
+    note.quantitativeNeume = QuantitativeNeume.Ison;
+    if (token === 'X') {
+      note.timeNeume = TimeNeume.Klasma_Top;
+    } else if (token === 'g') {
+      note.gorgonNeume = GorgonNeume.Gorgon_Top;
+    } else if (token === '3') {
+      note.measureNumber = MeasureNumber.Three;
+    }
+    elements.push(note);
+  }
+  return elements;
+}
+
+function derive(pattern: string, preset = BarStylePreset.SimonosPetras) {
+  const elements = read(pattern);
+  const pageSetup = new PageSetup();
+  applyBarStylePreset(pageSetup, preset);
+  applyLegacyBarFields(elements, pageSetup);
+  return {
+    elements,
+    ...getLastBarAnalysis(elements)!,
+    implicit: getLastImplicitMeasures(elements),
+  };
+}
+
+// Each measure as the elements [first, last] it holds, a star for a marked one.
+function listMeasures(implicit: ImplicitMeasures | null) {
+  return getAllMeasures(implicit!).map(
+    ({ start, end, implicit, warnings }) =>
+      `${start.index + 1}-${end.index}${implicit ? '' : '*'}${warnings.includes('oddBeats') ? '!' : ''}`,
+  );
+}
+
+const measuresOf = (pattern: string) => listMeasures(derive(pattern).implicit);
+
+describe('getAllMeasures', () => {
+  it('counts by twos where nothing is marked', () => {
+    expect(measuresOf('x x x x x')).toEqual(['0-1', '2-3', '4-4']);
+  });
+
+  it('starts again after a numbered measure', () => {
+    expect(measuresOf('x x 3 x x x x')).toEqual(['0-1', '2-4*', '5-6']);
+  });
+
+  it('starts again at a bar', () => {
+    expect(measuresOf('x x x x x | x x')).toEqual([
+      '0-1',
+      '2-3',
+      '4-4!',
+      '5-6',
+    ]);
+  });
+
+  it('starts again at a mode key and a section, without a warning', () => {
+    expect(measuresOf('x x x mode x x x section x x')).toEqual([
+      '0-1',
+      '2-2',
+      '4-5',
+      '6-6',
+      '8-9',
+    ]);
+  });
+
+  it('goes on past a drop cap and a text box', () => {
+    expect(measuresOf('x x x drop x x text x')).toEqual(['0-1', '2-4', '5-7']);
+  });
+
+  it('takes a martyria into the measure before it', () => {
+    expect(measuresOf('x x martyria x x')).toEqual(['0-2', '3-4']);
+  });
+
+  it('joins the measures that a held neume covers', () => {
+    expect(measuresOf('x X x x x')).toEqual(['0-2', '3-4']);
+  });
+
+  it('warns about a beat left before a number', () => {
+    expect(measuresOf('x x x 3 x x')).toEqual(['0-1', '2-2!', '3-5*']);
+  });
+
+  it('warns about a measure that a held neume leaves odd', () => {
+    expect(measuresOf('x X | x x')).toEqual(['0-1!', '2-3']);
+  });
+
+  it('stops at beats that cannot be counted, until the next restart', () => {
+    expect(measuresOf('x x x g g x | x x')).toEqual(['0-1', '6-7']);
+  });
+});
+
+describe('getLastImplicitMeasures', () => {
+  it('finds none where numbers do not start measures', () => {
+    for (const preset of [
+      BarStylePreset.Karas,
+      BarStylePreset.NotPrinted,
+      BarStylePreset.None,
+    ]) {
+      expect(derive('x x x x', preset).implicit).toBeNull();
+    }
+  });
+
+  it('keeps them out of the measures that bars are drawn for', () => {
+    const { elements, derivation } = derive('x x x x');
+
+    expect(derivation.measures).toEqual([]);
+    expect(elements.every((element) => element.barAfter === null)).toBe(true);
+    expect(
+      elements.every(
+        (element) =>
+          (element as NoteElement).measureBarLeft === null &&
+          (element as NoteElement).measureBarRight === null,
+      ),
+    ).toBe(true);
+  });
+});
+
+describe('feedback on implicit measures', () => {
+  function getStatus(pattern: string, focus: MeasureFocus) {
+    const { derivation, counts, implicit } = derive(pattern);
+    const measures = findFocusedMeasures(derivation, implicit, focus);
+    return getMeasureStatus(derivation, counts, focus, measures);
+  }
+
+  it('gives the beat in the status bar', () => {
+    expect(getStatus('x x x x', { kind: 'element', index: 3 })).toMatchObject({
+      kind: 'measure',
+      number: null,
+      beat: 2,
+      of: '2',
+    });
+  });
+
+  it('counts the beats so far in one that is not full yet', () => {
+    expect(getStatus('x x x', { kind: 'element', index: 2 })).toMatchObject({
+      kind: 'inProgress',
+      beats: 1,
+    });
+  });
+
+  it('finds the measures on both sides of a bar', () => {
+    const { derivation, implicit } = derive('x x x x | x x 3 x x');
+
+    expect(
+      findFocusedMeasures(derivation, implicit, { kind: 'bar', index: 3 }),
+    ).toMatchObject({
+      before: { start: { index: 1 }, end: { index: 3 } },
+      after: { start: { index: 3 }, end: { index: 5 } },
+    });
+  });
+
+  it('finds one beside a numbered measure', () => {
+    const { derivation, implicit } = derive('3 x x x x');
+
+    expect(
+      findFocusedMeasures(derivation, implicit, { kind: 'bar', index: 2 }),
+    ).toMatchObject({
+      before: { implicit: false, start: { index: -1 } },
+      after: { implicit: true, start: { index: 2 }, end: { index: 4 } },
+    });
+  });
+
+  it('tints every measure, alternating', () => {
+    const { elements, derivation, implicit } = derive('x x 3 x x x x');
+
+    expect(
+      getMeasureSpans(elements, derivation, [], true, implicit).map(
+        ({ kind }) => kind,
+      ),
+    ).toEqual(['even', 'odd', 'even']);
+  });
+
+  it('puts the warning among the others, in score order', () => {
+    const { elements, derivation, implicit } = derive('x 3 x x x | x 3 x');
+    const anchors = getWarningAnchors(elements, derivation, implicit);
+    const indices = anchors.map(({ index }) => index);
+
+    expect(anchors.map(({ measure }) => measure.warnings)).toContainEqual([
+      'oddBeats',
+    ]);
+    expect(indices).toEqual([...indices].sort((a, b) => a - b));
+    expect(indices).toEqual([0, 4, 5]);
+  });
+});
+
+describe('mode keys', () => {
+  it('start the count again without a warning about an upbeat', () => {
+    expect(measuresOf('x x mode x | x x')).toEqual(['0-1', '3-3*', '4-5']);
+  });
+
+  it('end measures and restart their numbers', () => {
+    const { derivation } = derive(
+      'x x | x x mode x x | x x |',
+      BarStylePreset.Karas,
+    );
+    expect(
+      derivation.measures.map((measure) => [
+        measure.start.index + 1,
+        measure.end.index,
+        getMeasureNumber(derivation, measure),
+      ]),
+    ).toEqual([
+      [0, 1, 1],
+      [2, 3, 2],
+      [5, 6, 1],
+      [7, 8, 2],
+    ]);
+  });
+});
+
+describe('getWarningMessages', () => {
+  const messagesOf = (pattern: string, pending = false) => {
+    const elements = read(pattern);
+    if (pending) {
+      (elements[0] as NoteElement).measureNumberPending = true;
+    }
+    const pageSetup = new PageSetup();
+    applyBarStylePreset(pageSetup, BarStylePreset.SimonosPetras);
+    applyLegacyBarFields(elements, pageSetup);
+    const { derivation } = getLastBarAnalysis(elements)!;
+    return getWarningMessages(derivation.measures[0]);
+  };
+  const beats = (count: number) => Array(count).fill('x').join(' ');
+
+  it('says that a long measure is long, not uncountable', () => {
+    expect(messagesOf(`${beats(13)} |`, true)).toEqual(['tooLong']);
+  });
+
+  it('says that beats are uncountable when one is unknown', () => {
+    expect(messagesOf('x g g x |', true)).toEqual(['beatsUnknown']);
+  });
+
+  it('gives the counted beats otherwise', () => {
+    expect(messagesOf(`${beats(9)} |`, true)).toEqual(['noNumber']);
+  });
+});

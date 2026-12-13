@@ -1666,6 +1666,27 @@
                           })
                         }}</FieldLabel>
                       </Field>
+                      <Field
+                        v-if="numbersStartMeasures(form)"
+                        orientation="horizontal"
+                      >
+                        <Checkbox
+                          id="page-setup-bar-print-beat-numbers"
+                          :model-value="form.barPrintBeatNumbers"
+                          @update:model-value="
+                            setBarStyleOption(
+                              form,
+                              'barPrintBeatNumbers',
+                              $event === true,
+                            )
+                          "
+                        />
+                        <FieldLabel for="page-setup-bar-print-beat-numbers">{{
+                          $t(($) => $.dialog.pageSetup.barPrintBeatNumbers, {
+                            ns: 'dialog',
+                          })
+                        }}</FieldLabel>
+                      </Field>
                     </FieldGroup>
                   </FieldSet>
                   <FieldSet v-if="barOptionsOffered">
@@ -2045,6 +2066,7 @@ import {
   MAX_FOOTNOTE_START_NUMBER,
 } from '@/services/FootnoteMarker';
 import { beatNumbersAreCounted } from '@/services/MeasureDerivation';
+import { numbersStartMeasures } from '@/services/MeasureNumbers';
 import { NeumeMappingService } from '@/services/NeumeMappingService';
 import { SaveService } from '@/services/SaveService';
 import {

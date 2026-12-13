@@ -67,6 +67,8 @@ export class NoteAtomNode implements PitchNode, TemporalNode {
   public virtualNote: ScaleNote = ScaleNote.Pa;
   public scale: Scale = Scale.Diatonic;
   public duration: number = 0;
+  /** The part of `duration` that a koronis adds in playback. */
+  public koronisDuration: number = 0;
   public approximate: boolean = false;
   public ignoreAttractions: boolean = false;
   public accidental: Accidental | null = null;
@@ -204,6 +206,7 @@ export class AnalysisService {
         noteAtomNode.duration += timeMap.get(noteElement.timeNeume)!;
       }
       if (noteElement.koronis && index === noteSpread.length - 1) {
+        noteAtomNode.koronisDuration = noteAtomNode.duration;
         noteAtomNode.duration *= 2;
       }
       noteAtomNode.ignoreAttractions = noteElement.ignoreAttractions;

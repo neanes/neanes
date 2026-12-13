@@ -61,6 +61,10 @@ export function getPlainGlyph(role: BarRole, height: BarHeight) {
   return role === BarRole.Subdivision ? THESEOS[height] : SINGLE[height];
 }
 
+export function isDoubleGlyph(glyph: MeasureBar | null) {
+  return glyph != null && doubles.has(glyph);
+}
+
 /** The glyph of the same shape at `height`. */
 export function withGlyphHeight(glyph: MeasureBar, height: BarHeight) {
   const inline = toInlineMeasureBar(glyph);

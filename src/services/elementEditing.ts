@@ -10,6 +10,7 @@ import { StateEditCommand } from '@/services/history/commands/StateEditCommand';
 import type { UpdatePropertiesCommandArgs } from '@/services/history/commands/UpdatePropertiesCommand';
 import { UpdatePropertiesCommand } from '@/services/history/commands/UpdatePropertiesCommand';
 import type { Command } from '@/services/history/CommandService';
+import type { NumberedMeasureEdit } from '@/services/NumberedMeasures';
 
 // Only notation edits capture notation. Lyrics, formatting, and collections keep
 // their ordinary property commands so undo does not overwrite unrelated edits.
@@ -92,6 +93,22 @@ export function createBarChangeCommands(
           newValues: { [change.key]: change.value },
         }),
   );
+}
+
+export function createNumberedMeasureCommands({
+  bars,
+  numbers,
+}: NumberedMeasureEdit): Command[] {
+  return [
+    ...createBarChangeCommands(bars),
+    ...numbers.map(
+      ({ note, ...newValues }) =>
+        new UpdatePropertiesCommand<NoteElement>({
+          target: reactive(note) as NoteElement,
+          newValues,
+        }),
+    ),
+  ];
 }
 
 export const fthoraInterpretationKeys = {

@@ -1,4 +1,3 @@
-import type { AppTooltipValue } from '@/components/AppTooltip.types';
 import type InlineEditor from '@/customEditor';
 import type { Bar } from '@/models/Bar';
 import type {
@@ -11,7 +10,6 @@ import type {
   ScoreElement,
   TextBoxElement,
 } from '@/models/Element';
-import type { MeasureBar } from '@/models/Neumes';
 import type { Measure } from '@/services/MeasureDerivation';
 import type { MeasureSpanIndex } from '@/services/MeasureFeedback';
 
@@ -37,28 +35,21 @@ export interface ScorePageInteraction {
   measureFeedback: MeasureFeedbackView | null;
 }
 
-// A dashed ghost bar drawn on a note: after it, or at its split point.
-export interface GhostBarView {
-  inside: boolean;
-  glyph: MeasureBar;
-  tooltip: AppTooltipValue;
-  measure: Measure;
-}
-
 // A measure warning marker drawn on a note: after it, or at its split point.
 export interface BarWarningView {
   inside: boolean;
   message: string;
   // The "Fit bar to N beats" action, or null when it does not apply.
   fitLabel: string | null;
+  // The "Change the number to N" action, or null.
+  renumberLabel: string | null;
   measure: Measure;
 }
 
-// Editor-only measure feedback; never printed or exported. The maps are
+// Editor-only measure feedback; never printed or exported. The warnings are
 // keyed by raw elements.
 export interface MeasureFeedbackView {
   spans: MeasureSpanIndex;
-  ghosts: ReadonlyMap<ScoreElement, GhostBarView>;
   warnings: ReadonlyMap<ScoreElement, BarWarningView>;
   // The bars to mark in a style that does not print them: all of them, or
   // only the selected one. Null when bars are printed.
@@ -71,8 +62,8 @@ export interface ScorePageEvents {
   pressNeume: [element: ScoreElement];
   pressNeumeRange: [element: ScoreElement];
   selectBar: [bar: Bar];
-  // Confirms a ghost bar or moves a misplaced bar to the measure's beats.
-  fitMeasureBar: [measure: Measure];
+  // Makes the bar or the number of a numbered measure fit the other.
+  fitMeasure: [measure: Measure, change: 'bar' | 'number'];
   returnToFootnoteReference: [element: ScoreElement];
   activateFootnote: [id: string];
   selectLyrics: [element: NoteElement];

@@ -138,6 +138,7 @@ export class PageSetup {
   public barUnbarredStretch: BarUnbarredStretch | undefined = undefined;
   public barHeight: BarHeight | undefined = undefined;
   public barNumberEveryMeasure: boolean | undefined = undefined;
+  public barPrintBeatNumbers: boolean | undefined = undefined;
   public barLineBreak: BarLineBreak | undefined = undefined;
   public barMeasureSides: BarMeasureSides | undefined = undefined;
   public barMartyriaPlacement: BarMartyriaPlacement | undefined = undefined;

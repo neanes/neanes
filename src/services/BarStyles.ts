@@ -29,6 +29,7 @@ export type BarStyleSettings = Pick<
   | 'barHeight'
   | 'barMeasureSides'
   | 'barNumberEveryMeasure'
+  | 'barPrintBeatNumbers'
   | 'barMartyriaPlacement'
   | 'barLineBreak'
 >;
@@ -39,7 +40,10 @@ export const barStyleLastUsedKey = 'barStyleLastUsed';
 export type BarStyleOptions = Omit<BarStyleSettings, 'barStylePreset'>;
 
 type MeasureOption =
-  'barUnbarredStretch' | 'barMeasureSides' | 'barNumberEveryMeasure';
+  | 'barUnbarredStretch'
+  | 'barMeasureSides'
+  | 'barNumberEveryMeasure'
+  | 'barPrintBeatNumbers';
 
 /**
  * The options each named preset sets. Custom keeps whatever options the
@@ -61,6 +65,7 @@ export const barStylePresets: Record<
     barUnbarredStretch: BarUnbarredStretch.Unmarked,
     barMeasureSides: BarMeasureSides.End,
     barNumberEveryMeasure: false,
+    barPrintBeatNumbers: true,
   },
   // Bars are never drawn, so what they would look like does not matter; it is
   // kept for going back to a style that draws them.
@@ -68,14 +73,16 @@ export const barStylePresets: Record<
     barUnbarredStretch: BarUnbarredStretch.Unmarked,
     barMeasureSides: BarMeasureSides.End,
     barNumberEveryMeasure: false,
+    barPrintBeatNumbers: true,
   },
-  // Only unusual measures are marked, with a typed beat count and a full
-  // bar at the end.
+  // Only unusual measures are marked, with a beat number and a full bar at
+  // the end.
   [BarStylePreset.SimonosPetras]: {
     barUnbarredStretch: BarUnbarredStretch.Unmarked,
     barHeight: BarHeight.Full,
     barMeasureSides: BarMeasureSides.End,
     barNumberEveryMeasure: false,
+    barPrintBeatNumbers: true,
     barMartyriaPlacement: BarMartyriaPlacement.After,
     barLineBreak: BarLineBreak.End,
   },
@@ -85,6 +92,7 @@ export const barStylePresets: Record<
     barHeight: BarHeight.Half,
     barMeasureSides: BarMeasureSides.Both,
     barNumberEveryMeasure: false,
+    barPrintBeatNumbers: true,
     barMartyriaPlacement: BarMartyriaPlacement.Above,
     barLineBreak: BarLineBreak.Both,
   },
@@ -97,6 +105,7 @@ export function getBarStyle(pageSetup: BarStyleSettings): BarStyleSettings {
     barHeight: pageSetup.barHeight,
     barMeasureSides: pageSetup.barMeasureSides,
     barNumberEveryMeasure: pageSetup.barNumberEveryMeasure,
+    barPrintBeatNumbers: pageSetup.barPrintBeatNumbers,
     barMartyriaPlacement: pageSetup.barMartyriaPlacement,
     barLineBreak: pageSetup.barLineBreak,
   };
@@ -175,6 +184,7 @@ export function parseBarStyle(value: unknown): BarStyleSettings | null {
     !isEnumValue(BarHeight, style.barHeight) ||
     !isEnumValue(BarMeasureSides, style.barMeasureSides) ||
     typeof style.barNumberEveryMeasure !== 'boolean' ||
+    typeof style.barPrintBeatNumbers !== 'boolean' ||
     !isEnumValue(BarMartyriaPlacement, style.barMartyriaPlacement) ||
     !isEnumValue(BarLineBreak, style.barLineBreak)
   ) {
@@ -253,7 +263,7 @@ function createSampleElements(style: BarStyleSettings) {
   // Only unusual measures are marked: one among measures without bars.
   return [
     ...createSamplePart(4),
-    ...createSamplePart(3, BarRole.MeasureEdge, MeasureNumber.Three),
+    ...createSamplePart(3, null, MeasureNumber.Three),
     createSampleMartyria(),
     ...createSamplePart(4),
   ];

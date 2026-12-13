@@ -296,7 +296,7 @@ Press <kbd>Q</kbd> to toggle the automatically calculated note indicator on the 
 
 ## Bars
 
-Press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>B</kbd> to put a bar after the selected neume; press again to remove it. On a neume that can hold a bar above it, such as Running Elaphron, the second press moves the bar above and the third removes it. Press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Alt</kbd>+<kbd>B</kbd> to add or remove a bar before it. Add <kbd>Shift</kbd> to either for a subdivision. With several neumes selected, <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>B</kbd> puts bars at both ends to make them one measure. The bar style in Page Setup chooses how bars are drawn. With a ghost bar after the selected neume, <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>B</kbd> confirms it.
+Press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>B</kbd> to put a bar after the selected neume; press again to remove it. On a neume that can hold a bar above it, such as Running Elaphron, the second press moves the bar above and the third removes it. Press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Alt</kbd>+<kbd>B</kbd> to add or remove a bar before it. Add <kbd>Shift</kbd> to either for a subdivision. With several neumes selected, <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>B</kbd> puts bars at both ends to make them one measure. The bar style in Page Setup chooses how bars are drawn. In the Simonos Petras style, <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>B</kbd> numbers the selected neumes as a measure. After the last neume of a numbered measure, it removes the measure.
 
 In the Bars Only style, the shortcuts below choose the type of the bar. They add a bar before the selected neume or martyria; press again to move it after, and again to remove it. A half-height bar goes above a neume that can hold one, such as Running Elaphron, instead of before it. With a bar selected, they change its type. They do nothing in the other styles.
 
@@ -323,5 +323,5 @@ In the Bars Only style, the shortcuts below choose the type of the bar. They add
 | <span class="neume" aria-hidden="true">&#xe000;&#xe225;</span> | Measure number seven | <kbd>7</kbd>      |
 | <span class="neume" aria-hidden="true">&#xe000;&#xe226;</span> | Measure number eight | <kbd>8</kbd>      |
 
-In the Simonos Petras style, a measure number starts a measure of that many beats at its neume.
+In the Simonos Petras style, a measure number starts a measure of that many beats at its neume, and the bar that ends it appears by itself.
 <!-- END GENERATED KEYBOARD REFERENCE -->

@@ -15,7 +15,6 @@ import {
 } from '@/models/Element';
 import { MeasureNumber, QuantitativeNeume } from '@/models/Neumes';
 
-import { applyBarChanges } from './BarEditing';
 import type { BeatBoundary } from './BeatCounting';
 import { countBeats } from './BeatCounting';
 import type { MeasureEnd } from './MarkedMeasures';
@@ -23,14 +22,11 @@ import type { BarStyle } from './MeasureDerivation';
 import { deriveMeasures } from './MeasureDerivation';
 import type { MeasureSpan } from './MeasureFeedback';
 import {
-  canFitBar,
   findMeasureAtElement,
   findMeasureSpans,
   findNextWarning,
   getBarTicks,
   getBeatsLabel,
-  getFitBarChanges,
-  getGhostBars,
   getMeasureBand,
   getMeasureSpans,
   getMeasureStatus,
@@ -283,116 +279,6 @@ describe('getMeasureBand', () => {
 
   it('skips lines with none of the span', () => {
     expect(getMeasureBand(line, span(5, 9))).toBeNull();
-  });
-});
-
-describe('ghost bars and Fit bar', () => {
-  it('shows a ghost for an unconfirmed number and confirms it', () => {
-    const elements = [
-      n({ number: MeasureNumber.Three }),
-      ...notes('x x x x x'),
-    ];
-    const { derivation } = derive(elements, SIMONOS_PETRAS);
-    const ghosts = getGhostBars(derivation);
-
-    expect(ghosts.map((ghost) => ghost.position)).toEqual([after(2)]);
-
-    applyBarChanges(getFitBarChanges(elements, derivation, ghosts[0].measure));
-
-    expect(elements[2].barAfter?.role).toBe(BarRole.MeasureEdge);
-    const { derivation: confirmed } = derive(elements, SIMONOS_PETRAS);
-    expect(confirmed.measures[0].warnings).toEqual([]);
-    expect(getGhostBars(confirmed)).toEqual([]);
-  });
-
-  it('moves a misplaced bar to the ghost, keeping its overrides', () => {
-    const elements = [n({ number: MeasureNumber.Three }), ...notes('x x x |')];
-    const bar = createBar(BarRole.MeasureEdge, { offsetX: 1 });
-    elements[3].barAfter = bar;
-    const { derivation } = derive(elements, SIMONOS_PETRAS);
-    const [ghost] = getGhostBars(derivation);
-
-    expect(ghost.position).toEqual(after(2));
-
-    applyBarChanges(getFitBarChanges(elements, derivation, ghost.measure));
-
-    expect(elements[2].barAfter).toBe(bar);
-    expect(elements[3].barAfter).toBeNull();
-  });
-
-  it('turns a subdivision at the ghost into a measure edge', () => {
-    const elements = [n({ number: MeasureNumber.Two }), ...notes('x : x x |')];
-    const { derivation } = derive(elements, SIMONOS_PETRAS);
-    const [ghost] = getGhostBars(derivation);
-
-    applyBarChanges(getFitBarChanges(elements, derivation, ghost.measure));
-
-    expect(elements[1].barAfter?.role).toBe(BarRole.MeasureEdge);
-    expect(elements[3].barAfter).toBeNull();
-  });
-
-  it('puts the bar inside a split-point neume', () => {
-    const elements = [
-      n({ number: MeasureNumber.Two }),
-      n(),
-      n({ neume: QuantitativeNeume.RunningElaphron }),
-    ];
-    const { derivation } = derive(elements, SIMONOS_PETRAS);
-    const [ghost] = getGhostBars(derivation);
-
-    expect(ghost.position).toEqual(inside(2));
-
-    applyBarChanges(getFitBarChanges(elements, derivation, ghost.measure));
-
-    expect(elements[2].barInside?.role).toBe(BarRole.MeasureEdge);
-  });
-
-  it('shows no ghost past the next typed number', () => {
-    const elements = [
-      n({ number: MeasureNumber.Three }),
-      n(),
-      n({ number: MeasureNumber.Three }),
-      ...notes('x x x'),
-    ];
-    const { derivation } = derive(elements, SIMONOS_PETRAS);
-
-    expect(getGhostBars(derivation).map((ghost) => ghost.position)).toEqual([
-      after(4),
-    ]);
-  });
-
-  it('shows no ghost until enough beats are typed', () => {
-    const { derivation } = derive(
-      [n({ number: MeasureNumber.Four }), n()],
-      SIMONOS_PETRAS,
-    );
-
-    expect(getGhostBars(derivation)).toEqual([]);
-  });
-
-  it('fits a long measure whose typed number its closing bar misses', () => {
-    const elements = [
-      n({ number: MeasureNumber.Four }),
-      ...notes(`${'x '.repeat(15)}|`),
-    ];
-    const { derivation } = derive(elements, SIMONOS_PETRAS);
-    const [measure] = derivation.measures;
-
-    expect(measure.warnings).toEqual(['tooLong']);
-    expect(canFitBar(measure)).toBe(true);
-
-    applyBarChanges(getFitBarChanges(elements, derivation, measure));
-
-    expect(elements[3].barAfter?.role).toBe(BarRole.MeasureEdge);
-    expect(elements[15].barAfter).toBeNull();
-  });
-
-  it('does not fit a long measure without a typed number', () => {
-    const { derivation } = derive(notes(`${'x '.repeat(16)}|`), KARAS);
-    const [measure] = derivation.measures;
-
-    expect(measure.warnings).toEqual(['tooLong']);
-    expect(canFitBar(measure)).toBe(false);
   });
 });
 

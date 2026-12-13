@@ -90,13 +90,27 @@
   "measureFeedback": {
     "tooLong": "Această măsură are mai mult de {{max}} timpi.",
     "beatsMismatch": "Această măsură are {{beats}} timpi, dar numărul ei indică {{expected}}.",
-    "unconfirmedNumber": "Bara care încheie această măsură de {{expected}} timpi nu este încă confirmată.",
+    "beatsMismatchLong": "Această măsură are mai mult de {{max}} timpi, dar numărul ei indică {{expected}}.",
+    "beatsEndInsideNeume": "{{count}} timpi se termină în interiorul unei neume, unde nu poate sta o bară.",
+    "beatsEndInsideNeume_one": "{{count}} timp se termină în interiorul unei neume, unde nu poate sta o bară.",
+    "beatsEndInsideNeume_few": "{{count}} timpi se termină în interiorul unei neume, unde nu poate sta o bară.",
+    "beatsEndInsideNeume_many": "{{count}} de timpi se termină în interiorul unei neume, unde nu poate sta o bară.",
+    "beatsEndInsideNeume_other": "{{count}} de timpi se termină în interiorul unei neume, unde nu poate sta o bară.",
+    "beatsUnknown": "Timpii acestei măsuri nu pot fi numărați.",
+    "numberCutShort": "Un alt număr apare înainte ca acești {{count}} timpi să fie compleți.",
+    "numberCutShort_one": "Un alt număr apare înainte ca acest {{count}} timp să fie complet.",
+    "numberCutShort_few": "Un alt număr apare înainte ca acești {{count}} timpi să fie compleți.",
+    "numberCutShort_many": "Un alt număr apare înainte ca acești {{count}} de timpi să fie compleți.",
+    "numberCutShort_other": "Un alt număr apare înainte ca acești {{count}} de timpi să fie compleți.",
+    "noNumber": "Numărul de timpi trebuie să fie întreg, de la 2 la 8, dar această măsură are {{beats}} timpi.",
+    "notWhole": "Timpii acestei măsuri nu dau un număr întreg: {{beats}}.",
+    "oddBeats": "Măsurile fără număr au 2 timpi, dar aici totalul este {{beats}}.",
     "fitBar": "Potrivește bara la {{count}} timpi",
     "fitBar_one": "Potrivește bara la {{count}} timp",
     "fitBar_few": "Potrivește bara la {{count}} timpi",
     "fitBar_many": "Potrivește bara la {{count}} de timpi",
     "fitBar_other": "Potrivește bara la {{count}} de timpi",
-    "confirmGhostBar": "Faceți clic pentru a confirma această bară sau selectați neuma dinaintea ei și apăsați"
+    "fitNumber": "Schimbă numărul în {{number}}"
   },
   "dropCap": {
     "lineSpan": "Linii de coborâre"

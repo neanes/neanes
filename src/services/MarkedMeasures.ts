@@ -3,9 +3,8 @@ import { toRaw } from 'vue';
 import type { Bar } from '@/models/Bar';
 import { BarHeight, BarRole, createBar } from '@/models/Bar';
 import type { ScoreElement } from '@/models/Element';
-import { isSectionMarker } from '@/utils/runningMarkers';
 
-import type { BarChange, BarList } from './BarEditing';
+import type { BarChange, BarList, PlacedBar } from './BarEditing';
 import {
   applyBarChanges,
   cycleBar,
@@ -17,8 +16,13 @@ import {
   toggleBarBefore,
 } from './BarEditing';
 import type { BeatBoundary } from './BeatCounting';
-import { countBeats, knownTwelfths } from './BeatCounting';
-import { after, compare, MAX_MEASURE_BEATS } from './MeasureDerivation';
+import { countBeatsAround, knownTwelfths } from './BeatCounting';
+import {
+  after,
+  compare,
+  isMeasureBreak,
+  MAX_MEASURE_BEATS,
+} from './MeasureDerivation';
 
 // Measures in a style that does not print bars (see measuresAreMarked): only
 // the stretches the user marks. The bar at the start of one has
@@ -33,11 +37,6 @@ import { after, compare, MAX_MEASURE_BEATS } from './MeasureDerivation';
  */
 const MAX_REACH = 200;
 
-interface PlacedBar {
-  position: BeatBoundary;
-  bar: Bar;
-}
-
 const samePosition = (a: BeatBoundary, b: BeatBoundary) => compare(a, b) === 0;
 
 const isEdge = (bar: Bar | null): bar is Bar =>
@@ -50,7 +49,7 @@ function* positionsBefore(
 ): Generator<BeatBoundary> {
   let { index } = from;
   if (from.position === 'after' && index >= 0) {
-    if (isSectionMarker(elements[index])) {
+    if (isMeasureBreak(elements[index])) {
       return;
     }
     if (isNote(elements[index])) {
@@ -63,7 +62,7 @@ function* positionsBefore(
   const least = Math.max(index - MAX_REACH, 0);
   for (index--; index >= least; index--) {
     yield after(index);
-    if (isSectionMarker(elements[index])) {
+    if (isMeasureBreak(elements[index])) {
       return;
     }
     if (isNote(elements[index])) {
@@ -85,7 +84,7 @@ function* positionsAfter(
   }
   const end = Math.min(from.index + 1 + MAX_REACH, elements.length);
   for (let index = from.index + 1; index < end; index++) {
-    if (isSectionMarker(elements[index])) {
+    if (isMeasureBreak(elements[index])) {
       return;
     }
     if (isNote(elements[index])) {
@@ -130,8 +129,19 @@ function measureAround(list: BarList, position: BeatBoundary) {
   return end === null ? null : { start: start!.position, end: end.position };
 }
 
-// Collects changes by position, so that a later one replaces an earlier one.
-class Changes {
+function getChangePosition(list: BarList, change: BarChange): BeatBoundary {
+  return change.key === 'startBar'
+    ? after(-1)
+    : {
+        index: list.elements.indexOf(change.element),
+        position: change.key === 'barInside' ? 'inside' : 'after',
+      };
+}
+
+/**
+ * Collects changes by position, so that a later one replaces an earlier one.
+ */
+export class BarChangeSet {
   private readonly values = new Map<
     string,
     { position: BeatBoundary; value: Bar | null }
@@ -144,6 +154,10 @@ class Changes {
       position,
       value,
     });
+  }
+
+  public add(change: BarChange) {
+    this.set(getChangePosition(this.list, change), change.value);
   }
 
   /**
@@ -187,19 +201,6 @@ class Changes {
   }
 }
 
-// Beats of the elements from `first` to just after `end`, by position. Only
-// these and a few before them are counted: a gorgon shortens the note before
-// it, so the edges need a margin.
-function countAround(list: BarList, first: number, end: number) {
-  const { elements } = toRaw(list);
-  const margin = 8;
-  const from = Math.max(first - margin, 0);
-  const counts = countBeats(
-    elements.slice(from, Math.min(end + margin, elements.length)),
-  );
-  return (index: number) => counts[index - from];
-}
-
 // The measure edge nearest to a neume on one side, with no other neume
 // between: what lies there takes no beats.
 function edgeBeside(list: BarList, note: number, step: -1 | 1) {
@@ -209,7 +210,7 @@ function edgeBeside(list: BarList, note: number, step: -1 | 1) {
       return after(index);
     }
     const crossed = step < 0 ? elements[index] : elements[index + 1];
-    if (crossed === undefined || isNote(crossed) || isSectionMarker(crossed)) {
+    if (crossed === undefined || isNote(crossed) || isMeasureBreak(crossed)) {
       return null;
     }
   }
@@ -230,7 +231,8 @@ function getMeasureExtent(list: BarList, first: number, last: number) {
   const limit = MAX_MEASURE_BEATS * 12;
   const whole = (twelfths: number) => twelfths % 12 === 0;
   const stop = Math.min(last, first + MAX_REACH);
-  const countOf = countAround(list, first, stop + 2);
+  const counts = countBeatsAround(toRaw(list).elements, first, stop + 2);
+  const countOf = (index: number) => counts(index)!;
   // Twelfths of a beat before a neume's split point, if it has one.
   const splitAt = (index: number) => {
     const offset = countOf(index).splitOffset;
@@ -256,7 +258,7 @@ function getMeasureExtent(list: BarList, first: number, last: number) {
   };
   let lastNote = first;
   for (let index = first; index <= stop && total <= limit; index++) {
-    if (index > first && isSectionMarker(elements[index])) {
+    if (index > first && isMeasureBreak(elements[index])) {
       break;
     }
     if (!isNote(elements[index])) {
@@ -319,7 +321,7 @@ export function toggleMarkedMeasure(
   const { start: startAt, end: endAt } = getMeasureExtent(list, first, end);
   const startBar = getBarAt(list, startAt);
   const endBar = getBarAt(list, endAt);
-  const changes = new Changes(list);
+  const changes = new BarChangeSet(list);
 
   if (isEdge(startBar) && startBar.startsMeasure) {
     const next = edgeAfter(list, startAt);
@@ -353,13 +355,7 @@ export function toggleMarkedMeasure(
 // inside a measure: elsewhere there is nothing to divide.
 function withinMeasure(list: BarList, changes: BarChange[]) {
   const allowed = changes.every((change) => {
-    const position: BeatBoundary =
-      change.key === 'startBar'
-        ? after(-1)
-        : {
-            index: list.elements.indexOf(change.element),
-            position: change.key === 'barInside' ? 'inside' : 'after',
-          };
+    const position = getChangePosition(list, change);
     return (
       !isEdge(getBarAt(list, position)) &&
       (change.value === null || measureAround(list, position) !== null)
@@ -418,7 +414,7 @@ export function deleteMarkedBar(
   if (bar == null) {
     return [];
   }
-  const changes = new Changes(list);
+  const changes = new BarChangeSet(list);
   switch (getMeasureEnd(list, position)) {
     case 'start':
       changes.removeMeasure(position, edgeAfter(list, position)!.position);
@@ -525,7 +521,7 @@ export function dropPartialMeasures(
     start = bar.startsMeasure ? bar : null;
     inner = [];
   }
-  const changes = new Changes(list);
+  const changes = new BarChangeSet(list);
   for (const { position, bar } of all) {
     const keeps = insideMeasure ? !isEdge(bar) : kept.has(bar);
     if (!keeps) {

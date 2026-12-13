@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { reactive, toRaw } from 'vue';
 
+import { BarRole, BarStylePreset } from '@/models/Bar';
 import {
   AlternateLineElement,
   AnnotationElement,
@@ -14,9 +15,10 @@ import {
   TextBoxElement,
 } from '@/models/Element';
 import { styleFromWording } from '@/models/InitialMartyriaStyle.testHelpers';
-import { QuantitativeNeume, TempoSign } from '@/models/Neumes';
+import { MeasureNumber, QuantitativeNeume, TempoSign } from '@/models/Neumes';
 import { ParagraphStyle } from '@/models/ParagraphStyle';
 import { Workspace } from '@/models/Workspace';
+import { applyBarStylePreset } from '@/services/BarStyles';
 import { SaveService } from '@/services/SaveService';
 
 import { planElementCopy } from './elementCopy';
@@ -344,5 +346,36 @@ describe('copying staff ranges', () => {
       ),
     ).toBe(false);
     expect(destination.contentRevision).toBe(revision);
+  });
+
+  it('stores the bars of numbered measures in a score of another bar style', () => {
+    const source = workspace();
+    const destination = workspace();
+    applyBarStylePreset(source.score.pageSetup, BarStylePreset.SimonosPetras);
+    applyBarStylePreset(destination.score.pageSetup, BarStylePreset.Karas);
+    const notes = Array.from({ length: 5 }, () => {
+      const note = new NoteElement();
+      note.quantitativeNeume = QuantitativeNeume.Ison;
+      return note;
+    });
+    notes[1].measureNumber = MeasureNumber.Three;
+    source.score.staff.elements = notes;
+    const before = saved(source);
+
+    applyElementEdits(
+      destination,
+      planElementCopy(source, destination, { start: 0, end: 4, index: 0 }),
+    );
+
+    const bars = destination.score.staff.elements
+      .slice(0, 4)
+      .map((element) => element.barAfter?.role ?? null);
+    expect(bars).toEqual([
+      BarRole.MeasureEdge,
+      null,
+      null,
+      BarRole.MeasureEdge,
+    ]);
+    expect(saved(source)).toBe(before);
   });
 });

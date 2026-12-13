@@ -1,14 +1,23 @@
 import type { Bar } from '@/models/Bar';
-import { BarRole, createBar } from '@/models/Bar';
+import { BarRole } from '@/models/Bar';
 import type { NoteElement, ScoreElement } from '@/models/Element';
 import { ElementType } from '@/models/Element';
 
-import type { BarChange } from './BarEditing';
-import { getElementBar, toElementBarChange } from './BarEditing';
 import type { BeatBoundary, Beats, ElementBeatCount } from './BeatCounting';
 import { beatsBetween, knownBeatsUpTo } from './BeatCounting';
+import type { ImplicitMeasures } from './ImplicitMeasures';
+import {
+  findImplicitMeasureAt,
+  findImplicitMeasuresAround,
+  getAllMeasures,
+  isOpenMeasure,
+} from './ImplicitMeasures';
 import type { MeasureEnd } from './MarkedMeasures';
-import type { Measure, MeasureDerivation } from './MeasureDerivation';
+import type {
+  Measure,
+  MeasureDerivation,
+  MeasureWarning,
+} from './MeasureDerivation';
 import {
   after,
   compare,
@@ -17,10 +26,11 @@ import {
   isLongMeasure,
   lowerBound,
   MAX_MEASURE_BEATS,
+  startsAtNumber,
 } from './MeasureDerivation';
 
 // Editor-only feedback about measures: the current measure, the status bar
-// text, tint spans, ghost bars, warning markers and the Fit bar quick fix.
+// text, tint spans and warning markers.
 // Nothing here is printed or exported.
 
 /**
@@ -82,6 +92,43 @@ export function findMeasuresAroundBar(
   return { before: find((m) => m.end), after: find((m) => m.start) };
 }
 
+/** The measures around a focus: one or both sides of a bar. */
+export interface FocusedMeasures {
+  /** The measure an element is in, or the one a bar ends. */
+  before: Measure | null;
+  /** The measure a bar starts. */
+  after: Measure | null;
+}
+
+/**
+ * The measures at an element or bar. `implicit` adds the two-beat measures
+ * between marked ones, where numbers start measures.
+ */
+export function findFocusedMeasures(
+  derivation: MeasureDerivation,
+  implicit: ImplicitMeasures | null,
+  focus: MeasureFocus,
+): FocusedMeasures {
+  if (focus.kind === 'element') {
+    return {
+      before:
+        findMeasureAtElement(derivation.measures, focus.index) ??
+        (implicit && findImplicitMeasureAt(implicit, focus.index)),
+      after: null,
+    };
+  }
+  const marked = findMeasuresAroundBar(derivation, focus.index);
+  if (implicit === null || (marked.before !== null && marked.after !== null)) {
+    return marked;
+  }
+  const [position] = getBoundaryPositions(derivation, after(focus.index));
+  const around = findImplicitMeasuresAround(implicit, position);
+  return {
+    before: marked.before ?? around.before,
+    after: marked.after ?? around.after,
+  };
+}
+
 /** Formats a beat count for display; unknown beats are "?". */
 export function formatBeats(beats: Beats) {
   if (beats == null) {
@@ -131,29 +178,29 @@ export type MeasureFocus =
 /**
  * The status bar's measure section for an element or a bar. Null when the
  * focus is in no measure (unmarked, or the None style): the section is
- * hidden.
+ * hidden. `measures` are those at the focus (see findFocusedMeasures).
  */
 export function getMeasureStatus(
   derivation: MeasureDerivation,
   counts: readonly ElementBeatCount[],
   focus: MeasureFocus,
+  measures = findFocusedMeasures(derivation, null, focus),
 ): MeasureStatus | null {
   const numberOf = (measure: Measure | null) =>
     measure == null ? null : getMeasureNumber(derivation, measure);
 
   if (focus.kind === 'bar') {
-    const around = findMeasuresAroundBar(derivation, focus.index);
-    if (around.before == null && around.after == null) {
+    if (measures.before == null && measures.after == null) {
       return null;
     }
     return {
       kind: 'bar',
-      before: numberOf(around.before),
-      after: numberOf(around.after),
+      before: numberOf(measures.before),
+      after: numberOf(measures.after),
     };
   }
 
-  const measure = findMeasureAtElement(derivation.measures, focus.index);
+  const measure = measures.before;
   if (measure == null) {
     return null;
   }
@@ -165,7 +212,7 @@ export function getMeasureStatus(
     return { kind: 'long', number, count };
   }
 
-  if (!measure.endBar && measure.expectedBeats == null) {
+  if (isOpenMeasure(measure) && measure.expectedBeats == null) {
     return { kind: 'inProgress', number, beats: measure.beats };
   }
 
@@ -267,17 +314,20 @@ export function getMeasureSpans(
   derivation: MeasureDerivation,
   current: readonly Measure[],
   showAll: boolean,
+  implicit: ImplicitMeasures | null = null,
 ): MeasureSpan[] {
   const spans: (MeasureSpan | null)[] = [];
   if (showAll) {
-    derivation.measures.forEach((measure, i) =>
+    const measures =
+      implicit === null ? derivation.measures : getAllMeasures(implicit);
+    measures.forEach((measure, i) =>
       spans.push(
         toSpan(elements, measure, i % 2 === 0 ? 'even' : 'odd', false),
       ),
     );
   }
   for (const measure of current) {
-    spans.push(toSpan(elements, measure, 'current', !measure.endBar));
+    spans.push(toSpan(elements, measure, 'current', isOpenMeasure(measure)));
   }
   return spans.filter((span) => span != null);
 }
@@ -481,99 +531,34 @@ export function getBarTicks(
   return ticks;
 }
 
-/** A dashed bar where a typed number's beats run out (Simonos Petras). */
-export interface GhostBar {
-  measure: Measure;
-  position: BeatBoundary;
-}
-
-// A long measure's beats are not counted, so a typed number on it cannot be
-// confirmed either.
-function hasNumberWarning(measure: Measure) {
-  return (
-    measure.warnings.includes('unconfirmedNumber') ||
-    measure.warnings.includes('beatsMismatch') ||
-    (measure.expectedBeats != null && isLongMeasure(measure))
-  );
-}
+/** A warning as the user reads it (see getWarningMessages). */
+export type MeasureWarningMessage = MeasureWarning | 'beatsMismatchLong';
 
 /**
- * Whether "Fit bar" applies: the measure's typed number is not confirmed by
- * a bar where its beats run out, and a bar can go there.
+ * What to say about a measure's warnings. A long measure has no counted beats
+ * (see isLongMeasure), but they are only uncountable when one is unknown. A
+ * warning about the number otherwise explains a measure that runs on too long.
  */
-export function canFitBar(measure: Measure) {
-  return measure.fitPosition != null && hasNumberWarning(measure);
-}
-
-/**
- * Ghost bars: for each measure with a typed number whose bar is missing or
- * misplaced, the point where the number's beats run out. A measure without
- * its bar shows a ghost only within its own extent, so a ghost never lands in
- * the next measure.
- */
-export function getGhostBars(derivation: MeasureDerivation): GhostBar[] {
-  return derivation.measures.flatMap((measure) => {
-    const position = measure.fitPosition;
-    if (
-      position == null ||
-      !hasNumberWarning(measure) ||
-      (!measure.endBar && compare(position, measure.end) > 0)
-    ) {
-      return [];
-    }
-    return [{ measure, position }];
-  });
-}
-
-function setBarAt(
-  elements: readonly ScoreElement[],
-  { index, position }: BeatBoundary,
-  value: Bar | null,
-) {
-  // Measures end and fit after an element, never at the start bar.
-  return toElementBarChange(elements[index], position, value);
-}
-
-/**
- * Confirms a ghost bar, or fits a misplaced bar ("Fit bar to N beats"): puts
- * a measure edge where the measure's typed number of beats runs out. A bar
- * that closed the measure at the wrong place moves there, keeping its
- * overrides; a subdivision already at the target becomes a measure edge.
- */
-export function getFitBarChanges(
-  elements: readonly ScoreElement[],
-  derivation: MeasureDerivation,
-  measure: Measure,
-): BarChange[] {
-  const target = measure.fitPosition;
-  if (target == null) {
-    return [];
+export function getWarningMessages(measure: Measure): MeasureWarningMessage[] {
+  const { warnings } = measure;
+  const isLong = isLongMeasure(measure);
+  if (isLong && warnings.includes('noNumber')) {
+    return ['tooLong'];
   }
-
-  const changes: BarChange[] = [];
-  let bar = createBar(BarRole.MeasureEdge);
-
-  if (measure.endBar && compare(target, measure.end) !== 0) {
-    const boundary = derivation.boundaries.find((candidate) =>
-      candidate.bars.some(
-        (entry) => compare(entry.position, measure.end) === 0,
-      ),
+  return warnings
+    .filter(
+      (warning) =>
+        warning !== 'tooLong' ||
+        !startsAtNumber(measure) ||
+        warnings.length === 1,
+    )
+    .map((warning) =>
+      isLong && warning === 'beatsMismatch'
+        ? 'beatsMismatchLong'
+        : warning === 'noNumber' && measure.beats == null
+          ? 'beatsUnknown'
+          : warning,
     );
-    const moved = boundary?.bars ?? [];
-    for (const entry of moved) {
-      changes.push(setBarAt(elements, entry.position, null));
-    }
-    const edge = moved.find((entry) => entry.bar.role === BarRole.MeasureEdge);
-    if (edge != null) {
-      bar = edge.bar;
-    }
-  }
-
-  const existing = getElementBar(elements[target.index], target.position);
-  if (existing?.role !== BarRole.MeasureEdge) {
-    changes.push(setBarAt(elements, target, bar));
-  }
-  return changes;
 }
 
 /** Where a measure's warning marker is drawn. */
@@ -585,6 +570,19 @@ export interface MeasureWarningAnchor {
   position: 'after' | 'inside';
   /** Whether the marker sits on the measure's closing bar after the note. */
   onBar: boolean;
+}
+
+function firstNoteIndex(
+  elements: readonly ScoreElement[],
+  from: number,
+  to: number,
+) {
+  for (let index = from + 1; index <= to; index++) {
+    if (elements[index]?.elementType === ElementType.Note) {
+      return index;
+    }
+  }
+  return null;
 }
 
 function lastNoteIndex(
@@ -601,17 +599,22 @@ function lastNoteIndex(
 }
 
 /**
- * The warning markers, in score order: on the measure's closing bar, or on
- * the last neume of a measure without one. A bar after a martyria or another
- * non-neume is marked on the last neume before it.
+ * The warning markers, in score order: on the measure's closing bar, on the
+ * first neume of a numbered measure without one (it can run on for long), or
+ * on the last neume of any other measure without one. A bar after a martyria or
+ * another non-neume is marked on the last neume before it. `implicit` adds the
+ * beats left over between numbered measures.
  */
 export function getWarningAnchors(
   elements: readonly ScoreElement[],
   derivation: MeasureDerivation,
+  implicit: ImplicitMeasures | null = null,
 ): MeasureWarningAnchor[] {
   const anchors: MeasureWarningAnchor[] = [];
 
-  for (const measure of derivation.measures) {
+  for (const measure of implicit === null
+    ? derivation.measures
+    : derivation.measures.concat(implicit.leftovers)) {
     if (measure.warnings.length === 0) {
       continue;
     }
@@ -630,15 +633,17 @@ export function getWarningAnchors(
       continue;
     }
 
-    const last = lastNoteIndex(
-      elements,
+    const from =
       measure.start.position === 'inside'
         ? measure.start.index - 1
-        : measure.start.index,
-      end.position === 'inside' ? end.index - 1 : end.index,
-    );
-    if (last != null) {
-      anchors.push({ measure, index: last, position: 'after', onBar: false });
+        : measure.start.index;
+    const to = end.position === 'inside' ? end.index - 1 : end.index;
+    const index =
+      !measure.endBar && startsAtNumber(measure)
+        ? firstNoteIndex(elements, from, to)
+        : lastNoteIndex(elements, from, to);
+    if (index != null) {
+      anchors.push({ measure, index, position: 'after', onBar: false });
     }
   }
 

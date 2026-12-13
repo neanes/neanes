@@ -32,6 +32,7 @@ const style = {
   barStylePreset: BarStylePreset.NotPrinted,
   barUnbarredStretch: BarUnbarredStretch.Unmarked,
   barNumberEveryMeasure: false,
+  barPrintBeatNumbers: true,
 };
 
 // "x" a neume, "e" one with a split point, "M" a martyria, "S" a section

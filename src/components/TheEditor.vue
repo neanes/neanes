@@ -197,7 +197,6 @@ import type {
   Fthora,
   Ison,
   MeasureBar,
-  MeasureNumber,
   Note,
   TempoSign,
   Tie,
@@ -205,6 +204,7 @@ import type {
 import {
   Accidental,
   GorgonNeume,
+  MeasureNumber,
   NeumeSelection,
   QuantitativeNeume,
   TimeNeume,
@@ -340,7 +340,7 @@ import {
   getWarningAnchors,
   indexMeasureSpans,
 } from '@/services/MeasureFeedback';
-import { getEveryMeasureNumberIndex } from '@/services/MeasureNumbers';
+import { getCountedNumberToggle } from '@/services/MeasureNumbers';
 import { createParagraphStyleUpdateCommands } from '@/services/paragraphStyles';
 import {
   classifyRecoveryCandidates,
@@ -1717,11 +1717,12 @@ const currentMeasures = computed((): Measure[] => {
   return measure == null ? [] : [measure];
 });
 
-// Whether "Number every measure" already numbers the neume, from the measures
-// of the last layout. The toolbar and shortcuts edit the selected alternate
-// line when it has neumes (see selectedElementForNeumeToolbar), and layout
-// derives measures for each alternate line on its own.
-function isMeasureNumberAutomatic(note: NoteElement) {
+// What choosing a number on the neume changes where beat numbers are counted,
+// from the measures of the last layout. The toolbar and shortcuts edit the
+// selected alternate line when it has neumes (see
+// selectedElementForNeumeToolbar), and layout derives measures for each
+// alternate line on its own.
+function getMeasureNumberToggle(note: NoteElement, number: MeasureNumber) {
   const alternateLine = selectedWorkspace.value.selectedAlternateLineElement;
   const elements = toRaw(
     alternateLine != null && alternateLine.elements.length > 0
@@ -1731,26 +1732,28 @@ function isMeasureNumberAutomatic(note: NoteElement) {
   const element = toRaw(note);
   const analysis = getLastBarAnalysis(elements);
   // The neume may not be laid out yet.
-  if (analysis == null || elements[element.index] !== element) {
-    return false;
-  }
-  const measure = findMeasureAtElement(
-    analysis.derivation.measures,
-    element.index,
-  );
-  return (
-    measure != null &&
-    getEveryMeasureNumberIndex(elements, measure, score.value.pageSetup) ===
-      element.index
+  const measure =
+    analysis == null || elements[element.index] !== element
+      ? null
+      : findMeasureAtElement(analysis.derivation.measures, element.index);
+  return getCountedNumberToggle(
+    elements,
+    measure,
+    element,
+    score.value.pageSetup,
+    number,
   );
 }
 
-// For the neume in the toolbar. Each layout replaces `pages`.
+// Whether "Number every measure" leaves nothing to toggle for the neume in the
+// toolbar. Each layout replaces `pages`.
 const measureNumberAutomatic = computed(() => {
   void pages.value;
   return (
     inspectorContext.value.kind === 'neume' &&
-    isMeasureNumberAutomatic(inspectorContext.value.element)
+    beatNumbersAreCounted(score.value.pageSetup) &&
+    getMeasureNumberToggle(inspectorContext.value.element, MeasureNumber.Two)
+      .length === 0
   );
 });
 
@@ -7710,22 +7713,29 @@ function setTimeNeume(element: NoteElement, neume: TimeNeume) {
   }
 }
 
-// Where beat numbers are counted, any number asks for the count, so choosing
-// a number on a neume that has one removes it. Where "Number every measure"
-// already numbers the neume, neither would show, so nothing changes.
+// Where beat numbers are counted, the number belongs to the whole measure (see
+// getCountedNumberToggle). Otherwise it goes on the neume as typed, and
+// choosing the same number again removes it.
 function setMeasureNumber(element: NoteElement, neume: MeasureNumber) {
-  if (isMeasureNumberAutomatic(element)) {
+  if (!beatNumbersAreCounted(score.value.pageSetup)) {
+    updateNoteAndSave(element, {
+      measureNumber: neume === element.measureNumber ? null : neume,
+    });
     return;
   }
-  if (
-    neume === element.measureNumber ||
-    (element.measureNumber != null &&
-      beatNumbersAreCounted(score.value.pageSetup))
-  ) {
-    updateNoteAndSave(element, { measureNumber: null });
-  } else {
-    updateNoteAndSave(element, { measureNumber: neume });
+  const changes = getMeasureNumberToggle(element, neume);
+  if (changes.length === 0) {
+    return;
   }
+  commandService.value.executeAsBatch(
+    changes.map(({ note, measureNumber }) =>
+      noteElementCommandFactory.create('update-properties', {
+        target: note,
+        newValues: { measureNumber },
+      }),
+    ),
+  );
+  save();
 }
 
 // Each bar action is one undo step.

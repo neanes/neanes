@@ -19,9 +19,11 @@ import { PageSetup } from '@/models/PageSetup';
 
 import { applyLegacyBarFields } from './LegacyBars';
 import { deriveMeasures } from './MeasureDerivation';
+import { findMeasureAtElement } from './MeasureFeedback';
 import type { MeasureNumberStyle } from './MeasureNumbers';
 import {
   getCountedMeasureNumbers,
+  getCountedNumberToggle,
   getDrawnMeasureNumbers,
   getEveryMeasureNumberIndex,
   getMeasureNumberMovesForRemoval,
@@ -200,6 +202,67 @@ describe('getEveryMeasureNumberIndex', () => {
       expect(result.length).toBeGreaterThan(0);
       expect(result.every((index) => index == null)).toBe(true);
     }
+  });
+});
+
+describe('getCountedNumberToggle', () => {
+  const EVERY = { ...KARAS, barNumberEveryMeasure: true };
+
+  function toggle(
+    elements: ScoreElement[],
+    index: number,
+    style: MeasureNumberStyle = KARAS,
+  ) {
+    elements.forEach((element, i) => (element.index = i));
+    const { measures } = deriveMeasures({ elements, startBar: null }, style);
+    return getCountedNumberToggle(
+      elements,
+      findMeasureAtElement(measures, index),
+      elements[index] as NoteElement,
+      style,
+      MeasureNumber.Two,
+    ).map(({ note, measureNumber }) => [note.index, measureNumber]);
+  }
+
+  // Measures of 2 and 3 beats; `numbered` are the notes with a number.
+  const score = (...numbered: number[]) =>
+    [false, true, false, false, true].map((bar, index) =>
+      n({
+        bar,
+        number: numbered.includes(index) ? MeasureNumber.Two : undefined,
+      }),
+    );
+
+  it('numbers the first neume whichever neume is selected', () => {
+    for (const index of [2, 3, 4]) {
+      expect(toggle(score(0), index)).toEqual([[2, MeasureNumber.Two]]);
+    }
+  });
+
+  it('skips elements before the first neume', () => {
+    expect(toggle([sectionMarker(), ...score()], 2)).toEqual([
+      [1, MeasureNumber.Two],
+    ]);
+  });
+
+  it('removes every number in the measure from any neume', () => {
+    expect(toggle(score(0, 2), 4)).toEqual([[2, null]]);
+    expect(toggle(score(0, 3, 4), 2)).toEqual([
+      [3, null],
+      [4, null],
+    ]);
+  });
+
+  it('only removes other numbers where every measure is numbered', () => {
+    expect(toggle(score(2), 3, EVERY)).toEqual([]);
+    expect(toggle(score(2, 4), 3, EVERY)).toEqual([[4, null]]);
+  });
+
+  it('toggles the neume itself outside a measure', () => {
+    expect(toggle([n(), n()], 1)).toEqual([[1, MeasureNumber.Two]]);
+    expect(toggle([n(), n({ number: MeasureNumber.Two })], 1)).toEqual([
+      [1, null],
+    ]);
   });
 });
 

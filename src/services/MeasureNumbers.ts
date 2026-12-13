@@ -77,6 +77,62 @@ export function getEveryMeasureNumberIndex(
     : null;
 }
 
+/** A typed number to write on a note (null removes it). */
+export interface MeasureNumberChange {
+  note: NoteElement;
+  measureNumber: MeasureNumber | null;
+}
+
+/**
+ * The changes that choosing a number on a note makes where beat numbers are
+ * counted (see beatNumbersAreCounted). Any number asks for the count of the
+ * note's measure, so it goes on the measure's first note, or every number in
+ * the measure is removed if it has any. Outside a measure (null) the note
+ * itself is toggled.
+ *
+ * Where "Number every measure" already numbers the measure, only numbers
+ * drawn on its other notes are removed. Empty when there are none.
+ */
+export function getCountedNumberToggle(
+  elements: readonly ScoreElement[],
+  measure: Measure | null,
+  note: NoteElement,
+  style: MeasureNumberStyle,
+  number: MeasureNumber,
+): MeasureNumberChange[] {
+  if (measure == null) {
+    return [
+      { note, measureNumber: note.measureNumber == null ? number : null },
+    ];
+  }
+  const automatic = getEveryMeasureNumberIndex(elements, measure, style);
+  const removals: MeasureNumberChange[] = [];
+  for (
+    let index = measure.start.index + 1;
+    index <= measure.end.index;
+    index++
+  ) {
+    const element = elements[index];
+    if (
+      index !== automatic &&
+      isNote(element) &&
+      element.measureNumber != null
+    ) {
+      removals.push({ note: element, measureNumber: null });
+    }
+  }
+  if (automatic != null || removals.length > 0) {
+    return removals;
+  }
+  const first = firstNoteIndex(elements, measure);
+  return [
+    {
+      note: first == null ? note : (elements[first] as NoteElement),
+      measureNumber: number,
+    },
+  ];
+}
+
 /**
  * The number each note in [from, to) draws (or more):
  *

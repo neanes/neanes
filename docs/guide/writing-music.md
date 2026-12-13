@@ -138,7 +138,7 @@ In a score from an earlier version, where you chose each bar's glyph, a bar keep
 On a selected quantitative neume, the **Measure Number** control adds a number above the music; choose the same number again to remove it. What the number means depends on the **What counts as a measure** option of the bar style:
 
 - **Only numbered stretches are measures** (Simonos Petras): you type the number. It starts a measure of that many beats at its neume, and the bar after its last beat ends it. If you delete the numbered neume, the number moves to the next neume.
-- **Every stretch between bars is a measure** (Karas): Neanes counts the number. **Measure Number** is a single button that adds or removes the number. The number shows the beats of the measure it is in, and it updates when you move the bars. To number every measure, turn on **Number every measure** in the bar style; the button and its shortcuts then do nothing on neumes that are already numbered.
+- **Every stretch between bars is a measure** (Karas): Neanes counts the number. **Measure Number** is a single button that adds or removes the number of the selected neume's measure. The number goes on the first neume of the measure, whichever neume is selected. It shows the beats of the measure, and it updates when you move the bars. To number every measure, turn on **Number every measure** in the bar style; the button and its shortcuts then do nothing in measures that are already numbered.
 - With the **Bars Only** or **Not Printed** style, the number is printed as you typed it.
 
 ### Follow measures as you write

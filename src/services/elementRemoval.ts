@@ -1,14 +1,13 @@
-import { measuresAreMarked } from '@/models/Bar';
 import type { ScoreElement } from '@/models/Element';
 
 import type { BarList } from './BarEditing';
 import { getBarChangesForRemoval } from './BarEditing';
 import { getMarkedBarBeforeRun } from './MarkedMeasures';
+import { measuresAreGrouped } from './MeasureDerivation';
 import type { MeasureNumberStyle } from './MeasureNumbers';
 import {
   getMeasureNumberMovesForRemoval,
   getNumberValues,
-  numbersStartMeasures,
 } from './MeasureNumbers';
 
 /**
@@ -27,9 +26,7 @@ export function getRemovalChanges(
     bars: getBarChangesForRemoval(
       list,
       removedSet,
-      measuresAreMarked(style.barStylePreset) || numbersStartMeasures(style)
-        ? getMarkedBarBeforeRun
-        : undefined,
+      measuresAreGrouped(style) ? getMarkedBarBeforeRun : undefined,
     ),
     numbers: getMeasureNumberMovesForRemoval(
       list.elements,

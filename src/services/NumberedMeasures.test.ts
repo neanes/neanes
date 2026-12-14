@@ -164,12 +164,16 @@ function document(elements: ScoreElement[]) {
     /** Presses Subdivision with one element selected. */
     subdivision: (index: number) =>
       apply({
-        bars: cycleNumberedSubdivision(list, raw()[index], pageSetup),
+        bars: cycleNumberedSubdivision(list, raw()[index], pageSetup.barHeight),
         numbers: [],
       }),
     subdivisionBefore: (index: number) =>
       apply({
-        bars: toggleNumberedSubdivisionBefore(list, raw()[index], pageSetup),
+        bars: toggleNumberedSubdivisionBefore(
+          list,
+          raw()[index],
+          pageSetup.barHeight,
+        ),
         numbers: [],
       }),
     remove: (position: BeatBoundary) =>

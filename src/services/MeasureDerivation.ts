@@ -317,6 +317,15 @@ export function beatNumbersAreCounted(style: BarStyle) {
 }
 
 /**
+ * Whether only some stretches are measures, each grouped by the user with its
+ * own start and end, rather than every stretch between bars.
+ */
+export function measuresAreGrouped(style: BarStyle) {
+  const source = getMeasureSource(style);
+  return source === 'marked' || source === 'typedNumbers';
+}
+
+/**
  * Whether a bar that only starts a measure is not drawn: where only unusual
  * measures are marked, or bars are only marks, with bars only at the end.
  */

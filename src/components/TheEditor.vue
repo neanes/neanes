@@ -323,6 +323,7 @@ import {
   beatNumbersAreCounted,
   deriveMeasures,
   MAX_MEASURE_BEATS,
+  measuresAreGrouped,
 } from '@/services/MeasureDerivation';
 import type { MeasureFocus } from '@/services/MeasureFeedback';
 import {
@@ -1183,10 +1184,8 @@ const canInsertBar = computed(
 );
 
 // Whether Bar makes the selected neumes a measure, rather than placing a bar.
-const barMarksMeasures = computed(
-  () =>
-    measuresAreMarked(score.value.pageSetup.barStylePreset) ||
-    numbersStartMeasures(score.value.pageSetup),
+const barMarksMeasures = computed(() =>
+  measuresAreGrouped(score.value.pageSetup),
 );
 
 const canInsertBarBefore = computed(
@@ -7839,26 +7838,21 @@ function toggleBar(role: BarRole) {
     return;
   }
 
-  if (measuresAreMarked(score.value.pageSetup.barStylePreset)) {
-    toggleMarkedBar(role);
-    return;
-  }
-  if (numbersStartMeasures(score.value.pageSetup)) {
-    toggleNumberedBar(role);
+  if (barMarksMeasures.value) {
+    if (role === BarRole.Subdivision) {
+      toggleMeasureSubdivision();
+    } else {
+      toggleMeasure();
+    }
     return;
   }
 
   const { barHeight } = score.value.pageSetup;
-  if (selectionRange.value != null) {
+  const range = getNormalizedSelectionRange();
+  if (range != null) {
     if (role === BarRole.MeasureEdge) {
-      const { start, end } = selectionRange.value;
       applyBarEdit(
-        groupAsMeasure(
-          activeStaff.value,
-          Math.min(start, end),
-          Math.max(start, end),
-          barHeight,
-        ),
+        groupAsMeasure(activeStaff.value, range.start, range.end, barHeight),
       );
     }
     return;
@@ -7887,59 +7881,54 @@ function toggleBar(role: BarRole) {
   }
 }
 
-// The measures come from the last layout of the active staff.
-function toggleNumberedBar(role: BarRole) {
-  const list = toRaw(activeStaff.value);
-  const element = selectedBarOwner.value == null ? selectedElement.value : null;
-  if (role === BarRole.Subdivision) {
-    if (selectionRange.value == null && element != null) {
-      applyBarEdit(
-        cycleNumberedSubdivision(list, toRaw(element), score.value.pageSetup),
-      );
-    }
+// The elements Bar makes a measure: the range, or else the one selected.
+function getRangeForMeasure() {
+  const range = getNormalizedSelectionRange();
+  if (range != null) {
+    return range;
+  }
+  return selectedBarOwner.value == null && selectedElement.value != null
+    ? { start: selectedElementIndex.value, end: selectedElementIndex.value }
+    : null;
+}
+
+function toggleMeasure() {
+  const range = getRangeForMeasure();
+  if (range == null) {
     return;
   }
-  const analysis = getLastBarAnalysis(toRaw(list.elements));
-  if (analysis == null) {
+  const { start, end } = range;
+  if (measuresAreMarked(score.value.pageSetup.barStylePreset)) {
+    applyBarEdit(toggleMarkedMeasure(activeStaff.value, start, end));
     return;
   }
-  if (selectionRange.value != null) {
-    const { start, end } = selectionRange.value;
+  const analysis = getNumberedMeasures();
+  if (analysis != null) {
     applyMeasureEdit(
-      toggleNumberedMeasure(
-        list,
-        analysis,
-        Math.min(start, end),
-        Math.max(start, end),
-      ),
+      toggleNumberedMeasure(toRaw(activeStaff.value), analysis, start, end),
     );
-  } else if (element != null) {
-    const index = list.elements.indexOf(toRaw(element));
-    applyMeasureEdit(toggleNumberedMeasure(list, analysis, index, index));
   }
 }
 
-function toggleMarkedBar(role: BarRole) {
-  const element = selectedBarOwner.value == null ? selectedElement.value : null;
-  if (role === BarRole.Subdivision) {
-    if (selectionRange.value == null && element != null) {
-      applyBarEdit(cycleMarkedSubdivision(activeStaff.value, element));
-    }
+function toggleMeasureSubdivision() {
+  const element = selectedElement.value;
+  if (
+    selectionRange.value != null ||
+    selectedBarOwner.value != null ||
+    element == null
+  ) {
     return;
   }
-  if (selectionRange.value != null) {
-    const { start, end } = selectionRange.value;
-    applyBarEdit(
-      toggleMarkedMeasure(
-        activeStaff.value,
-        Math.min(start, end),
-        Math.max(start, end),
-      ),
-    );
-  } else if (element != null) {
-    const index = activeElements.value.indexOf(element);
-    applyBarEdit(toggleMarkedMeasure(activeStaff.value, index, index));
-  }
+  const { barStylePreset, barHeight } = score.value.pageSetup;
+  applyBarEdit(
+    measuresAreMarked(barStylePreset)
+      ? cycleMarkedSubdivision(activeStaff.value, element)
+      : cycleNumberedSubdivision(
+          toRaw(activeStaff.value),
+          toRaw(element),
+          barHeight,
+        ),
+  );
 }
 
 // Bar Before (Ctrl/Cmd+Alt+B) and Subdivision Before (Ctrl/Cmd+Alt+Shift+B).
@@ -7947,37 +7936,31 @@ function toggleMarkedBar(role: BarRole) {
 // acts on measures, there are no single bars to put before an element.
 function toggleBarBeforeSelection(role: BarRole) {
   const element = selectedElement.value;
+  const canInsert =
+    role === BarRole.MeasureEdge
+      ? canInsertBarBefore.value
+      : canInsertBar.value;
   if (
-    canInsertBar.value &&
-    element != null &&
-    selectedWorkspace.value.selectedAlternateLineElement == null
+    !canInsert ||
+    element == null ||
+    selectedWorkspace.value.selectedAlternateLineElement != null
   ) {
-    if (measuresAreMarked(score.value.pageSetup.barStylePreset)) {
-      if (role === BarRole.Subdivision) {
-        applyBarEdit(toggleMarkedSubdivisionBefore(activeStaff.value, element));
-      }
-      return;
-    }
-    if (numbersStartMeasures(score.value.pageSetup)) {
-      if (role === BarRole.Subdivision) {
-        applyBarEdit(
-          toggleNumberedSubdivisionBefore(
-            toRaw(activeStaff.value),
-            toRaw(element),
-            score.value.pageSetup,
-          ),
-        );
-      }
-      return;
-    }
+    return;
+  }
+
+  const { barStylePreset, barHeight } = score.value.pageSetup;
+  if (measuresAreMarked(barStylePreset)) {
+    applyBarEdit(toggleMarkedSubdivisionBefore(activeStaff.value, element));
+  } else if (numbersStartMeasures(score.value.pageSetup)) {
     applyBarEdit(
-      toggleBarBefore(
-        activeStaff.value,
-        element,
-        role,
-        score.value.pageSetup.barHeight,
+      toggleNumberedSubdivisionBefore(
+        toRaw(activeStaff.value),
+        toRaw(element),
+        barHeight,
       ),
     );
+  } else {
+    applyBarEdit(toggleBarBefore(activeStaff.value, element, role, barHeight));
   }
 }
 

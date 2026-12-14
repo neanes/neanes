@@ -30,6 +30,7 @@ import {
   dropMeasureEdges,
   endsMeasureAt,
   findLastEdge,
+  getMeasureEnd,
   getMeasureExtent,
   getMeasureStartAt,
   insertsInsideMeasure,
@@ -239,8 +240,7 @@ export function toggleTypedNumber(
 }
 
 /**
- * Bar (Ctrl/Cmd+B) on the selected elements start..end (inclusive), or on the
- * one selected, which is all it does where numbers start measures: makes
+ * Bar (Ctrl/Cmd+B) on the selected elements start..end (inclusive): makes
  * their neumes a marked measure (see toggleMarkedMeasure), or removes the
  * measure they already are. Its number is the count of their beats, or none
  * if that is not a whole 2 to 8.
@@ -340,7 +340,7 @@ export function deleteNumberedBar(
 // Whether a bar at a position starts or ends a measure. A subdivision there
 // would divide nothing.
 const isMeasureEnd = (list: BarList, position: BeatBoundary | null) =>
-  position !== null && getMeasureStartAt(list, position) !== null;
+  position !== null && getMeasureEnd(list, position) !== null;
 
 /**
  * Subdivision (Ctrl/Cmd+Shift+B) on a selected element, as cycleBar, except
@@ -349,7 +349,7 @@ const isMeasureEnd = (list: BarList, position: BeatBoundary | null) =>
 export function cycleNumberedSubdivision(
   list: BarList,
   element: ScoreElement,
-  { barHeight }: NumberedBarStyle,
+  barHeight: BarHeight,
 ): BarChange[] {
   const index = list.elements.indexOf(element);
   const half = barHeight === BarHeight.Half;
@@ -363,7 +363,7 @@ export function cycleNumberedSubdivision(
 export function toggleNumberedSubdivisionBefore(
   list: BarList,
   element: ScoreElement,
-  { barHeight }: NumberedBarStyle,
+  barHeight: BarHeight,
 ): BarChange[] {
   return isMeasureEnd(list, getBarBeforePosition(list, element, barHeight))
     ? []

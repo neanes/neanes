@@ -1567,7 +1567,7 @@
                         </Select>
                       </Field>
                       <Field
-                        v-if="measureOptionsOffered"
+                        v-if="styleOptionsOffered"
                         orientation="horizontal"
                       >
                         <FieldContent>
@@ -1613,7 +1613,7 @@
                         </Select>
                       </Field>
                       <Field
-                        v-if="measureOptionsOffered"
+                        v-if="styleOptionsOffered"
                         orientation="horizontal"
                       >
                         <FieldLabel for="page-setup-bar-sides">{{
@@ -1676,7 +1676,10 @@
                       }}
                     </FieldLegend>
                     <FieldGroup class="gap-4">
-                      <Field orientation="horizontal">
+                      <Field
+                        v-if="styleOptionsOffered"
+                        orientation="horizontal"
+                      >
                         <FieldLabel for="page-setup-bar-height">{{
                           $t(($) => $.dialog.pageSetup.barHeight, {
                             ns: 'dialog',
@@ -1705,7 +1708,10 @@
                           </SelectContent>
                         </Select>
                       </Field>
-                      <Field orientation="horizontal">
+                      <Field
+                        v-if="styleOptionsOffered"
+                        orientation="horizontal"
+                      >
                         <FieldLabel for="page-setup-bar-martyria">{{
                           $t(($) => $.dialog.pageSetup.barMartyriaPlacement, {
                             ns: 'dialog',
@@ -2353,8 +2359,9 @@ const barOptionsOffered = computed(() =>
   barsArePrinted(form.value.barStylePreset),
 );
 // With the None style, bars are marks only and no measures are derived, so the
-// options that need measures are hidden too.
-const measureOptionsOffered = computed(
+// options that need measures are hidden too. So are the height and the martyria
+// placement, which the user chooses for each bar.
+const styleOptionsOffered = computed(
   () =>
     barOptionsOffered.value &&
     form.value.barStylePreset !== BarStylePreset.None,

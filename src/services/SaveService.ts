@@ -2139,17 +2139,12 @@ export class SaveService {
       this.LoadFooter_v1(score.footers.firstPage, s.footers.firstPage);
     }
 
-    const hadLegacyBars = this.LoadStaffElements_v1(
+    this.LoadStaffElements_v1(
       score.staff,
       s.staff,
       score.pageSetup,
       score.initialMartyriaStyles,
     );
-    // Legacy bars were drawn at both ends of a line break. Footnotes follow
-    // the main staff.
-    if (hadLegacyBars) {
-      score.pageSetup.barLineBreak = BarLineBreak.Both;
-    }
     score.footnotes = (s.footnotes ?? []).map((saved) =>
       this.LoadFootnote_v1(saved, score.pageSetup, score.initialMartyriaStyles),
     );
@@ -2202,8 +2197,8 @@ export class SaveService {
     return footnote;
   }
 
-  // Loads a staff's elements and bars; returns whether it had legacy bars.
-  // Migrating them can merge one into the start bar, so that is loaded first.
+  // Loads a staff's elements and bars. Migrating legacy bars can merge one into
+  // the start bar, so that is loaded first.
   private static LoadStaffElements_v1(
     staff: Staff,
     saved: Staff_v1,
@@ -2216,7 +2211,7 @@ export class SaveService {
       initialMartyriaStyles,
     );
     staff.startBar = this.LoadBar_v1(saved.startBar);
-    return migrateLegacyBars(staff);
+    migrateLegacyBars(staff);
   }
 
   public static LoadElements_v1(

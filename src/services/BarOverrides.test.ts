@@ -490,7 +490,6 @@ describe('saved glyphs that match the style', () => {
     const barsOnly = [double, subdivision(), double, edge()];
     expect(bars()).toEqual(barsOnly);
     expect(elements[8].measureBarLeft).toBe(MeasureBarShortDouble);
-    // Bars Only has no convention for these, so they stay as they were.
     expect(workspace.score.pageSetup).toMatchObject({
       barHeight: BarHeight.Half,
       barLineBreak: BarLineBreak.Both,
@@ -526,11 +525,12 @@ describe('saved glyphs that match the style', () => {
 
     switchStyle(workspace, BarStylePreset.None);
     const double = saved(MeasureBarShortDouble);
-    expect(bars()).toEqual([double, subdivision(), double, edge()]);
+    // The two bars drawn as one above the martyria become one before it.
+    expect(bars()).toEqual([double, subdivision(), double, null]);
     expect(slots()).toEqual(drawn);
 
     switchStyle(workspace, BarStylePreset.Karas);
-    expect(bars()).toEqual([edge(), subdivision(), edge(), edge()]);
+    expect(bars()).toEqual([edge(), subdivision(), edge(), null]);
     expect(slots()).toEqual(drawn);
 
     workspace.commandService.undo();
@@ -649,21 +649,56 @@ describe('saved glyphs that match the style', () => {
     expect(slots()).toEqual(drawn);
   });
 
-  it('leave Simonos Petras full and after the martyria in Bars Only', () => {
-    const workspace = workspaceWith(
-      twoMeasures(),
-      BarStylePreset.SimonosPetras,
-    );
+  it('stay full and after the martyria from Simonos Petras to Bars Only', () => {
+    const martyriae = [new MartyriaElement(), new MartyriaElement()];
+    const elements = [...notes(2), martyriae[0], ...notes(2), martyriae[1]];
+    elements[1].barAfter = edge();
+    elements[4].barAfter = edge();
+    const workspace = workspaceWith(elements, BarStylePreset.SimonosPetras);
     layOut(workspace);
+    const drawn = () => [
+      (elements[2] as MartyriaElement).measureBarLeft,
+      (elements[3] as NoteElement).measureBarLeft,
+      (elements[5] as MartyriaElement).measureBarRight,
+    ];
+    const { MeasureBarRight } = MeasureBar;
+    expect(drawn()).toEqual([null, MeasureBarRight, MeasureBarRight]);
 
     switchStyle(workspace, BarStylePreset.None);
+    expect(drawn()).toEqual([null, MeasureBarRight, MeasureBarRight]);
+    expect(elements.map(({ barAfter }) => barAfter)).toEqual([
+      null,
+      null,
+      edge(),
+      null,
+      null,
+      edge(),
+    ]);
 
     expect(workspace.score.pageSetup).toMatchObject({
       barStylePreset: BarStylePreset.None,
       barHeight: BarHeight.Full,
-      barMartyriaPlacement: BarMartyriaPlacement.After,
-      barLineBreak: BarLineBreak.End,
+      barLineBreak: BarLineBreak.Both,
     });
+
+    workspace.commandService.undo();
+    expect(elements[1].barAfter).toEqual(edge());
+    expect(elements[2].barAfter).toBeNull();
+  });
+
+  it('go before the martyria they were above, to the start bar too', () => {
+    const elements = [new MartyriaElement(), ...notes(2)];
+    elements[0].barAfter = edge();
+    const workspace = workspaceWith(elements, BarStylePreset.Karas);
+    layOut(workspace);
+    const martyria = elements[0] as MartyriaElement;
+    expect(martyria.measureBarLeft).toBe(MeasureBar.MeasureBarTopAbove);
+
+    switchStyle(workspace, BarStylePreset.None);
+
+    expect(martyria.measureBarLeft).toBe(MeasureBar.MeasureBarTopAbove);
+    expect(martyria.barAfter).toBeNull();
+    expect(workspace.score.staff.startBar).toEqual(edge());
   });
 
   it('are stored only for types Bars Only would not draw, and undo', () => {

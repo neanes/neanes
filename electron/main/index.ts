@@ -178,6 +178,7 @@ let creatingWindow = false;
 let quitting = false;
 let developerPaneEnabled = false;
 let copyElementLinkMenuEnabled = false;
+let insertBarMenuEnabled = true;
 let paneMenuVisibility = createDefaultPaneVisibility();
 let statusBarMenuVisible = true;
 let measuresMenuVisible = false;
@@ -204,6 +205,12 @@ const zoomFitMenuItemIds: Record<ZoomFitMode, string> = {
   'whole-page': 'view-zoom-whole-page',
 };
 const copyElementLinkMenuItemId = 'edit-copy-element-link';
+const insertBarMenuItemIds = [
+  'insert-bar',
+  'insert-subdivision',
+  'insert-bar-before',
+  'insert-subdivision-before',
+] as const;
 const statusBarMenuItemId = 'view-status-bar';
 const measuresMenuItemId = 'view-measures';
 const unprintedBarsMenuItemId = 'view-unprinted-bars';
@@ -1651,6 +1658,24 @@ function syncCopyElementLinkMenuItemEnabled(isEnabled: boolean) {
   }
 }
 
+function syncInsertBarMenuItemsEnabled(isEnabled: boolean) {
+  insertBarMenuEnabled = isEnabled;
+
+  const menu = Menu.getApplicationMenu();
+
+  if (menu == null) {
+    return;
+  }
+
+  for (const id of insertBarMenuItemIds) {
+    const item = menu.getMenuItemById(id);
+
+    if (item != null) {
+      item.enabled = isEnabled;
+    }
+  }
+}
+
 function syncWorkspaceTabNavigationMenuItemsEnabled(isEnabled: boolean) {
   workspaceTabNavigationMenuEnabled = isEnabled;
 
@@ -2288,6 +2313,8 @@ function createMenu() {
           },
         },
         {
+          id: insertBarMenuItemIds[0],
+          enabled: insertBarMenuEnabled,
           label: i18next.t(($) => $.menu.insert.bar),
           accelerator: 'CmdOrCtrl+B',
           click(menuItem, browserWindow, event) {
@@ -2299,6 +2326,8 @@ function createMenu() {
           },
         },
         {
+          id: insertBarMenuItemIds[1],
+          enabled: insertBarMenuEnabled,
           label: i18next.t(($) => $.menu.insert.subdivision),
           accelerator: 'CmdOrCtrl+Shift+B',
           click(menuItem, browserWindow, event) {
@@ -2308,6 +2337,8 @@ function createMenu() {
           },
         },
         {
+          id: insertBarMenuItemIds[2],
+          enabled: insertBarMenuEnabled,
           label: i18next.t(($) => $.menu.insert.barBefore),
           accelerator: 'CmdOrCtrl+Alt+B',
           click(menuItem, browserWindow, event) {
@@ -2317,6 +2348,8 @@ function createMenu() {
           },
         },
         {
+          id: insertBarMenuItemIds[3],
+          enabled: insertBarMenuEnabled,
           label: i18next.t(($) => $.menu.insert.subdivisionBefore),
           accelerator: 'CmdOrCtrl+Alt+Shift+B',
           click(menuItem, browserWindow, event) {
@@ -2759,6 +2792,13 @@ ipcMain.on(
   IpcRendererChannels.SetCopyElementLinkEnabled,
   (event, isEnabled: boolean) => {
     syncCopyElementLinkMenuItemEnabled(isEnabled);
+  },
+);
+
+ipcMain.on(
+  IpcRendererChannels.SetInsertBarEnabled,
+  (event, isEnabled: boolean) => {
+    syncInsertBarMenuItemsEnabled(isEnabled);
   },
 );
 

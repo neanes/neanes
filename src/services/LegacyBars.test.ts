@@ -26,7 +26,6 @@ import type {
   MartyriaElement as MartyriaElement_v1,
   NoteElement as NoteElement_v1,
 } from '@/models/save/v1/Element';
-import type { Footnote as Footnote_v1 } from '@/models/save/v1/Footnote';
 import { Score } from '@/models/Score';
 
 import type { BarList } from './BarEditing';
@@ -74,6 +73,15 @@ function bar(glyph: MeasureBar, overrides: Partial<Bar> = {}) {
 function style(barHeight: BarHeight) {
   const pageSetup = new PageSetup();
   pageSetup.barHeight = barHeight;
+  return pageSetup;
+}
+
+// A style that places bars beside martyriae itself, as Bars Only does not.
+function placingStyle(barMartyriaPlacement: BarMartyriaPlacement) {
+  const pageSetup = style(BarHeight.Half);
+  pageSetup.barStylePreset = BarStylePreset.Custom;
+  pageSetup.barMartyriaPlacement = barMartyriaPlacement;
+  pageSetup.barLineBreak = BarLineBreak.End;
   return pageSetup;
 }
 
@@ -234,11 +242,11 @@ describe('applyLegacyBarFields', () => {
     ]);
   });
 
-  it('draws a boundary after a martyria above the martyria', () => {
+  it('draws a boundary after a martyria above the martyria when asked', () => {
     const elements = [note(), martyria(), note()];
     elements[1].barAfter = bar(MeasureBarTop);
 
-    applyLegacyBarFields(elements, style(BarHeight.Half));
+    applyLegacyBarFields(elements, placingStyle(BarMartyriaPlacement.Above));
 
     expect(slots(elements)).toEqual([
       [null, null],
@@ -252,16 +260,55 @@ describe('applyLegacyBarFields', () => {
     elements[0].barAfter = bar(MeasureBarShortTheseos);
     elements[1].barAfter = bar(MeasureBarShortDouble);
 
-    applyLegacyBarFields(elements, style(BarHeight.Half));
+    applyLegacyBarFields(elements, placingStyle(BarMartyriaPlacement.Above));
 
     expect(slots(elements)[1]).toEqual([MeasureBarShortDoubleAbove, null]);
   });
 
+  it.each(Object.values(BarMartyriaPlacement))(
+    'draws bars on their own side of a martyria in Bars Only (%s)',
+    (placement) => {
+      const pageSetup = style(BarHeight.Half);
+      pageSetup.barMartyriaPlacement = placement;
+      const draw = (before: MeasureBar | null, after: MeasureBar | null) => {
+        const elements = [note(), martyria(), note()];
+        elements[0].barAfter = before && bar(before);
+        elements[1].barAfter = after && bar(after);
+        applyLegacyBarFields(elements, pageSetup);
+        const [first, middle, last] = slots(elements);
+        expect(first).toEqual([null, null]);
+        return [middle![0], middle![1], last![0]];
+      };
+
+      expect(draw(MeasureBarTop, null)).toEqual([
+        MeasureBarTopAbove,
+        null,
+        null,
+      ]);
+      expect(draw(null, MeasureBarTop)).toEqual([null, null, MeasureBarTop]);
+      expect(draw(MeasureBarTop, MeasureBarShortDouble)).toEqual([
+        MeasureBarTopAbove,
+        null,
+        MeasureBarShortDouble,
+      ]);
+      expect(draw(MeasureBarRight, MeasureBarDouble)).toEqual([
+        MeasureBarRight,
+        null,
+        MeasureBarDouble,
+      ]);
+
+      // With nothing after it, the martyria draws the bar.
+      const elements = [note(), martyria()];
+      elements[1].barAfter = bar(MeasureBarTop);
+      applyLegacyBarFields(elements, pageSetup);
+      expect(slots(elements)[1]).toEqual([null, MeasureBarTop]);
+    },
+  );
+
   it('draws bars on either side of a martyria after it when asked', () => {
     const elements = [note(), martyria(), note()];
     elements[0].barAfter = bar(MeasureBarTop);
-    const pageSetup = style(BarHeight.Half);
-    pageSetup.barMartyriaPlacement = BarMartyriaPlacement.After;
+    const pageSetup = placingStyle(BarMartyriaPlacement.After);
 
     applyLegacyBarFields(elements, pageSetup);
 
@@ -281,8 +328,7 @@ describe('applyLegacyBarFields', () => {
   it('draws a bar after a martyria at the end of a staff on its right', () => {
     const elements = [note(), martyria()];
     elements[0].barAfter = bar(MeasureBarTop);
-    const pageSetup = style(BarHeight.Half);
-    pageSetup.barMartyriaPlacement = BarMartyriaPlacement.After;
+    const pageSetup = placingStyle(BarMartyriaPlacement.After);
 
     applyLegacyBarFields(elements, pageSetup);
 
@@ -298,11 +344,20 @@ describe('applyLegacyBarFields', () => {
     elements[0].barAfter = bar(MeasureBarTop);
     elements[1].barAfter = bar(MeasureBarShortDouble);
 
-    applyLegacyBarFields(elements, style(BarHeight.Half));
+    applyLegacyBarFields(elements, placingStyle(BarMartyriaPlacement.Above));
 
     // The stronger of the two ends the line.
     expect(slots(elements)).toEqual([
       [null, MeasureBarShortDouble],
+      [null, null],
+      [null, null],
+    ]);
+
+    // In Bars Only, the one before the martyria still goes after the neume.
+    elements[1].barAfter = null;
+    applyLegacyBarFields(elements, style(BarHeight.Half));
+    expect(slots(elements)).toEqual([
+      [null, MeasureBarTop],
       [null, null],
       [null, null],
     ]);
@@ -650,25 +705,6 @@ describe('bar serialization', () => {
     ]);
     // Legacy bars were drawn at both ends of a line break.
     expect(loaded.pageSetup.barLineBreak).toBe(BarLineBreak.Both);
-    expect(
-      SaveService.LoadScoreFromJson(save(new Score())).pageSetup.barLineBreak,
-    ).toBe(BarLineBreak.End);
-  });
-
-  it('keeps the line-break style when only a footnote has legacy bars', () => {
-    const score = new Score();
-    score.staff.elements = [note(), note()];
-    const saved = save(score);
-    (saved.staff.elements[1] as NoteElement_v1).measureBarLeft = MeasureBarTop;
-    const pageSetup = new PageSetup();
-
-    const footnote = SaveService.LoadFootnote_v1(
-      { id: 'f1', staff: saved.staff } as Footnote_v1,
-      pageSetup,
-    );
-
-    expect(footnote.staff.elements[0].barAfter).toEqual(bar(MeasureBarTop));
-    expect(pageSetup.barLineBreak).toBe(BarLineBreak.End);
   });
 
   it('migrates and keeps bars on alternate lines', () => {

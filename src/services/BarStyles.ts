@@ -45,24 +45,29 @@ type MeasureOption =
 
 /**
  * The options each named preset sets. Custom keeps whatever options the
- * score has. Bars Only sets just the ones that need measures, which it does
- * not offer; it has no convention for the others. Not Printed offers no
- * options, so it does the same. Simonos Petras and Karas
- * follow the conventions in neanes/neanes#151.
+ * score has. Bars Only sets the ones that need measures, which it does not
+ * offer, and the line break, for which it has a default. It keeps the height,
+ * which bars without a glyph override have, and ignores the martyria
+ * placement. Not Printed offers no options and sets just the ones that need
+ * measures. Simonos Petras and Karas follow the conventions in
+ * neanes/neanes#151.
  */
 export const barStylePresets: Record<
   BarStylePreset.SimonosPetras | BarStylePreset.Karas,
   BarStyleOptions
 > &
   Record<
-    BarStylePreset.None | BarStylePreset.NotPrinted,
-    Pick<BarStyleOptions, MeasureOption>
-  > = {
-  // Bars are marks only: no measures are derived.
+    BarStylePreset.None,
+    Pick<BarStyleOptions, MeasureOption | 'barLineBreak'>
+  > &
+  Record<BarStylePreset.NotPrinted, Pick<BarStyleOptions, MeasureOption>> = {
+  // Bars are marks only: no measures are derived. A bar at a line break is
+  // drawn on both lines, as in scores from before bar styles.
   [BarStylePreset.None]: {
     barUnbarredStretch: BarUnbarredStretch.Unmarked,
     barMeasureSides: BarMeasureSides.End,
     barPrintBeatNumbers: true,
+    barLineBreak: BarLineBreak.Both,
   },
   // Bars are never drawn, so what they would look like does not matter; it is
   // kept for going back to a style that draws them.

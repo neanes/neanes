@@ -1176,6 +1176,11 @@ function indexOfSelectedBar() {
   return selectedWorkspace.value.indexOfSelectedBar();
 }
 const canCopyElementLink = computed(() => selectedElement.value?.id != null);
+// Bar and Subdivision mark measures, which Bars Only does not have. It has a
+// button and a shortcut for each type of bar instead.
+const canInsertBar = computed(
+  () => !barTypesAreChosen(score.value.pageSetup.barStylePreset),
+);
 
 const selectedElementForNeumeToolbar = computed(() => {
   if (
@@ -2265,6 +2270,14 @@ watch(
   canCopyElementLink,
   (enabled) => {
     EventBus.$emit(IpcRendererChannels.SetCopyElementLinkEnabled, enabled);
+  },
+  { immediate: true },
+);
+
+watch(
+  canInsertBar,
+  (enabled) => {
+    EventBus.$emit(IpcRendererChannels.SetInsertBarEnabled, enabled);
   },
   { immediate: true },
 );
@@ -7799,7 +7812,10 @@ function getNumberedMeasures() {
 // Where the user marks measures, Bar always acts on measures: it makes the
 // selected neumes one, or removes the one they are. Subdivision divides them.
 function toggleBar(role: BarRole) {
-  if (selectedWorkspace.value.selectedAlternateLineElement != null) {
+  if (
+    !canInsertBar.value ||
+    selectedWorkspace.value.selectedAlternateLineElement != null
+  ) {
     return;
   }
 
@@ -7903,6 +7919,7 @@ function toggleMarkedBar(role: BarRole) {
 function toggleBarBeforeSelection(role: BarRole) {
   const element = selectedElement.value;
   if (
+    canInsertBar.value &&
     element != null &&
     selectedWorkspace.value.selectedAlternateLineElement == null
   ) {
@@ -12026,6 +12043,7 @@ function renderTabLabel(tab: Tab) {
       v-if="showFileMenuBar"
       class="no-print"
       :can-copy-element-link="canCopyElementLink"
+      :can-insert-bar="canInsertBar"
       :can-navigate-workspace-tabs="canNavigateWorkspaceTabs"
       :pane-visibility="paneVisibility"
       :show-developer-panels="showDeveloperPanels"

@@ -82,7 +82,10 @@ it in the same undo step (see `getOverrideClears` in
 `src/services/LegacyBars.ts`), so it can be gone without being edited.
 Changing `barHeight` switches saved glyphs at the old height to the same shape
 at the new one, and changing to Bars Only saves a double glyph on every bar the
-old style drew as a double.
+old style drew as a double, and moves bars to the side of an inline martyria
+where the old style drew them. Bars Only ignores `barMartyriaPlacement`: a bar
+is drawn on the side where it is stored, except that a half-height bar before an
+inline martyria goes above it.
 Bars are not drawn or exported while `barStylePreset` is `NotPrinted`
 (classical scores), and saved glyphs are kept for a style that draws them.
 There, the only measures are those the user marks: `barAfterStartsMeasure`

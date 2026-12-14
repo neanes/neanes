@@ -83,7 +83,7 @@ describe('applyBarStylePreset', () => {
   });
 
   it.each([BarStylePreset.None, BarStylePreset.NotPrinted])(
-    'sets only the measure options for %s',
+    'keeps the height and martyria placement for %s',
     (next) => {
       for (const preset of [
         BarStylePreset.SimonosPetras,
@@ -99,6 +99,10 @@ describe('applyBarStylePreset', () => {
           barStylePreset: next,
           barUnbarredStretch: BarUnbarredStretch.Unmarked,
           barMeasureSides: BarMeasureSides.End,
+          // Bars Only has a default for this one.
+          ...(next === BarStylePreset.None && {
+            barLineBreak: BarLineBreak.Both,
+          }),
         });
       }
     },

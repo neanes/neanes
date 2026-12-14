@@ -202,19 +202,31 @@
             <PhNotePencil />
             {{ $t(($) => $.menu.insert.annotation, { ns: 'menu' }) }}
           </MenubarItem>
-          <MenubarItem @select="onClickInsertBar">
+          <MenubarItem
+            :disabled="!props.canInsertBar"
+            @select="onClickInsertBar"
+          >
             <PhLineVertical />
             {{ $t(($) => $.menu.insert.bar, { ns: 'menu' }) }}
           </MenubarItem>
-          <MenubarItem @select="onClickInsertSubdivision">
+          <MenubarItem
+            :disabled="!props.canInsertBar"
+            @select="onClickInsertSubdivision"
+          >
             <PhDotsSixVertical />
             {{ $t(($) => $.menu.insert.subdivision, { ns: 'menu' }) }}
           </MenubarItem>
-          <MenubarItem @select="onClickInsertBarBefore">
+          <MenubarItem
+            :disabled="!props.canInsertBar"
+            @select="onClickInsertBarBefore"
+          >
             <PhLineVertical />
             {{ $t(($) => $.menu.insert.barBefore, { ns: 'menu' }) }}
           </MenubarItem>
-          <MenubarItem @select="onClickInsertSubdivisionBefore">
+          <MenubarItem
+            :disabled="!props.canInsertBar"
+            @select="onClickInsertSubdivisionBefore"
+          >
             <PhDotsSixVertical />
             {{ $t(($) => $.menu.insert.subdivisionBefore, { ns: 'menu' }) }}
           </MenubarItem>
@@ -571,6 +583,7 @@ import {
 
 const props = defineProps<{
   canCopyElementLink: boolean;
+  canInsertBar: boolean;
   canNavigateWorkspaceTabs: boolean;
   paneVisibility: WorkspacePaneVisibility;
   showDeveloperPanels: boolean;

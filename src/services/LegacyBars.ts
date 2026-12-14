@@ -123,16 +123,12 @@ function barFromLegacyGlyph(
  * - Two bars on one boundary keep the stronger (see getBarStrength).
  * - A left bar on the first element becomes the list's start bar.
  *
- * Returns whether there were any legacy bars.
- *
  * Bars separated only by elements that take no time (a right bar before a
  * martyria and a left bar after it, say) stay separate boundaries.
  */
 export function migrateLegacyBars(list: BarList) {
   const { elements } = list;
-  let migrated = false;
   const addAfter = (index: number, bar: Bar) => {
-    migrated = true;
     if (index < 0) {
       list.startBar = mergeBars(list.startBar, bar);
     } else {
@@ -158,7 +154,6 @@ export function migrateLegacyBars(list: BarList) {
           isMeasureBarAbove(note.quantitativeNeume)
         ) {
           note.barInside = mergeBars(note.barInside, bar);
-          migrated = true;
         } else {
           addAfter(index - 1, bar);
         }
@@ -194,8 +189,6 @@ export function migrateLegacyBars(list: BarList) {
       setLegacySlots(martyria, null, null);
     }
   });
-
-  return migrated;
 }
 
 /**
@@ -238,12 +231,17 @@ export function getBarHeightChanges(
     getOverrides(list)
       .filter(({ bar }) => getGlyphHeight(bar.glyph) === current)
       .map(({ position, bar }) =>
-        toBarChange(list, position, {
-          ...bar,
-          glyph: withGlyphHeight(bar.glyph, height),
-        }),
+        toBarChange(list, position, atHeight(bar, current, height)),
       ),
   );
+}
+
+// A bar after the score's bar height changes: a glyph override at the old
+// height switches to the same shape at the new one.
+function atHeight(bar: Bar, current: BarHeight, height: BarHeight): Bar {
+  return bar.glyph != null && getGlyphHeight(bar.glyph) === current
+    ? { ...bar, glyph: withGlyphHeight(bar.glyph, height) }
+    : bar;
 }
 
 /**
@@ -255,6 +253,9 @@ export function getBarHeightChanges(
  *   isDrawnAboveMartyria) gets an override of the short glyph it draws.
  * - Any other bar that the current style draws as a double on one line gets a
  *   double override at the new bar height. Bars with an override keep it.
+ * - A bar that the current style draws on the other side of an inline martyria
+ *   moves there, because Bars Only draws each bar on its own side (see
+ *   getPositionBesideMartyria). Bars that meet there merge.
  *
  * A subdivision drawn as a double, because it shares a boundary with a measure
  * edge (across a martyria, say), becomes a measure edge too. Bars that were not
@@ -277,7 +278,7 @@ export function getBarsOnlyChanges(
     const doubles = new Set(
       findStyleDoubles(derivation, pageSetup).map(({ bar }) => bar),
     );
-    return derivation.boundaries
+    const glyphChanges = derivation.boundaries
       .flatMap(({ bars }) => bars)
       .flatMap(({ position, bar }) => {
         const isAbove =
@@ -293,14 +294,75 @@ export function getBarsOnlyChanges(
             : getBarTypeGlyph(bar, pageSetup.barHeight),
           isAbove ? BarHeight.Half : next.barHeight,
         );
-        return [toBarChange(list, position, withGlyph(bar, glyph))];
+        return [{ position, bar: withGlyph(bar, glyph) }];
       });
+
+    // The bars after elements, keyed by index, once changed and moved.
+    const barsAfter = new Map<number, Bar | null>();
+    const inside: BarChange[] = [];
+    for (const { position, bar } of glyphChanges) {
+      if (position.position === 'inside') {
+        inside.push(toBarChange(list, position, bar));
+      } else {
+        barsAfter.set(position.index, bar);
+      }
+    }
+    const getAfter = (index: number) => {
+      const changed = barsAfter.get(index);
+      if (changed !== undefined) {
+        return changed;
+      }
+      const bar = getBarAt(list, { index, position: 'after' });
+      return bar && atHeight(bar, pageSetup.barHeight, next.barHeight);
+    };
+    const moves = derivation.boundaries
+      .flatMap(({ bars }) => bars)
+      .filter(
+        ({ position, bar }) => position.position === 'after' && !bar.startOnly,
+      )
+      .map(({ position: { index } }) => ({
+        from: index,
+        to: getPositionBesideMartyria(list.elements, index, pageSetup),
+        bar: getAfter(index),
+      }))
+      .filter(({ from, to }) => from !== to);
+    // Every bar leaves its place before any arrives, since one can move to
+    // where another was.
+    moves.forEach(({ from }) => barsAfter.set(from, null));
+    for (const { to, bar } of moves) {
+      barsAfter.set(to, mergeBars(getAfter(to), bar));
+    }
+    return [
+      ...inside,
+      ...[...barsAfter].map(([index, bar]) =>
+        toBarChange(list, { index, position: 'after' }, bar),
+      ),
+    ];
   });
 }
 
+// The element after which Bars Only has to keep a bar, now after element
+// `index`, to draw it on the same side of an inline martyria as the style: a
+// bar drawn above a martyria goes before it, and one drawn after it, after it.
+function getPositionBesideMartyria(
+  elements: readonly ScoreElement[],
+  index: number,
+  style: Pick<PageSetup, 'barMartyriaPlacement'>,
+) {
+  if (style.barMartyriaPlacement === BarMartyriaPlacement.After) {
+    return isInlineMartyria(elements[index + 1]) ? index + 1 : index;
+  }
+  // Before the martyria, a bar after a right-aligned one is at a line break.
+  return isInlineMartyria(elements[index]) &&
+    !isRightAlignedMartyria(elements[index - 1] ?? null)
+    ? index - 1
+    : index;
+}
+
 // Whether the style draws the bar after element `index` above an inline
-// martyria on either side of it. Such a bar is short; where the user chooses
-// the types of bars, only a short one goes above.
+// martyria on either side of it, whatever its height. Such a bar is short;
+// where the user chooses the types of bars, only a short bar placed before the
+// martyria goes above.
 function isDrawnAboveMartyria(
   elements: readonly ScoreElement[],
   index: number,
@@ -1211,8 +1273,12 @@ function placeSlots(
     }
   }
 
+  // Where the user chooses the types of bars, the martyria placement does not
+  // apply: a bar is drawn on the side where it was placed, and a short one
+  // before an inline martyria goes above it.
+  const barsStayPut = barTypesAreChosen(style.barStylePreset);
   const barsAfterMartyriae =
-    style.barMartyriaPlacement === BarMartyriaPlacement.After;
+    !barsStayPut && style.barMartyriaPlacement === BarMartyriaPlacement.After;
 
   // A right-aligned martyria ends its line, so a bar after it is at a line
   // break: it is drawn after the neume before the martyria, at the start of
@@ -1220,8 +1286,7 @@ function placeSlots(
   // open, and they drew it only at the start.
   const endsLine =
     style.barLineBreak === BarLineBreak.End ||
-    (style.barLineBreak === BarLineBreak.Both &&
-      !barTypesAreChosen(style.barStylePreset));
+    (style.barLineBreak === BarLineBreak.Both && !barsStayPut);
   const placeBarAfterRightMartyria = (index: number, bar: Bar) => {
     const { end, start, glyph, bars } = infoOf(bar)!;
     const previous = index > sourceFrom ? slotAt(index - 1) : null;
@@ -1296,7 +1361,7 @@ function placeSlots(
         target[side === 'left' ? 'leftBar' : 'rightBar'] = bar;
       }
     } else if (
-      !barsAfterMartyriae &&
+      !barsStayPut &&
       isInlineMartyria(element) &&
       ScoreElement.isShort(glyph)
     ) {

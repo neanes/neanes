@@ -48,7 +48,7 @@ export function readHeaderFooterSettings(setup: PageSetup) {
  * Commands that go before a page setup change, in its undo step, to keep
  * bars and beat numbers consistent with the new bar style: counted numbers are
  * kept when counting stops, hidden ones go when the new style would draw them,
- * double bars stay double and bars above neumes short in Bars Only, and saved
+ * bars keep their glyphs and places in Bars Only (see getBarsOnlyChanges), and saved
  * glyphs follow the bar height. Saved glyphs that then match the style clear
  * themselves (see Workspace).
  */

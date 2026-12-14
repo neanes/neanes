@@ -106,6 +106,8 @@ To attach a tempo sign to a martyria instead, select the martyria and use its bo
 
 ### Add barlines and measure numbers
 
+The way you add bars depends on the bar style in Page Setup. **Bar** and **Subdivision** mark measures, so they are not available in the [**Bars Only**](#add-bars-in-the-bars-only-style) style, which new scores use until you choose another.
+
 Select a quantitative neume or martyria and press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>B</kbd>, choose `Insert > Bar`, or choose **Bar** in the main toolbar to put a bar after it. The element stays selected, so you can keep adding signs to it, and choosing **Bar** again removes the bar. To put a bar before the selected element instead, press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Alt</kbd>+<kbd>B</kbd>, choose `Insert > Bar Before`, or open the menu beside **Bar** and choose **Before**; do the same again to remove it.
 
 A subdivision (theseos) splits a measure into groups. Press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd>, choose `Insert > Subdivision`, or choose **Subdivision** in the main toolbar; add <kbd>Alt</kbd> for one before the selected element. It follows the same steps as a bar. Using **Bar** on a subdivision turns it into a bar, and the other way around.
@@ -116,9 +118,15 @@ In **Insert** mode, neumes typed with the element selected go before the bar tha
 
 To make several neumes one measure, select them and press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>B</kbd>. Neanes puts a bar at each end that does not already have one.
 
-In the **Bars Only** style, which new scores and scores from earlier versions use until you choose another, you also choose the type of each bar. In place of **Bar** and **Subdivision**, the right end of the main toolbar has a button for each type: single, double, and theseos at full height in the top row, and at half height in the bottom row. You can also hold <kbd>W</kbd> and press <kbd>J</kbd> (single), <kbd>K</kbd> (double), or <kbd>L</kbd> (theseos), adding <kbd>Shift</kbd> for half height.
+#### Add bars in the Bars Only style
+
+In the **Bars Only** style, which new scores and scores from earlier versions use until you choose another, you choose the type of each bar. In place of **Bar** and **Subdivision**, the right end of the main toolbar has a button for each type: single, double, and theseos at full height in the top row, and at half height in the bottom row. You can also hold <kbd>W</kbd> and press <kbd>J</kbd> (single), <kbd>K</kbd> (double), or <kbd>L</kbd> (theseos), adding <kbd>Shift</kbd> for half height.
 
 Choose a type to add a bar before the selected element, choose it again to move the bar after the element, and again to remove it. If there are bars on both sides, the first press removes the one after. Choosing another type changes the bar after the element, if there is one. With a bar selected, choosing a type changes that bar, and its current type is highlighted.
+
+A half-height bar before a martyria goes above it, and a bar after a martyria stays after it.
+
+#### How bars are drawn
 
 A bar can also go before the first neume of a score. Moving left from that neume selects the bar, and moving left again goes to the start of the score.
 

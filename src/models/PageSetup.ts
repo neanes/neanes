@@ -204,7 +204,7 @@ export class PageSetup {
   // Whether typed beat numbers are drawn where they start measures (see
   // numbersStartMeasures). Otherwise only the editor shows them.
   public barPrintBeatNumbers = true;
-  public barLineBreak: BarLineBreak = BarLineBreak.End;
+  public barLineBreak: BarLineBreak = BarLineBreak.Both;
   public barMeasureSides: BarMeasureSides = BarMeasureSides.End;
   public barMartyriaPlacement: BarMartyriaPlacement =
     BarMartyriaPlacement.Above;

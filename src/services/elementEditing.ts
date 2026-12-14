@@ -95,8 +95,6 @@ export function createBarChangeCommands(
   );
 }
 
-// Writing or removing a number ends the wait for one, unless the change says
-// otherwise.
 export function createNumberedMeasureCommands({
   bars,
   numbers,
@@ -107,7 +105,7 @@ export function createNumberedMeasureCommands({
       ({ note, ...newValues }) =>
         new UpdatePropertiesCommand<NoteElement>({
           target: reactive(note) as NoteElement,
-          newValues: { measureNumberPending: false, ...newValues },
+          newValues,
         }),
     ),
   ];

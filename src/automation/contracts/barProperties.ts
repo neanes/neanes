@@ -16,6 +16,7 @@ export const barFields = [
   'Role',
   'Glyph',
   'StartsMeasure',
+  'StartOnly',
   'OffsetX',
   'OffsetY',
 ] as const;
@@ -26,6 +27,7 @@ export const barFieldKeys = {
   Role: 'role',
   Glyph: 'glyph',
   StartsMeasure: 'startsMeasure',
+  StartOnly: 'startOnly',
   OffsetX: 'offsetX',
   OffsetY: 'offsetY',
 } as const satisfies Record<BarField, keyof Bar>;
@@ -46,18 +48,24 @@ function barShape(slot: BarSlot) {
       .enum(BarRole)
       .optional()
       .describe(
-        `A bar ${where}. MeasureEdge ends a measure; Subdivision (theseos) splits one. Null removes the bar with its overrides. Measures, beat counts and glyphs derive from bars and the page setup bar style.`,
+        `A bar ${where}. MeasureEdge ends a measure; Subdivision (theseos) splits one. Null removes the bar with its overrides.`,
       ),
     [`${slot}Glyph`]: z
       .enum(inlineGlyphs)
       .optional()
       .describe(
-        'Overrides the bar style glyph; null clears it. Set only when barStylePreset is None: theseos for Subdivision, others for MeasureEdge. Clears itself once the style draws the same glyph.',
+        'Overrides the bar style glyph; null clears it. Set only when barStylePreset is None: theseos for Subdivision, others for MeasureEdge.',
       ),
     [`${slot}StartsMeasure`]: z
       .boolean()
       .optional()
-      .describe('NotPrinted: a measure starts here.'),
+      .describe(
+        'NotPrinted or barUnbarredStretch Unmarked: a measure starts here.',
+      ),
+    [`${slot}StartOnly`]: z
+      .boolean()
+      .optional()
+      .describe('Hidden when bars are only at the end.'),
     [`${slot}OffsetX`]: z.number().optional(),
     [`${slot}OffsetY`]: z.number().optional(),
   };
@@ -69,6 +77,7 @@ export const startBarSchema = z.strictObject({
   role: z.enum(BarRole),
   glyph: z.enum(inlineGlyphs).nullable().default(null),
   startsMeasure: z.boolean().default(false),
+  startOnly: z.boolean().default(false),
   offsetX: z.number().nullable().default(null),
   offsetY: z.number().nullable().default(null),
 });

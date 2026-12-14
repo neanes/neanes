@@ -576,7 +576,10 @@ describe('bar serialization', () => {
     const loaded = SaveService.LoadScoreFromJson(JSON.parse(text));
     const elements = loaded.staff.elements;
     expect(elements[0].barAfter).toEqual(first.barAfter);
-    expect((elements[1] as NoteElement).barInside).toEqual(second.barInside);
+    // The style draws this glyph anyway, so it goes.
+    expect((elements[1] as NoteElement).barInside).toEqual(
+      createBar(BarRole.Subdivision),
+    );
     expect(elements[2].barAfter).toEqual(third.barAfter);
   });
 

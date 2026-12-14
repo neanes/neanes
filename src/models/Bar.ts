@@ -27,11 +27,17 @@ export interface Bar {
    */
   glyph: MeasureBar | null;
   /**
-   * On a measure edge, whether the user marked a measure that starts here and
-   * runs to the next measure edge. Only a style that does not print bars uses
-   * it (see measuresAreMarked); the others find measures their own way.
+   * On a measure edge, whether a marked measure starts here and runs to the
+   * next measure edge. Used where only unusual measures are marked and where
+   * bars are not printed; elsewhere every stretch is a measure, or none is.
    */
   startsMeasure: boolean;
+  /**
+   * With `startsMeasure`, whether the bar is there only for that. Such a bar
+   * ends nothing, so it is not drawn where bars are only at the end of
+   * measures, or at the start of a section.
+   */
+  startOnly: boolean;
   offsetX: number | null;
   offsetY: number | null;
 }
@@ -41,6 +47,7 @@ export function createBar(role: BarRole, overrides: Partial<Bar> = {}): Bar {
     role,
     glyph: null,
     startsMeasure: false,
+    startOnly: false,
     offsetX: null,
     offsetY: null,
     ...overrides,

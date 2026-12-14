@@ -16,14 +16,17 @@ import {
   TimeNeume,
 } from '@/models/Neumes';
 import { PageSetup } from '@/models/PageSetup';
+import { Staff } from '@/models/Staff';
 
+import { applyBarChanges } from './BarEditing';
 import { applyBarStylePreset } from './BarStyles';
 import type { ImplicitMeasures } from './ImplicitMeasures';
-import { getAllMeasures } from './ImplicitMeasures';
+import { getAllMeasures, isOpenMeasure } from './ImplicitMeasures';
 import {
-  applyLegacyBarFields,
+  applyStaffBarFields,
   getLastBarAnalysis,
   getLastImplicitMeasures,
+  getNumberBarsInList,
 } from './LegacyBars';
 import { getMeasureNumber } from './MeasureDerivation';
 import type { MeasureFocus } from './MeasureFeedback';
@@ -34,17 +37,28 @@ import {
   getWarningAnchors,
   getWarningMessages,
 } from './MeasureFeedback';
+import { numbersStartMeasures } from './MeasureNumbers';
 
 /**
  * Elements written as tokens: x is a beat, X two (a held neume), g one with
- * a gorgon (g g leaves the first with no beats, which cannot be counted), 3 a beat with that beat number, | a bar, and
- * martyria, mode, drop, text and section the elements they name.
+ * a gorgon (g g leaves the first with no beats, which cannot be counted), 3 a
+ * beat with that beat number, | a bar, ^ the start of a marked measure, |^
+ * both, and martyria, mode, drop, text and section the elements they name.
  */
 function read(pattern: string) {
-  const elements: ScoreElement[] = [];
+  const staff = new Staff();
+  const { elements } = staff;
   for (const token of pattern.split(' ')) {
-    if (token === '|') {
-      elements.at(-1)!.barAfter = createBar(BarRole.MeasureEdge);
+    if (['|', '^', '|^'].includes(token)) {
+      const bar = createBar(BarRole.MeasureEdge, {
+        startsMeasure: token !== '|',
+        startOnly: token === '^',
+      });
+      if (elements.length === 0) {
+        staff.startBar = bar;
+      } else {
+        elements.at(-1)!.barAfter = bar;
+      }
       continue;
     }
     const box = new TextBoxElement();
@@ -74,14 +88,18 @@ function read(pattern: string) {
     }
     elements.push(note);
   }
-  return elements;
+  return staff;
 }
 
 function derive(pattern: string, preset = BarStylePreset.SimonosPetras) {
-  const elements = read(pattern);
+  const staff = read(pattern);
+  const { elements } = staff;
   const pageSetup = new PageSetup();
   applyBarStylePreset(pageSetup, preset);
-  applyLegacyBarFields(elements, pageSetup);
+  if (numbersStartMeasures(pageSetup)) {
+    applyBarChanges(getNumberBarsInList(staff, pageSetup));
+  }
+  applyStaffBarFields(staff, pageSetup);
   return {
     elements,
     ...getLastBarAnalysis(elements)!,
@@ -234,7 +252,7 @@ describe('feedback on implicit measures', () => {
   });
 
   it('puts the warning among the others, in score order', () => {
-    const { elements, derivation, implicit } = derive('x 3 x x x | x 3 x');
+    const { elements, derivation, implicit } = derive('x 3 x x x x x | x 3 x');
     const anchors = getWarningAnchors(elements, derivation, implicit);
     const indices = anchors.map(({ index }) => index);
 
@@ -242,13 +260,33 @@ describe('feedback on implicit measures', () => {
       'oddBeats',
     ]);
     expect(indices).toEqual([...indices].sort((a, b) => a - b));
-    expect(indices).toEqual([0, 4, 5]);
+    expect(indices).toEqual([0, 6, 7]);
+  });
+});
+
+describe('a single beat before a bar or number', () => {
+  it('is a mistake, wherever it is', () => {
+    expect(measuresOf('x | x x')).toEqual(['0-0!', '1-2']);
+    expect(measuresOf('x x | x | x x')).toEqual(['0-1', '2-2!', '3-4']);
+    expect(measuresOf('x x martyria x |')).toEqual(['0-2', '3-3!']);
+    expect(measuresOf('3 x x x | x x')).toEqual(['0-2*', '3-3!', '4-5']);
+    expect(measuresOf('x x | x 3 x x')).toEqual(['0-1', '2-2!', '3-5*']);
+  });
+
+  it('is a pick-up once the user marks it', () => {
+    expect(measuresOf('^ x | x x')).toEqual(['0-0*', '1-2']);
+    expect(measuresOf('x x |^ x | x x')).toEqual(['0-1', '2-2*', '3-4']);
+    expect(measuresOf('x x martyria ^ x |')).toEqual(['0-2', '3-3*']);
+    expect(measuresOf('^ x | 3 x x')).toEqual(['0-0*', '1-3*']);
+    const measures = getAllMeasures(derive('x x |^ x | x x').implicit!);
+    expect(measures.map(isOpenMeasure)).toEqual([false, false, false]);
   });
 });
 
 describe('mode keys', () => {
-  it('start the count again without a warning about an upbeat', () => {
-    expect(measuresOf('x x mode x | x x')).toEqual(['0-1', '3-3*', '4-5']);
+  it('start the count again', () => {
+    expect(measuresOf('x x mode x | x x')).toEqual(['0-1', '3-3!', '4-5']);
+    expect(measuresOf('x x mode ^ x | x x')).toEqual(['0-1', '3-3*', '4-5']);
   });
 
   it('end measures and restart their numbers', () => {
@@ -272,28 +310,19 @@ describe('mode keys', () => {
 });
 
 describe('getWarningMessages', () => {
-  const messagesOf = (pattern: string, pending = false) => {
-    const elements = read(pattern);
-    if (pending) {
-      (elements[0] as NoteElement).measureNumberPending = true;
-    }
-    const pageSetup = new PageSetup();
-    applyBarStylePreset(pageSetup, BarStylePreset.SimonosPetras);
-    applyLegacyBarFields(elements, pageSetup);
-    const { derivation } = getLastBarAnalysis(elements)!;
-    return getWarningMessages(derivation.measures[0]);
-  };
+  const messagesOf = (pattern: string) =>
+    getWarningMessages(derive(pattern).derivation.measures[0]);
   const beats = (count: number) => Array(count).fill('x').join(' ');
 
   it('says that a long measure is long, not uncountable', () => {
-    expect(messagesOf(`${beats(13)} |`, true)).toEqual(['tooLong']);
+    expect(messagesOf(`^ ${beats(13)} |`)).toEqual(['tooLong']);
   });
 
   it('says that beats are uncountable when one is unknown', () => {
-    expect(messagesOf('x g g x |', true)).toEqual(['beatsUnknown']);
+    expect(messagesOf('^ x g g x |')).toEqual(['beatsUnknown']);
   });
 
   it('gives the counted beats otherwise', () => {
-    expect(messagesOf(`${beats(9)} |`, true)).toEqual(['noNumber']);
+    expect(messagesOf(`^ ${beats(9)} |`)).toEqual(['noNumber']);
   });
 });

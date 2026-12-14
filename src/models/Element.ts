@@ -181,13 +181,6 @@ export class NoteElement extends FootnoteAnchorElement {
   public readonly elementType: ElementType = ElementType.Note;
   public keepWithNext: boolean = false;
   public measureNumber: MeasureNumber | null = null;
-  /**
-   * Where numbers start measures (see numbersStartMeasures): the user made a
-   * measure that starts here, but its beats are not a whole 2 to 8, so it has
-   * no number yet and ends at a stored bar. It gets its number, and this is
-   * cleared, once they are. Ignored on a note with a number.
-   */
-  public measureNumberPending: boolean = false;
   public tie: Tie | null = null;
   public noteIndicator: boolean = false;
   public ison: Ison | null = null;
@@ -340,7 +333,6 @@ export class NoteElement extends FootnoteAnchorElement {
       measureBarRightOffsetX: this.measureBarRightOffsetX,
       measureBarRightOffsetY: this.measureBarRightOffsetY,
       measureNumber: this.measureNumber,
-      measureNumberPending: this.measureNumberPending,
       measureNumberOffsetX: this.measureNumberOffsetX,
       measureNumberOffsetY: this.measureNumberOffsetY,
       noteIndicator: this.noteIndicator,
@@ -623,11 +615,9 @@ export class NoteElement extends FootnoteAnchorElement {
   // line). Set by applyLegacyBarFields.
   public lineBreakBarEnd: MeasureBar | null = null;
   public lineBreakBarStart: MeasureBar | null = null;
-  // The bar that closes a numbered measure after this note, or at its split
-  // point. It is worked out from the number (see Measure.closedByNumber), not
-  // stored. Set by applyLegacyBarFields.
-  public closingBarAfter: Bar | null = null;
-  public closingBarInside: Bar | null = null;
+  // Whether the marked measure this note starts needs a number that its beats
+  // do not give (see Measure.needsNumber). Set by applyLegacyBarFields.
+  public needsMeasureNumber: boolean = false;
   // The measure number drawn above the note: typed or counted, by the bar
   // style (set by applyLegacyBarFields; see getDrawnMeasureNumbers).
   // Undefined until set: notes that layout never sees (previews) draw their

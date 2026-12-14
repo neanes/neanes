@@ -4,18 +4,15 @@ import { toRaw } from 'vue';
 import { EntryMode } from '@/models/EntryMode';
 import { getOwnedBar } from '@/services/BarEditing';
 import { ContentChangeTracker } from '@/services/ContentChangeTracker';
-import {
-  createBarChangeCommands,
-  createNumberedMeasureCommands,
-} from '@/services/elementEditing';
+import { createBarChangeCommands } from '@/services/elementEditing';
 import {
   CommandFactory,
   CommandService,
 } from '@/services/history/CommandService';
 import {
   getBarSettlements,
+  getNumberBars,
   getOverrideClears,
-  getPendingNumberChanges,
   recordBarEdits,
 } from '@/services/LegacyBars';
 
@@ -88,14 +85,15 @@ export class Workspace {
     [
       // A bar that cannot stay where an edit left it moves to where it can.
       () => createBarChangeCommands(getBarSettlements(this._score)),
-      // A measure waiting for a number gets it once its beats allow one.
-      () => createNumberedMeasureCommands(getPendingNumberChanges(this._score)),
-      // A bar's glyph override goes once the bar style draws the same glyph.
+      // A number gets its bars once its beats are there.
+      () => createBarChangeCommands(getNumberBars(this._score)),
+      // After a style change, a bar's glyph override goes if the new style
+      // draws the same glyph.
       () => createBarChangeCommands(getOverrideClears(this._score)),
     ],
   );
   public selectedElement: ScoreElement | null = null;
-  // A selected bar, by its owner: the element it follows (see getBarStop), or
+  // A selected bar, by its owner: the element it follows (see getOwnedBar), or
   // the staff whose startBar it is. Never set together with selectedElement or
   // selectionRange.
   public selectedBarOwner: ScoreElement | Staff | null = null;

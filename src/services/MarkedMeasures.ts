@@ -25,11 +25,12 @@ import {
   MAX_MEASURE_BEATS,
 } from './MeasureDerivation';
 
-// Measures in a style that does not print bars (see measuresAreMarked): only
-// the stretches the user marks. The bar at the start of one has
-// `startsMeasure`, and it runs to the next measure edge in its section. These
-// functions look for the nearest bars, and never further than MAX_REACH
-// elements, so that their cost does not depend on the length of the score.
+// Marked measures: the ones the user marks where bars are not printed (see
+// measuresAreMarked), and the unusual ones where only those are marked (see
+// NumberedMeasures). The bar at the start of one has `startsMeasure`, and it
+// runs to the next measure edge in its section. These functions look for the
+// nearest bars, and never further than MAX_REACH elements, so that their cost
+// does not depend on the length of the score.
 
 /**
  * How far from a bar the other end of its measure can be, in elements. A new
@@ -114,7 +115,7 @@ const edgeAfter = (list: BarList, position: BeatBoundary) =>
 
 // Whether a marked measure ends at a measure edge at a position, and whether
 // one starts there.
-const endsMeasureAt = (list: BarList, position: BeatBoundary) =>
+export const endsMeasureAt = (list: BarList, position: BeatBoundary) =>
   edgeBefore(list, position)?.bar.startsMeasure === true;
 
 const startsMeasureAt = (list: BarList, { position, bar }: PlacedBar) =>
@@ -145,7 +146,14 @@ export class BarChangeSet {
     { position: BeatBoundary; value: Bar | null }
   >();
 
-  public constructor(private readonly list: BarList) {}
+  /**
+   * `keepsBars` says that a bar of the user's own at the start of a removed
+   * measure stays, rather than going with it.
+   */
+  public constructor(
+    private readonly list: BarList,
+    private readonly keepsBars = false,
+  ) {}
 
   public set(position: BeatBoundary, value: Bar | null) {
     this.values.set(`${position.index} ${position.position}`, {
@@ -166,14 +174,46 @@ export class BarChangeSet {
     const startBar = getBarAt(this.list, start)!;
     this.set(
       start,
-      endsMeasureAt(this.list, start)
-        ? { ...startBar, startsMeasure: false }
+      endsMeasureAt(this.list, start) || (this.keepsBars && !startBar.startOnly)
+        ? { ...startBar, startsMeasure: false, startOnly: false }
         : null,
     );
     this.clearBetween(start, end, () => true);
-    if (!getBarAt(this.list, end)!.startsMeasure) {
-      this.set(end, null);
+    const endBar = getBarAt(this.list, end)!;
+    this.set(end, endBar.startsMeasure ? { ...endBar, startOnly: true } : null);
+  }
+
+  /** Puts the bars of a measure at `start` and `end`, keeping edges there. */
+  public markMeasure(start: BeatBoundary, end: BeatBoundary) {
+    const startBar = this.edgeAt(start);
+    if (startBar === null) {
+      this.set(
+        start,
+        createBar(BarRole.MeasureEdge, {
+          startsMeasure: true,
+          startOnly: true,
+        }),
+      );
+    } else {
+      this.set(
+        start,
+        startBar.startsMeasure
+          ? startBar
+          : { ...startBar, startsMeasure: true },
+      );
     }
+    const endBar = this.edgeAt(end) ?? createBar(BarRole.MeasureEdge);
+    this.set(end, endBar.startOnly ? { ...endBar, startOnly: false } : endBar);
+  }
+
+  // The measure edge at a position as changed so far, or else as stored.
+  private edgeAt(position: BeatBoundary) {
+    const changed = this.values.get(`${position.index} ${position.position}`);
+    if (isMeasureEdge(changed?.value ?? null)) {
+      return changed!.value;
+    }
+    const bar = getBarAt(this.list, position);
+    return isMeasureEdge(bar) ? bar : null;
   }
 
   public clearBetween(
@@ -223,8 +263,16 @@ function edgeBeside(list: BarList, note: number, step: -1 | 1) {
  *   that ends just before it ends inside it too.
  * - It has at most MAX_MEASURE_BEATS beats: the rest are left out.
  * - It stays in one section.
+ *
+ * With `startsAtNeume`, it never starts inside the first neume, which has its
+ * number.
  */
-function getMeasureExtent(list: BarList, first: number, last: number) {
+export function getMeasureExtent(
+  list: BarList,
+  first: number,
+  last: number,
+  startsAtNeume: boolean,
+) {
   const { elements } = list;
   const limit = MAX_MEASURE_BEATS * 12;
   const whole = (twelfths: number) => twelfths % 12 === 0;
@@ -240,7 +288,10 @@ function getMeasureExtent(list: BarList, first: number, last: number) {
   const besideStart = edgeBeside(list, first, -1);
   const firstSplit = splitAt(first);
   const startsInside =
-    besideStart === null && firstSplit !== null && !whole(firstSplit);
+    !startsAtNeume &&
+    besideStart === null &&
+    firstSplit !== null &&
+    !whole(firstSplit);
   const start: BeatBoundary =
     besideStart ??
     (startsInside ? { index: first, position: 'inside' } : after(first - 1));
@@ -301,12 +352,14 @@ function getMeasureExtent(list: BarList, first: number, last: number) {
  *
  * Measures do not overlap: any other measure the neumes belong to is removed.
  * A bar already at either end is used, also from beyond a martyria and the
- * like, which take no beats.
+ * like, which take no beats. `numbered` is for measures with numbers (see
+ * NumberedMeasures).
  */
 export function toggleMarkedMeasure(
   list: BarList,
   start: number,
   end: number,
+  numbered = false,
 ): BarChange[] {
   const { elements } = list;
   let first = start;
@@ -316,10 +369,15 @@ export function toggleMarkedMeasure(
   if (first > end) {
     return [];
   }
-  const { start: startAt, end: endAt } = getMeasureExtent(list, first, end);
+  const { start: startAt, end: endAt } = getMeasureExtent(
+    list,
+    first,
+    end,
+    numbered,
+  );
   const startBar = getBarAt(list, startAt);
   const endBar = getBarAt(list, endAt);
-  const changes = new BarChangeSet(list);
+  const changes = new BarChangeSet(list, numbered);
 
   if (isMeasureEdge(startBar) && startBar.startsMeasure) {
     const next = edgeAfter(list, startAt);
@@ -340,17 +398,7 @@ export function toggleMarkedMeasure(
     }
   }
   changes.clearBetween(startAt, endAt, isMeasureEdge);
-  const edge = isMeasureEdge(startBar)
-    ? startBar
-    : createBar(BarRole.MeasureEdge);
-  changes.set(
-    startAt,
-    edge.startsMeasure ? edge : { ...edge, startsMeasure: true },
-  );
-  changes.set(
-    endAt,
-    isMeasureEdge(endBar) ? endBar : createBar(BarRole.MeasureEdge),
-  );
+  changes.markMeasure(startAt, endAt);
   return changes.toBarChanges();
 }
 
@@ -407,18 +455,20 @@ export function toggleMarkedSubdivisionBefore(
 /**
  * Deletes the bar at a position. An end of a measure takes the whole measure
  * with it, since the measure would otherwise run on to another bar. A bar
- * between two measures joins them.
+ * between two measures joins them, or with `numbered` deletes the first.
  */
 export function deleteMarkedBar(
   list: BarList,
   position: BeatBoundary,
+  numbered = false,
 ): BarChange[] {
   const bar = getBarAt(list, position);
   if (bar == null) {
     return [];
   }
   const changes = new BarChangeSet(list);
-  switch (getMeasureEnd(list, position)) {
+  const end = getMeasureEnd(list, position);
+  switch (numbered && end === 'both' ? 'end' : end) {
     case 'start':
       changes.removeMeasure(position, edgeAfter(list, position)!.position);
       break;
@@ -462,16 +512,18 @@ export function getMarkedBarBeforeRun(
   if (!endsMeasure && !startsMeasure) {
     return null;
   }
-  return edges[0].startsMeasure === startsMeasure
+  const startOnly = startsMeasure && !endsMeasure && edges[0].startOnly;
+  return edges[0].startsMeasure === startsMeasure &&
+    edges[0].startOnly === startOnly
     ? edges[0]
-    : { ...edges[0], startsMeasure };
+    : { ...edges[0], startsMeasure, startOnly };
 }
 
 /**
  * Whether elements put after `position` would be inside a measure.
  * `beforeBar` says that they go before a bar there.
  */
-function insertsInsideMeasure(
+export function insertsInsideMeasure(
   list: BarList,
   position: BeatBoundary,
   beforeBar: boolean,
@@ -531,7 +583,11 @@ export function dropPartialMeasures(
       changes.set(position, null);
     } else if (bar === start) {
       // It ends a measure, but the one it starts is not whole.
-      changes.set(position, { ...bar, startsMeasure: false });
+      changes.set(position, {
+        ...bar,
+        startsMeasure: false,
+        startOnly: false,
+      });
     }
   }
   applyBarChanges(changes.toBarChanges());
@@ -548,6 +604,34 @@ function* everyPosition(
     }
     yield after(index);
   }
+}
+
+/**
+ * Where the measure starts that the bar at a position ends or, if it ends
+ * none, starts. Null for any other bar.
+ */
+export function getMeasureStartAt(
+  list: BarList,
+  position: BeatBoundary,
+): BeatBoundary | null {
+  switch (getMeasureEnd(list, position)) {
+    case 'start':
+      return position;
+    case null:
+      return null;
+    default:
+      return edgeBefore(list, position)!.position;
+  }
+}
+
+/** The last measure edge in a list. */
+export function findLastEdge(list: BarList): PlacedBar | null {
+  return (
+    [...everyPosition(list.elements)]
+      .map((position) => ({ position, bar: getBarAt(list, position) }))
+      .findLast((placed): placed is PlacedBar => isMeasureEdge(placed.bar)) ??
+    null
+  );
 }
 
 export type MeasureEnd = 'start' | 'end' | 'both';

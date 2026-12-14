@@ -54,11 +54,12 @@ describe('MCP token efficiency contracts', () => {
     // Includes initial martyria style schemas and the embedded key action.
     // Includes the start bar of a staff or alternate line.
     // Includes the Print beat numbers page setting.
+    // Includes startOnly on the start bar.
     expect(sizes.inventory).toBeLessThan(169700);
-    expect(sizes.inputs).toBeLessThan(57200);
+    expect(sizes.inputs).toBeLessThan(57300);
     expect(sizes.outputs).toBeLessThan(86500);
     expect(sizes.inputView).toBeLessThan(79900);
-    expect(sizes.elementOutput).toBeLessThan(5150);
+    expect(sizes.elementOutput).toBeLessThan(5200);
   });
 
   it('keeps style ID discovery smaller than complete definitions', () => {

@@ -1,17 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { reactive, toRaw } from 'vue';
 
+import type { Bar } from '@/models/Bar';
 import {
   BarHeight,
+  BarMeasureSides,
   BarRole,
   BarStylePreset,
-  barTypesAreChosen,
   BarUnbarredStretch,
   createBar,
 } from '@/models/Bar';
 import type { ScoreElement } from '@/models/Element';
 import { MartyriaElement, ModeKeyElement, NoteElement } from '@/models/Element';
 import {
+  GorgonNeume,
   MeasureBar,
   MeasureNumber,
   QuantitativeNeume,
@@ -20,47 +22,78 @@ import {
 import { Workspace } from '@/models/Workspace';
 import { updatePageSetup } from '@/services/documents/pageSetup';
 
-import { getBarStop } from './BarEditing';
+import { applyBarChanges, getOwnedBar } from './BarEditing';
 import type { BeatBoundary } from './BeatCounting';
-import { createNumberedMeasureCommands } from './elementEditing';
+import {
+  createBarChangeCommands,
+  createNumberedMeasureCommands,
+} from './elementEditing';
 import { getRemovalChanges } from './elementRemoval';
 import { CommandFactory } from './history/CommandService';
-import { applyStaffBarFields, getLastBarAnalysis } from './LegacyBars';
-import { findMeasureAtElement } from './MeasureFeedback';
-import { getCountedNumberToggle } from './MeasureNumbers';
+import {
+  applyStaffBarFields,
+  getLastBarAnalysis,
+  getLastImplicitMeasures,
+  getNumberBars,
+} from './LegacyBars';
+import { getWarningAnchors } from './MeasureFeedback';
 import type { NumberedMeasureEdit } from './NumberedMeasures';
 import {
   canFitBar,
   canFitNumber,
-  closesNumberedMeasure,
   deleteNumberedBar,
-  dropOpenPendingMeasures,
   fitNumberedMeasure,
+  fitPastedMeasures,
+  getNumberedInsertionChanges,
+  insertsBeforeBar,
+  toggleNumberedBar,
+  toggleNumberedBarBefore,
   toggleNumberedMeasure,
+  toggleTypedNumber,
 } from './NumberedMeasures';
 import { SaveService } from './SaveService';
 
 (globalThis as { APP_VERSION?: string }).APP_VERSION = 'test';
 
 const after = (index: number): BeatBoundary => ({ index, position: 'after' });
+const { MeasureEdge, Subdivision } = BarRole;
+const { Two, Three, Four } = MeasureNumber;
 
 interface Spec {
   neume?: QuantitativeNeume;
-  klasma?: boolean;
+  time?: TimeNeume;
   bar?: boolean;
   number?: MeasureNumber;
 }
 
-function n({ neume, klasma, bar, number }: Spec = {}) {
+function n({ neume, time, bar, number }: Spec = {}) {
   const note = new NoteElement();
   note.quantitativeNeume = neume ?? QuantitativeNeume.Ison;
-  note.timeNeume = klasma ? TimeNeume.Klasma_Top : null;
-  note.barAfter = bar ? createBar(BarRole.MeasureEdge) : null;
+  note.timeNeume = time ?? null;
+  note.barAfter = bar ? createBar(MeasureEdge) : null;
   note.measureNumber = number ?? null;
   return note;
 }
 
 const isons = (count: number) => Array.from({ length: count }, () => n());
+
+// "^" starts a measure and "|" is any other measure edge; "|^" is both.
+function barText(bar: Bar | null) {
+  if (bar === null) {
+    return '';
+  }
+  if (bar.role === Subdivision) {
+    return ':';
+  }
+  return (bar.startOnly ? '' : '|') + (bar.startsMeasure ? '^' : '');
+}
+
+const numberText: Partial<Record<MeasureNumber, string>> = {
+  [MeasureNumber.Two]: '2',
+  [MeasureNumber.Three]: '3',
+  [MeasureNumber.Four]: '4',
+  [MeasureNumber.Eight]: '8',
+};
 
 /** A document in the Simonos Petras style, with edits as the editor does them. */
 function document(elements: ScoreElement[]) {
@@ -68,42 +101,96 @@ function document(elements: ScoreElement[]) {
   const { staff, pageSetup } = workspace.score;
   pageSetup.barStylePreset = BarStylePreset.SimonosPetras;
   pageSetup.barUnbarredStretch = BarUnbarredStretch.Unmarked;
+  pageSetup.barMeasureSides = BarMeasureSides.End;
   pageSetup.barHeight = BarHeight.Full;
   staff.elements.splice(0, staff.elements.length, ...elements);
-  const raw = () => toRaw(toRaw(staff).elements);
+  const list = toRaw(staff);
+  const raw = () => toRaw(list.elements);
   const layout = () => {
     raw().forEach((element, index) => (element.index = index));
-    applyStaffBarFields(toRaw(staff), toRaw(pageSetup));
+    applyStaffBarFields(list, toRaw(pageSetup));
   };
+  applyBarChanges(getNumberBars(workspace.score));
   layout();
   const analysis = () => getLastBarAnalysis(raw())!;
+  const implicit = () => getLastImplicitMeasures(raw());
   const apply = (edit: NumberedMeasureEdit) => {
     workspace.commandService.executeAsBatch(
       createNumberedMeasureCommands(edit),
     );
     layout();
   };
+  const insert = (
+    index: number,
+    inserted: ScoreElement[],
+    beforeBar: boolean,
+  ) => {
+    workspace.commandService.executeAsBatch([
+      ...createBarChangeCommands(
+        getNumberedInsertionChanges(list, index, inserted, beforeBar),
+      ),
+      new CommandFactory<ScoreElement>().create('add-to-collection', {
+        collection: staff.elements,
+        elements: inserted,
+        insertAtIndex: index,
+      }),
+    ]);
+    layout();
+  };
   return {
     workspace,
-    staff,
+    list,
     layout,
     analysis,
-    apply,
-    toggle: (first: number, last: number) =>
-      apply(toggleNumberedMeasure(staff, analysis(), first, last)),
+    measures: () => analysis().derivation.measures,
+    warnings: () =>
+      getWarningAnchors(raw(), analysis().derivation, implicit()).flatMap(
+        ({ measure }) => measure.warnings,
+      ),
+    /** Types a number on a neume. */
+    type: (index: number, number: MeasureNumber) =>
+      apply(
+        toggleTypedNumber(
+          list,
+          analysis(),
+          raw()[index] as NoteElement,
+          number,
+        ),
+      ),
+    /** Presses Bar with several neumes selected. */
+    mark: (first: number, last: number) =>
+      apply(toggleNumberedMeasure(list, analysis(), first, last)),
+    /** Presses Bar with one element selected. */
+    bar: (index: number, role = MeasureEdge) =>
+      apply(
+        toggleNumberedBar(
+          list,
+          analysis(),
+          implicit(),
+          raw()[index],
+          role,
+          pageSetup,
+        ),
+      ),
+    barBefore: (index: number) =>
+      apply(
+        toggleNumberedBarBefore(list, raw()[index], MeasureEdge, pageSetup),
+      ),
     remove: (position: BeatBoundary) =>
-      apply(deleteNumberedBar(staff, analysis(), position)),
+      apply(deleteNumberedBar(list, position, pageSetup)),
     fit: (change: 'bar' | 'number') =>
       apply(
         fitNumberedMeasure(
-          staff,
+          list,
           analysis(),
           analysis().derivation.measures[0],
           change,
         ),
       ),
-    closes: (position: BeatBoundary) =>
-      closesNumberedMeasure(staff, analysis(), position),
+    insert,
+    /** Types a neume after the selected one at `index`. */
+    typeAfter: (index: number) =>
+      insert(index + 1, [n()], insertsBeforeBar(list, analysis(), index + 1)),
     update: (index: number, newValues: Partial<NoteElement>) => {
       workspace.commandService.execute(
         new CommandFactory<NoteElement>().create('update-properties', {
@@ -113,450 +200,495 @@ function document(elements: ScoreElement[]) {
       );
       layout();
     },
+    setStyle: (change: Parameters<typeof updatePageSetup>[1]) => {
+      updatePageSetup(workspace, change, 'page');
+      layout();
+    },
     undo: () => {
       workspace.commandService.undo();
       layout();
     },
-    /** Numbers ("3", or "?" while waiting) and drawn bars, e.g. "3x x x|". */
+    /** Numbers and stored bars, e.g. "^3x x x| x". */
     text: () =>
-      (raw() as NoteElement[])
-        .map((note) => {
-          const number =
-            note.measureNumber ?? (note.measureNumberPending ? '?' : '');
-          const bar = getBarStop(note);
-          return `${number}x${note.barAfter != null ? '|' : bar != null ? "'" : ''}`;
+      barText(list.startBar) +
+      raw()
+        .map((element) => {
+          const { measureNumber, barInside } = element as NoteElement;
+          const number = measureNumber == null ? '' : numberText[measureNumber];
+          const inside =
+            element instanceof NoteElement ? barText(barInside) : '';
+          const letter = element instanceof NoteElement ? 'x' : 'm';
+          return `${number}${letter}${inside && `(${inside})`}${barText(element.barAfter)}`;
         })
         .join(' '),
+    /** The elements with a bar that is drawn after them. */
+    drawn: () =>
+      raw().flatMap((element, index) =>
+        getOwnedBar(element) === null ? [] : [index],
+      ),
   };
 }
 
-describe('measures at a mode key', () => {
-  it('gives an upbeat after it only a bar', () => {
-    const score = document([...isons(2), new ModeKeyElement(), ...isons(5)]);
-    score.toggle(3, 3);
-    expect(score.text()).toBe('x x x x| x x x x');
-    expect(score.analysis().derivation.measures).toMatchObject([
-      { start: after(2), end: after(3), beats: 1, warnings: [] },
+describe('typing a number', () => {
+  it('stores a bar at both ends, in one undo step', () => {
+    const score = document(isons(6));
+    score.type(1, Three);
+    expect(score.text()).toBe('x^ 3x x x| x x');
+    expect(score.drawn()).toEqual([3]);
+    expect(score.measures()).toMatchObject([
+      { start: after(0), end: after(3), beats: 3, warnings: [] },
     ]);
-  });
 
-  it('ends a numbered measure there', () => {
-    const elements = [n({ number: MeasureNumber.Four }), n()];
-    const score = document([...elements, new ModeKeyElement(), ...isons(4)]);
-    expect(score.analysis().derivation.measures).toMatchObject([
-      { start: after(-1), end: after(1), beats: 2 },
-    ]);
-  });
-});
-
-describe('toggleNumberedMeasure', () => {
-  it('numbers the selected neumes by their beats, and undoes it', () => {
-    const score = document([n(), n({ klasma: true }), n(), n()]);
-
-    score.toggle(1, 2);
-    expect(score.text()).toBe("x Threex x' x");
-
-    score.toggle(1, 2);
-    expect(score.text()).toBe('x x x x');
     score.undo();
-    score.undo();
-    expect(score.text()).toBe('x x x x');
+    expect(score.text()).toBe('x x x x x x');
   });
 
-  it('replaces the measures it overlaps', () => {
-    const score = document(isons(8));
-    score.toggle(1, 3);
-    score.toggle(4, 6);
-    expect(score.text()).toBe("x Threex x x' Threex x x' x");
+  it('stores the bars once the beats are there', () => {
+    const score = document([n()]);
+    score.type(0, Three);
+    expect(score.text()).toBe('3x');
+    score.typeAfter(0);
+    expect(score.text()).toBe('3x x');
+    expect(score.warnings()).toEqual([]);
+    score.typeAfter(1);
+    expect(score.text()).toBe('^3x x x|');
 
-    score.toggle(3, 4);
-    expect(score.text()).toBe("x x x Twox x' x x x");
     score.undo();
-    expect(score.text()).toBe("x Threex x x' Threex x x' x");
+    expect(score.text()).toBe('3x x');
   });
 
-  it('counts a neume that ends the last beat inside it', () => {
-    const elements = [
+  it('leaves what is typed after a full measure outside it', () => {
+    const score = document([n({ number: Two }), n()]);
+    expect(score.text()).toBe('^2x x|');
+    score.typeAfter(1);
+    score.typeAfter(2);
+    expect(score.text()).toBe('^2x x| x x');
+  });
+
+  it('removes the measure when the same number is typed again', () => {
+    const score = document(isons(5));
+    score.type(1, Three);
+    score.type(1, Three);
+    expect(score.text()).toBe('x x x x x');
+  });
+
+  it('moves the end to fit another number', () => {
+    const score = document(isons(6));
+    score.type(1, Three);
+    score.type(1, Four);
+    expect(score.text()).toBe('x^ 4x x x x| x');
+    score.type(1, Two);
+    expect(score.text()).toBe('x^ 2x x| x x x');
+  });
+
+  it('keeps the end where the next measure is in the way', () => {
+    const score = document(isons(7));
+    score.type(0, Three);
+    score.type(3, Three);
+    score.type(0, Four);
+    expect(score.text()).toBe('^4x x x|^ 3x x x| x');
+    expect(score.warnings()).toEqual(['beatsMismatch']);
+  });
+
+  it('keeps the bar after the old end if a measure starts there', () => {
+    const score = document(isons(7));
+    score.type(0, Three);
+    score.type(3, Three);
+    score.type(0, Two);
+    expect(score.text()).toBe('^2x x| x^ 3x x x| x');
+  });
+
+  it('replaces the measure it is typed in', () => {
+    const score = document(isons(7));
+    score.type(0, Four);
+    score.type(2, Three);
+    expect(score.text()).toBe('x x^ 3x x x| x x');
+  });
+
+  it('uses the bar that is already at an end', () => {
+    const score = document([n({ bar: true }), ...isons(2), n({ bar: true })]);
+    score.type(1, Three);
+    expect(score.text()).toBe('x|^ 3x x x|');
+  });
+
+  it('ends at an earlier bar, with a warning', () => {
+    const score = document([n(), n({ bar: true }), n(), n()]);
+    score.type(0, Four);
+    expect(score.text()).toBe('^4x x| x x');
+    expect(score.warnings()).toEqual(['beatsMismatch']);
+  });
+
+  it('ends inside a neume with a split point', () => {
+    const score = document([
       n(),
       n(),
       n({ neume: QuantitativeNeume.RunningElaphron }),
       n(),
-    ];
-    const score = document(elements);
-
-    // The second ison is half a beat next to the running elaphron.
-    score.toggle(0, 1);
-    expect(elements[0].measureNumber).toBe(MeasureNumber.Two);
-    expect(elements[2].closingBarInside).not.toBeNull();
-    expect(score.closes({ index: 2, position: 'inside' })).toBe(true);
-
-    score.remove({ index: 2, position: 'inside' });
-    expect(elements[0].measureNumber).toBeNull();
-    expect(elements[2].closingBarInside).toBeNull();
-  });
-
-  it('keeps a bar and waits when the beats allow no number', () => {
-    const score = document(isons(12));
-    score.toggle(1, 9);
-
-    expect(score.text()).toBe('x ?x x x x x x x x x| x x');
-    expect(score.analysis().derivation.measures[0].warnings).toEqual([
-      'noNumber',
     ]);
-
-    score.toggle(1, 9);
-    expect(score.text()).toBe(Array(12).fill('x').join(' '));
+    score.type(0, Two);
+    expect(score.text()).toBe('^2x x x(|) x');
   });
 
-  it('gives only a bar to an upbeat', () => {
-    const score = document(isons(4));
+  it('warns when the beats end where no bar can go', () => {
+    const score = document([n(), n({ time: TimeNeume.Klasma_Top }), n()]);
+    score.type(0, Two);
+    expect(score.text()).toBe('2x x x');
+    expect(score.warnings()).toEqual(['beatsEndInsideNeume']);
+  });
 
-    score.toggle(0, 0);
-    expect(score.text()).toBe('x| x x x');
-    score.toggle(0, 0);
+  it('ends at a mode key and starts again after it', () => {
+    const score = document([n(), n(), new ModeKeyElement(), ...isons(4)]);
+    score.type(0, Four);
+    score.type(3, Three);
+    expect(score.text()).toBe('4x x m^ 3x x x| x');
+    expect(score.drawn()).toEqual([5]);
+  });
+});
+
+describe('Bar on several neumes', () => {
+  it('marks and numbers them, and undoes it', () => {
+    const score = document([n(), n({ time: TimeNeume.Klasma_Top }), n(), n()]);
+    score.mark(1, 2);
+    expect(score.text()).toBe('x^ 3x x| x');
+    score.mark(1, 2);
     expect(score.text()).toBe('x x x x');
+    score.undo();
+    expect(score.text()).toBe('x^ 3x x| x');
+  });
+
+  it('replaces the measures it overlaps', () => {
+    const score = document(isons(8));
+    score.mark(1, 3);
+    score.mark(4, 6);
+    expect(score.text()).toBe('x^ 3x x x|^ 3x x x| x');
+    score.mark(3, 4);
+    expect(score.text()).toBe('x x x^ 2x x| x x x');
+  });
+
+  it('asks for a number when the beats allow none', () => {
+    const score = document(isons(12));
+    score.mark(0, 8);
+    expect(score.text()).toBe('^x x x x x x x x x| x x x');
+    expect(score.warnings()).toEqual(['noNumber']);
+    const [first] = score.list.elements as NoteElement[];
+    expect(first.needsMeasureNumber).toBe(true);
+
+    score.mark(0, 8);
+    expect(score.text()).toBe(Array(12).fill('x').join(' '));
+    expect(first.needsMeasureNumber).toBe(false);
+  });
+
+  it('draws the number once the beats allow one', () => {
+    const score = document(isons(12));
+    score.mark(0, 8);
+    const { commandService } = score.workspace;
+    commandService.execute(
+      new CommandFactory<ScoreElement>().create('remove-from-collection', {
+        collection: score.workspace.score.staff.elements,
+        element: score.workspace.score.staff.elements[4],
+      }),
+    );
+    score.layout();
+    const [first] = score.list.elements as NoteElement[];
+    expect(first.computedMeasureNumber).toBe(MeasureNumber.Eight);
+    expect(score.warnings()).toEqual([]);
   });
 
   it('includes a martyria among the neumes', () => {
     const score = document([n(), new MartyriaElement(), n(), n()]);
-
-    score.toggle(0, 2);
-
-    expect(score.analysis().derivation.measures).toMatchObject([
+    score.mark(0, 2);
+    expect(score.measures()).toMatchObject([
       { end: after(2), beats: 2, expectedBeats: 2 },
     ]);
   });
 });
 
-describe('a selected bar that closes a numbered measure', () => {
-  it('gives way to the next neume when its number goes', () => {
-    const score = document([n({ number: MeasureNumber.Three }), ...isons(5)]);
-    const { workspace, staff } = score;
-    workspace.selectedBarOwner = staff.elements[2];
-    workspace.reselectMovedBar();
-    expect(workspace.selectedBarOwner).toBe(staff.elements[2]);
+describe('a pick-up', () => {
+  it('is a measure once the user marks it', () => {
+    const score = document(isons(4));
+    score.bar(0);
+    expect(score.text()).toBe('^x| x x x');
+    expect(score.warnings()).toEqual([]);
+    score.bar(0);
+    expect(score.text()).toBe('x x x x');
+  });
 
-    score.update(0, { measureNumber: null });
-    workspace.reselectMovedBar();
-    expect(workspace.selectedBarOwner).toBeNull();
-    expect(workspace.selectedElement).toBe(staff.elements[3]);
+  it('can come after a bar, a measure, a martyria or a mode key', () => {
+    const bar = document([n(), n({ bar: true }), ...isons(3)]);
+    bar.bar(2);
+    expect(bar.text()).toBe('x x|^ x| x x');
+
+    const measure = document([n({ number: Three }), ...isons(5)]);
+    measure.bar(3);
+    expect(measure.text()).toBe('^3x x x|^ x| x x');
+    expect(measure.warnings()).toEqual([]);
+
+    const modeKey = document([...isons(2), new ModeKeyElement(), ...isons(3)]);
+    modeKey.bar(3);
+    expect(modeKey.text()).toBe('x x m^ x| x x');
+  });
+
+  it('is a mistake if nobody marks it', () => {
+    const score = document([n({ bar: true }), n(), n()]);
+    expect(score.warnings()).toEqual(['oddBeats']);
+    score.bar(0);
+    expect(score.text()).toBe('^x| x x');
+    expect(score.warnings()).toEqual([]);
+  });
+
+  it('is only a bar elsewhere in a stretch', () => {
+    const score = document(isons(6));
+    score.bar(1);
+    expect(score.text()).toBe('x x| x x x x');
   });
 });
 
-describe('a measure that waits for its number', () => {
-  it('gets it in the undo step that makes the beats whole', () => {
-    const score = document(isons(12));
-    score.toggle(1, 9);
-
-    score.workspace.commandService.execute(
-      new CommandFactory<ScoreElement>().create('remove-from-collection', {
-        collection: score.staff.elements,
-        element: score.staff.elements[4],
-      }),
-    );
-    score.layout();
-    expect(score.text()).toBe("x Eightx x x x x x x x' x x");
-
+describe('deleting a bar', () => {
+  it('takes the measure and its number from its end', () => {
+    const score = document([n(), n({ number: Two }), ...isons(3)]);
+    score.remove(after(2));
+    expect(score.text()).toBe('x x x x x');
     score.undo();
-    expect(score.text()).toBe('x ?x x x x x x x x x| x x');
+    score.bar(2);
+    expect(score.text()).toBe('x x x x x');
+    score.undo();
+    score.barBefore(3);
+    expect(score.text()).toBe('x x x x x');
   });
 
-  it('is saved and loaded', () => {
-    const score = document(isons(12));
-    score.toggle(1, 9);
+  it('takes the first of two measures that share it', () => {
+    const score = document([
+      n({ number: Two }),
+      n(),
+      n({ number: Three }),
+      ...isons(3),
+    ]);
+    expect(score.text()).toBe('^2x x|^ 3x x x| x');
+    score.remove(after(1));
+    expect(score.text()).toBe('x x^ 3x x x| x');
+  });
 
+  it("only hides the user's own bar where a measure starts", () => {
+    const score = document([n({ bar: true }), n({ number: Two }), ...isons(2)]);
+    expect(score.drawn()).toEqual([0, 2]);
+    score.remove(after(0));
+    expect(score.text()).toBe('x^ 2x x| x');
+    expect(score.drawn()).toEqual([2]);
+    score.bar(0);
+    expect(score.drawn()).toEqual([0, 2]);
+  });
+
+  it('never puts a subdivision over the end of a measure', () => {
+    const score = document([n({ number: Two }), ...isons(3)]);
+    score.bar(1, Subdivision);
+    expect(score.text()).toBe('^2x x| x x');
+  });
+});
+
+describe('beats that do not agree with the number', () => {
+  it('can give way to the number, or the number to them', () => {
+    const score = document([
+      n({ number: Four }),
+      n(),
+      n({ bar: true }),
+      ...isons(3),
+    ]);
+    const [measure] = score.measures();
+    expect([canFitBar(measure), canFitNumber(measure)]).toEqual([true, true]);
+
+    score.fit('bar');
+    expect(score.text()).toBe('^4x x x x| x x');
+    score.undo();
+    score.fit('number');
+    expect(score.text()).toBe('^3x x x| x x x');
+  });
+
+  it('keep the bars where they are', () => {
+    const score = document([n({ number: Three }), ...isons(4)]);
+    score.update(1, { timeNeume: TimeNeume.Klasma_Top });
+    expect(score.text()).toBe('^3x x x| x x');
+    expect(score.warnings()).toEqual(['beatsMismatch']);
+  });
+});
+
+describe('inserting', () => {
+  it('goes inside a measure that lacks beats', () => {
+    const score = document([n({ number: Three }), n({ bar: true }), n()]);
+    expect(score.text()).toBe('^3x x| x');
+    score.typeAfter(1);
+    expect(score.text()).toBe('^3x x x| x');
+    score.typeAfter(2);
+    expect(score.text()).toBe('^3x x x| x x');
+  });
+
+  it('goes inside a measure that can still get a number', () => {
+    const offbeat = n();
+    offbeat.gorgonNeume = GorgonNeume.Gorgon_Top;
+    const score = document([n(), n(), offbeat]);
+    score.mark(0, 1);
+    expect(score.text()).toBe('^x x| x');
+    expect(score.warnings()).toContain('noNumber');
+
+    score.typeAfter(1);
+    expect(score.text()).toBe('^x x x| x');
+  });
+
+  it('goes before a measure when it is after the bar that starts it', () => {
+    const score = document([n(), n({ number: Two }), n()]);
+    score.typeAfter(0);
+    expect(score.text()).toBe('x x^ 2x x|');
+  });
+
+  it('goes between two measures that shared a bar', () => {
+    const score = document([n({ number: Two }), n(), n({ number: Two }), n()]);
+    score.typeAfter(1);
+    expect(score.text()).toBe('^2x x| x^ 2x x|');
+  });
+});
+
+describe('fitPastedMeasures', () => {
+  const copies = () => {
+    const { list } = document([n(), n({ number: Two }), ...isons(2)]);
+    return list.elements.map((element) => element.clone()) as NoteElement[];
+  };
+  const textOf = (elements: NoteElement[]) =>
+    elements
+      .map(
+        ({ measureNumber, barAfter }) =>
+          `${measureNumber === null ? '' : numberText[measureNumber]}x${barText(barAfter)}`,
+      )
+      .join(' ');
+
+  it('keeps whole measures outside others', () => {
+    const pasted = copies();
+    fitPastedMeasures(pasted, document(isons(2)).list, 2, true);
+    expect(textOf(pasted)).toBe('x^ 2x x| x');
+  });
+
+  it('keeps no measure inside another', () => {
+    const pasted = copies();
+    const { list } = document([n({ number: Four }), ...isons(3)]);
+    fitPastedMeasures(pasted, list, 2, true);
+    expect(textOf(pasted)).toBe('x x x x');
+  });
+
+  it('drops the start of a measure without its end', () => {
+    const pasted = copies().slice(0, 2);
+    fitPastedMeasures(pasted, document(isons(2)).list, 2, true);
+    expect(textOf(pasted)).toBe('x 2x');
+  });
+});
+
+describe('changing the bar style', () => {
+  const karas = {
+    barStylePreset: BarStylePreset.Karas,
+    barUnbarredStretch: BarUnbarredStretch.Measure,
+    barMeasureSides: BarMeasureSides.Both,
+  };
+
+  it('draws the bar at the start where bars are on both sides, and back', () => {
+    const score = document([...isons(2), n({ number: Three }), ...isons(4)]);
+    const text = score.text();
+    expect(score.drawn()).toEqual([4]);
+
+    score.setStyle({
+      barStylePreset: BarStylePreset.Custom,
+      barMeasureSides: BarMeasureSides.Both,
+    });
+    expect(score.drawn()).toEqual([1, 4]);
+    score.setStyle({ barMeasureSides: BarMeasureSides.End });
+    expect(score.drawn()).toEqual([4]);
+
+    score.setStyle(karas);
+    expect(score.drawn()).toEqual([1, 4]);
+    expect(score.measures().map(({ beats }) => beats)).toEqual([2, 3, 2]);
+    score.setStyle({
+      barStylePreset: BarStylePreset.SimonosPetras,
+      barUnbarredStretch: BarUnbarredStretch.Unmarked,
+      barMeasureSides: BarMeasureSides.End,
+    });
+    expect(score.drawn()).toEqual([4]);
+    expect(score.text()).toBe(text);
+  });
+
+  it('draws no start bars in Bars Only, nor at the start of a section', () => {
+    const score = document([n(), n({ number: Two }), ...isons(3)]);
+    score.setStyle({ barStylePreset: BarStylePreset.None });
+    expect(score.drawn()).toEqual([2]);
+
+    const section = document([
+      new ModeKeyElement(),
+      n({ number: Two }),
+      ...isons(2),
+    ]);
+    section.setStyle(karas);
+    expect(section.drawn()).toEqual([2]);
+  });
+
+  it('keeps a double bar double in Bars Only', () => {
+    const elements = [n({ number: Four }), ...isons(5)];
+    elements[1].barAfter = createBar(Subdivision);
+    const score = document(elements);
+    score.setStyle({ barStylePreset: BarStylePreset.None });
+    expect(elements[3].barAfter?.glyph).toBe(MeasureBar.MeasureBarDouble);
+  });
+
+  it('removes hidden numbers that the new style would draw', () => {
+    const elements = [n({ number: Two }), ...isons(3)];
+    const score = document(elements);
+    score.setStyle({ barPrintBeatNumbers: false });
+    expect(elements[0].measureNumber).toBe(Two);
+    expect(elements[0].drawnMeasureNumber).toBeNull();
+
+    score.setStyle({ barStylePreset: BarStylePreset.None });
+    expect(score.text()).toBe('^x x| x x');
+    score.undo();
+    expect(score.text()).toBe('^2x x| x x');
+  });
+});
+
+describe('saving', () => {
+  it('keeps the bars at both ends', () => {
+    const score = document([n(), n({ number: Two }), ...isons(2)]);
     const loaded = SaveService.LoadScoreFromJson(
       JSON.parse(
         JSON.stringify(SaveService.SaveScoreToJson(score.workspace.score)),
       ),
     );
-
-    const notes = loaded.staff.elements as NoteElement[];
-    expect(notes[1].measureNumberPending).toBe(true);
-    expect(notes[2].measureNumberPending).toBe(false);
-    expect(notes[9].barAfter).not.toBeNull();
+    expect(loaded.staff.elements[0].barAfter).toEqual(
+      score.list.elements[0].barAfter,
+    );
+    expect(loaded.staff.elements[2].barAfter).toEqual(
+      score.list.elements[2].barAfter,
+    );
   });
+});
 
-  it('stops waiting when a number is put on it and removed in Karas', () => {
-    const score = document(isons(12));
-    score.toggle(1, 9);
-    const { pageSetup } = score.workspace.score;
-    const setStretch = (
-      barStylePreset: BarStylePreset,
-      barUnbarredStretch: BarUnbarredStretch,
-    ) => {
-      updatePageSetup(
-        score.workspace,
-        { barStylePreset, barUnbarredStretch },
-        'page',
-      );
-      score.layout();
-    };
-    setStretch(BarStylePreset.Karas, BarUnbarredStretch.Measure);
-    for (const expected of [MeasureNumber.Two, null]) {
-      const { derivation } = score.analysis();
-      const note = score.staff.elements[1] as NoteElement;
-      score.apply({
-        bars: [],
-        numbers: getCountedNumberToggle(
-          toRaw(score.staff.elements),
-          findMeasureAtElement(derivation.measures, 1),
-          note,
-          pageSetup,
-          MeasureNumber.Two,
-        ),
-      });
-      expect(note.measureNumber).toBe(expected);
-      expect(note.measureNumberPending).toBe(false);
+describe('removing neumes of a measure', () => {
+  const removedText = (elements: ScoreElement[], from: number, to: number) => {
+    const { list, workspace, text } = document(elements);
+    const removed = list.elements.slice(from, to);
+    const changes = getRemovalChanges(list, removed, workspace.score.pageSetup);
+    applyBarChanges(changes.bars);
+    for (const { note, values } of changes.numbers) {
+      Object.assign(note, values);
     }
-
-    setStretch(BarStylePreset.SimonosPetras, BarUnbarredStretch.Unmarked);
-    expect(score.text()).not.toMatch(/\?/);
-  });
-
-  it('is dropped from pasted neumes without its bar', () => {
-    const [first, second, third] = [n(), n({ bar: true }), n()];
-    first.measureNumberPending = true;
-    third.measureNumberPending = true;
-
-    dropOpenPendingMeasures([first, second, third]);
-
-    expect(first.measureNumberPending).toBe(true);
-    expect(third.measureNumberPending).toBe(false);
-  });
-});
-
-describe('the bar that closes a numbered measure', () => {
-  it('follows the beats', () => {
-    const score = document([n({ number: MeasureNumber.Three }), ...isons(4)]);
-    expect(score.text()).toBe("Threex x x' x x");
-
-    score.update(1, { timeNeume: TimeNeume.Klasma_Top });
-    expect(score.text()).toBe("Threex x' x x x");
-  });
-
-  it('keeps its identity from pass to pass, so it stays selected', () => {
-    const elements = [n({ number: MeasureNumber.Two }), ...isons(3)];
-    const score = document(elements);
-    const bar = getBarStop(elements[1]);
-
-    score.update(3, { timeNeume: TimeNeume.Klasma_Top });
-
-    expect(bar).not.toBeNull();
-    expect(getBarStop(elements[1])).toBe(bar);
-  });
-
-  it('takes the number with it when it is deleted', () => {
-    const score = document([n({ number: MeasureNumber.Two }), ...isons(3)]);
-    expect(score.closes(after(0))).toBe(false);
-    expect(score.closes(after(1))).toBe(true);
-
-    score.remove(after(1));
-    expect(score.text()).toBe('x x x x');
-  });
-
-  it('is also removed when it is stored, with the number', () => {
-    const score = document([
-      n({ number: MeasureNumber.Two }),
-      n({ bar: true }),
-      n(),
-    ]);
-
-    score.remove(after(1));
-    expect(score.text()).toBe('x x x');
-  });
-});
-
-describe('a bar that does not agree with the number', () => {
-  const early = () =>
-    document([
-      n({ number: MeasureNumber.Four }),
-      n(),
-      n({ bar: true }),
-      ...isons(3),
-    ]);
-
-  it('goes alone when it is deleted', () => {
-    const score = early();
-    score.remove(after(2));
-    expect(score.text()).toBe("Fourx x x x' x x");
-  });
-
-  it('can give way to the number, or the number to it', () => {
-    const score = early();
-    const [measure] = score.analysis().derivation.measures;
-    expect([canFitBar(measure), canFitNumber(measure)]).toEqual([true, true]);
-
-    score.fit('bar');
-    expect(score.text()).toBe("Fourx x x x' x x");
-    score.undo();
-    score.fit('number');
-    expect(score.text()).toBe("Threex x x' x x x");
-  });
-});
-
-describe('changing the bar style', () => {
-  it('stores the bars that closed numbered measures, in one undo step', () => {
-    const elements = [n(), n({ number: MeasureNumber.Two }), ...isons(3)];
-    const score = document(elements);
-    const { workspace } = score;
-
-    updatePageSetup(
-      workspace,
-      {
-        barStylePreset: BarStylePreset.Karas,
-        barUnbarredStretch: BarUnbarredStretch.Measure,
-      },
-      'page',
-    );
-    score.layout();
-    expect(elements[2].barAfter?.role).toBe(BarRole.MeasureEdge);
-    expect(elements[2].closingBarAfter).toBeNull();
-
-    score.undo();
-    expect(elements[2].barAfter).toBeNull();
-    expect(elements[2].closingBarAfter).not.toBeNull();
-  });
-
-  it('keeps a double bar double in Bars Only', () => {
-    const elements = [n({ number: MeasureNumber.Four }), ...isons(5)];
-    elements[1].barAfter = createBar(BarRole.Subdivision);
-    const { workspace } = document(elements);
-
-    updatePageSetup(workspace, { barStylePreset: BarStylePreset.None }, 'page');
-
-    expect(barTypesAreChosen(workspace.score.pageSetup.barStylePreset)).toBe(
-      true,
-    );
-    expect(elements[3].barAfter?.glyph).toBe(MeasureBar.MeasureBarDouble);
-  });
-
-  it('removes hidden numbers that the new style would draw', () => {
-    const elements = [n({ number: MeasureNumber.Two }), ...isons(3)];
-    const score = document(elements);
-    const { workspace } = score;
-
-    updatePageSetup(workspace, { barPrintBeatNumbers: false }, 'page');
-    score.layout();
-    expect(elements[0].measureNumber).toBe(MeasureNumber.Two);
-    expect(elements[0].drawnMeasureNumber).toBeNull();
-    expect(elements[1].closingBarAfter).not.toBeNull();
-
-    updatePageSetup(workspace, { barStylePreset: BarStylePreset.None }, 'page');
-    expect(elements[0].measureNumber).toBeNull();
-    expect(elements[1].barAfter).not.toBeNull();
-
-    score.undo();
-    expect(elements[0].measureNumber).toBe(MeasureNumber.Two);
-    expect(elements[1].barAfter).toBeNull();
-  });
-
-  const toKaras = (workspace: Workspace) =>
-    updatePageSetup(
-      workspace,
-      {
-        barStylePreset: BarStylePreset.Karas,
-        barUnbarredStretch: BarUnbarredStretch.Measure,
-      },
-      'page',
-    );
-
-  it('stores a bar at the start of a numbered measure in Karas', () => {
-    const elements = [
-      ...isons(2),
-      n({ number: MeasureNumber.Three }),
-      ...isons(4),
-    ];
-    const score = document(elements);
-
-    toKaras(score.workspace);
-    score.layout();
-    expect(score.text()).toBe('x x| Threex x x| x x');
-    expect(
-      score.analysis().derivation.measures.map(({ beats }) => beats),
-    ).toEqual([2, 3, 2]);
-
-    score.undo();
-    expect(score.text()).toBe("x x Threex x x' x x");
-  });
-
-  it('stores one bar between two numbered measures, and none at the start of a section', () => {
-    const three = () => [n({ number: MeasureNumber.Three }), ...isons(2)];
-    const score = document([
-      new MartyriaElement(),
-      ...three(),
-      ...three(),
-      new ModeKeyElement(),
-      ...three(),
-      n(),
-    ]);
-
-    toKaras(score.workspace);
-    score.layout();
-    expect(score.text()).toBe('x Threex x x| Threex x x| x Threex x x| x');
-  });
-
-  it('stores no start bars in Bars Only', () => {
-    const score = document([
-      n(),
-      n({ number: MeasureNumber.Three }),
-      ...isons(3),
-    ]);
-    updatePageSetup(
-      score.workspace,
-      { barStylePreset: BarStylePreset.None },
-      'page',
-    );
-    score.layout();
-    expect(score.text()).toBe('x Threex x x| x');
-  });
-});
-
-describe('removing a whole numbered measure', () => {
-  const removedBars = (elements: ScoreElement[], from: number, to: number) => {
-    const { staff } = document(elements);
-    return getRemovalChanges(
-      staff,
-      staff.elements.slice(from, to),
-      staffStyle(),
-    ).bars;
-  };
-  const staffStyle = () => document([]).workspace.score.pageSetup;
-  const pending = () => {
-    const note = n();
-    note.measureNumberPending = true;
-    return note;
+    list.elements.splice(from, to - from);
+    return text();
   };
 
-  it('takes the bar of a measure that waits for a number', () => {
-    const elements = [...isons(2), pending(), n(), n({ bar: true }), n()];
-    expect(removedBars(elements, 2, 5)).toEqual([]);
+  it('takes the bars and number of a whole measure', () => {
+    expect(removedText([n(), n({ number: Two }), ...isons(2)], 1, 3)).toBe(
+      'x x',
+    );
   });
 
-  it('takes the bar of a measure whose number does not fit it', () => {
-    const elements = [
-      n(),
-      n({ number: MeasureNumber.Four }),
-      n({ bar: true }),
-      n(),
-    ];
-    expect(removedBars(elements, 1, 3)).toEqual([]);
-  });
-
-  it('keeps the bar when part of the measure stays', () => {
-    const elements = [n(), pending(), n(), n({ bar: true }), n()];
-    expect(removedBars(elements, 2, 4)).toHaveLength(1);
-  });
-
-  it('keeps a bar that the measure ended before', () => {
-    const elements = [
-      n(),
-      n({ number: MeasureNumber.Two }),
-      n(),
-      n(),
-      n({ bar: true }),
-      n(),
-    ];
-    expect(removedBars(elements, 1, 5)).toHaveLength(1);
+  it('keeps the measure and its number while part of it stays', () => {
+    expect(removedText([n(), n({ number: Three }), ...isons(3)], 1, 2)).toBe(
+      'x^ 3x x| x',
+    );
+    expect(removedText([n(), n({ number: Three }), ...isons(3)], 3, 4)).toBe(
+      'x^ 3x x| x',
+    );
   });
 });

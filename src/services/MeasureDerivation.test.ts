@@ -47,12 +47,13 @@ const NONE: BarStyle = {
 const after = (index: number): BeatBoundary => ({ index, position: 'after' });
 const inside = (index: number): BeatBoundary => ({ index, position: 'inside' });
 
-type Mark = '|' | ':' | null;
+// A bar: '|' measure edge, ':' subdivision, '^' the start of a measure, and
+// '|^' a measure edge that also starts one.
+type Mark = '|' | ':' | '^' | '|^' | null;
 
 interface NoteSpec {
   neume?: QuantitativeNeume;
   klasma?: boolean;
-  /** Bar after the note: '|' measure edge, ':' subdivision. */
   after?: Mark;
   inside?: Mark;
   number?: MeasureNumber;
@@ -61,7 +62,10 @@ interface NoteSpec {
 function toBar(mark: Mark) {
   return mark == null
     ? null
-    : createBar(mark === '|' ? BarRole.MeasureEdge : BarRole.Subdivision);
+    : createBar(mark === ':' ? BarRole.Subdivision : BarRole.MeasureEdge, {
+        startsMeasure: mark.includes('^'),
+        startOnly: mark === '^',
+      });
 }
 
 function n(spec: NoteSpec = {}) {
@@ -94,9 +98,13 @@ function sectionMarker() {
   return marker;
 }
 
-function derive(elements: ScoreElement[], style: BarStyle) {
+function derive(
+  elements: ScoreElement[],
+  style: BarStyle,
+  startBar: Mark = null,
+) {
   elements.forEach((element, index) => (element.index = index));
-  return deriveMeasures({ elements, startBar: null }, style);
+  return deriveMeasures({ elements, startBar: toBar(startBar) }, style);
 }
 
 // Two of these in a row leave the first with no beats, which cannot be
@@ -277,129 +285,111 @@ describe('deriveMeasures, only unusual measures marked', () => {
     expect(getSectionMeasureCount(derivation, 1)).toBe(0);
   });
 
-  it('measures from a number on a zero-beat neume with a bar', () => {
-    // The section start absorbs the bar after the breath, which lies after
-    // the typed number's start.
-    const elements = [
-      n({
-        neume: QuantitativeNeume.Breath,
-        number: MeasureNumber.Three,
-        after: '|',
-      }),
-      ...notes('x x x | x'),
-    ];
+  const measuresOf = (elements: ScoreElement[], startBar: Mark = null) =>
+    derive(elements, SIMONOS_PETRAS, startBar).measures;
 
-    const { measures } = derive(elements, SIMONOS_PETRAS);
+  it('measures from a bar that starts a measure to the next edge', () => {
+    const elements = notes('x ^ x : x x | x');
+    elements[1].measureNumber = MeasureNumber.Three;
 
-    expect(measures.map((m) => [m.start, m.end, m.beats])).toEqual([
-      [after(-1), after(3), 3],
-    ]);
-  });
-
-  it('measures from a typed number to its bar', () => {
-    const elements = [
-      ...notes('x x'),
-      n({ number: MeasureNumber.Three }),
-      ...notes('x x | x'),
-    ];
-
-    const [measure] = derive(elements, SIMONOS_PETRAS).measures;
-
-    expect(measure).toMatchObject({
-      start: after(1),
-      end: after(4),
-      startBar: false,
-      endBar: true,
-      beats: 3,
-      expectedBeats: 3,
-      fitPosition: after(4),
-      warnings: [],
-    });
-  });
-
-  it('closes a numbered measure where its beats run out', () => {
-    const elements = [
-      n(),
-      n({ number: MeasureNumber.Three, klasma: true }),
-      ...notes('x x'),
-    ];
-
-    expect(derive(elements, SIMONOS_PETRAS).measures).toMatchObject([
+    expect(measuresOf(elements)).toMatchObject([
       {
         start: after(0),
-        end: after(2),
+        end: after(3),
+        startBar: true,
         endBar: true,
-        closedByNumber: true,
         beats: 3,
-        fitPosition: after(2),
+        parts: [1, 2],
+        expectedBeats: 3,
+        needsNumber: false,
+        fitPosition: after(3),
+        closesAt: null,
         warnings: [],
       },
     ]);
   });
 
-  it('closes a numbered measure inside a split-point neume', () => {
-    const elements = [
-      n({ number: MeasureNumber.Two }),
-      n(),
-      n({ neume: QuantitativeNeume.RunningElaphron }),
-    ];
+  it('warns of other beats than the number, and says where they end', () => {
+    const elements = notes('x x | x x');
+    elements[0].measureNumber = MeasureNumber.Three;
 
-    // Ison 1 beat, ison shortened to half a beat by the running elaphron's
-    // gorgon, then half a beat into the running elaphron.
-    expect(derive(elements, SIMONOS_PETRAS).measures[0]).toMatchObject({
-      end: inside(2),
-      closedByNumber: true,
-      beats: 2,
-      warnings: [],
+    expect(measuresOf(elements, '^')).toMatchObject([
+      { end: after(1), fitPosition: after(2), warnings: ['beatsMismatch'] },
+    ]);
+
+    // The next measure is in the way.
+    elements[1].barAfter = toBar('|^');
+    elements[3].barAfter = toBar('|');
+    expect(measuresOf(elements, '^')[0]).toMatchObject({
+      end: after(1),
+      fitPosition: null,
+      warnings: ['beatsMismatch'],
     });
   });
 
-  it('leaves a bar past the end of a numbered measure alone', () => {
-    const elements = [n({ number: MeasureNumber.Three }), ...notes('x x x |')];
+  it('needs a number where a marked measure has no usual beats', () => {
+    const needs = (pattern: string) =>
+      measuresOf(notes(pattern), '^').map((m) => [m.needsNumber, m.warnings]);
 
-    expect(derive(elements, SIMONOS_PETRAS).measures).toMatchObject([
-      { end: after(2), closedByNumber: true, beats: 3, warnings: [] },
+    expect(needs('x |')).toEqual([[false, []]]);
+    expect(needs('x x x |')).toEqual([[false, []]]);
+    expect(needs('x x x x x x x x x |')).toEqual([[true, ['noNumber']]]);
+  });
+
+  it('closes a waiting number where its beats run out', () => {
+    expect(
+      measuresOf([
+        n(),
+        n({ number: MeasureNumber.Three, klasma: true }),
+        ...notes('x x |'),
+      ]),
+    ).toMatchObject([
+      { start: after(0), closesAt: after(2), beats: 4, warnings: [] },
     ]);
   });
 
-  it('warns of a bar before the beats of the number run out', () => {
-    const elements = [n({ number: MeasureNumber.Four }), ...notes('x x | x x')];
+  it('closes a waiting number inside a split-point neume', () => {
+    // Ison 1 beat, ison shortened to half a beat by the running elaphron's
+    // gorgon, then half a beat into the running elaphron.
+    expect(
+      measuresOf([
+        n({ number: MeasureNumber.Two }),
+        n(),
+        n({ neume: QuantitativeNeume.RunningElaphron }),
+      ]),
+    ).toMatchObject([{ closesAt: inside(2), warnings: [] }]);
+  });
 
-    expect(derive(elements, SIMONOS_PETRAS).measures).toMatchObject([
-      {
-        end: after(2),
-        closedByNumber: false,
-        beats: 3,
-        fitPosition: after(3),
-        warnings: ['beatsMismatch'],
-      },
+  it('closes a waiting number at an earlier bar', () => {
+    expect(
+      measuresOf([n({ number: MeasureNumber.Four }), ...notes('x x | x x')]),
+    ).toMatchObject([{ end: after(2), closesAt: after(2) }]);
+  });
+
+  it('keeps waiting for beats that are not typed yet', () => {
+    expect(measuresOf([n({ number: MeasureNumber.Four }), n()])).toMatchObject([
+      { endBar: false, closesAt: null, warnings: [] },
     ]);
   });
 
-  it('leaves a numbered measure open until enough beats are typed', () => {
-    const elements = [n({ number: MeasureNumber.Four }), n()];
-
-    expect(derive(elements, SIMONOS_PETRAS).measures).toMatchObject([
-      { endBar: false, closedByNumber: false, fitPosition: null, warnings: [] },
-    ]);
-  });
-
-  it('warns of a number that the next number cuts short', () => {
+  it('warns of a number that the next number or measure cuts short', () => {
+    const cutShort = { closesAt: null, warnings: ['numberCutShort'] };
     const elements = [
       n({ number: MeasureNumber.Three }),
       n(),
       n({ number: MeasureNumber.Two }),
       n(),
     ];
+    expect(measuresOf(elements)).toMatchObject([
+      { end: after(1), ...cutShort },
+      { start: after(1), closesAt: after(3), warnings: [] },
+    ]);
 
-    expect(derive(elements, SIMONOS_PETRAS).measures).toMatchObject([
-      {
-        end: after(1),
-        endBar: false,
-        fitPosition: null,
-        warnings: ['numberCutShort'],
-      },
-      { start: after(1), end: after(3), beats: 2, warnings: [] },
+    elements[1].barAfter = toBar('^');
+    elements[3].barAfter = toBar('|');
+    expect(measuresOf(elements)).toMatchObject([
+      { end: after(1), endBar: false, ...cutShort },
+      { start: after(1), end: after(3), closesAt: null, warnings: [] },
     ]);
   });
 
@@ -409,41 +399,12 @@ describe('deriveMeasures, only unusual measures marked', () => {
       n({ klasma: true }),
       n(),
     ];
-    const [measure] = derive(elements, SIMONOS_PETRAS).measures;
-
-    expect(measure).toMatchObject({
-      endBar: false,
-      closedByNumber: false,
-      warnings: ['beatsEndInsideNeume'],
-    });
-
-    // A stored bar still closes it.
-    elements[1].barAfter = createBar(BarRole.MeasureEdge);
-    expect(derive(elements, SIMONOS_PETRAS).measures[0]).toMatchObject({
-      end: after(1),
-      endBar: true,
-      warnings: ['beatsMismatch'],
-    });
-  });
-
-  it('ends a measure that waits for its number at the next bar', () => {
-    const elements = notes('x x : x x x x x x x x | x');
-    elements[1].measureNumberPending = true;
-
-    expect(derive(elements, SIMONOS_PETRAS).measures).toMatchObject([
-      {
-        start: after(0),
-        end: after(9),
-        beats: 9,
-        parts: [1, 8],
-        pending: true,
-        expectedBeats: null,
-        warnings: ['noNumber'],
-      },
+    expect(measuresOf(elements)).toMatchObject([
+      { closesAt: null, warnings: ['beatsEndInsideNeume'] },
     ]);
   });
 
-  it('uses a bar right before the typed number as its start', () => {
+  it('uses a bar right before a waiting number as its start', () => {
     const elements: ScoreElement[] = [
       n({ after: '|' }),
       new MartyriaElement(),
@@ -451,28 +412,13 @@ describe('deriveMeasures, only unusual measures marked', () => {
       n({ after: '|' }),
     ];
 
-    const { measures } = derive(elements, SIMONOS_PETRAS);
-
-    // The single neume before the first bar is also a pick-up.
-    expect(measures.map((m) => m.expectedBeats)).toEqual([null, 2]);
-    expect(measures[1]).toMatchObject({
-      start: after(0),
-      startBar: true,
-      beats: 2,
-      warnings: [],
-    });
+    expect(measuresOf(elements)).toMatchObject([
+      { start: after(0), startBar: true, beats: 2, closesAt: after(3) },
+    ]);
   });
 
-  it('measures a pick-up', () => {
-    const { measures } = derive(notes('x | x x x'), SIMONOS_PETRAS);
-
-    expect(measures).toHaveLength(1);
-    expect(measures[0]).toMatchObject({
-      start: after(-1),
-      end: after(0),
-      beats: 1,
-      expectedBeats: null,
-    });
+  it('has no measure for a single beat that nobody marks', () => {
+    expect(measuresOf(notes('x | x x x'))).toEqual([]);
   });
 });
 
@@ -514,7 +460,8 @@ describe('the whole-beats warning', () => {
     elements[0].measureNumber = MeasureNumber.Two;
     elements[1].barAfter = createBar(BarRole.MeasureEdge);
 
-    expect(warnings(elements, SIMONOS_PETRAS)).toEqual([['beatsMismatch']]);
+    const { measures } = derive(elements, SIMONOS_PETRAS, '^');
+    expect(measures.map((m) => m.warnings)).toEqual([['beatsMismatch']]);
   });
 });
 

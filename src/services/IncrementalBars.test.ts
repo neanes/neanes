@@ -29,9 +29,9 @@ import {
 import { PageSetup } from '@/models/PageSetup';
 import { Score } from '@/models/Score';
 
-import { applyBarChanges } from './BarEditing';
-import type { BeatBoundary, ElementBeatCount } from './BeatCounting';
-import { countBeats, recountBeats, sameBeatCount } from './BeatCounting';
+import { applyBarChanges, visibleBar } from './BarEditing';
+import type { BeatBoundary } from './BeatCounting';
+import { countBeats, recountBeats } from './BeatCounting';
 import {
   findImplicitMeasureAt,
   findImplicitMeasuresAround,
@@ -45,17 +45,11 @@ import {
   getBarSettlements,
   getLastBarAnalysis,
   getLastImplicitMeasures,
-  getOverrideClears,
-  getPendingNumberChanges,
+  getNumberBars,
   recordBarEdits,
 } from './LegacyBars';
 import type { BarStyle } from './MeasureDerivation';
-import {
-  deriveMeasures,
-  findMeasureBreaks,
-  isLongMeasure,
-  rederiveMeasures,
-} from './MeasureDerivation';
+import { isLongMeasure } from './MeasureDerivation';
 import { findMeasureAtElement } from './MeasureFeedback';
 
 // Incremental bar passes must give exactly what a full pass gives. These
@@ -100,8 +94,8 @@ function randomBar(rand: Random) {
   if (rand(10) === 0) {
     bar.offsetX = rand(5);
   }
-  // Only the Not Printed style uses it.
   bar.startsMeasure = bar.role === BarRole.MeasureEdge && rand(2) === 0;
+  bar.startOnly = bar.startsMeasure && rand(2) === 0;
   return bar;
 }
 
@@ -112,7 +106,6 @@ function randomNote(rand: Random) {
   note.timeNeume = rand(6) === 0 ? TimeNeume.Klasma_Top : null;
   note.koronis = rand(40) === 0;
   note.measureNumber = rand(12) === 0 ? MeasureNumber.Three : null;
-  note.measureNumberPending = rand(25) === 0;
   note.barAfter = rand(3) === 0 ? randomBar(rand) : null;
   note.barInside = rand(8) === 0 ? randomBar(rand) : null;
   return note;
@@ -165,10 +158,17 @@ function drawn(elements: readonly ScoreElement[]) {
       holder.measureBarLeftOffsetX,
       holder.measureBarRightOffsetX,
       holder.computedMeasureNumber,
-      holder.closingBarAfter != null,
-      holder.closingBarInside != null,
+      holder.needsMeasureNumber,
     ].join();
   });
+}
+
+// Whether the bars of each element are visible (see recordHiddenBar).
+function visible(elements: readonly ScoreElement[]) {
+  return elements.map((element) => [
+    visibleBar(element.barAfter) !== null,
+    element instanceof NoteElement && visibleBar(element.barInside) !== null,
+  ]);
 }
 
 // The two-beat measures of the last pass, which later passes then keep up to
@@ -257,8 +257,14 @@ function randomEdit(rand: Random, elements: ScoreElement[]): ScoreElement[] {
       }
       return [element];
     case 10:
-      if (note) {
-        note.measureNumberPending = !note.measureNumberPending;
+      // A whole measure, marked at both ends.
+      element.barAfter = createBar(BarRole.MeasureEdge, {
+        startsMeasure: true,
+        startOnly: true,
+      });
+      if (index + 3 < elements.length) {
+        elements[index + 3].barAfter = createBar(BarRole.MeasureEdge);
+        return [element, elements[index + 3]];
       }
       return [element];
     case 9: {
@@ -350,6 +356,7 @@ describe('incremental bar passes', () => {
           const incremental = drawn(elements);
           const analysis = JSON.stringify(getLastBarAnalysis(elements));
           const implicit = implicitMeasures(elements);
+          const shown = visible(elements);
 
           // Layout re-lays out the edited elements and those reported.
           const edited = new Set(changes.objects);
@@ -362,6 +369,7 @@ describe('incremental bar passes', () => {
 
           expect(pass().size).toBe(0);
           expect(drawn(elements)).toEqual(incremental);
+          expect(visible(elements)).toEqual(shown);
           expect(JSON.stringify(getLastBarAnalysis(elements))).toBe(analysis);
           expect(implicitMeasures(elements)).toEqual(implicit);
         }
@@ -518,31 +526,6 @@ describe('recountBeats', () => {
       expect(to).toBeGreaterThanOrEqual(end);
       counts = recounted;
     }
-  });
-});
-
-describe('rederiveMeasures', () => {
-  it('returns null for an edit across a measure break', () => {
-    const style = styles[0];
-    const elements = randomScore(random(3), 400);
-    elements.forEach((element, index) => (element.index = index));
-    const counts = countBeats(elements);
-    const derivation = deriveMeasures(
-      { elements, startBar: null },
-      style,
-      counts,
-    );
-
-    expect(
-      rederiveMeasures(
-        elements,
-        style,
-        counts,
-        derivation,
-        { from: 140, to: 160, shift: 0 },
-        [150, 300],
-      ),
-    ).toBeNull();
   });
 });
 
@@ -739,71 +722,6 @@ describe('incremental bar passes on sparse scores', () => {
   });
 });
 
-// The positions whose counts differ, widening [from, to).
-function widenToCounts(
-  edited: Edited,
-  before: readonly ElementBeatCount[],
-  after: readonly ElementBeatCount[],
-) {
-  let { from, to } = edited;
-  for (let position = 0; position < from; position++) {
-    if (!sameBeatCount(before[position], after[position])) {
-      from = position;
-      break;
-    }
-  }
-  for (let position = after.length - 1; position >= to; position--) {
-    if (!sameBeatCount(before[position - edited.shift], after[position])) {
-      to = position + 1;
-      break;
-    }
-  }
-  return { from, to, shift: edited.shift };
-}
-
-describe('rederiveMeasures on sparse scores', () => {
-  sparseScenarios.forEach((scenario, scenarioIndex) => {
-    sparseStyles.forEach((style, styleIndex) => {
-      it(`stays within 12 beats of the edit: ${scenario.name} (style ${styleIndex})`, () => {
-        const rand = random(scenarioIndex * 37 + styleIndex + 5);
-        const elements = sparseScore(rand, 1500, scenario);
-        elements.forEach((element, index) => (element.index = index));
-        let counts = countBeats(elements);
-        const startBar = styleIndex % 2 === 0 ? randomBar(rand) : null;
-        const derive = (beats: ElementBeatCount[]) =>
-          deriveMeasures({ elements, startBar }, style, beats);
-        let derivation = derive(counts);
-
-        for (let step = 0; step < 60; step++) {
-          const edited = sparseEdit(rand, elements);
-          elements.forEach((element, index) => (element.index = index));
-          const recounted = countBeats(elements);
-          const edit = widenToCounts(edited, counts, recounted);
-          const full = derive(recounted);
-          const result = rederiveMeasures(
-            elements,
-            style,
-            recounted,
-            derivation,
-            edit,
-            findMeasureBreaks(elements),
-            startBar,
-          );
-
-          expect(result, `step ${step}`).not.toBeNull();
-          expect(JSON.stringify(result!.derivation)).toBe(JSON.stringify(full));
-          // About 12 beats on each side of the edit, not the section.
-          expect(result!.end - result!.first).toBeLessThan(
-            edit.to - edit.from + 80,
-          );
-          counts = recounted;
-          derivation = full;
-        }
-      });
-    });
-  });
-});
-
 describe('long measures', () => {
   it('are found across a window edge after edits far from any bar', () => {
     const style = pageSetup({ ...styles[0], barHeight: BarHeight.Full });
@@ -896,90 +814,40 @@ describe('settling bars after an edit', () => {
   });
 });
 
-describe('numbering waiting measures after an edit', () => {
-  it('numbers everything a full scan would', () => {
-    const score = new Score();
-    Object.assign(score.pageSetup, styles[1]);
-    const rand = random(77);
-    const elements = randomScore(rand, 400);
-    // Mostly whole beats, and many measures that wait.
-    for (const element of elements) {
-      if (element instanceof NoteElement) {
-        element.quantitativeNeume = QuantitativeNeume.Ison;
-        element.gorgonNeume = null;
-        element.measureNumberPending = rand(5) === 0;
-      }
-    }
-    score.staff.elements = elements;
-    const apply = (changes: ReturnType<typeof getPendingNumberChanges>) => {
-      applyBarChanges(changes.bars);
-      for (const { note, ...values } of changes.numbers) {
-        Object.assign(note, values);
-      }
-    };
-    apply(getPendingNumberChanges(score));
-
-    let numbered = 0;
-    for (let step = 0; step < 500; step++) {
-      // Edits before the next layout add up.
-      if (rand(4) !== 0) {
-        applyStaffBarFields(score.staff, score.pageSetup);
-      }
-      recordBarEdits(score, randomEdit(rand, elements));
-      const changes = getPendingNumberChanges(score);
-      recordBarEdits(score, null);
-      expect(changes, `step ${step}`).toEqual(getPendingNumberChanges(score));
-      numbered += changes.numbers.length;
-      apply(changes);
-    }
-    expect(numbered).toBeGreaterThan(5);
-  });
-});
-
-describe('clearing matching overrides after an edit', () => {
-  // Style 5 does not print bars, so it clears nothing.
-  it.each([0, 1, 2, 3, 4])(
-    'clears everything a full scan would (style %i)',
-    (styleIndex) => {
+describe('storing the bars of numbers after an edit', () => {
+  it('stores every bar a full scan would', () => {
+    for (let seed = 1; seed <= 4; seed++) {
       const score = new Score();
-      Object.assign(score.pageSetup, styles[styleIndex]);
-      const rand = random(31 + styleIndex);
+      Object.assign(score.pageSetup, styles[1]);
+      const rand = random(seed * 77);
       const elements = randomScore(rand, 400);
-      // More saved doubles than randomBar gives.
+      // Mostly whole beats.
       for (const element of elements) {
-        if (element.barAfter != null && rand(3) === 0) {
-          element.barAfter = createBar(BarRole.MeasureEdge, {
-            glyph: MeasureBar.MeasureBarShortDouble,
-          });
+        if (element instanceof NoteElement) {
+          element.quantitativeNeume = QuantitativeNeume.Ison;
+          element.gorgonNeume = null;
         }
       }
       score.staff.elements = elements;
-      applyBarChanges(getOverrideClears(score));
+      applyBarChanges(getNumberBars(score));
 
-      let cleared = 0;
-      for (let step = 0; step < 150; step++) {
-        applyStaffBarFields(score.staff, score.pageSetup);
-        recordBarEdits(score, randomEdit(rand, elements));
-        if (rand(3) === 0) {
-          // Pasting can bring a saved glyph that the style draws anyway.
-          const element = elements[rand(elements.length)];
-          element.barAfter = createBar(BarRole.MeasureEdge, {
-            glyph: MeasureBar.MeasureBarTop,
-          });
-          recordBarEdits(score, [element]);
+      let stored = 0;
+      for (let step = 0; step < 300; step++) {
+        // Edits before the next layout add up.
+        if (rand(4) !== 0) {
+          applyStaffBarFields(score.staff, score.pageSetup);
         }
-        if (rand(4) === 0) {
-          // A second edit before the next layout.
-          recordBarEdits(score, randomEdit(rand, elements));
-        }
-        const clears = getOverrideClears(score);
-        cleared += clears.length;
-        applyBarChanges(clears);
-
+        // Commands that add or remove elements report the list too.
+        recordBarEdits(score, [...randomEdit(rand, elements), elements]);
+        const changes = getNumberBars(score);
         recordBarEdits(score, null);
-        expect(getOverrideClears(score), `step ${step}`).toEqual([]);
+        expect(changes, `step ${step}`).toEqual(getNumberBars(score));
+        stored += changes.length;
+        applyBarChanges(changes);
+        // One pass stores them all.
+        expect(getNumberBars(score), `step ${step}`).toEqual([]);
       }
-      expect(cleared).toBeGreaterThan(0);
-    },
-  );
+      expect(stored).toBeGreaterThan(5);
+    }
+  });
 });

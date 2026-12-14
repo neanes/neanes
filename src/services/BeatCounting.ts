@@ -381,13 +381,6 @@ export function beatsBetweenTotals(
   return snap((totals.twelfths[end] - totals.twelfths[start]) / 12);
 }
 
-/** Whether beatsBetweenTotals can answer for `boundary`. */
-export function coversBoundary(totals: BeatTotals, boundary: BeatBoundary) {
-  return boundary.position === 'after'
-    ? boundary.index >= totals.first - 1 && boundary.index < totals.end
-    : boundary.index >= totals.first && boundary.index < totals.end;
-}
-
 /**
  * Beats of blocks of elements, for answering beatsBetween for boundaries far
  * apart without walking what lies between them. Unlike BeatTotals, an edit

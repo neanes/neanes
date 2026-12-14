@@ -108,11 +108,13 @@ import {
 } from '@/models/save/v1/Style';
 import { DocumentProperties, Score } from '@/models/Score';
 import { Staff } from '@/models/Staff';
+import { applyBarChanges } from '@/services/BarEditing';
 import { isEnumValue } from '@/services/BarStyles';
 import { fontCatalog } from '@/services/FontCatalog';
 import { repairFootnoteReferences } from '@/services/FootnoteReferences';
 import {
   barStyleKeys,
+  getOverrideClears,
   migrateLegacyBars,
   settleMigratedBars,
 } from '@/services/LegacyBars';
@@ -1829,8 +1831,6 @@ export class SaveService {
       element.measureNumber = e.measureNumber;
       element.measureNumberOffsetX = e.measureNumberOffsetX || undefined;
       element.measureNumberOffsetY = e.measureNumberOffsetY || undefined;
-    } else {
-      element.measureNumberPending = e.measureNumberPending || undefined;
     }
 
     if (e.noteIndicator != null) {
@@ -2155,6 +2155,8 @@ export class SaveService {
     );
     if (!this.hasStoredBars_v1(s)) {
       settleMigratedBars(score);
+    } else {
+      applyBarChanges(getOverrideClears(score));
     }
 
     return score;
@@ -2344,6 +2346,7 @@ export class SaveService {
     saved.role = bar.role as unknown as BarRole_v1;
     saved.glyph = bar.glyph ?? undefined;
     saved.startsMeasure = bar.startsMeasure || undefined;
+    saved.startOnly = bar.startOnly || undefined;
     saved.offsetX = bar.offsetX ?? undefined;
     saved.offsetY = bar.offsetY ?? undefined;
     return saved;
@@ -2363,6 +2366,7 @@ export class SaveService {
           ? toInlineMeasureBar(saved.glyph)
           : null,
         startsMeasure: saved.startsMeasure === true,
+        startOnly: saved.startsMeasure === true && saved.startOnly === true,
         offsetX: saved.offsetX ?? null,
         offsetY: saved.offsetY ?? null,
       },
@@ -3048,8 +3052,6 @@ export class SaveService {
       element.measureNumber = e.measureNumber;
       element.measureNumberOffsetX = e.measureNumberOffsetX ?? null;
       element.measureNumberOffsetY = e.measureNumberOffsetY ?? null;
-    } else {
-      element.measureNumberPending = e.measureNumberPending === true;
     }
 
     element.barInside = this.LoadBar_v1(e.barInside);

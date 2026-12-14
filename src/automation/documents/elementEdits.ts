@@ -36,7 +36,6 @@ import type { Workspace } from '@/models/Workspace';
 import type { BarList } from '@/services/BarEditing';
 import {
   applyBarChanges,
-  getBarChangesForInsertion,
   getBarChangesForNeumeChange,
   getBarChangesForReplacement,
   getOwnedBar,
@@ -78,7 +77,12 @@ import {
   type ElementEditBatch,
   elementEditPropertySchemas,
 } from '../contracts/elementEditSchema';
-import { applyBarProperties, removalBarEdits, setStartBar } from './barEdits';
+import {
+  applyBarProperties,
+  getInsertionChanges,
+  removalBarEdits,
+  setStartBar,
+} from './barEdits';
 import type { ElementDiscovery } from './elementDiscovery';
 import {
   childCollections,
@@ -420,14 +424,6 @@ export function planElementEdits(
     if (element instanceof ImageBoxElement && typeof update.data === 'string') {
       element.data = update.data;
     }
-    // A note with a number does not wait for one.
-    if (
-      element.elementType === ElementType.Note &&
-      Object.hasOwn(update, 'measureNumber') &&
-      !Object.hasOwn(update, 'measureNumberPending')
-    ) {
-      update.measureNumberPending = false;
-    }
     // Bar fields edit one Bar value per slot (barAfter, barInside).
     applyBarProperties(
       element,
@@ -668,7 +664,12 @@ export function planElementEdits(
         create(item, undefined, collection),
       );
       applyBarChanges(
-        getBarChangesForInsertion(barListOf(collection), index, inserted),
+        getInsertionChanges(
+          barListOf(collection),
+          index,
+          inserted,
+          workspace.score.pageSetup,
+        ),
       );
       collection.splice(index, 0, ...inserted);
     } else if (action.action === 'update') {

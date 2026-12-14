@@ -1,14 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
-import { BarRole, BarStylePreset, createBar } from '@/models/Bar';
-import type { ScoreElement } from '@/models/Element';
+import { BarStylePreset } from '@/models/Bar';
 import { AlternateLineElement, NoteElement } from '@/models/Element';
 import { Footnote } from '@/models/Footnote';
-import { MeasureBar, MeasureNumber, QuantitativeNeume } from '@/models/Neumes';
+import { MeasureNumber, QuantitativeNeume } from '@/models/Neumes';
 import { PageSetup } from '@/models/PageSetup';
 
+import { applyBarChanges } from './BarEditing';
 import { applyBarStylePreset } from './BarStyles';
-import { captureCopiedMeasures, convertCopiedMeasures } from './CopiedMeasures';
+import { fitCopiedMeasures } from './CopiedMeasures';
+import { getNumberBarsInList } from './LegacyBars';
+
+const { Three } = MeasureNumber;
 
 function style(preset: BarStylePreset, barPrintBeatNumbers = true) {
   const pageSetup = new PageSetup();
@@ -17,126 +20,91 @@ function style(preset: BarStylePreset, barPrintBeatNumbers = true) {
   return pageSetup;
 }
 
-/** Neumes of a beat each; those in `numbers` have that number. */
-function neumes(count: number, numbers: Record<number, MeasureNumber> = {}) {
-  return Array.from({ length: count }, (_, index) => {
+/** Neumes of a beat each, the third starting a measure of three beats. */
+function neumes(count: number) {
+  const elements = Array.from({ length: count }, () => {
     const note = new NoteElement();
     note.quantitativeNeume = QuantitativeNeume.Ison;
-    note.measureNumber = numbers[index] ?? null;
     return note;
   });
-}
-
-const barsOf = (notes: readonly ScoreElement[]) =>
-  notes.map((note) => (note.barAfter === null ? '.' : '|')).join('');
-
-/** Copies first..last as the editor does. */
-function copy(
-  notes: NoteElement[],
-  first: number,
-  last: number,
-  source: PageSetup,
-  next: PageSetup,
-) {
-  const copied = captureCopiedMeasures(
-    { elements: notes, startBar: null },
-    first,
-    last,
-    source,
-    false,
+  elements[2].measureNumber = Three;
+  applyBarChanges(
+    getNumberBarsInList(
+      { elements, startBar: null },
+      style(BarStylePreset.SimonosPetras),
+    ),
   );
-  const copies = notes.slice(first, last + 1).map((note) => note.clone());
-  copies.at(-1)!.barAfter = null;
-  convertCopiedMeasures(copies, [], copied, next);
-  return copies;
+  return elements;
 }
 
-describe('convertCopiedMeasures', () => {
-  const { Three } = MeasureNumber;
+const textOf = (elements: readonly NoteElement[]) =>
+  elements
+    .map(
+      ({ measureNumber, barAfter }) =>
+        (measureNumber === null ? '' : '3') +
+        'x' +
+        (barAfter === null ? '' : barAfter.startsMeasure ? '^' : '|'),
+    )
+    .join(' ');
+
+describe('fitCopiedMeasures', () => {
   const simonos = style(BarStylePreset.SimonosPetras);
+  const hidden = style(BarStylePreset.SimonosPetras, false);
+  const end = {
+    destination: { elements: [], startBar: null },
+    index: 0,
+    beforeBar: false,
+  };
+  const paste = (
+    elements: NoteElement[],
+    previous: PageSetup,
+    next: PageSetup,
+  ) => {
+    fitCopiedMeasures(elements, [], previous, next, end);
+    return textOf(elements);
+  };
 
-  it('stores the bars that start and close measures in Karas', () => {
-    const copies = copy(
-      neumes(8, { 2: Three }),
-      0,
-      7,
-      simonos,
-      style(BarStylePreset.Karas),
-    );
-    expect(barsOf(copies)).toBe('.|..|...');
+  it('keeps the bars and number of a whole measure in every printed style', () => {
+    const karas = style(BarStylePreset.Karas);
+    const none = style(BarStylePreset.None);
+    expect(paste(neumes(6), simonos, karas)).toBe('x x^ 3x x x| x');
+    expect(paste(neumes(6), simonos, none)).toBe('x x^ 3x x x| x');
+    expect(paste(neumes(6), hidden, simonos)).toBe('x x^ 3x x x| x');
   });
 
-  it('stores the bar of a measure that starts before the passage', () => {
-    const copies = copy(
-      neumes(6, { 0: Three }),
-      1,
-      5,
-      simonos,
-      style(BarStylePreset.Karas),
-    );
-    expect(barsOf(copies)).toBe('.|...');
+  it('drops hidden numbers where they would be drawn', () => {
+    const none = style(BarStylePreset.None);
+    expect(paste(neumes(6), hidden, none)).toBe('x x^ x x x| x');
   });
 
-  it('leaves out a bar after the last element', () => {
-    const copies = copy(
-      neumes(6, { 1: Three }),
-      1,
-      3,
-      simonos,
-      style(BarStylePreset.Karas),
-    );
-    expect(barsOf(copies)).toBe('...');
+  it('drops the start of a measure whose end was not copied', () => {
+    expect(paste(neumes(6).slice(0, 4), simonos, simonos)).toBe('x x 3x x');
   });
 
-  it('keeps doubles in Bars Only', () => {
-    const notes = neumes(6, { 0: MeasureNumber.Four });
-    notes[1].barAfter = createBar(BarRole.Subdivision);
-    const next = style(BarStylePreset.None);
-    const copies = copy(notes, 0, 5, simonos, next);
-    expect([
-      MeasureBar.MeasureBarDouble,
-      MeasureBar.MeasureBarShortDouble,
-    ]).toContain(copies[3].barAfter?.glyph);
-  });
-
-  it('adds nothing where numbers start measures', () => {
-    const hidden = style(BarStylePreset.SimonosPetras, false);
-    const copies = copy(neumes(8, { 2: Three }), 0, 7, hidden, simonos);
-    expect(barsOf(copies)).toBe('........');
-    expect(copies[2].measureNumber).toBe(Three);
-  });
-
-  it('drops hidden numbers elsewhere, and keeps printed ones', () => {
-    const hidden = style(BarStylePreset.SimonosPetras, false);
-    const next = style(BarStylePreset.None);
-    const notes = neumes(8, { 2: Three });
-    expect(copy(notes, 0, 7, hidden, next)[2].measureNumber).toBeNull();
-    expect(copy(notes, 0, 7, simonos, next)[2].measureNumber).toBe(Three);
-    expect(notes[2].measureNumber).toBe(Three);
-  });
-
-  it('converts alternate lines and footnotes, without changing the originals', () => {
-    const [note] = neumes(1);
+  it('does the same in alternate lines and footnotes, without changing the originals', () => {
+    const note = new NoteElement();
     const line = new AlternateLineElement();
-    line.elements = neumes(4, { 0: Three });
+    line.elements = neumes(6);
     note.alternateLines = [line];
     const footnote = new Footnote();
-    footnote.staff.elements = neumes(4, { 0: Three });
-    const source = { elements: [note], startBar: null };
-    const copied = captureCopiedMeasures(source, 0, 0, simonos, false);
+    footnote.staff.elements = neumes(6);
 
-    const copyOfNote = note.clone();
-    const [body] = convertCopiedMeasures(
-      [copyOfNote],
+    const copy = note.clone();
+    const [body] = fitCopiedMeasures(
+      [copy],
       [footnote],
-      copied,
+      hidden,
       style(BarStylePreset.None),
+      end,
     );
 
-    expect(barsOf(copyOfNote.alternateLines[0].elements)).toBe('..|.');
+    const lineText = textOf(copy.alternateLines[0].elements as NoteElement[]);
+    expect(lineText).toBe('x x^ x x x| x');
     expect(body.id).toBe(footnote.id);
-    expect(barsOf(body.staff.elements)).toBe('..|.');
-    expect(barsOf(line.elements)).toBe('....');
-    expect(barsOf(footnote.staff.elements)).toBe('....');
+    expect(textOf(body.staff.elements as NoteElement[])).toBe('x x^ x x x| x');
+    expect(textOf(line.elements as NoteElement[])).toBe('x x^ 3x x x| x');
+    expect(textOf(footnote.staff.elements as NoteElement[])).toBe(
+      'x x^ 3x x x| x',
+    );
   });
 });

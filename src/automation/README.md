@@ -77,8 +77,8 @@ differs from the bar style; it can be set only in Bars Only, where
 `Subdivision`, any other for a `MeasureEdge`; other styles can only clear it),
 `barAfterOffsetX` and `barAfterOffsetY`, and the
 same with `barInside`. The other fields need a bar; changing the role drops the
-saved glyph. An edit or page setup change that makes the style draw the saved
-glyph clears it in the same undo step (see `getOverrideClears` in
+saved glyph. A page setup change to a style that draws the saved glyph clears
+it in the same undo step (see `getOverrideClears` in
 `src/services/LegacyBars.ts`), so it can be gone without being edited.
 Changing `barHeight` switches saved glyphs at the old height to the same shape
 at the new one, and changing to Bars Only saves a double glyph on every bar the
@@ -111,11 +111,12 @@ style a removed note's `measureNumber` moves to the next note. A `barInside` on
 a neume without a split point is rejected.
 
 Where numbers start measures (Simonos Petras), a `measureNumber` is enough to
-form a measure: the bar that closes it is worked out from the beats and drawn,
-but is not stored, so it does not appear as a `barAfter`. A stored bar before
-the number's beats run out ends the measure there, with a warning in the editor.
-`measureNumberPending` marks a measure that has no number because its beats are
-not a whole 2 to 8; it ends at a stored bar.
+form a measure: once its beats are there, the same undo step stores a bar at
+both ends, the first with `barAfterStartsMeasure`. A bar that only starts a
+measure also has `barAfterStartOnly`, which hides it in styles with bars only
+at the end. A stored bar before the number's beats run out ends the measure
+there, with a warning in the editor. Without a number, two such bars mark a
+measure whose beats are drawn if they are a whole 2 to 8.
 
 ## Footnotes
 

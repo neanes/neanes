@@ -137,7 +137,7 @@ In a score from an earlier version, where you chose each bar's glyph, a bar keep
 
 On a selected quantitative neume, the **Measure Number** control adds a number above the music; choose the same number again to remove it. What the number means depends on the **What counts as a measure** option of the bar style:
 
-- **Two beats, unless numbered** (Simonos Petras): you choose the number. It starts a measure of that many beats at its neume, and Neanes draws the bar where those beats end. The bar follows the beats as you edit. See [Number measures as in the Simonos Petras scores](#number-measures-as-in-the-simonos-petras-scores).
+- **Two beats, unless numbered** (Simonos Petras): you choose the number. It starts a measure of that many beats at its neume, and Neanes adds the bar where those beats end. See [Number measures as in the Simonos Petras scores](#number-measures-as-in-the-simonos-petras-scores).
 - **Every stretch between bars is a measure** (Karas): Neanes counts the number. **Measure Number** is a single button that adds or removes the number of the selected neume's measure. The number goes on the first neume of the measure, whichever neume is selected. It shows the beats of the measure, and it updates when you move the bars. To number every measure, turn on **Number every measure** in the bar style; the button and its shortcuts then do nothing in measures that are already numbered.
 - With the **Bars Only** or **Not Printed** style, the number is printed as you typed it.
 
@@ -145,20 +145,24 @@ On a selected quantitative neume, the **Measure Number** control adds a number a
 
 With the **Simonos Petras** style, a number and the bar that ends its measure belong together. You can make a measure in two ways:
 
-- **Choose the number:** select the first neume of the measure and choose its **Measure Number**. The bar appears once the measure has enough beats, so you can add the number before you type the rest.
+- **Choose the number:** select the first neume of the measure and choose its **Measure Number**. The bar appears once the measure has enough beats, so you can add the number before you type the rest. Neumes you type after that go after the bar.
 - **Select the neumes:** select the neumes of the measure and press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>B</kbd>. Neanes counts their beats and puts the number on the first neume. Do the same again to remove the measure. If some of the neumes were in another numbered measure, the new one replaces it.
 
-To remove a measure, delete its number or the bar that ends it. Either one removes both. If you delete the numbered neume, the number moves to the next neume of the measure.
+To remove a measure, delete its number or the bar that ends it. Either one removes both. To change how many beats it has, choose another number, and the bar moves.
+
+Neanes remembers where each measure starts and ends in every bar style. The style and its options decide which of those bars are drawn, and whether the number is.
+
+If you delete the numbered neume, the number moves to the next neume of the measure.
 
 The music between numbered measures goes by twos, so a two-beat measure needs no number or bar. Neanes counts these measures from the start of the section, and starts again after each bar, numbered measure, and mode key. No measure goes past a mode key. They appear only in the editor, as described in [Follow measures as you write](#follow-measures-as-you-write). A neume held past the second beat joins the measures it covers into one.
 
 Some measures cannot be numbered right away:
 
-- **The beats are not a whole number from 2 to 8:** a measure made from selected neumes shows a gray question mark in place of the number, and keeps a bar at the end of the selection. The question mark is not printed. Once you correct the beats, the number takes its place.
+- **The beats are not a whole number from 2 to 8:** a measure made from selected neumes shows a gray question mark in place of the number. The question mark is not printed. Once you correct the beats, the number takes its place.
 - **The number's beats end where no bar can go:** for example, in the middle of a held note. Neanes shows a warning and draws no bar. Correct the beats or the number, or add a bar yourself.
-- **A bar you added comes too early:** it stays and ends the measure there, with a warning. Click the warning to remove the bar, so that the measure ends where its number says, or to change the number.
+- **A bar you added comes too early:** it stays and ends the measure there, with a warning. Click the warning to move the bar to where the number says, or to change the number.
 
-An upbeat at the start of a hymn or after a mode key needs no number: select it and press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>B</kbd> to put a bar after it.
+To make an upbeat a measure of its own, select it and press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>B</kbd>. It needs no number. Neanes marks any other single beat left before a bar or a number with a warning.
 
 ### Follow measures as you write
 
@@ -166,7 +170,7 @@ Neanes counts the beats of every measure as you write. Nothing described here is
 
 - **Current measure:** the measure around the selection has a light tint behind its neumes. Its edge is dashed until you type the bar that closes it. To tint every measure, alternating, choose `View > Show Measures`.
 - **Status bar:** shows the measure and beat, for example _Measure 12 of 40 · beat 3 of 2+2+2_. Numbers restart in each section and after each mode key. While a measure is still open, it shows how many beats it has so far. A measure longer than 12 beats shows _more than 12 beats_: Neanes stops counting there.
-- **Warnings:** an amber triangle marks a measure longer than 12 beats, a finished measure whose beats do not add up to a whole number, or a numbered measure whose beats do not match its number. Where measures without a number have two beats, it also marks a measure with any beats left over before the next bar or number. Click it to read the warning; for a number mismatch, **Fit bar** ends the measure where the number says, and **Change number** makes the number match the bar. The status bar counts the warnings; click the count, or choose `Edit > Next Measure Warning`, to go to the next one.
+- **Warnings:** an amber triangle marks a measure longer than 12 beats, a finished measure whose beats do not add up to a whole number, or a numbered measure whose beats do not match its number. Where measures without a number have two beats, it also marks a measure with any beats left over before the next bar or number, except an upbeat you made a measure. Click it to read the warning; for a number mismatch, **Fit bar** ends the measure where the number says, and **Change number** makes the number match the bar. The status bar counts the warnings; click the count, or choose `Edit > Next Measure Warning`, to go to the next one.
 
 To turn off the tint or the warnings, choose `Edit > Preferences` and change **Highlight the current measure** or **Show measure warnings** under **Measures**.
 

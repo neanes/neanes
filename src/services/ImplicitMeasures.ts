@@ -1,3 +1,5 @@
+import { BarRole } from '@/models/Bar';
+
 import type {
   BeatBoundary,
   Beats,
@@ -12,7 +14,13 @@ import {
   updateBeatSums,
 } from './BeatCounting';
 import type { Measure, MeasureDerivation } from './MeasureDerivation';
-import { after, compare, lowerBound, shiftMeasure } from './MeasureDerivation';
+import {
+  after,
+  compare,
+  lowerBound,
+  noNumber,
+  shiftMeasure,
+} from './MeasureDerivation';
 
 // Where numbers start measures (see numbersStartMeasures), only unusual
 // measures are marked, and the music between them goes by twos. These two-beat
@@ -37,7 +45,8 @@ export interface ImplicitMeasures {
   breaks: readonly number[];
   /**
    * The last measures of the stretches that end at a bar or number with beats
-   * left over, in score order. Each has the `oddBeats` warning.
+   * left over, in score order. Each has the `oddBeats` warning. A pick-up is
+   * not one of them: it is a marked measure.
    */
   leftovers: Measure[];
 }
@@ -63,7 +72,12 @@ export function deriveImplicitMeasures(
   derivation: MeasureDerivation,
   breaks: readonly number[],
 ): ImplicitMeasures {
-  const context = { counts, derivation, sums: getBeatSums(counts), breaks };
+  const context = {
+    counts,
+    derivation,
+    sums: getBeatSums(counts),
+    breaks,
+  };
   return {
     ...context,
     leftovers: findLeftovers(context, after(-1), after(counts.length - 1)),
@@ -213,7 +227,10 @@ function getStretch(context: Context, start: BeatBoundary): Stretch {
   }
   if (edge !== undefined && compare(edge.position, end) <= 0) {
     end = edge.position;
-    endBar = true;
+    // A bar that only starts the measure after it does not end this one.
+    endBar = edge.bars.some(
+      ({ bar }) => bar.role === BarRole.MeasureEdge && !bar.startOnly,
+    );
     closed = true;
   }
   return {
@@ -278,21 +295,20 @@ function toMeasure(
   beats: number,
 ): Measure {
   const isLast = compare(end, stretch.end) === 0;
+  const startBar = stretch.startBar && compare(start, stretch.start) === 0;
+  const endBar = stretch.endBar && isLast;
   return {
     // Only measures that are numbered need their section.
     section: 0,
     start,
     end,
-    startBar: stretch.startBar && compare(start, stretch.start) === 0,
-    endBar: stretch.endBar && isLast,
-    closedByNumber: false,
+    startBar,
+    endBar,
     implicit: true,
     subdivisions: [],
     parts: [beats],
     beats,
-    expectedBeats: null,
-    pending: false,
-    fitPosition: null,
+    ...noNumber,
     warnings:
       beats % IMPLICIT_MEASURE_BEATS !== 0 && isLast && stretch.closed
         ? ['oddBeats']

@@ -80,19 +80,42 @@ export function getBarAt(
   return index < 0 ? startBar : getElementBar(elements[index], position);
 }
 
-/**
- * The bar after an element that the editor can select: the stored one, or the
- * one that closes a numbered measure there (see closingBarAfter).
- */
-export function getBarStop(element: ScoreElement): Bar | null {
-  return isNote(element)
-    ? (element.closingBarAfter ?? element.barAfter)
-    : element.barAfter;
+// The bars that the last pass over them did not draw, because they only start
+// a measure (see Bar.startOnly and recordHiddenBar).
+const hiddenBars = new WeakSet<Bar>();
+
+/** Records whether the style hides a bar that only starts a measure. */
+export function recordHiddenBar(bar: Bar, hidden: boolean) {
+  if (hidden) {
+    hiddenBars.add(bar);
+  } else {
+    hiddenBars.delete(bar);
+  }
 }
 
-/** The selectable bar an owner holds (see getBarStop), or a staff's start bar. */
+/** A bar as the user sees it: null for one that the style hides. */
+export function visibleBar(bar: Bar | null): Bar | null {
+  return bar != null && hiddenBars.has(bar) ? null : bar;
+}
+
+/**
+ * The bar after an element that the editor can select (see visibleBar), or
+ * the start bar of a staff.
+ */
 export function getOwnedBar(owner: ScoreElement | Staff): Bar | null {
-  return owner instanceof Staff ? owner.startBar : getBarStop(owner);
+  return visibleBar(owner instanceof Staff ? owner.startBar : owner.barAfter);
+}
+
+// The change that puts a bar where the user sees none. A hidden bar there
+// still starts its measure.
+function toAddedBar(list: BarList, position: BeatBoundary, bar: Bar) {
+  return toBarChange(
+    list,
+    position,
+    isMeasureEdge(bar) && getBarAt(list, position)?.startsMeasure
+      ? { ...bar, startsMeasure: true }
+      : bar,
+  );
 }
 
 /** Applies changes directly; the editor wraps them in undoable commands. */
@@ -150,11 +173,13 @@ export function hasSplitPoint(element: ScoreElement): element is NoteElement {
 // A bar with the other role. A glyph override belongs to the old role, so it
 // is dropped, and only a measure edge starts a measure.
 export function withRole(bar: Bar, role: BarRole): Bar {
+  const isEdge = role === BarRole.MeasureEdge;
   return {
     ...bar,
     role,
     glyph: null,
-    startsMeasure: bar.startsMeasure && role === BarRole.MeasureEdge,
+    startsMeasure: bar.startsMeasure && isEdge,
+    startOnly: bar.startOnly && isEdge,
   };
 }
 
@@ -178,6 +203,14 @@ function isBarType(bar: Bar, { glyph, barHeight }: BarType) {
     bar.role === getBarRoleForGlyph(glyph) &&
     getBarTypeGlyph(bar, barHeight) === glyph
   );
+}
+
+// A bar changed to a type.
+function withType(bar: Bar, { glyph, barHeight }: BarType): Bar {
+  const typed = withGlyph(bar, glyph);
+  return glyph === getPlainGlyph(typed.role, barHeight)
+    ? { ...typed, glyph: null }
+    : typed;
 }
 
 /** The glyph of the type a bar has in Bars Only. */
@@ -257,7 +290,7 @@ export function getSettledPosition(
 
 // Where the bar before a neume or martyria goes: above a neume with a split
 // point at half height, else after the previous element.
-function positionBefore(
+export function positionBefore(
   elements: readonly ScoreElement[],
   index: number,
   half: boolean,
@@ -269,7 +302,7 @@ function positionBefore(
 
 // Where the bar after an element goes, or null when it could not be drawn.
 // A bar already stored there stays where it is.
-function positionAfter(
+export function positionAfter(
   list: BarList,
   index: number,
   half: boolean,
@@ -279,7 +312,7 @@ function positionAfter(
     return null;
   }
   const position: BeatBoundary = { index: drawn, position: 'after' };
-  return getBarAt(list, position) == null
+  return visibleBar(getBarAt(list, position)) == null
     ? getSettledPosition(list.elements, drawn, half)
     : position;
 }
@@ -287,7 +320,8 @@ function positionAfter(
 /**
  * The keep-the-stronger rule where two bars meet at one boundary: a measure
  * edge beats a subdivision, a double bar beats a single one, and the existing
- * bar wins a tie. It starts a measure if either did.
+ * bar wins a tie. It starts a measure if either did, and only that if both
+ * did only that.
  */
 export function mergeBars(existing: Bar | null, incoming: Bar | null) {
   if (existing == null || incoming == null) {
@@ -297,9 +331,13 @@ export function mergeBars(existing: Bar | null, incoming: Bar | null) {
     getBarStrength(incoming) > getBarStrength(existing)
       ? [incoming, existing]
       : [existing, incoming];
-  return weaker.startsMeasure && !stronger.startsMeasure
-    ? { ...stronger, startsMeasure: true }
-    : stronger;
+  const startsMeasure = weaker.startsMeasure || stronger.startsMeasure;
+  const startOnly =
+    stronger.startOnly && (weaker.startOnly || !isMeasureEdge(weaker));
+  return startsMeasure === stronger.startsMeasure &&
+    startOnly === stronger.startOnly
+    ? stronger
+    : { ...stronger, startsMeasure, startOnly };
 }
 
 /**
@@ -324,7 +362,7 @@ export function cycleBar(
   if (position === null) {
     return [];
   }
-  const after = getBarAt(list, position);
+  const after = visibleBar(getBarAt(list, position));
   const inside = hasSplitPoint(element) ? element.barInside : null;
 
   if (after != null) {
@@ -349,7 +387,7 @@ export function cycleBar(
     ];
   }
 
-  return [toBarChange(list, position, createBar(role))];
+  return [toAddedBar(list, position, createBar(role))];
 }
 
 /**
@@ -372,17 +410,15 @@ export function toggleBarBefore(
   if (position === null) {
     return [];
   }
-  const bar = getBarAt(list, position);
+  const bar = visibleBar(getBarAt(list, position));
   return [
-    toBarChange(
-      list,
-      position,
-      bar == null
-        ? createBar(role)
-        : bar.role === role
-          ? null
-          : withRole(bar, role),
-    ),
+    bar == null
+      ? toAddedBar(list, position, createBar(role))
+      : toBarChange(
+          list,
+          position,
+          bar.role === role ? null : withRole(bar, role),
+        ),
   ];
 }
 
@@ -399,8 +435,7 @@ export function toggleBarBefore(
  * that cannot hold bars, adds, changes or removes the one just before the
  * next neume or martyria.
  *
- * The glyph is always written; one that Bars Only draws anyway clears itself
- * in the same undo step (see Workspace).
+ * A glyph that Bars Only draws anyway is not stored.
  */
 export function cycleBarType(
   list: BarList,
@@ -410,42 +445,40 @@ export function cycleBarType(
   const { elements } = list;
   const index = elements.indexOf(element);
   const half = getGlyphHeight(type.glyph) === BarHeight.Half;
-  const added = createBar(getBarRoleForGlyph(type.glyph), {
-    glyph: type.glyph,
-  });
+  const added = withType(createBar(BarRole.MeasureEdge), type);
 
   const after = positionAfter(list, index, half);
   if (after === null) {
     return [];
   }
-  const barAfter = getBarAt(list, after);
+  const barAfter = visibleBar(getBarAt(list, after));
   if (barAfter != null) {
     return [
       toBarChange(
         list,
         after,
-        isBarType(barAfter, type) ? null : withGlyph(barAfter, type.glyph),
+        isBarType(barAfter, type) ? null : withType(barAfter, type),
       ),
     ];
   }
   if (!holdsBars(element)) {
-    return [toBarChange(list, after, added)];
+    return [toAddedBar(list, after, added)];
   }
 
   if (!half && hasSplitPoint(element) && element.barInside != null) {
     return [
       { element, key: 'barInside', value: null },
-      ...mergeBarBefore(list, index, withGlyph(element.barInside, type.glyph)),
+      ...mergeBarBefore(list, index, withType(element.barInside, type)),
     ];
   }
   const before = positionBefore(elements, index, half);
-  const barBefore = getBarAt(list, before);
+  const barBefore = visibleBar(getBarAt(list, before));
   if (barBefore == null) {
-    return [toBarChange(list, before, added)];
+    return [toAddedBar(list, before, added)];
   }
   return isBarType(barBefore, type)
     ? [toBarChange(list, before, null), toBarChange(list, after, barBefore)]
-    : [toBarChange(list, before, withGlyph(barBefore, type.glyph))];
+    : [toBarChange(list, before, withType(barBefore, type))];
 }
 
 /** Changes the type of the bar at a position. */
@@ -457,7 +490,7 @@ export function changeBarType(
   const bar = getBarAt(list, position);
   return bar == null || isBarType(bar, type)
     ? []
-    : [toBarChange(list, position, withGlyph(bar, type.glyph))];
+    : [toBarChange(list, position, withType(bar, type))];
 }
 
 /** Switches the bar at a position between measure edge and subdivision. */

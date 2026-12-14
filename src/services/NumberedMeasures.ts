@@ -1,38 +1,61 @@
-import { toRaw } from 'vue';
-
+import {
+  BarHeight,
+  BarRole,
+  createBar,
+  measureNumberBeats,
+} from '@/models/Bar';
 import type { NoteElement, ScoreElement } from '@/models/Element';
+import { MeasureNumber } from '@/models/Neumes';
+import type { PageSetup } from '@/models/PageSetup';
 
 import type { BarChange, BarList } from './BarEditing';
 import {
+  applyBarChanges,
+  cycleBar,
   findNote,
   getBarAt,
+  getBarChangesForInsertion,
+  holdsBars,
   isMeasureEdge,
   isNote,
+  mergeBars,
+  positionAfter,
+  positionBefore,
   toBarChange,
-  toMeasureEdge,
+  toggleBarBefore,
+  visibleBar,
 } from './BarEditing';
-import type { BeatBoundary, Beats, ElementBeatCount } from './BeatCounting';
-import { beatsBetween, isZeroBeatsBetween } from './BeatCounting';
-import { BarChangeSet } from './MarkedMeasures';
-import type { Measure, MeasureDerivation } from './MeasureDerivation';
+import type { BeatBoundary, ElementBeatCount } from './BeatCounting';
+import { beatsBetween, findBeatsEnd, isZeroBeatsBetween } from './BeatCounting';
+import type { ImplicitMeasures } from './ImplicitMeasures';
+import { findImplicitMeasureAt } from './ImplicitMeasures';
+import {
+  BarChangeSet,
+  deleteMarkedBar,
+  endsMeasureAt,
+  findLastEdge,
+  getMeasureExtent,
+  getMeasureStartAt,
+  insertsInsideMeasure,
+  toggleMarkedMeasure,
+} from './MarkedMeasures';
+import type { BarStyle, Measure, MeasureDerivation } from './MeasureDerivation';
 import {
   after,
   compare,
   findBoundaryAt,
-  hasMeasureNumber,
-  isAtSectionStart,
+  hidesMeasureStarts,
   isMeasureBreak,
   lowerBound,
-  startsAtNumber,
 } from './MeasureDerivation';
 import { findMeasureAtElement, findMeasuresAroundBar } from './MeasureFeedback';
 import type { MeasureNumberChange } from './MeasureNumbers';
 import { getNumberForBeats } from './MeasureNumbers';
 
-// Edits to numbered measures, where numbers start measures (see
-// numbersStartMeasures). A number forms its measure, whose closing bar is
-// worked out (see Measure.closedByNumber), so most of these edits change only
-// the number.
+// Edits to the measures of a style where only unusual ones are marked (see
+// numbersStartMeasures). A measure has a bar at both ends, like any marked
+// measure (see MarkedMeasures), and mostly a number on its first neume. A
+// number gets its bars once its beats are there.
 
 /** An edit to numbered measures: one undo step. */
 export interface NumberedMeasureEdit {
@@ -48,155 +71,383 @@ export interface MeasureAnalysis {
 
 const noEdit: NumberedMeasureEdit = { bars: [], numbers: [] };
 
-/**
- * The note with the number, or waiting for one, that starts a measure. What
- * lies before it in the measure takes no beats.
- */
-export function getNumberedNote(
-  elements: readonly ScoreElement[],
-  measure: Measure,
-) {
-  for (
-    let index = measure.start.index + 1;
-    index <= measure.end.index;
-    index++
-  ) {
-    const element = elements[index];
-    if (isNote(element) && hasMeasureNumber(element)) {
-      return element;
-    }
-  }
-  return null;
-}
-
-/** The changes that remove the stored measure edges at a measure's end. */
-export function getEndBarRemovals(
-  list: BarList,
-  boundaries: MeasureDerivation['boundaries'],
-  { end }: Measure,
-): BarChange[] {
-  return (findBoundaryAt(boundaries, end)?.bars ?? [])
-    .filter(({ bar }) => isMeasureEdge(bar))
-    .map(({ position }) => toBarChange(list, position, null));
-}
-
 const clearNumber = (note: NoteElement): MeasureNumberChange => ({
   note,
   measureNumber: null,
-  measureNumberPending: false,
 });
 
-// Removes a numbered measure: its number and the bar that closes it.
+/** The first note after a position, up to another: it has the number. */
+function getFirstNote(
+  elements: readonly ScoreElement[],
+  start: BeatBoundary,
+  end: BeatBoundary,
+) {
+  const index = findNote(elements, start.index + 1, end.index, 1);
+  return index === null ? null : (elements[index] as NoteElement);
+}
+
+// Where the bars at the ends of a measure are, or go. Where bars merge, the
+// last starts the measure after them and the first ends the one before.
+function getEnds(
+  { boundaries }: Pick<MeasureDerivation, 'boundaries'>,
+  start: BeatBoundary,
+  end: BeatBoundary,
+) {
+  const barsAt = (position: BeatBoundary) =>
+    findBoundaryAt(boundaries, position)?.bars.filter(({ bar }) =>
+      isMeasureEdge(bar),
+    ) ?? [];
+  return {
+    start: barsAt(start).at(-1)?.position ?? start,
+    end: barsAt(end)[0]?.position ?? end,
+  };
+}
+
+// Whether the bars of a measure are stored, unlike those of a number whose
+// beats are not there yet.
+function isMarked(
+  list: BarList,
+  { derivation }: MeasureAnalysis,
+  measure: Measure,
+) {
+  const { start } = getEnds(derivation, measure.start, measure.end);
+  return getBarAt(list, start)?.startsMeasure === true;
+}
+
+/**
+ * The bars to store for numbers whose beats are there now (see
+ * Measure.closesAt), from the bars and measures of the list near what changed.
+ */
+export function getNumberedMeasureBars(
+  list: BarList,
+  derivation: Pick<MeasureDerivation, 'boundaries' | 'measures'>,
+): BarChange[] {
+  const changes = new BarChangeSet(list, true);
+  for (const measure of derivation.measures) {
+    if (measure.closesAt !== null) {
+      const { start, end } = getEnds(
+        derivation,
+        measure.start,
+        measure.closesAt,
+      );
+      changes.markMeasure(start, end);
+    }
+  }
+  return changes.toBarChanges();
+}
+
+// Removes a marked measure: its bars and its number.
 function removeMeasure(
   list: BarList,
   { derivation }: MeasureAnalysis,
   measure: Measure,
 ): NumberedMeasureEdit {
-  const note = getNumberedNote(list.elements, measure);
+  const { start, end } = getEnds(derivation, measure.start, measure.end);
+  const changes = new BarChangeSet(list, true);
+  changes.removeMeasure(start, end);
+  const note = getFirstNote(list.elements, start, end);
   return {
-    bars: measure.endBar
-      ? getEndBarRemovals(list, derivation.boundaries, measure)
-      : [],
-    numbers: note === null ? [] : [clearNumber(note)],
+    bars: changes.toBarChanges(),
+    numbers: note?.measureNumber == null ? [] : [clearNumber(note)],
   };
 }
 
-// The measure that ends at the bar at a position.
-function findMeasureEndingAt(
-  { derivation }: MeasureAnalysis,
-  position: BeatBoundary,
-) {
-  if (position.position === 'after') {
-    return findMeasuresAroundBar(derivation, position.index).before;
-  }
-  const { measures } = derivation;
-  const measure =
-    measures[lowerBound(measures, ({ end }) => compare(end, position) < 0)];
-  return measure !== undefined && compare(measure.end, position) === 0
-    ? measure
-    : null;
-}
-
-// Whether a closed measure's bar is where its number says, or the only end it
-// has while it waits for a number.
-function endsAtItsBar(measure: Measure) {
-  return (
-    startsAtNumber(measure) &&
-    measure.endBar &&
-    !measure.warnings.includes('beatsMismatch')
-  );
-}
-
-/**
- * Deletes the bar at a position. The bar that closes a numbered measure takes
- * the number with it. One that closes it at another number of beats goes
- * alone, and the measure then ends where its number says.
- */
-export function deleteNumberedBar(
-  list: BarList,
-  analysis: MeasureAnalysis | null,
-  position: BeatBoundary,
-): NumberedMeasureEdit {
-  const stored = getBarAt(list, position);
-  const measure =
-    analysis === null ? null : findMeasureEndingAt(analysis, position);
-  if (
-    measure !== null &&
-    endsAtItsBar(measure) &&
-    (stored === null || isMeasureEdge(stored))
-  ) {
-    const edit = removeMeasure(list, analysis!, measure);
-    if (edit.numbers.length > 0) {
-      return edit;
-    }
-  }
-  return stored === null
-    ? noEdit
-    : { bars: [toBarChange(list, position, null)], numbers: [] };
-}
-
-/**
- * Whether the bar at a position closes a numbered measure, so that Bar there
- * deletes the measure (see deleteNumberedBar).
- */
-export function closesNumberedMeasure(
-  list: BarList,
-  analysis: MeasureAnalysis | null,
-  position: BeatBoundary,
-) {
-  if (analysis === null || position.index < 0) {
-    return false;
-  }
-  const before = findMeasureEndingAt(analysis, position);
-  return (
-    before !== null &&
-    endsAtItsBar(before) &&
-    (before.closedByNumber
-      ? compare(before.end, position) === 0
-      : isMeasureEdge(getBarAt(list, position)))
-  );
-}
-
-/**
- * Replaces a bar that closes a numbered measure too early or too late: either
- * the bar goes, so that the measure ends where its number says ('bar'), or
- * the number becomes the counted beats ('number').
- */
-export function fitNumberedMeasure(
+// Moves the end of a marked measure.
+function moveEnd(
   list: BarList,
   { derivation }: MeasureAnalysis,
   measure: Measure,
+  to: BeatBoundary,
+): BarChange[] {
+  const { start, end } = getEnds(derivation, measure.start, measure.end);
+  const changes = new BarChangeSet(list, true);
+  const bar = getBarAt(list, end);
+  changes.set(end, bar?.startsMeasure ? { ...bar, startOnly: true } : null);
+  changes.clearBetween(start, to, isMeasureEdge);
+  changes.markMeasure(start, to);
+  return changes.toBarChanges();
+}
+
+// Where a marked measure would end with another number, or null if it cannot
+// end there: no bar can go there, or another measure or section starts first.
+function findNewEnd(
+  { elements }: BarList,
+  { counts, derivation: { measures } }: MeasureAnalysis,
+  { start }: Measure,
+  number: MeasureNumber,
+) {
+  const run = findBeatsEnd(counts, start, measureNumberBeats[number]);
+  if (run.kind !== 'boundary') {
+    return null;
+  }
+  const next =
+    measures[lowerBound(measures, (m) => compare(m.start, start) <= 0)];
+  if (next !== undefined && compare(next.start, run.position) < 0) {
+    return null;
+  }
+  const isBroken = elements
+    .slice(start.index + 1, run.position.index + 1)
+    .some(isMeasureBreak);
+  return isBroken ? null : run.position;
+}
+
+/**
+ * Choosing a number on a note, again to remove it.
+ *
+ * - On the first neume of a measure: the same number removes the measure. Any
+ *   other moves its end to where the number says, if it can go there.
+ * - Elsewhere in a measure: the number replaces the measure.
+ * - Elsewhere: the number gets its bars in the same undo step, or once its
+ *   beats are there (see getNumberedMeasureBars).
+ */
+export function toggleTypedNumber(
+  list: BarList,
+  analysis: MeasureAnalysis | null,
+  note: NoteElement,
+  number: MeasureNumber,
+): NumberedMeasureEdit {
+  const measureNumber = note.measureNumber === number ? null : number;
+  const numbers = [{ note, measureNumber }];
+  const measure =
+    analysis === null
+      ? null
+      : findMeasureAtElement(
+          analysis.derivation.measures,
+          list.elements.indexOf(note),
+        );
+  if (measure === null || !isMarked(list, analysis!, measure)) {
+    return { bars: [], numbers };
+  }
+  const first = getFirstNote(list.elements, measure.start, measure.end);
+  if (first !== note || measureNumber === null) {
+    const removal = removeMeasure(list, analysis!, measure);
+    return {
+      bars: removal.bars,
+      numbers: first === note ? numbers : [...removal.numbers, ...numbers],
+    };
+  }
+  const end = findNewEnd(list, analysis!, measure, number);
+  return {
+    bars: end === null ? [] : moveEnd(list, analysis!, measure, end),
+    numbers,
+  };
+}
+
+/**
+ * Bar (Ctrl/Cmd+B) on the selected elements start..end (inclusive): makes
+ * their neumes a marked measure (see toggleMarkedMeasure), or removes the
+ * measure they already are. Its number is the count of their beats, or none
+ * if that is not a whole 2 to 8.
+ */
+export function toggleNumberedMeasure(
+  list: BarList,
+  analysis: MeasureAnalysis,
+  start: number,
+  end: number,
+): NumberedMeasureEdit {
+  const { elements } = list;
+  const { counts, derivation } = analysis;
+  const first = findNote(elements, start, end, 1);
+  if (first === null) {
+    return noEdit;
+  }
+  const extent = getMeasureExtent(list, first, end, true);
+  const current = findMeasureAtElement(derivation.measures, first);
+  if (
+    current !== null &&
+    isMarked(list, analysis, current) &&
+    isZeroBeatsBetween(counts, current.start, extent.start) &&
+    isZeroBeatsBetween(counts, current.end, extent.end)
+  ) {
+    return removeMeasure(list, analysis, current);
+  }
+
+  const numbers = new Map<NoteElement, MeasureNumberChange>();
+  for (const measure of derivation.measures) {
+    if (
+      compare(measure.start, extent.end) < 0 &&
+      compare(measure.end, extent.start) > 0 &&
+      (compare(measure.start, extent.start) >= 0 ||
+        isMarked(list, analysis, measure))
+    ) {
+      const note = getFirstNote(elements, measure.start, measure.end);
+      if (note?.measureNumber != null) {
+        numbers.set(note, clearNumber(note));
+      }
+    }
+  }
+  const note = elements[first] as NoteElement;
+  const measureNumber = getNumberForBeats(
+    beatsBetween(counts, extent.start, extent.end),
+  );
+  if (measureNumber !== null || note.measureNumber !== null) {
+    numbers.set(note, { note, measureNumber });
+  }
+  return {
+    bars: toggleMarkedMeasure(list, first, end, true),
+    numbers: [...numbers.values()],
+  };
+}
+
+type NumberedBarStyle = BarStyle &
+  Pick<PageSetup, 'barHeight' | 'barMeasureSides'>;
+
+/**
+ * Deletes the bar at a position. One that ends a measure takes the measure and
+ * its number with it. One of the user's own that also starts a measure stays,
+ * hidden, for that; where bars are at both ends, the measure goes.
+ */
+export function deleteNumberedBar(
+  list: BarList,
+  position: BeatBoundary,
+  style: NumberedBarStyle,
+): NumberedMeasureEdit {
+  const bar = getBarAt(list, position);
+  const start = getMeasureStartAt(list, position);
+  if (bar === null) {
+    return noEdit;
+  }
+  if (start === null) {
+    return { bars: [toBarChange(list, position, null)], numbers: [] };
+  }
+  if (
+    compare(start, position) === 0 &&
+    !bar.startOnly &&
+    hidesMeasureStarts(style)
+  ) {
+    return {
+      bars: [toBarChange(list, position, { ...bar, startOnly: true })],
+      numbers: [],
+    };
+  }
+  const note = getFirstNote(
+    list.elements,
+    start,
+    after(list.elements.length - 1),
+  );
+  return {
+    bars: deleteMarkedBar(list, position, true),
+    numbers: note?.measureNumber == null ? [] : [clearNumber(note)],
+  };
+}
+
+// Bar or Subdivision where a bar already starts or ends a measure: Bar deletes
+// it, and Subdivision, which would divide nothing, does nothing. Null where
+// the bar is only a bar.
+function toggleMeasureEnd(
+  list: BarList,
+  position: BeatBoundary | null,
+  role: BarRole,
+  style: NumberedBarStyle,
+): NumberedMeasureEdit | null {
+  if (position === null || getMeasureStartAt(list, position) === null) {
+    return null;
+  }
+  if (role === BarRole.Subdivision) {
+    return noEdit;
+  }
+  return visibleBar(getBarAt(list, position)) === null
+    ? null
+    : deleteNumberedBar(list, position, style);
+}
+
+/**
+ * Bar (Ctrl/Cmd+B) and Subdivision (Ctrl/Cmd+Shift+B) on a selected element,
+ * as cycleBar, except that:
+ *
+ * - Bar on a neume of at most one beat that starts an implicit measure makes
+ *   it a measure, a pick-up.
+ * - Bar where a measure ends deletes it.
+ */
+export function toggleNumberedBar(
+  list: BarList,
+  analysis: MeasureAnalysis | null,
+  implicit: ImplicitMeasures | null,
+  element: ScoreElement,
+  role: BarRole,
+  style: NumberedBarStyle,
+): NumberedMeasureEdit {
+  const index = list.elements.indexOf(element);
+  const half = style.barHeight === BarHeight.Half;
+  const atEnd =
+    toggleMeasureEnd(list, positionAfter(list, index, half), role, style) ??
+    (isNote(element)
+      ? toggleMeasureEnd(list, { index, position: 'inside' }, role, style)
+      : null);
+  if (atEnd !== null) {
+    return atEnd;
+  }
+  if (
+    role === BarRole.MeasureEdge &&
+    analysis !== null &&
+    implicit !== null &&
+    isNote(element)
+  ) {
+    const { duration } = analysis.counts[index];
+    const measure = findImplicitMeasureAt(implicit, index);
+    if (
+      measure !== null &&
+      duration !== null &&
+      duration > 0 &&
+      duration <= 1 &&
+      isZeroBeatsBetween(analysis.counts, measure.start, after(index - 1))
+    ) {
+      return {
+        bars: toggleMarkedMeasure(list, index, index, true),
+        numbers: [],
+      };
+    }
+  }
+  return {
+    bars: cycleBar(list, element, role, style.barHeight),
+    numbers: [],
+  };
+}
+
+/** Bar Before and Subdivision Before, as toggleBarBefore. */
+export function toggleNumberedBarBefore(
+  list: BarList,
+  element: ScoreElement,
+  role: BarRole,
+  style: NumberedBarStyle,
+): NumberedMeasureEdit {
+  const index = list.elements.indexOf(element);
+  const half = style.barHeight === BarHeight.Half;
+  const position = holdsBars(element)
+    ? positionBefore(list.elements, index, half)
+    : positionAfter(list, index, half);
+  return (
+    toggleMeasureEnd(list, position, role, style) ?? {
+      bars: toggleBarBefore(list, element, role, style.barHeight),
+      numbers: [],
+    }
+  );
+}
+
+/**
+ * Corrects a measure with other beats than its number: either its end moves
+ * to where the number says ('bar'), or the number becomes the counted beats
+ * ('number').
+ */
+export function fitNumberedMeasure(
+  list: BarList,
+  analysis: MeasureAnalysis,
+  measure: Measure,
   change: 'bar' | 'number',
 ): NumberedMeasureEdit {
-  const bars = getEndBarRemovals(list, derivation.boundaries, measure);
   if (change === 'bar') {
-    return canFitBar(measure) ? { bars, numbers: [] } : noEdit;
+    return canFitBar(measure)
+      ? {
+          bars: moveEnd(list, analysis, measure, measure.fitPosition!),
+          numbers: [],
+        }
+      : noEdit;
   }
-  const note = getNumberedNote(list.elements, measure);
+  const note = getFirstNote(list.elements, measure.start, measure.end);
   return note === null || !canFitNumber(measure)
     ? noEdit
     : {
-        bars,
+        bars: [],
         numbers: [{ note, measureNumber: getNumberForBeats(measure.beats) }],
       };
 }
@@ -208,7 +459,7 @@ export function canFitBar(measure: Measure) {
   );
 }
 
-/** Whether a measure's number can be what its bar says. */
+/** Whether a measure's number can be what its bars say. */
 export function canFitNumber(measure: Measure) {
   return (
     measure.warnings.includes('beatsMismatch') &&
@@ -216,200 +467,114 @@ export function canFitNumber(measure: Measure) {
   );
 }
 
-// Where the selected notes end, and their beats. When the next neume has a
-// split point and its first note finishes the last beat, as in the running
-// elaphron, the measure ends inside it.
-function getSelectionEnd(
-  elements: readonly ScoreElement[],
-  counts: readonly ElementBeatCount[],
-  start: BeatBoundary,
-  last: number,
-): { end: BeatBoundary; beats: Beats } {
-  const end = after(last);
-  const beats = beatsBetween(counts, start, end);
-  if (beats !== null && !Number.isInteger(beats)) {
-    let next = last + 1;
-    while (
-      next < elements.length &&
-      !isNote(elements[next]) &&
-      !isMeasureBreak(elements[next])
-    ) {
-      next++;
-    }
-    const inside: BeatBoundary = { index: next, position: 'inside' };
-    const withSplit =
-      next < elements.length && counts[next].splitOffset != null
-        ? beatsBetween(counts, start, inside)
-        : null;
-    if (withSplit !== null && Number.isInteger(withSplit)) {
-      return { end: inside, beats: withSplit };
-    }
-  }
-  return { end, beats };
-}
-
 /**
- * Bar (Ctrl/Cmd+B) on the selected elements start..end (inclusive): makes
- * their neumes a numbered measure, or removes the measure they already are.
- *
- * - The number is the count of their beats. If that is not a whole 2 to 8,
- *   the measure waits for a number and keeps a bar at its end (see
- *   getPendingNumberChanges).
- * - Measures do not overlap: a new one replaces those it overlaps, and bars
- *   within it go. Subdivisions stay.
- * - An upbeat, at most one beat at the start of a section, gets only a bar.
+ * Whether elements put after element `index - 1`, while it is selected, go
+ * before the bar after it. They do, unless the bar ends a measure that has all
+ * its beats.
  */
-export function toggleNumberedMeasure(
+export function insertsBeforeBar(
   list: BarList,
-  analysis: MeasureAnalysis,
-  start: number,
-  end: number,
-): NumberedMeasureEdit {
-  const elements = toRaw(list.elements);
-  const { counts, derivation } = analysis;
-  const first = findNote(elements, start, end, 1);
-  const last = findNote(elements, end, start, -1);
-  if (first === null || last === null) {
-    return noEdit;
+  analysis: MeasureAnalysis | null,
+  index: number,
+) {
+  const position = after(index - 1);
+  if (analysis === null || !endsMeasureAt(list, position)) {
+    return true;
   }
-  const from = after(first - 1);
-  const { end: to, beats } = getSelectionEnd(elements, counts, from, last);
-
-  // Whether a boundary is where the selection ends.
-  const isAtEnd = (position: BeatBoundary) =>
-    compare(position, to) <= 0
-      ? isZeroBeatsBetween(counts, position, to)
-      : isZeroBeatsBetween(counts, to, position);
-
-  const current = findMeasureAtElement(derivation.measures, first);
-  if (
-    current !== null &&
-    startsAtNumber(current) &&
-    current.endBar &&
-    hasMeasureNumber(elements[first] as NoteElement) &&
-    isAtEnd(current.end)
-  ) {
-    return removeMeasure(list, analysis, current);
+  const measure = findMeasuresAroundBar(
+    analysis.derivation,
+    position.index,
+  ).before;
+  if (measure === null || measure.beats === null) {
+    return false;
   }
-
-  const numbers = new Map<NoteElement, MeasureNumberChange>();
-  const changes = new BarChangeSet(list);
-  const { measures } = derivation;
-  for (
-    let i = lowerBound(measures, (m) => compare(m.end, from) <= 0);
-    i < measures.length && compare(measures[i].start, to) < 0;
-    i++
-  ) {
-    const measure = measures[i];
-    const note = getNumberedNote(elements, measure);
-    // An open measure from before the selection reaches it only because
-    // nothing ended it sooner, so it stays.
-    if (
-      note === null ||
-      (!measure.endBar && compare(measure.start, from) < 0)
-    ) {
-      continue;
-    }
-    numbers.set(note, clearNumber(note));
-    if (measure.endBar) {
-      for (const change of getEndBarRemovals(
-        list,
-        derivation.boundaries,
-        measure,
-      )) {
-        changes.add(change);
-      }
-    }
-  }
-  changes.clearBetween(from, to, isMeasureEdge);
-
-  // The stored bars at the end, which can be past elements without beats.
-  const atEnd: BeatBoundary[] = [];
-  if (getBarAt(list, to) !== null) {
-    atEnd.push(to);
-  }
-  for (
-    let index = to.index + 1;
-    to.position === 'after' &&
-    index < elements.length &&
-    counts[index].duration === 0 &&
-    !isMeasureBreak(elements[index]);
-    index++
-  ) {
-    if (isMeasureEdge(elements[index].barAfter)) {
-      atEnd.push(after(index));
-    }
-  }
-  const edgeAtEnd = atEnd.find((position) =>
-    isMeasureEdge(getBarAt(list, position)),
-  );
-  const keepBar = () => {
-    if (edgeAtEnd === undefined) {
-      changes.set(to, toMeasureEdge(getBarAt(list, to)));
-    } else {
-      changes.set(edgeAtEnd, getBarAt(list, edgeAtEnd));
-    }
-  };
-
-  const note = elements[first] as NoteElement;
-  const number = getNumberForBeats(beats);
-  if (
-    beats !== null &&
-    beats <= 1 &&
-    isAtSectionStart(elements, counts, first)
-  ) {
-    if (edgeAtEnd === undefined || numbers.size > 0) {
-      keepBar();
-    } else {
-      changes.set(edgeAtEnd, null);
-    }
-  } else if (number !== null) {
-    atEnd.forEach((position) => changes.set(position, null));
-    numbers.set(note, {
-      note,
-      measureNumber: number,
-      measureNumberPending: false,
-    });
-  } else {
-    keepBar();
-    numbers.set(note, {
-      note,
-      measureNumber: null,
-      measureNumberPending: true,
-    });
-  }
-  return { bars: changes.toBarChanges(), numbers: [...numbers.values()] };
+  // One that needs a number can get one while it has fewer than the most.
+  const most = measure.needsNumber
+    ? measureNumberBeats[MeasureNumber.Eight]
+    : 0;
+  return measure.beats < (measure.expectedBeats ?? most);
 }
 
 /**
- * Drops the waiting number of each measure among new elements about to be
- * pasted whose closing bar is not among them: nothing else says where it
- * ends.
+ * Keeps bars in place when elements are inserted at `index`, as
+ * getBarChangesForInsertion. Elements put after a bar that starts a measure go
+ * before that measure, since its number is on its first neume. `beforeBar`
+ * says that they go before the bar there (see insertsBeforeBar).
  */
-export function dropOpenPendingMeasures(elements: readonly ScoreElement[]) {
-  let open: NoteElement | null = null;
-  const drop = () => {
-    if (open !== null) {
-      open.measureNumberPending = false;
-    }
-  };
-  for (const element of elements) {
-    if (isMeasureBreak(element)) {
-      drop();
-      open = null;
-    }
-    if (isNote(element)) {
-      if (hasMeasureNumber(element)) {
-        drop();
-        open = element.measureNumber == null ? element : null;
-      }
-      if (isMeasureEdge(element.barInside) && open !== element) {
-        open = null;
-      }
-    }
-    if (isMeasureEdge(element.barAfter)) {
-      open = null;
-    }
+export function getNumberedInsertionChanges(
+  list: BarList,
+  index: number,
+  inserted: readonly ScoreElement[],
+  beforeBar: boolean,
+): BarChange[] {
+  const position = after(index - 1);
+  const bar = getBarAt(list, position);
+  if (index === 0 || beforeBar || !bar?.startsMeasure) {
+    return getBarChangesForInsertion(list, index, inserted, {
+      insideMeasure: beforeBar,
+      merges: true,
+    });
   }
-  drop();
+  const last = inserted.at(-1);
+  if (!holdsBars(last)) {
+    return [];
+  }
+  return [
+    toBarChange(
+      list,
+      position,
+      bar.startOnly ? null : { ...bar, startsMeasure: false },
+    ),
+    {
+      element: last,
+      key: 'barAfter',
+      value: mergeBars(
+        last.barAfter,
+        createBar(BarRole.MeasureEdge, {
+          startsMeasure: true,
+          startOnly: true,
+        }),
+      ),
+    },
+  ];
+}
+
+/**
+ * Fits the measures of new elements to where they are about to be pasted: at
+ * `index` in `destination`, before the bar there if `beforeBar`. Inside a
+ * measure, only subdivisions stay. Elsewhere, a bar starts a measure only with
+ * one to end it.
+ */
+export function fitPastedMeasures(
+  elements: readonly ScoreElement[],
+  destination: BarList,
+  index: number,
+  beforeBar: boolean,
+) {
+  if (insertsInsideMeasure(destination, after(index - 1), beforeBar)) {
+    for (const element of elements) {
+      if (isMeasureEdge(element.barAfter)) {
+        element.barAfter = null;
+      }
+      if (isNote(element)) {
+        element.measureNumber = null;
+        if (isMeasureEdge(element.barInside)) {
+          element.barInside = null;
+        }
+      }
+    }
+    return;
+  }
+  const list: BarList = { elements, startBar: null };
+  const last = findLastEdge(list);
+  if (last !== null && last.bar.startsMeasure) {
+    const { position, bar } = last;
+    applyBarChanges([
+      toBarChange(
+        list,
+        position,
+        bar.startOnly ? null : { ...bar, startsMeasure: false },
+      ),
+    ]);
+  }
 }

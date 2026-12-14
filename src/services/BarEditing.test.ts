@@ -300,7 +300,7 @@ describe('cycleBarType', () => {
 
     applyBarChanges(changeBarType(list, position, type));
     expect(list.elements[0].barAfter).toEqual(
-      createBar(Subdivision, { glyph: MeasureBarShortTheseos, offsetX: 0.5 }),
+      createBar(Subdivision, { offsetX: 0.5 }),
     );
     expect(changeBarType(list, position, type)).toEqual([]);
 

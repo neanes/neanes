@@ -88,7 +88,7 @@
       :neume="unprintedNumber"
       :style="measureNumberStyle"
     />
-    <span v-else-if="isWaitingForNumber" class="uncounted-number">?</span>
+    <span v-else-if="needsNumber" class="uncounted-number">?</span>
     <Neume
       v-if="hasMeasureBarLeft && isMeasureBarAbove"
       :neume="getMeasureBarLeft!"
@@ -167,10 +167,7 @@ import {
 } from '@/models/Neumes';
 import type { PageSetup } from '@/models/PageSetup';
 import type { Measure } from '@/services/MeasureDerivation';
-import {
-  numbersAreHidden,
-  numbersStartMeasures,
-} from '@/services/MeasureNumbers';
+import { numbersAreHidden } from '@/services/MeasureNumbers';
 import { withZoom } from '@/utils/withZoom';
 
 const props = defineProps({
@@ -283,12 +280,8 @@ const unprintedNumber = computed(() =>
     ? props.note.measureNumber
     : null,
 );
-const isWaitingForNumber = computed(
-  () =>
-    props.editing &&
-    numbersStartMeasures(props.pageSetup) &&
-    props.note.measureNumberPending &&
-    props.note.measureNumber == null,
+const needsNumber = computed(
+  () => props.editing && props.note.needsMeasureNumber,
 );
 const hasIson = computed(() => props.note.ison != null);
 const hasTie = computed(() => props.note.tie != null);

@@ -236,7 +236,7 @@ describe('loading legacy bars', () => {
     ]);
   });
 
-  it('leaves a score saved in the current format alone', () => {
+  it('drops only glyphs that the style draws from a score in the current format', () => {
     const score = new Score();
     const elements = notes(3);
     elements[0].barAfter = saved(MeasureBarRight);
@@ -249,14 +249,19 @@ describe('loading legacy bars', () => {
 
     // Half height is the default, which is not stored.
     expect(reload().pageSetup.barHeight).toBe(BarHeight.Half);
-    expect(glyphsOf(reload().staff.elements)).toEqual(glyphsOf(elements));
+    const expected = [MeasureBarRight, null, undefined];
+    expect(glyphsOf(reload().staff.elements)).toEqual(expected);
 
     applyBarStylePreset(score.pageSetup, BarStylePreset.SimonosPetras);
     expect(reload().pageSetup).toMatchObject({
       barStylePreset: BarStylePreset.SimonosPetras,
       barHeight: BarHeight.Full,
     });
-    expect(glyphsOf(reload().staff.elements)).toEqual(glyphsOf(elements));
+    expect(glyphsOf(reload().staff.elements)).toEqual([
+      null,
+      MeasureBarTop,
+      undefined,
+    ]);
   });
 });
 
@@ -364,103 +369,48 @@ describe('saved glyphs that match the style', () => {
     return elements;
   }
 
-  it('go when an edit makes the style draw them, and undo restores them', () => {
-    for (const laidOut of [true, false]) {
-      const elements = twoMeasures();
-      const workspace = workspaceWith(elements, BarStylePreset.Karas);
-      if (laidOut) {
-        layOut(workspace);
-      }
-
-      setBar(workspace, elements[5], subdivision());
-      expect(elements[7].barAfter).toEqual(edge());
-
-      workspace.commandService.undo();
-      expect(elements[5].barAfter).toBeNull();
-      expect(elements[7].barAfter).toEqual(saved(MeasureBarShortDouble));
-
-      workspace.commandService.redo();
-      expect(elements[7].barAfter).toEqual(edge());
-    }
-  });
-
-  it('stay when the edit leaves the style drawing another glyph', () => {
+  it('stay when an edit makes the style draw them', () => {
     const elements = twoMeasures();
     const workspace = workspaceWith(elements, BarStylePreset.Karas);
     layOut(workspace);
 
-    setBar(workspace, elements[1], subdivision());
-
+    setBar(workspace, elements[5], subdivision());
     expect(elements[7].barAfter).toEqual(saved(MeasureBarShortDouble));
   });
 
-  it('follow edits made since the last layout', () => {
-    const elements = twoMeasures();
-    const workspace = workspaceWith(elements, BarStylePreset.Karas);
-    setBar(workspace, elements[5], subdivision());
-    workspace.commandService.undo();
-    layOut(workspace);
-    workspace.commandService.redo();
-    workspace.commandService.undo();
-
-    setBar(workspace, elements[9], subdivision());
-    expect(elements[7].barAfter).toEqual(edge());
-  });
-
-  it('go when neumes are inserted or removed', () => {
-    const elements = twoMeasures();
-    elements[5].barAfter = subdivision();
-    // Too many beats for double bars.
-    const long = notes(8);
-    elements.splice(6, 0, ...long);
-    const workspace = workspaceWith(elements, BarStylePreset.Karas);
-    layOut(workspace);
-    const factory = new CommandFactory<ScoreElement>();
-    const double = elements[15];
-
-    workspace.commandService.executeAsBatch(
-      long.map((element) =>
-        factory.create('remove-from-collection', {
-          collection: workspace.score.staff.elements,
-          element,
-        }),
-      ),
-    );
-
-    expect(double.barAfter).toEqual(edge());
-    workspace.commandService.undo();
-    expect(double.barAfter).toEqual(saved(MeasureBarShortDouble));
-  });
-
   it('go inside neumes, footnotes and alternate lines', () => {
+    const filled = () => {
+      const elements = twoMeasures();
+      elements[5].barAfter = subdivision();
+      return elements;
+    };
     const owner = note();
     const line = new AlternateLineElement();
-    line.elements = twoMeasures();
+    line.elements = filled();
     owner.alternateLines = [line];
     const anchor = note();
     const inside = note(QuantitativeNeume.RunningElaphron);
     inside.barInside = saved(MeasureBarShortDouble);
     const elements = [owner, anchor, note(), note(), inside, note(), note()];
+    elements[2].barAfter = subdivision();
     elements.at(-1)!.barAfter = edge();
-    const workspace = workspaceWith(elements, BarStylePreset.Karas);
+    const workspace = workspaceWith(elements, BarStylePreset.None);
     const body = createFootnote(anchor, false);
     anchor.footnoteId = body.id;
-    body.staff.elements = twoMeasures();
+    body.staff.elements = filled();
     workspace.score.footnotes = [body];
     layOut(workspace);
 
-    setBar(workspace, body.staff.elements[5], subdivision());
-    expect(body.staff.elements[7].barAfter).toEqual(edge());
-    expect(line.elements[7].barAfter?.glyph).toBe(MeasureBarShortDouble);
+    switchStyle(workspace, BarStylePreset.Karas);
+    const bars = () => [
+      inside.barInside,
+      line.elements[7].barAfter,
+      body.staff.elements[7].barAfter,
+    ];
+    expect(bars()).toEqual([edge(), edge(), edge()]);
 
-    setBar(workspace, line.elements[5], subdivision());
-    expect(line.elements[7].barAfter).toEqual(edge());
-    expect(inside.barInside?.glyph).toBe(MeasureBarShortDouble);
-
-    setBar(workspace, elements[2], subdivision());
-    expect(inside.barInside).toEqual(edge());
     workspace.commandService.undo();
-    expect(inside.barInside).toEqual(saved(MeasureBarShortDouble));
+    expect(bars()).toEqual(Array(3).fill(saved(MeasureBarShortDouble)));
   });
 
   it('go when Page Setup changes the style, in one undo step', () => {

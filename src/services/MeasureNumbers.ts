@@ -1,27 +1,22 @@
-import type { Bar } from '@/models/Bar';
 import { measureNumberBeats } from '@/models/Bar';
 import type { NoteElement, ScoreElement } from '@/models/Element';
 import type { MeasureNumber } from '@/models/Neumes';
 import type { PageSetup } from '@/models/PageSetup';
 
 import type { BarList } from './BarEditing';
-import { findNote, getBarAt, isMeasureEdge, isNote } from './BarEditing';
+import { findNote, isMeasureEdge, isNote } from './BarEditing';
 import type { Beats } from './BeatCounting';
-import { countBeatsAround } from './BeatCounting';
 import type { BarStyle, Measure, MeasureDerivation } from './MeasureDerivation';
 import {
-  after,
   beatNumbersAreCounted,
   deriveMeasures,
   getMeasureSource,
-  hasMeasureNumber,
   isMeasureBreak,
-  startsAtNumber,
 } from './MeasureDerivation';
 
 // Typed measure numbers (Simonos Petras): a number on a neume starts a
-// measure of that many beats there. The number itself is the measure's start
-// boundary, and its end follows from the beats; no bar is stored for either.
+// measure of that many beats there. The measure's bars are stored at both ends
+// once its beats are there (see NumberedMeasures).
 
 export type MeasureNumberStyle = Pick<
   PageSetup,
@@ -94,8 +89,6 @@ export function getEveryMeasureNumberIndex(
 export interface MeasureNumberChange {
   note: NoteElement;
   measureNumber: MeasureNumber | null;
-  /** The note's measureNumberPending; false if left out. */
-  measureNumberPending?: boolean;
 }
 
 /**
@@ -153,6 +146,8 @@ export function getCountedNumberToggle(
  *
  * - Where numbers are typed (see beatNumbersAreCounted), a typed number draws
  *   as typed, or not at all where numbers are hidden (see numbersAreHidden).
+ *   A marked measure without one draws its count on its first note, if that
+ *   is a whole 2 to 8.
  * - Where they are counted, a typed number asks for its measure's count: it
  *   draws the beats of the measure the note starts in, whatever was typed,
  *   when the count is a whole 2 to 8 (the numbers there are glyphs for). An
@@ -177,6 +172,15 @@ export function getDrawnMeasureNumbers(
     return drawn;
   }
   if (!beatNumbersAreCounted(style)) {
+    if (numbersStartMeasures(style)) {
+      for (const measure of derivation.measures) {
+        const number = countedNumber(measure);
+        const first = firstNoteIndex(elements, measure);
+        if (number != null && first != null && first >= from && first < to) {
+          drawn.set(elements[first] as NoteElement, number);
+        }
+      }
+    }
     for (let index = from; index < to; index++) {
       const element = elements[index];
       if (isNote(element) && element.measureNumber != null) {
@@ -405,105 +409,19 @@ function getMeasureStartNumbers(
   return targets;
 }
 
-/**
- * Measures that start at a number (see startsAtNumber) with no bar there,
- * inside their section: with bars on both sides of a measure, a bar is drawn
- * at their start. A measure at the very start of a section gets none.
- */
-export function getTypedMeasureStarts(
-  elements: readonly ScoreElement[],
-  derivation: Pick<MeasureDerivation, 'measures'>,
-): Measure[] {
-  return derivation.measures.filter(
-    (measure) =>
-      startsAtNumber(measure) &&
-      !measure.startBar &&
-      measure.start.position === 'after' &&
-      measure.start.index >= 0 &&
-      !isMeasureBreak(elements[measure.start.index]),
-  );
-}
-
 /** A number moving to another note when its neume is deleted. */
 export interface MeasureNumberMove {
   note: NoteElement;
   measureNumber: MeasureNumber | null;
-  pending: boolean;
   offsetX: number | null;
   offsetY: number | null;
-}
-
-// Whether a numbered measure that starts at the note at `index` ends before
-// the note at `next`: where its number's beats run out, or with a stored bar.
-function endsBefore(
-  elements: readonly ScoreElement[],
-  index: number,
-  next: number,
-) {
-  for (let between = index; between < next; between++) {
-    if (endsMeasure(elements[between])) {
-      return true;
-    }
-  }
-  const { measureNumber } = elements[index] as NoteElement;
-  if (measureNumber == null) {
-    return false;
-  }
-  const beats = measureNumberBeats[measureNumber];
-  const countOf = countBeatsAround(elements, index, next);
-  let total = 0;
-  for (let between = index; between < next && total < beats; between++) {
-    total += countOf(between)?.duration ?? 0;
-  }
-  return total >= beats;
-}
-
-/**
- * The bar before a run of removed elements first..last that holds the whole of
- * a numbered measure up to the bar after it: that bar goes with the measure, so
- * the bar before the run stays as it is. Undefined for the usual rule (see
- * getBarChangesForRemoval).
- */
-export function getNumberedBarBeforeRun(
-  list: BarList,
-  first: number,
-  last: number,
-): Bar | null | undefined {
-  const { elements } = list;
-  if (!isMeasureEdge(elements[last].barAfter)) {
-    return undefined;
-  }
-  let lastNote: number | null = null;
-  for (let index = last; index >= first; index--) {
-    const element = elements[index];
-    if (
-      isMeasureBreak(element) ||
-      (index < last && isMeasureEdge(element.barAfter))
-    ) {
-      return undefined;
-    }
-    if (!isNote(element)) {
-      continue;
-    }
-    lastNote ??= index;
-    if (hasMeasureNumber(element)) {
-      return endsBefore(elements, index, lastNote)
-        ? undefined
-        : getBarAt(list, after(first - 1));
-    }
-    if (isMeasureEdge(element.barInside)) {
-      return undefined;
-    }
-  }
-  return undefined;
 }
 
 /**
  * Deleting a numbered neume moves its number to the next neume that
  * survives, so the measure keeps its start. The number (with its offsets) is
  * dropped if that neume already has one or is past the end of the measure, if
- * a section marker comes first, or if no neume follows. A measure that waits
- * for its number moves its start the same way. Only where numbers start
+ * a section marker comes first, or if no neume follows. Only where numbers start
  * measures (see numbersStartMeasures); elsewhere a number is a mark and goes
  * with its neume.
  */
@@ -523,7 +441,7 @@ export function getMeasureNumberMovesForRemoval(
     if (!removed.has(element) || !isNote(element)) {
       return;
     }
-    if (!hasMeasureNumber(element)) {
+    if (element.measureNumber == null) {
       return;
     }
     for (let next = index + 1; next < elements.length; next++) {
@@ -533,21 +451,20 @@ export function getMeasureNumberMovesForRemoval(
           return;
         }
         // Another number takes over from here.
-        if (isNote(candidate) && hasMeasureNumber(candidate)) {
+        if (isNote(candidate) && candidate.measureNumber != null) {
           return;
         }
         continue;
       }
       if (
-        !hasMeasureNumber(candidate) &&
+        candidate.measureNumber == null &&
         !taken.has(candidate) &&
-        !endsBefore(elements, index, next)
+        !elements.slice(index, next).some(endsMeasure)
       ) {
         taken.add(candidate);
         moves.push({
           note: candidate,
           measureNumber: element.measureNumber,
-          pending: element.measureNumberPending,
           offsetX: element.measureNumberOffsetX,
           offsetY: element.measureNumberOffsetY,
         });

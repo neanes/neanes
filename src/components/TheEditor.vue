@@ -253,11 +253,11 @@ import {
   getBarChangesForInsertion,
   getBarChangesForNeumeChange,
   getBarChangesForReplacement,
-  getBarStop,
   getBarTypeGlyph,
   getOwnedBar,
   groupAsMeasure,
   switchBarRole,
+  toBarChange,
   toggleBarBefore,
 } from '@/services/BarEditing';
 import {
@@ -267,11 +267,8 @@ import {
 } from '@/services/BarStyles';
 import type { BeatBoundary } from '@/services/BeatCounting';
 import { countBeats } from '@/services/BeatCounting';
-import type { CopiedMeasures } from '@/services/CopiedMeasures';
-import {
-  captureCopiedMeasures,
-  fitCopiedMeasures,
-} from '@/services/CopiedMeasures';
+import type { CopiedStyle } from '@/services/CopiedMeasures';
+import { fitCopiedMeasures } from '@/services/CopiedMeasures';
 import {
   type DocumentSaveResult,
   saveDocument,
@@ -317,6 +314,7 @@ import {
 import {
   getLastBarAnalysis,
   getLastImplicitMeasures,
+  pickBarStyle,
 } from '@/services/LegacyBars';
 import {
   cycleMarkedSubdivision,
@@ -351,10 +349,14 @@ import type { NumberedMeasureEdit } from '@/services/NumberedMeasures';
 import {
   canFitBar,
   canFitNumber,
-  closesNumberedMeasure,
   deleteNumberedBar,
   fitNumberedMeasure,
+  getNumberedInsertionChanges,
+  insertsBeforeBar,
+  toggleNumberedBar,
+  toggleNumberedBarBefore,
   toggleNumberedMeasure,
+  toggleTypedNumber,
 } from '@/services/NumberedMeasures';
 import { createParagraphStyleUpdateCommands } from '@/services/paragraphStyles';
 import {
@@ -679,7 +681,7 @@ const mcpSetupDialogIsOpen = ref(false);
 const exportDialogIsOpen = ref(false);
 const exportFormat = ref(ExportFormat.PNG);
 interface ClipboardState {
-  measures: CopiedMeasures | null;
+  barStyle: CopiedStyle | null;
   footnotes: Footnote[];
   elements: ScoreElement[];
   paragraphStyleIds: string[];
@@ -694,7 +696,7 @@ interface ClipboardFormatState<T> {
 }
 
 const clipboard = ref<ClipboardState>({
-  measures: null,
+  barStyle: null,
   footnotes: [],
   elements: [],
   paragraphStyleIds: [],
@@ -2932,14 +2934,13 @@ const pageHandlers: ScorePageHandlers = {
         return;
       }
       for (const element of staff.elements) {
-        if (toRaw(getBarStop(element)) === raw) {
+        if (toRaw(getOwnedBar(element)) === raw) {
           selectBar(element);
           return;
         }
         if (
           element instanceof NoteElement &&
-          (toRaw(element.barInside) === raw ||
-            toRaw(element.closingBarInside) === raw)
+          toRaw(element.barInside) === raw
         ) {
           selectedElement.value = element;
           return;
@@ -4053,18 +4054,37 @@ function scrollInsertionCaretIntoView() {
 // Neumes inserted or pasted after a selected neume go inside its measure, so
 // the bar after that neume moves after the last new one. Anything inserted
 // at the start of the staff goes before the bar there, unless that bar is
-// selected. With a bar selected, the new neumes go after the bar instead.
+// selected. With a bar selected, the new neumes go after the bar instead, and
+// so do those after a numbered measure that has all its beats.
+function insertsBeforeSelectedBar(index: number) {
+  return (
+    selectedBarOwner.value == null &&
+    activeElements.value[index - 1] === selectedElement.value &&
+    insertsBeforeBar(toRaw(activeStaff.value), getNumberedMeasures(), index)
+  );
+}
+
 function barMoveCommandsForInsertion(
   insertAtIndex: number,
   inserted: readonly ScoreElement[],
 ): Command[] {
-  if (selectedBarOwner.value != null) {
+  if (selectedBarOwner.value instanceof Staff) {
     return [];
   }
-  const previous = activeElements.value[insertAtIndex - 1];
+  const beforeBar = insertsBeforeSelectedBar(insertAtIndex);
+  if (numbersStartMeasures(score.value.pageSetup)) {
+    return createBarChangeCommands(
+      getNumberedInsertionChanges(
+        activeStaff.value,
+        insertAtIndex,
+        inserted,
+        beforeBar,
+      ),
+    );
+  }
   return createBarChangeCommands(
     getBarChangesForInsertion(activeStaff.value, insertAtIndex, inserted, {
-      insideMeasure: previous === selectedElement.value,
+      insideMeasure: beforeBar,
       merges: measuresAreMarked(score.value.pageSetup.barStylePreset),
     }),
   );
@@ -4250,7 +4270,7 @@ function addQuantitativeNeume(
 
 function addNeumeCombination(combo: NeumeCombination) {
   const backup: ClipboardState = {
-    measures: clipboard.value.measures,
+    barStyle: clipboard.value.barStyle,
     footnotes: clipboard.value.footnotes.slice(),
     elements: clipboard.value.elements.slice(),
     paragraphStyleIds: clipboard.value.paragraphStyleIds.slice(),
@@ -4258,7 +4278,7 @@ function addNeumeCombination(combo: NeumeCombination) {
     initialMartyriaStyles: clipboard.value.initialMartyriaStyles.slice(),
   };
   clipboard.value = {
-    measures: null,
+    barStyle: null,
     footnotes: [],
     elements: combo.elements,
     paragraphStyleIds: [],
@@ -5975,17 +5995,9 @@ function createClipboardState(elementsToCopy: ScoreElement[]): ClipboardState {
       content,
       score.value.initialMartyriaStyles,
     );
-  const first = activeElements.value.indexOf(elementsToCopy[0]);
   return {
     elements,
-    measures: captureCopiedMeasures(
-      toRaw(activeStaff.value),
-      first,
-      first + elements.length - 1,
-      score.value.pageSetup,
-      false,
-      getNumberedMeasures()?.derivation.measures,
-    ),
+    barStyle: pickBarStyle(score.value.pageSetup),
     footnotes,
     paragraphStyleIds: collectClipboardParagraphStyleIdsFromElements(
       content,
@@ -6081,14 +6093,12 @@ function cloneClipboardForPaste(
   const capturedFootnotes = fitCopiedMeasures(
     elements,
     clipboard.value.footnotes,
-    clipboard.value.measures,
+    clipboard.value.barStyle,
     score.value.pageSetup,
     {
       destination: activeStaff.value,
       index,
-      beforeBar:
-        selectedBarOwner.value == null &&
-        activeElements.value[index - 1] === selectedElement.value,
+      beforeBar: insertsBeforeSelectedBar(index),
     },
   );
   const footnotes = prepareFootnotePaste(elements, capturedFootnotes);
@@ -6495,7 +6505,7 @@ function moveLeft() {
   const previous = activeElements.value[index - 1];
   if (
     previous !== undefined &&
-    getBarStop(previous) != null &&
+    getOwnedBar(previous) != null &&
     selectionRange.value == null &&
     !(index === 0 && selectedWorkspace.value.insertAtStart)
   ) {
@@ -6532,7 +6542,7 @@ function moveForward() {
   // Stop on the bar after the selected element.
   if (
     selectedElement.value != null &&
-    getBarStop(selectedElement.value) != null
+    getOwnedBar(selectedElement.value) != null
   ) {
     blurSelectedTextElement(selectedElementIndex.value);
     selectBar(selectedElement.value);
@@ -7780,13 +7790,29 @@ function setTimeNeume(element: NoteElement, neume: TimeNeume) {
 }
 
 // Where beat numbers are counted, the number belongs to the whole measure (see
-// getCountedNumberToggle). Otherwise it goes on the neume as typed, and
-// choosing the same number again removes it.
+// getCountedNumberToggle). Where numbers start measures, it makes one (see
+// toggleTypedNumber). Otherwise it goes on the neume as typed, and choosing
+// the same number again removes it.
 function setMeasureNumber(element: NoteElement, neume: MeasureNumber) {
+  if (numbersStartMeasures(score.value.pageSetup)) {
+    const alternateLine = selectedWorkspace.value.selectedAlternateLineElement;
+    const list =
+      alternateLine != null && alternateLine.elements.length > 0
+        ? alternateLine
+        : activeStaff.value;
+    applyMeasureEdit(
+      toggleTypedNumber(
+        toRaw(list),
+        getLastBarAnalysis(toRaw(list.elements)),
+        toRaw(element),
+        neume,
+      ),
+    );
+    return;
+  }
   if (!beatNumbersAreCounted(score.value.pageSetup)) {
     updateNoteAndSave(element, {
       measureNumber: neume === element.measureNumber ? null : neume,
-      measureNumberPending: false,
     });
     return;
   }
@@ -7850,7 +7876,12 @@ function toggleBar(role: BarRole) {
               bars: groupAsMeasure(activeStaff.value, start, end, barHeight),
               numbers: [],
             }
-          : toggleNumberedMeasure(activeStaff.value, measures, start, end),
+          : toggleNumberedMeasure(
+              toRaw(activeStaff.value),
+              measures,
+              start,
+              end,
+            ),
       );
     }
     return;
@@ -7877,28 +7908,21 @@ function toggleBar(role: BarRole) {
   if (element == null) {
     return;
   }
-  const index = activeElements.value.indexOf(element);
-  if (
-    toggleClosingBar(role, { index, position: 'after' }) ||
-    toggleClosingBar(role, { index, position: 'inside' })
-  ) {
-    return;
-  }
-  applyBarEdit(cycleBar(activeStaff.value, element, role, barHeight));
-}
-
-// A bar that closes a numbered measure is worked out from the number. Where
-// there is one at `position`, Bar removes it with the number, and Subdivision,
-// which would divide nothing, does nothing. Returns whether there is one.
-function toggleClosingBar(role: BarRole, position: BeatBoundary) {
-  const measures = getNumberedMeasures();
-  if (!closesNumberedMeasure(activeStaff.value, measures, position)) {
-    return false;
-  }
-  if (role === BarRole.MeasureEdge) {
-    applyMeasureEdit(deleteNumberedBar(activeStaff.value, measures, position));
-  }
-  return true;
+  applyMeasureEdit(
+    numbersStartMeasures(score.value.pageSetup)
+      ? toggleNumberedBar(
+          toRaw(activeStaff.value),
+          getNumberedMeasures(),
+          getLastImplicitMeasures(toRaw(activeElements.value)),
+          toRaw(element),
+          role,
+          score.value.pageSetup,
+        )
+      : {
+          bars: cycleBar(activeStaff.value, element, role, barHeight),
+          numbers: [],
+        },
+  );
 }
 
 function toggleMarkedBar(role: BarRole) {
@@ -7939,8 +7963,15 @@ function toggleBarBeforeSelection(role: BarRole) {
       }
       return;
     }
-    const before = activeElements.value.indexOf(element) - 1;
-    if (toggleClosingBar(role, { index: before, position: 'after' })) {
+    if (numbersStartMeasures(score.value.pageSetup)) {
+      applyMeasureEdit(
+        toggleNumberedBarBefore(
+          toRaw(activeStaff.value),
+          toRaw(element),
+          role,
+          score.value.pageSetup,
+        ),
+      );
       return;
     }
     applyBarEdit(
@@ -7985,9 +8016,19 @@ function setBarType(glyph: MeasureBar) {
 }
 
 function getBarDeletion(position: BeatBoundary): NumberedMeasureEdit {
-  return measuresAreMarked(score.value.pageSetup.barStylePreset)
-    ? { bars: deleteMarkedBar(activeStaff.value, position), numbers: [] }
-    : deleteNumberedBar(activeStaff.value, getNumberedMeasures(), position);
+  if (numbersStartMeasures(score.value.pageSetup)) {
+    return deleteNumberedBar(
+      toRaw(activeStaff.value),
+      position,
+      score.value.pageSetup,
+    );
+  }
+  return {
+    bars: measuresAreMarked(score.value.pageSetup.barStylePreset)
+      ? deleteMarkedBar(activeStaff.value, position)
+      : [toBarChange(activeStaff.value, position, null)],
+    numbers: [],
+  };
 }
 
 // Removes the selected bar and selects the neume before it, or goes to the
@@ -10927,7 +10968,7 @@ function reselectBarAfterHistoryReplay(owner: ScoreElement | Staff | null) {
     }
   } else if (!activeElements.value.includes(owner)) {
     clearSelection();
-  } else if (getBarStop(owner) == null) {
+  } else if (getOwnedBar(owner) == null) {
     selectedElement.value = owner;
   }
 }

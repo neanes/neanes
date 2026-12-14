@@ -5,8 +5,6 @@ import {
   BarHeight,
   BarLineBreak,
   BarMartyriaPlacement,
-  BarMeasureSides,
-  BarRole,
   barsArePrinted,
   BarStylePreset,
   createBar,
@@ -34,17 +32,19 @@ import type { PageSetup } from '@/models/PageSetup';
 import type { Score } from '@/models/Score';
 import { isSectionMarker } from '@/utils/runningMarkers';
 
-import type { BarChange, BarHolder, BarList, PlacedBar } from './BarEditing';
+import type { BarChange, BarHolder, BarList } from './BarEditing';
 import {
   applyBarChanges,
+  findNote,
   getBarAt,
   getDrawnPosition,
   getSettledPosition,
   holdsBars,
   isHalfHeight,
+  isNote,
   mergeBars,
+  recordHiddenBar,
   toBarChange,
-  toMeasureEdge,
   withGlyph,
 } from './BarEditing';
 import type { BarGlyphStyle, BoundaryGlyphs } from './BarGlyphs';
@@ -53,8 +53,6 @@ import {
   findStyleDoubles,
   getGlyphAtBar,
   getGlyphHeight,
-  getMeasureEdgeGlyph,
-  isDoubleGlyph,
   resolveBarGlyphs,
   strongerGlyph,
   withGlyphHeight,
@@ -66,6 +64,7 @@ import {
   deriveImplicitMeasures,
   rederiveImplicitMeasures,
 } from './ImplicitMeasures';
+import { endsMeasureAt } from './MarkedMeasures';
 import type {
   BarStyle,
   Measure,
@@ -75,21 +74,13 @@ import type {
 import {
   deriveMeasures,
   findMeasureBreaks,
-  getMeasureSource,
-  isAtSectionStart,
+  hidesMeasureStarts,
   lowerBound,
-  rederiveMeasures,
   rederiveSections,
 } from './MeasureDerivation';
 import type { MeasureNumberStyle } from './MeasureNumbers';
-import {
-  getDrawnMeasureNumbers,
-  getNumberForBeats,
-  getTypedMeasureStarts,
-  numbersStartMeasures,
-} from './MeasureNumbers';
-import type { NumberedMeasureEdit } from './NumberedMeasures';
-import { getEndBarRemovals, getNumberedNote } from './NumberedMeasures';
+import { getDrawnMeasureNumbers, numbersStartMeasures } from './MeasureNumbers';
+import { getNumberedMeasureBars } from './NumberedMeasures';
 
 // Barlines v2 keeps bars as boundaries (Bar) on the element they follow
 // (barAfter) or at a neume's split point (barInside). Older files and the
@@ -284,121 +275,6 @@ export function getDoubleBarChanges(
   );
 }
 
-/**
- * The changes that keep the bars of numbered measures when the score's style
- * changes to one where numbers do not start measures (see
- * getNumberedMeasureBars).
- */
-export function getNumberedMeasureBarChanges(
-  score: Score,
-  next: BarStyle & BarGlyphStyle,
-): BarChange[] {
-  const { pageSetup } = toRaw(score);
-  return getBarLists(score).flatMap((list) =>
-    getNumberedMeasureBars(list, pageSetup, next).map(({ position, bar }) =>
-      toBarChange(list, position, bar),
-    ),
-  );
-}
-
-/**
- * The bars to store in a list that goes from a style where numbers start
- * measures to one where they do not: those that close numbered measures, and
- * those that start them (see getStartBars). `closingBars` replaces the list's
- * own, for a passage copied from a longer list.
- */
-export function getNumberedMeasureBars(
-  list: BarList,
-  previous: BarStyle & BarGlyphStyle,
-  next: BarStyle & BarGlyphStyle,
-  closingBars?: readonly PlacedBar[],
-): PlacedBar[] {
-  if (!numbersStartMeasures(previous) || numbersStartMeasures(next)) {
-    return [];
-  }
-  const { measures } = deriveList(list, previous);
-  return [
-    ...(closingBars ?? getClosingBars(list, previous, measures)).map((bar) =>
-      storeClosingBar(bar, next),
-    ),
-    ...getStartBars(list, measures, next),
-  ];
-}
-
-/**
- * The bars that close numbered measures in a list (see
- * Measure.closedByNumber), with the glyph of those drawn as doubles.
- * `measures` are those of the list, if already known.
- */
-export function getClosingBars(
-  list: BarList,
-  style: BarStyle & BarGlyphStyle,
-  measures: readonly Measure[] = deriveList(list, style).measures,
-): PlacedBar[] {
-  return measures
-    .filter((measure) => measure.closedByNumber)
-    .map(({ end }) => {
-      const { inline } = getClosingBarGlyphs(end, measures, style);
-      const glyph = isDoubleGlyph(inline) ? inline : null;
-      return { position: end, bar: createBar(BarRole.MeasureEdge, { glyph }) };
-    });
-}
-
-// A bar of getClosingBars as stored in `style`. In Bars Only, which draws no
-// doubles itself, a double stays one.
-function storeClosingBar(
-  { position, bar }: PlacedBar,
-  { barStylePreset, barHeight }: BarStyle & BarGlyphStyle,
-): PlacedBar {
-  const glyph =
-    barStylePreset === BarStylePreset.None && bar.glyph != null
-      ? withGlyphHeight(bar.glyph, barHeight)
-      : null;
-  return { position, bar: { ...bar, glyph } };
-}
-
-// The bars to store at the start of numbered measures where `next` makes every
-// stretch a measure, which else would run on from the music before. None goes
-// at the start of a section or where a measure edge already is.
-function getStartBars(
-  list: BarList,
-  measures: Measure[],
-  next: BarStyle,
-): PlacedBar[] {
-  if (getMeasureSource(next) !== 'everyStretch') {
-    return [];
-  }
-  const elements = toRaw(list.elements);
-  const counts = countBeats(elements);
-  return getTypedMeasureStarts(elements, { measures })
-    .filter(({ start }) => !isAtSectionStart(elements, counts, start.index + 1))
-    .map(({ start }) => ({
-      position: start,
-      bar: toMeasureEdge(getBarAt(list, start)),
-    }));
-}
-
-// The glyphs of the bar that closes a numbered measure, as a stored bar there
-// would draw.
-function getClosingBarGlyphs(
-  end: BeatBoundary,
-  measures: readonly Measure[],
-  style: BarGlyphStyle,
-): BoundaryGlyphs {
-  const boundary = {
-    position: end,
-    role: BarRole.MeasureEdge,
-    bars: [{ position: end, bar: createBar(BarRole.MeasureEdge) }],
-  };
-  return resolveBarGlyphs(
-    {
-      boundaries: [boundary],
-      measures: measuresOverlapping(measures, end.index, end.index + 2),
-    },
-    style,
-  ).get(boundary)!;
-}
-
 // Every list that holds bars in the score, as raw objects.
 function getBarLists(score: Score) {
   return toRaw(score).staves.flatMap((staff) =>
@@ -475,11 +351,8 @@ interface LegacySlots {
  * takes precedence over a boundary before the neume, which then falls back to
  * the right slot of the element before it.
  *
- * A numbered measure (Simonos Petras) also draws the bar that closes it where
- * its beats run out, placed like a stored bar there. It is not stored; the
- * element or neume it is on has it as closingBarAfter or closingBarInside.
- * With bars on both sides of a measure, one starting at a number draws a bar
- * at its start too, which is not selectable.
+ * A bar that only starts a measure (see Bar.startOnly) is not drawn where
+ * bars are only at the end of measures, nor at the start of a section.
  *
  * Also sets each element's line-break glyphs and drawn measure number (see
  * getDrawnMeasureNumbers) and returns the elements whose drawn bars or
@@ -596,7 +469,11 @@ function getListSettlements(
     const target = getSettledPosition(
       elements,
       drawn,
-      printed && isHalfHeight(bar, barHeight),
+      printed &&
+        isHalfHeight(bar, barHeight) &&
+        // A measure keeps its beats.
+        !bar.startsMeasure &&
+        !endsMeasureAt(raw, { index, position: 'after' }),
     );
     if (target.index === index) {
       continue;
@@ -737,14 +614,6 @@ function hasAlternateLines(element: ScoreElement): element is NoteElement {
   return (
     element.elementType === ElementType.Note &&
     (element as NoteElement).alternateLines.length > 0
-  );
-}
-
-function isPendingNote(element: ScoreElement): element is NoteElement {
-  return (
-    element.elementType === ElementType.Note &&
-    (element as NoteElement).measureNumberPending &&
-    (element as NoteElement).measureNumber == null
   );
 }
 
@@ -972,9 +841,6 @@ function deriveEdit(
     ...added,
     ...cache.breaks.slice(beyond).map((index) => index + shift),
   ];
-  const breaksChanged =
-    beyond - before !== added.length ||
-    added.some((index, i) => index !== cache.breaks[before + i]);
 
   const recount = recountBeats(
     elements,
@@ -1003,28 +869,15 @@ function deriveEdit(
       break;
     }
   }
-  const staffEdit = { from, to, shift };
-  const rederivation =
-    (breaksChanged
-      ? null
-      : rederiveMeasures(
-          elements,
-          style,
-          recount.counts,
-          analysis.derivation,
-          staffEdit,
-          breaks,
-          startBar,
-        )) ??
-    rederiveSections(
-      { elements, startBar },
-      style,
-      recount.counts,
-      analysis.derivation,
-      staffEdit,
-      breaks,
-      cache.breaks,
-    );
+  const rederivation = rederiveSections(
+    { elements, startBar },
+    style,
+    recount.counts,
+    analysis.derivation,
+    { from, to, shift },
+    breaks,
+    cache.breaks,
+  );
   return {
     first,
     end,
@@ -1092,7 +945,7 @@ function applyEdit(
 
 /**
  * Notes the objects an edit changed (null when unknown), so that
- * getBarSettlements and getOverrideClears look only near the edits since the
+ * getBarSettlements and getNumberBars look only near the edits since the
  * last pass.
  */
 export function recordBarEdits(
@@ -1125,11 +978,63 @@ export function recordBarEdits(
 }
 
 /**
+ * The bars to store for every number in a list whose beats are there (see
+ * getNumberedMeasureBars), in a style where numbers start measures.
+ */
+export function getNumberBarsInList(
+  list: BarList,
+  style: LegacyBarStyle,
+): BarChange[] {
+  return toRaw(list.elements).some(
+    (element) => isNote(element) && element.measureNumber !== null,
+  )
+    ? getNumberedMeasureBars(list, deriveList(list, style))
+    : [];
+}
+
+/**
+ * The bars to store for the numbers whose beats an edit completed (see
+ * getNumberedMeasureBars), in the staves and the alternate lines of their
+ * notes. Looks only near the edits since the last pass (see recordBarEdits),
+ * or everywhere without one or after a bar style change.
+ */
+export function getNumberBars(score: Score): BarChange[] {
+  const { staves, pageSetup } = toRaw(score);
+  if (!numbersStartMeasures(pageSetup)) {
+    return [];
+  }
+  const inFull = (list: BarList) => getNumberBarsInList(list, pageSetup);
+  return staves.map(toRaw).flatMap((staff) => {
+    const elements = toRaw(staff.elements);
+    const cache = caches.get(elements);
+    if (!cache?.pending || !hasStyle(cache, pageSetup)) {
+      return withAlternateLines(staff).flatMap(inFull);
+    }
+    const { pending } = cache;
+    if (pending.size === 0) {
+      return [];
+    }
+    const edit = deriveEdit(
+      elements,
+      staff.startBar,
+      pageSetup,
+      cache,
+      pending,
+    );
+    return [
+      ...(edit === 'unchanged'
+        ? []
+        : getNumberedMeasureBars(staff, edit.rederivation.changed)),
+      ...getEditedAlternateLines(elements, cache, pending).flatMap(inFull),
+    ];
+  });
+}
+
+/**
  * The changes that drop every glyph override the style now draws anyway (see
  * findMatchingOverrides), in the staves and the alternate lines of their
- * notes. Looks only at bars near the edits recorded since the last pass
- * (see recordBarEdits); without a pass to start from, or after a bar style
- * change, it looks at every bar.
+ * notes. Only for a score that has had no pass yet or whose bar style changed
+ * since: edits leave overrides alone.
  *
  * Where bars are not printed, the style draws none, so overrides stay for a
  * style that does.
@@ -1139,36 +1044,14 @@ export function getOverrideClears(score: Score): BarChange[] {
   if (!barsArePrinted(pageSetup.barStylePreset)) {
     return [];
   }
-  return staves.flatMap((staff) =>
-    getStaffOverrideClears(toRaw(staff), toRaw(pageSetup)),
-  );
-}
-
-function getStaffOverrideClears(
-  staff: BarList,
-  style: LegacyBarStyle,
-): BarChange[] {
-  const elements = toRaw(staff.elements);
-  const cache = caches.get(elements);
-  if (!cache?.pending || !hasStyle(cache, style)) {
-    return withAlternateLines(staff).flatMap((list) =>
-      getAllOverrideClears(list, style),
-    );
-  }
-
-  const { pending } = cache;
-  const edit = deriveEdit(elements, staff.startBar, style, cache, pending);
-  const changes =
-    edit === 'unchanged'
+  return staves.map(toRaw).flatMap((staff) => {
+    const cache = caches.get(toRaw(staff.elements));
+    return cache !== undefined && hasStyle(cache, pageSetup)
       ? []
-      : toOverrideClears(staff, edit.rederivation.changed, style);
-
-  // Alternate lines are short; derive the edited ones in full.
-  return changes.concat(
-    getEditedAlternateLines(elements, cache, pending).flatMap((line) =>
-      getAllOverrideClears(line, style),
-    ),
-  );
+      : withAlternateLines(staff).flatMap((list) =>
+          getAllOverrideClears(list, pageSetup),
+        );
+  });
 }
 
 // The alternate lines of a staff's notes that the edits reach.
@@ -1225,76 +1108,6 @@ function toOverrideClears(
   );
 }
 
-/**
- * The changes that number the measures waiting for a number (see
- * measureNumberPending) whose beats are now a whole 2 to 8. The bar that
- * closed each goes, since the number closes it from then on.
- *
- * Runs after every edit, so it looks only near the edits since the last pass
- * (see recordBarEdits), and only when a note waits for a number.
- */
-export function getPendingNumberChanges(score: Score): NumberedMeasureEdit {
-  const { staves, pageSetup } = toRaw(score);
-  const edit: NumberedMeasureEdit = { bars: [], numbers: [] };
-  if (!numbersStartMeasures(pageSetup)) {
-    return edit;
-  }
-  const visit = (
-    list: BarList,
-    {
-      boundaries,
-      measures,
-    }: Pick<MeasureDerivation, 'boundaries' | 'measures'>,
-  ) => {
-    for (const measure of measures) {
-      const number =
-        measure.pending && measure.endBar
-          ? getNumberForBeats(measure.beats)
-          : null;
-      if (number === null) {
-        continue;
-      }
-      edit.numbers.push({
-        note: getNumberedNote(list.elements, measure)!,
-        measureNumber: number,
-        measureNumberPending: false,
-      });
-      edit.bars.push(...getEndBarRemovals(list, boundaries, measure));
-    }
-  };
-  const visitAll = (list: BarList) => {
-    if (toRaw(list.elements).some(isPendingNote)) {
-      visit(list, deriveList(list, pageSetup));
-    }
-  };
-  for (const staff of staves.map(toRaw)) {
-    const elements = toRaw(staff.elements);
-    const cache = caches.get(elements);
-    if (!cache?.pending || !hasStyle(cache, pageSetup)) {
-      withAlternateLines(staff).forEach(visitAll);
-      continue;
-    }
-    const { pending } = cache;
-    if (pending.size === 0) {
-      continue;
-    }
-    if (elements.some(isPendingNote)) {
-      const derived = deriveEdit(
-        elements,
-        staff.startBar,
-        pageSetup,
-        cache,
-        pending,
-      );
-      if (derived !== 'unchanged') {
-        visit(staff, derived.rederivation.changed);
-      }
-    }
-    getEditedAlternateLines(elements, cache, pending).forEach(visitAll);
-  }
-  return edit;
-}
-
 const noGlyphs: BoundaryGlyphs = { inline: null, end: null, start: null };
 
 // Records the glyphs of the boundaries' bars, using the measures on their
@@ -1303,10 +1116,24 @@ function resolveGlyphs(
   derivation: Pick<MeasureDerivation, 'boundaries' | 'measures'>,
   style: LegacyBarStyle,
 ) {
-  const resolved = barsArePrinted(style.barStylePreset)
-    ? resolveBarGlyphs(derivation, style)
+  const printed = barsArePrinted(style.barStylePreset);
+  const hidesStarts = hidesMeasureStarts(style);
+  const boundaries = derivation.boundaries.flatMap((boundary) => {
+    const bars = boundary.bars.filter(({ bar }) => {
+      const hidden =
+        printed && bar.startOnly && (hidesStarts || boundary.startsSection);
+      recordHiddenBar(bar, hidden);
+      if (hidden) {
+        barGlyphs.delete(bar);
+      }
+      return !hidden;
+    });
+    return bars.length === 0 ? [] : [{ ...boundary, bars }];
+  });
+  const resolved = printed
+    ? resolveBarGlyphs({ boundaries, measures: derivation.measures }, style)
     : null;
-  for (const boundary of derivation.boundaries) {
+  for (const boundary of boundaries) {
     const glyphs = resolved === null ? noGlyphs : resolved.get(boundary)!;
     const bars = boundary.bars;
     bars.forEach(({ bar }, i) => {
@@ -1333,53 +1160,8 @@ function placeSlots(
 ) {
   const sourceFrom = Math.max(0, from - 2);
   const slotEnd = Math.min(elements.length, to + 1);
-  const derivedGlyphs = new Map<Bar, BarGlyphs>();
-  const infoOf = (bar: Bar) => derivedGlyphs.get(bar) ?? barGlyphs.get(bar);
+  const infoOf = (bar: Bar) => barGlyphs.get(bar);
   const glyphOf = (bar: Bar) => infoOf(bar)?.glyph ?? null;
-
-  // Bars that numbered measures draw without storing them, keyed by the
-  // element they follow or are in, like a stored barAfter or barInside. Those
-  // that close a measure take the place of a subdivision there.
-  const closingBars = new Map<number, Bar>();
-  const closingInsideBars = new Map<number, Bar>();
-  const startBars = new Map<number, Bar>();
-  if (numbersStartMeasures(style)) {
-    const near = measuresOverlapping(
-      derivation.measures,
-      sourceFrom,
-      slotEnd + 1,
-    );
-    for (const measure of near) {
-      const { index, position } = measure.end;
-      if (!measure.closedByNumber || index < sourceFrom || index >= slotEnd) {
-        continue;
-      }
-      const bar = getDerivedBar(
-        position === 'inside' ? closingInsideBarsOf : closingBarsOf,
-        elements[index],
-      );
-      const glyphs = getClosingBarGlyphs(measure.end, near, style);
-      (position === 'inside' ? closingInsideBars : closingBars).set(index, bar);
-      derivedGlyphs.set(bar, { ...glyphs, glyph: glyphs.inline, bars: 1 });
-    }
-    if (style.barMeasureSides === BarMeasureSides.Both) {
-      for (const measure of getTypedMeasureStarts(elements, {
-        measures: measuresStartingIn(derivation.measures, sourceFrom, to),
-      })) {
-        const { index } = measure.start;
-        const bar = getDerivedBar(startBarsOf, elements[index]);
-        const glyph = getMeasureEdgeGlyph(measure, style);
-        startBars.set(index, bar);
-        derivedGlyphs.set(bar, {
-          glyph,
-          inline: glyph,
-          end: glyph,
-          start: glyph,
-          bars: 1,
-        });
-      }
-    }
-  }
 
   const slots: (LegacySlots | null)[] = [];
   for (let index = sourceFrom; index < slotEnd; index++) {
@@ -1398,8 +1180,7 @@ function placeSlots(
     if (element.elementType !== ElementType.Note) {
       continue;
     }
-    const bar =
-      closingInsideBars.get(index) ?? (element as NoteElement).barInside;
+    const bar = (element as NoteElement).barInside;
     const glyph = bar == null ? null : glyphOf(bar);
     const slot = slotAt(index)!;
     if (bar != null && glyph != null) {
@@ -1419,13 +1200,7 @@ function placeSlots(
     barIndex < to;
     barIndex++
   ) {
-    const bar =
-      barIndex < 0
-        ? startBar
-        : (closingBars.get(barIndex) ??
-          elements[barIndex].barAfter ??
-          startBars.get(barIndex) ??
-          null);
+    const bar = barIndex < 0 ? startBar : elements[barIndex].barAfter;
     const glyph = bar == null ? null : glyphOf(bar);
     if (bar == null || glyph == null) {
       continue;
@@ -1481,6 +1256,14 @@ function placeSlots(
     from,
     to,
   );
+  const uncounted = new Set(
+    measuresOverlapping(derivation.measures, from, to)
+      .filter((measure) => measure.needsNumber)
+      .map(
+        ({ start, end }) =>
+          elements[findNote(elements, start.index + 1, end.index, 1) ?? -1],
+      ),
+  );
 
   for (let index = from; index < to; index++) {
     const element = elements[index];
@@ -1494,7 +1277,7 @@ function placeSlots(
     const leftSource = slot.left == null ? null : slot.leftBar;
     const rightSource = slot.right == null ? null : slot.rightBar;
     // The editor selects bars by their source, so it draws them again too.
-    let sourceChanged =
+    const sourceChanged =
       holder.measureBarLeftSource !== leftSource ||
       holder.measureBarRightSource !== rightSource;
     holder.measureBarLeftSource = leftSource;
@@ -1506,13 +1289,7 @@ function placeSlots(
     if (element.elementType === ElementType.Note) {
       const note = element as NoteElement;
       note.computedMeasureNumber = drawnNumbers.get(note) ?? null;
-      const closingBarAfter = closingBars.get(index) ?? null;
-      const closingBarInside = closingInsideBars.get(index) ?? null;
-      sourceChanged ||=
-        note.closingBarAfter !== closingBarAfter ||
-        note.closingBarInside !== closingBarInside;
-      note.closingBarAfter = closingBarAfter;
-      note.closingBarInside = closingBarInside;
+      note.needsMeasureNumber = uncounted.has(note);
       note.measureBarLeftOffsetX = slot.leftBar?.offsetX ?? null;
       note.measureBarLeftOffsetY = slot.leftBar?.offsetY ?? null;
       note.measureBarRightOffsetX = slot.rightBar?.offsetX ?? null;
@@ -1552,21 +1329,6 @@ function placeSlots(
   }
 }
 
-// The bars that numbered measures draw at an element without storing them. One
-// keeps its identity from pass to pass, so that it stays selected.
-const closingBarsOf = new WeakMap<ScoreElement, Bar>();
-const closingInsideBarsOf = new WeakMap<ScoreElement, Bar>();
-const startBarsOf = new WeakMap<ScoreElement, Bar>();
-
-function getDerivedBar(bars: WeakMap<ScoreElement, Bar>, owner: ScoreElement) {
-  let bar = bars.get(owner);
-  if (bar === undefined) {
-    bar = createBar(BarRole.MeasureEdge);
-    bars.set(owner, bar);
-  }
-  return bar;
-}
-
 // What the pass reads from an element, and the slots it writes that undo
 // can restore (see restoreNotationState), as the last pass left them.
 const barInputs = new WeakMap<ScoreElement, Record<string, unknown>>();
@@ -1581,7 +1343,6 @@ function getBarInputs(element: ScoreElement): Record<string, unknown> {
       sectionMarker,
       barInside: note.barInside,
       measureNumber: note.measureNumber,
-      measureNumberPending: note.measureNumberPending,
       quantitativeNeume: note.quantitativeNeume,
       timeNeume: note.timeNeume,
       gorgonNeume: note.gorgonNeume,
@@ -1628,17 +1389,6 @@ function barInputsChanged(element: ScoreElement) {
   return Object.keys(inputs).some((key) => inputs[key] !== recorded[key]);
 }
 
-// The measures starting after element `from - 1` and before `to`.
-function measuresStartingIn(
-  measures: readonly Measure[],
-  from: number,
-  to: number,
-) {
-  return measuresOverlapping(measures, from - 1, to).filter(
-    (m) => m.start.index >= from,
-  );
-}
-
 // The measures holding any element in [from, to). Measures are in score
 // order and do not overlap.
 function measuresOverlapping(
@@ -1670,6 +1420,7 @@ function getDrawnBarState(holder: BarHolder) {
     note?.measureBarRightOffsetX,
     note?.measureBarRightOffsetY,
     note?.computedMeasureNumber,
+    note?.needsMeasureNumber,
   ].join();
 }
 

@@ -12,7 +12,6 @@ import { CommandFactory } from '@/services/history/CommandService';
 import {
   getBarHeightChanges,
   getDoubleBarChanges,
-  getNumberedMeasureBarChanges,
 } from '@/services/LegacyBars';
 import type { BarStyle } from '@/services/MeasureDerivation';
 import {
@@ -52,7 +51,7 @@ export function readHeaderFooterSettings(setup: PageSetup) {
  * Commands that go before a page setup change, in its undo step, to keep
  * bars and beat numbers consistent with the new bar style: counted numbers are
  * kept when counting stops, hidden ones go when the new style would draw them,
- * the bars of numbered measures are stored when numbers no longer place them, double bars stay double in Bars Only, and saved glyphs follow the bar
+ * double bars stay double in Bars Only, and saved glyphs follow the bar
  * height. Saved glyphs that then match the style clear themselves (see
  * Workspace).
  */
@@ -62,10 +61,9 @@ export function createBarStyleChangeCommands(
 ): Command[] {
   return [
     ...createMeasureNumberCommands(score, next),
-    // No bar is in two of these: they cover bars without a saved glyph, bars
-    // with one, and bars that are not stored.
+    // No bar is in both: one covers bars without a saved glyph, the other
+    // bars with one.
     ...createBarChangeCommands([
-      ...getNumberedMeasureBarChanges(score, next),
       ...getDoubleBarChanges(score, next),
       ...getBarHeightChanges(score, next.barHeight),
     ]),
@@ -89,8 +87,6 @@ function createMeasureNumberCommands(score: Score, next: BarStyle): Command[] {
         target: reactive(note) as NoteElement,
         newValues: {
           measureNumber,
-          // A note with a number does not wait for one.
-          ...(measureNumber != null && { measureNumberPending: false }),
           measureNumberOffsetX: offsetX,
           measureNumberOffsetY: offsetY,
         },

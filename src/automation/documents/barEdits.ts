@@ -14,9 +14,16 @@ import {
 import type { ScoreElement } from '@/models/Element';
 import type { MeasureBar } from '@/models/Neumes';
 import type { BarList } from '@/services/BarEditing';
-import { applyBarChanges, holdsBars, withRole } from '@/services/BarEditing';
+import {
+  applyBarChanges,
+  getBarChangesForInsertion,
+  holdsBars,
+  withRole,
+} from '@/services/BarEditing';
 import { getRemovalChanges } from '@/services/elementRemoval';
 import type { MeasureNumberStyle } from '@/services/MeasureNumbers';
+import { numbersStartMeasures } from '@/services/MeasureNumbers';
+import { getNumberedInsertionChanges } from '@/services/NumberedMeasures';
 
 // A Glyph can be set only in Bars Only, as in the editor, and must be one for
 // the bar's role. The names are those of the fields, for the message.
@@ -113,6 +120,14 @@ export function applyBarProperties(
       }
       bar = withField(bar, field, value);
     }
+    if (bar?.startOnly && !bar.startsMeasure) {
+      if (update[`${slot}StartOnly`] === true) {
+        throw new Error(
+          `INVALID_ELEMENT_EDIT: ${slot}StartOnly needs ${slot}StartsMeasure.`,
+        );
+      }
+      bar = { ...bar, startOnly: false };
+    }
 
     Reflect.set(element, slot, bar);
     for (const field of keys) {
@@ -143,7 +158,25 @@ export function setStartBar(
       'INVALID_ELEMENT_EDIT: startsMeasure needs role MeasureEdge.',
     );
   }
+  if (bar?.startOnly && !bar.startsMeasure) {
+    throw new Error('INVALID_ELEMENT_EDIT: startOnly needs startsMeasure.');
+  }
   list.startBar = bar;
+}
+
+/**
+ * The bars that elements inserted at `index` move, as in the editor when
+ * nothing is selected there: they go after the bar before them.
+ */
+export function getInsertionChanges(
+  list: BarList,
+  index: number,
+  inserted: readonly ScoreElement[],
+  style: MeasureNumberStyle,
+) {
+  return numbersStartMeasures(style)
+    ? getNumberedInsertionChanges(list, index, inserted, false)
+    : getBarChangesForInsertion(list, index, inserted);
 }
 
 /** The editor's removal rules (see getRemovalChanges). Call before removing. */

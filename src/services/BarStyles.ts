@@ -19,7 +19,9 @@ import {
 } from '@/models/Neumes';
 import type { PageSetup } from '@/models/PageSetup';
 
-import { applyLegacyBarFields } from './LegacyBars';
+import { applyBarChanges } from './BarEditing';
+import { applyLegacyBarFields, getNumberBarsInList } from './LegacyBars';
+import { numbersStartMeasures } from './MeasureNumbers';
 
 /** The page setup fields that make up a score's bar style. */
 export type BarStyleSettings = Pick<
@@ -272,6 +274,9 @@ function createSampleElements(style: BarStyleSettings) {
 /** A short line of music with its bars and beat numbers in the given style. */
 export function getBarStyleSample(style: BarStyleSettings) {
   const elements = createSampleElements(style);
+  if (numbersStartMeasures(style)) {
+    applyBarChanges(getNumberBarsInList({ elements, startBar: null }, style));
+  }
   applyLegacyBarFields(elements, style);
   return elements;
 }

@@ -121,12 +121,7 @@ export const elementPropertySchemas = {
       .enum(Neumes.MeasureNumber)
       .optional()
       .describe(
-        'Beat count. With page setup barUnbarredStretch Unmarked (Simonos Petras) it starts a measure of that many beats here, and Neanes draws the closing bar (do not add one). Removing this note moves it to the next note. With barUnbarredStretch Measure (Karas) any value draws the counted beats of the measure the note starts in. With the None preset it is drawn as typed.',
-      ),
-    measureNumberPending: z
-      .boolean()
-      .describe(
-        'A measure up to the next MeasureEdge bar starts here and gets its measureNumber once its beats are a whole 2 to 8.',
+        'Beat count. With page setup barUnbarredStretch Unmarked (Simonos Petras) it starts a measure of that many beats here, and Neanes adds its bars. Removing this note moves it to the next note. With barUnbarredStretch Measure (Karas) any value draws the counted beats of the measure the note starts in. With the None preset it is drawn as typed.',
       ),
     measureNumberOffsetX: z.number().optional(),
     measureNumberOffsetY: z.number().optional(),

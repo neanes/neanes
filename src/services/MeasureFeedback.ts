@@ -28,7 +28,6 @@ import {
   isLongMeasure,
   lowerBound,
   MAX_MEASURE_BEATS,
-  startsAtNumber,
 } from './MeasureDerivation';
 
 // Editor-only feedback about measures: the current measure, the status bar
@@ -542,7 +541,7 @@ export function getWarningMessages(measure: Measure): MeasureWarningMessage[] {
     .filter(
       (warning) =>
         warning !== 'tooLong' ||
-        !startsAtNumber(measure) ||
+        measure.expectedBeats == null ||
         warnings.length === 1,
     )
     .map((warning) =>
@@ -606,7 +605,7 @@ export function getWarningAnchors(
         : measure.start.index;
     const to = end.position === 'inside' ? end.index - 1 : end.index;
     const index =
-      !measure.endBar && startsAtNumber(measure)
+      !measure.endBar && measure.expectedBeats != null
         ? findNote(elements, from + 1, to, 1)
         : findNote(elements, to, from + 1, -1);
     if (index != null) {

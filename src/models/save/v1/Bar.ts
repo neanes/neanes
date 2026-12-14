@@ -52,6 +52,7 @@ export class Bar {
   public role: BarRole = BarRole.MeasureEdge;
   public glyph: MeasureBar | undefined = undefined;
   public startsMeasure: boolean | undefined = undefined;
+  public startOnly: boolean | undefined = undefined;
   public offsetX: number | undefined = undefined;
   public offsetY: number | undefined = undefined;
 }

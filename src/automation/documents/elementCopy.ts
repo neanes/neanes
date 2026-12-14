@@ -4,17 +4,14 @@ import { ElementType, type ScoreElement } from '@/models/Element';
 import type { Footnote } from '@/models/Footnote';
 import type { Score } from '@/models/Score';
 import type { Workspace } from '@/models/Workspace';
-import { getBarChangesForInsertion } from '@/services/BarEditing';
-import {
-  captureCopiedMeasures,
-  fitCopiedMeasures,
-} from '@/services/CopiedMeasures';
+import { fitCopiedMeasures } from '@/services/CopiedMeasures';
 import { createBarChangeCommands } from '@/services/elementEditing';
 import {
   captureFootnotes,
   prepareFootnotePaste,
 } from '@/services/FootnoteService';
 import { CommandFactory } from '@/services/history/CommandService';
+import { pickBarStyle } from '@/services/LegacyBars';
 import { collectClipboardInitialMartyriaStylesFromElements } from '@/utils/clipboardInitialMartyriaStyles';
 import {
   collectClipboardParagraphStyleIdsFromElements,
@@ -27,6 +24,7 @@ import {
 } from '@/utils/clipboardStyles';
 
 import { elementPropertySchemas } from '../contracts/elementPropertySchemas';
+import { getInsertionChanges } from './barEdits';
 import { childCollections } from './elementDiscovery';
 import type { ElementEditPlan } from './elementEdits';
 
@@ -113,18 +111,11 @@ export function planElementCopy(
   const copies = elements.map((element) =>
     copyElement(element, range.includeLyrics ?? true),
   );
-  // As in the editor, numbered measures keep their bars in another bar style.
-  // Here the bar after the last element is copied too.
+  // As in the editor, except that the bar after the last element is copied too.
   const capturedFootnotes = fitCopiedMeasures(
     copies,
     captureFootnotes(source.score, elements),
-    captureCopiedMeasures(
-      toRaw(source.score.staff),
-      range.start,
-      end - 1,
-      source.score.pageSetup,
-      true,
-    ),
+    pickBarStyle(source.score.pageSetup),
     destination.score.pageSetup,
     { destination: destination.score.staff, index, beforeBar: false },
   );
@@ -198,7 +189,12 @@ export function planElementCopy(
   }
   plan.commands.push(
     ...createBarChangeCommands(
-      getBarChangesForInsertion(destination.score.staff, index, copies),
+      getInsertionChanges(
+        destination.score.staff,
+        index,
+        copies,
+        destination.score.pageSetup,
+      ),
     ),
     new CommandFactory<ScoreElement>().create('add-to-collection', {
       collection: destinationElements,

@@ -27,7 +27,6 @@ import {
   getDrawnMeasureNumbers,
   getEveryMeasureNumberIndex,
   getMeasureNumberMovesForRemoval,
-  getTypedMeasureStarts,
 } from './MeasureNumbers';
 
 function n(spec: { bar?: boolean; number?: MeasureNumber } = {}) {
@@ -562,37 +561,6 @@ describe('getCountedMeasureNumbers', () => {
   });
 });
 
-describe('getTypedMeasureStarts', () => {
-  it('finds typed measures without a bar at their start', () => {
-    const elements: ScoreElement[] = [
-      n({ number: MeasureNumber.Two }),
-      n(),
-      n(),
-      n({ number: MeasureNumber.Two }),
-      n(),
-      n({ number: MeasureNumber.Three }),
-      sectionMarker(),
-      n({ number: MeasureNumber.Three }),
-      n(),
-      n({ bar: true }),
-      n({ number: MeasureNumber.Three }),
-    ];
-    elements.forEach((element, index) => (element.index = index));
-    const derivation = deriveMeasures(
-      { elements, startBar: null },
-      SIMONOS_PETRAS,
-    );
-
-    // Not at the start of the score or of a section, nor after a bar, which
-    // can be the one that ends the numbered measure before it.
-    expect(
-      getTypedMeasureStarts(elements, derivation).map(
-        (measure) => measure.start,
-      ),
-    ).toEqual([{ index: 2, position: 'after' }]);
-  });
-});
-
 describe('bars on both sides of a typed measure', () => {
   it('draws a bar at the start of a typed measure', () => {
     const elements = [
@@ -603,6 +571,10 @@ describe('bars on both sides of a typed measure', () => {
       n({ bar: true }),
       n(),
     ];
+    elements[1].barAfter = createBar(BarRole.MeasureEdge, {
+      startsMeasure: true,
+      startOnly: true,
+    });
     const style = pageSetup({
       ...SIMONOS_PETRAS,
       barHeight: BarHeight.Full,
@@ -664,7 +636,6 @@ describe('getMeasureNumberMovesForRemoval', () => {
       {
         note: elements[3],
         measureNumber: MeasureNumber.Three,
-        pending: false,
         offsetX: 0.5,
         offsetY: null,
       },
@@ -696,7 +667,6 @@ describe('getMeasureNumberMovesForRemoval', () => {
       {
         note: elements[2],
         measureNumber: MeasureNumber.Two,
-        pending: false,
         offsetX: null,
         offsetY: null,
       },
@@ -717,41 +687,6 @@ describe('getMeasureNumberMovesForRemoval', () => {
         SIMONOS_PETRAS,
       ),
     ).toEqual([]);
-  });
-
-  it('drops the number when its measure is removed up to where it ends', () => {
-    const elements = [n({ number: MeasureNumber.Two }), n(), n(), n()];
-    const move = (...removed: number[]) =>
-      getMeasureNumberMovesForRemoval(
-        elements,
-        new Set(removed.map((index) => elements[index])),
-        SIMONOS_PETRAS,
-      ).map((m) => elements.indexOf(m.note));
-
-    expect(move(0)).toEqual([1]);
-    expect(move(0, 1)).toEqual([]);
-    expect(move(0, 1, 2)).toEqual([]);
-  });
-
-  it('moves the start of a measure that waits for its number', () => {
-    const elements = [n(), n(), n({ bar: true })];
-    elements[0].measureNumberPending = true;
-
-    expect(
-      getMeasureNumberMovesForRemoval(
-        elements,
-        new Set([elements[0]]),
-        SIMONOS_PETRAS,
-      ),
-    ).toEqual([
-      {
-        note: elements[1],
-        measureNumber: null,
-        pending: true,
-        offsetX: null,
-        offsetY: null,
-      },
-    ]);
   });
 
   it('does not move a number past a section marker', () => {

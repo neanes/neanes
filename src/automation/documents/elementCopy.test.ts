@@ -18,7 +18,9 @@ import { styleFromWording } from '@/models/InitialMartyriaStyle.testHelpers';
 import { MeasureNumber, QuantitativeNeume, TempoSign } from '@/models/Neumes';
 import { ParagraphStyle } from '@/models/ParagraphStyle';
 import { Workspace } from '@/models/Workspace';
+import { applyBarChanges } from '@/services/BarEditing';
 import { applyBarStylePreset } from '@/services/BarStyles';
+import { getNumberBars } from '@/services/LegacyBars';
 import { SaveService } from '@/services/SaveService';
 
 import { planElementCopy } from './elementCopy';
@@ -348,7 +350,7 @@ describe('copying staff ranges', () => {
     expect(destination.contentRevision).toBe(revision);
   });
 
-  it('stores the bars of numbered measures in a score of another bar style', () => {
+  it('keeps the bars of numbered measures in a score of another bar style', () => {
     const source = workspace();
     const destination = workspace();
     applyBarStylePreset(source.score.pageSetup, BarStylePreset.SimonosPetras);
@@ -360,6 +362,7 @@ describe('copying staff ranges', () => {
     });
     notes[1].measureNumber = MeasureNumber.Three;
     source.score.staff.elements = notes;
+    applyBarChanges(getNumberBars(source.score));
     const before = saved(source);
 
     applyElementEdits(

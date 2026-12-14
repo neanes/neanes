@@ -30,13 +30,7 @@ import { PageSetup } from '@/models/PageSetup';
 import { Score } from '@/models/Score';
 
 import { applyBarChanges, visibleBar } from './BarEditing';
-import type { BeatBoundary } from './BeatCounting';
 import { countBeats, recountBeats } from './BeatCounting';
-import {
-  findImplicitMeasureAt,
-  findImplicitMeasuresAround,
-  getAllMeasures,
-} from './ImplicitMeasures';
 import type { BarChanges } from './LegacyBars';
 import {
   applyLegacyBarFields,
@@ -44,13 +38,11 @@ import {
   getBarGeneration,
   getBarSettlements,
   getLastBarAnalysis,
-  getLastImplicitMeasures,
   getNumberBars,
   recordBarEdits,
 } from './LegacyBars';
 import type { BarStyle } from './MeasureDerivation';
 import { isLongMeasure } from './MeasureDerivation';
-import { findMeasureAtElement } from './MeasureFeedback';
 
 // Incremental bar passes must give exactly what a full pass gives. These
 // tests edit random scores and compare the two after every edit.
@@ -169,41 +161,6 @@ function visible(elements: readonly ScoreElement[]) {
     visibleBar(element.barAfter) !== null,
     element instanceof NoteElement && visibleBar(element.barInside) !== null,
   ]);
-}
-
-// The two-beat measures of the last pass, which later passes then keep up to
-// date. Finding the one at each element gives those a walk of the staff finds.
-function implicitMeasures(elements: readonly ScoreElement[]) {
-  const implicit = getLastImplicitMeasures(elements);
-  if (implicit === null) {
-    return null;
-  }
-  const measures = getAllMeasures(implicit);
-  elements.forEach((_, index) => {
-    const measure = findMeasureAtElement(measures, index);
-    expect(findImplicitMeasureAt(implicit, index), `element ${index}`).toEqual(
-      measure?.implicit ? measure : null,
-    );
-  });
-  // The measures on the two sides of a bar.
-  for (const { position } of implicit.derivation.edges) {
-    const same = (other: BeatBoundary) =>
-      other.index === position.index && other.position === position.position;
-    expect(findImplicitMeasuresAround(implicit, position)).toEqual({
-      before:
-        measures.find((measure) => measure.implicit && same(measure.end)) ??
-        null,
-      after:
-        measures.find((measure) => measure.implicit && same(measure.start)) ??
-        null,
-    });
-  }
-  expect(implicit.leftovers).toEqual(
-    measures.filter(
-      ({ implicit, warnings }) => implicit && warnings.length > 0,
-    ),
-  );
-  return { breaks: implicit.breaks, measures };
 }
 
 // An edit at `index`: returns the objects it changed, as the editor reports
@@ -352,7 +309,6 @@ describe('incremental bar passes', () => {
           const changed = pass(changes);
           const incremental = drawn(elements);
           const analysis = JSON.stringify(getLastBarAnalysis(elements));
-          const implicit = implicitMeasures(elements);
           const shown = visible(elements);
 
           // Layout re-lays out the edited elements and those reported.
@@ -368,7 +324,6 @@ describe('incremental bar passes', () => {
           expect(drawn(elements)).toEqual(incremental);
           expect(visible(elements)).toEqual(shown);
           expect(JSON.stringify(getLastBarAnalysis(elements))).toBe(analysis);
-          expect(implicitMeasures(elements)).toEqual(implicit);
         }
       }
     });
@@ -707,12 +662,10 @@ describe('incremental bar passes on sparse scores', () => {
           applyLegacyBarFields(elements, style, { generation, objects });
           const incremental = drawn(elements);
           const analysis = JSON.stringify(getLastBarAnalysis(elements));
-          const implicit = implicitMeasures(elements);
 
           applyLegacyBarFields(elements, style);
           expect(drawn(elements), `step ${step}`).toEqual(incremental);
           expect(JSON.stringify(getLastBarAnalysis(elements))).toBe(analysis);
-          expect(implicitMeasures(elements)).toEqual(implicit);
         }
       });
     });

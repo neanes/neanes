@@ -202,19 +202,18 @@ describe('getMeasureSpans', () => {
     const current = derivation.measures[2];
 
     expect(
-      getMeasureSpans(elements, derivation, [current], true).map((span) => [
-        span.kind,
-        span.first,
-        span.last,
-        span.open,
-      ]),
+      getMeasureSpans(elements, derivation.measures, [current], true).map(
+        (span) => [span.kind, span.first, span.last, span.open],
+      ),
     ).toEqual([
       ['even', 0, 0, false],
       ['odd', 1, 2, false],
       ['even', 3, 5, false],
       ['current', 3, 5, true],
     ]);
-    expect(getMeasureSpans(elements, derivation, [], false)).toEqual([]);
+    expect(getMeasureSpans(elements, derivation.measures, [], false)).toEqual(
+      [],
+    );
   });
 
   it('tints only neumes and martyriae', () => {
@@ -227,7 +226,7 @@ describe('getMeasureSpans', () => {
     const { derivation } = derive(elements, KARAS);
 
     expect(
-      getMeasureSpans(elements, derivation, [], true).map((span) => [
+      getMeasureSpans(elements, derivation.measures, [], true).map((span) => [
         span.first,
         span.last,
       ]),
@@ -288,7 +287,7 @@ describe('warning markers', () => {
   it('marks the closing bar, or the last neume of an open measure', () => {
     const elements = notes(`x | ${long} | x x | ${long}`);
     const { derivation } = derive(elements, KARAS);
-    const anchors = getWarningAnchors(elements, derivation);
+    const anchors = getWarningAnchors(elements, derivation.measures);
 
     expect(
       anchors.map((anchor) => [anchor.index, anchor.position, anchor.onBar]),
@@ -301,7 +300,7 @@ describe('warning markers', () => {
   it('jumps to the next warning and wraps around', () => {
     const elements = notes(`x | ${long} | x x | ${long}`);
     const { derivation } = derive(elements, KARAS);
-    const anchors = getWarningAnchors(elements, derivation);
+    const anchors = getWarningAnchors(elements, derivation.measures);
 
     expect(findNextWarning(anchors, -1)?.index).toBe(13);
     expect(findNextWarning(anchors, 13)?.index).toBe(13);
@@ -318,7 +317,7 @@ describe('warning markers', () => {
     elements[14].barAfter = createBar(BarRole.MeasureEdge);
     const { derivation } = derive(elements, KARAS);
 
-    expect(getWarningAnchors(elements, derivation)).toMatchObject([
+    expect(getWarningAnchors(elements, derivation.measures)).toMatchObject([
       { index: 13, position: 'after', onBar: false },
     ]);
   });

@@ -61,11 +61,7 @@ import {
 } from './BarGlyphs';
 import type { BeatBoundary, ElementBeatCount } from './BeatCounting';
 import { countBeats, recountBeats, sameBeatCount } from './BeatCounting';
-import type { ImplicitMeasures } from './ImplicitMeasures';
-import {
-  deriveImplicitMeasures,
-  rederiveImplicitMeasures,
-} from './ImplicitMeasures';
+import { getShownMeasures } from './ImplicitMeasures';
 import { endsMeasureAt } from './MarkedMeasures';
 import type {
   BarStyle,
@@ -80,6 +76,7 @@ import {
   hidesMeasureStarts,
   lowerBound,
   rederiveSections,
+  spliceMeasures,
 } from './MeasureDerivation';
 import type { MeasureNumberStyle } from './MeasureNumbers';
 import { getDrawnMeasureNumbers, numbersStartMeasures } from './MeasureNumbers';
@@ -438,14 +435,13 @@ export function applyLegacyBarFields(
   const result = reusable
     ? applyEdit(elements, startBar, style, cache, changes.objects)
     : applyAll(elements, startBar, style);
-  const { analysis, implicit, breaks, alternateNotes } = result.state;
+  const { analysis, breaks, alternateNotes } = result.state;
   caches.set(elements, {
     generation: nextGeneration++,
     style: pickBarStyle(style),
     elements: elements.slice(),
     startBar,
     analysis,
-    implicit,
     breaks,
     alternateNotes,
     pending: new Set(),
@@ -604,6 +600,11 @@ function isBoundaryUnchanged(
 export interface BarAnalysis {
   counts: readonly ElementBeatCount[];
   derivation: MeasureDerivation;
+  /**
+   * The measures to show in the editor: those of the derivation and, where
+   * numbers start measures, the implicit ones between them.
+   */
+  measures: readonly Measure[];
 }
 
 export type LegacyBarStyle = BarStyle &
@@ -636,8 +637,6 @@ export interface BarChanges {
 
 interface BarState {
   analysis: BarAnalysis;
-  /** Null until asked for (see getLastImplicitMeasures). */
-  implicit: ImplicitMeasures | null;
   /** The positions of the measure breaks. */
   breaks: number[];
   /** The notes with alternate lines. */
@@ -721,24 +720,6 @@ export function getLastBarAnalysis(
   return caches.get(elements)?.analysis ?? null;
 }
 
-/**
- * The implicit measures of the last applyLegacyBarFields pass over `elements`,
- * or null if none ran or numbers do not start measures. Valid as long as
- * getLastBarAnalysis. Once asked for, later passes keep them up to date near
- * each edit.
- */
-export function getLastImplicitMeasures(
-  elements: readonly ScoreElement[],
-): ImplicitMeasures | null {
-  const cache = caches.get(elements);
-  if (cache === undefined || !numbersStartMeasures(cache.style)) {
-    return null;
-  }
-  const { counts, derivation } = cache.analysis;
-  cache.implicit ??= deriveImplicitMeasures(counts, derivation, cache.breaks);
-  return cache.implicit;
-}
-
 // The glyphs each stored bar draws, from the pass that last resolved it.
 interface BarGlyphs extends BoundaryGlyphs {
   /** The glyph drawn at this bar. */
@@ -783,8 +764,13 @@ function applyAll(
   return {
     changed,
     state: {
-      analysis: { counts, derivation },
-      implicit: null,
+      analysis: {
+        counts,
+        derivation,
+        measures: numbersStartMeasures(style)
+          ? getShownMeasures(counts, derivation, breaks)
+          : derivation.measures,
+      },
       breaks,
       alternateNotes: new Set(elements.filter(hasAlternateLines)),
     },
@@ -974,14 +960,14 @@ function applyEdit(
     }
   }
 
-  const { derivation } = rederivation;
+  const { derivation, range } = rederivation;
   resolveGlyphs(rederivation.changed, style);
   const changed = new Set<ScoreElement>();
   // A bar after element K draws on K - 1 to K + 2 (see placeSlots).
   placeSlots(
     elements,
-    Math.max(0, rederivation.first - 1),
-    Math.min(elements.length, rederivation.end + 2),
+    Math.max(0, range.first - 1),
+    Math.min(elements.length, range.end + 2),
     derivation,
     style,
     startBar,
@@ -990,14 +976,23 @@ function applyEdit(
   return {
     changed,
     state: {
-      analysis: { counts, derivation },
-      implicit:
-        cache.implicit &&
-        rederiveImplicitMeasures(cache.implicit, counts, derivation, breaks, {
-          shift,
-          from: rederivation.first,
-          to: rederivation.end,
-        }),
+      analysis: {
+        counts,
+        derivation,
+        measures: numbersStartMeasures(style)
+          ? spliceMeasures(
+              cache.analysis.measures,
+              getShownMeasures(
+                counts,
+                derivation,
+                breaks,
+                range.first,
+                range.end,
+              ),
+              range,
+            )
+          : derivation.measures,
+      },
       breaks,
       alternateNotes,
     },

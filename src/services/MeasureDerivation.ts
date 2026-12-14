@@ -805,9 +805,18 @@ export interface Rederivation {
    * for resolveBarGlyphs to resolve them).
    */
   changed: Pick<MeasureDerivation, 'boundaries' | 'measures'>;
+  range: RederivedRange;
+}
+
+/** The sections derived again after an edit, in positions after it. */
+export interface RederivedRange {
   /** The bars of elements outside [first, end) are unchanged. */
   first: number;
   end: number;
+  /** How far the elements after it moved. */
+  shift: number;
+  /** How many more sections there are, which numbers those after it. */
+  renumber: number;
 }
 
 /**
@@ -841,34 +850,16 @@ export function rederiveSections(
     totalsSource(getBeatTotals(counts, first, end)),
   );
 
-  const splice = <T>(
-    list: readonly T[],
-    positionOf: (entry: T) => BeatBoundary,
-    replacement: readonly T[],
-    moveEntry: (entry: T) => T,
-  ) => {
-    const rest = list.slice(
-      lowerBound(list, (entry) => positionOf(entry).index < end - shift),
-    );
-    return [
-      ...list.slice(
-        0,
-        first === 0
-          ? 0
-          : lowerBound(list, (entry) => positionOf(entry).index < first),
-      ),
-      ...replacement,
-      ...(shift === 0 && renumber === 0 ? rest : rest.map(moveEntry)),
-    ];
-  };
+  const range = { first, end, shift, renumber };
   const spliceBoundaries = (
     list: readonly MeasureBoundary[],
     replacement: readonly MeasureBoundary[],
   ) =>
-    splice(
+    spliceSections(
       list,
-      (b) => b.position,
       replacement,
+      range,
+      (b) => b.position,
       (b) => shiftBoundary(b, shift),
     );
   return {
@@ -878,21 +869,53 @@ export function rederiveSections(
         previous.edges,
         changed.boundaries.filter(isEdgeBoundary),
       ),
-      measures: splice(
-        previous.measures,
-        (m) => m.start,
-        changed.measures,
-        (m) => ({
-          ...shiftMeasure(m, shift),
-          section: m.section + renumber,
-        }),
-      ),
+      measures: spliceMeasures(previous.measures, changed.measures, range),
       numbered: previous.numbered,
     },
     changed,
-    first,
-    end,
+    range,
   };
+}
+
+// `list` after an edit, with `replacement` for what was in the range.
+function spliceSections<T>(
+  list: readonly T[],
+  replacement: readonly T[],
+  { first, end, shift, renumber }: RederivedRange,
+  positionOf: (entry: T) => BeatBoundary,
+  moveEntry: (entry: T) => T,
+) {
+  const rest = list.slice(
+    lowerBound(list, (entry) => positionOf(entry).index < end - shift),
+  );
+  return [
+    ...list.slice(
+      0,
+      first === 0
+        ? 0
+        : lowerBound(list, (entry) => positionOf(entry).index < first),
+    ),
+    ...replacement,
+    ...(shift === 0 && renumber === 0 ? rest : rest.map(moveEntry)),
+  ];
+}
+
+/**
+ * The measures after an edit: those before it, with `replacement` for the
+ * ones in the range derived again.
+ */
+export function spliceMeasures(
+  measures: readonly Measure[],
+  replacement: readonly Measure[],
+  range: RederivedRange,
+): Measure[] {
+  return spliceSections(
+    measures,
+    replacement,
+    range,
+    (m) => m.start,
+    (m) => moveMeasure(m, range),
+  );
 }
 
 /**
@@ -955,20 +978,23 @@ function shiftBoundary(boundary: MeasureBoundary, by: number): MeasureBoundary {
       };
 }
 
-export function shiftMeasure(measure: Measure, by: number): Measure {
-  return by === 0
-    ? measure
-    : {
-        ...measure,
-        start: shiftPosition(measure.start, by),
-        end: shiftPosition(measure.end, by),
-        subdivisions: measure.subdivisions.map((position) =>
-          shiftPosition(position, by),
-        ),
-        fitPosition:
-          measure.fitPosition && shiftPosition(measure.fitPosition, by),
-        closesAt: measure.closesAt && shiftPosition(measure.closesAt, by),
-      };
+function moveMeasure(
+  measure: Measure,
+  { shift, renumber }: RederivedRange,
+): Measure {
+  const { start, end, subdivisions, fitPosition, closesAt } = measure;
+  return {
+    ...measure,
+    section: measure.section + renumber,
+    start: shiftPosition(start, shift),
+    end: shiftPosition(end, shift),
+    subdivisions:
+      subdivisions.length === 0
+        ? subdivisions
+        : subdivisions.map((position) => shiftPosition(position, shift)),
+    fitPosition: fitPosition && shiftPosition(fitPosition, shift),
+    closesAt: closesAt && shiftPosition(closesAt, shift),
+  };
 }
 
 /** Orders boundaries: inside an element comes before after it. */

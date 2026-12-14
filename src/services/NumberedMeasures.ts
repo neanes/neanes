@@ -27,8 +27,6 @@ import {
 } from './BarEditing';
 import type { BeatBoundary, ElementBeatCount } from './BeatCounting';
 import { beatsBetween, findBeatsEnd, isZeroBeatsBetween } from './BeatCounting';
-import type { ImplicitMeasures } from './ImplicitMeasures';
-import { findImplicitMeasureAt } from './ImplicitMeasures';
 import {
   BarChangeSet,
   deleteMarkedBar,
@@ -361,8 +359,7 @@ function toggleMeasureEnd(
  */
 export function toggleNumberedBar(
   list: BarList,
-  analysis: MeasureAnalysis | null,
-  implicit: ImplicitMeasures | null,
+  analysis: (MeasureAnalysis & { measures: readonly Measure[] }) | null,
   element: ScoreElement,
   role: BarRole,
   style: NumberedBarStyle,
@@ -377,16 +374,11 @@ export function toggleNumberedBar(
   if (atEnd !== null) {
     return atEnd;
   }
-  if (
-    role === BarRole.MeasureEdge &&
-    analysis !== null &&
-    implicit !== null &&
-    isNote(element)
-  ) {
+  if (role === BarRole.MeasureEdge && analysis !== null && isNote(element)) {
     const { duration } = analysis.counts[index];
-    const measure = findImplicitMeasureAt(implicit, index);
+    const measure = findMeasureAtElement(analysis.measures, index);
     if (
-      measure !== null &&
+      measure?.implicit &&
       duration !== null &&
       duration > 0 &&
       duration <= 1 &&

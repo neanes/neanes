@@ -6,13 +6,7 @@ import { ElementType } from '@/models/Element';
 import { findNote } from './BarEditing';
 import type { BeatBoundary, Beats, ElementBeatCount } from './BeatCounting';
 import { beatsBetween, knownBeatsUpTo } from './BeatCounting';
-import type { ImplicitMeasures } from './ImplicitMeasures';
-import {
-  findImplicitMeasureAt,
-  findImplicitMeasuresAround,
-  getAllMeasures,
-  isOpenMeasure,
-} from './ImplicitMeasures';
+import { isOpenMeasure } from './ImplicitMeasures';
 import type { MeasureEnd } from './MarkedMeasures';
 import type {
   Measure,
@@ -50,24 +44,17 @@ export function findMeasureAtElement(
     : null;
 }
 
-/** The positions of every stored bar merged into the boundary at `bar`. */
-function getBoundaryPositions(
-  derivation: MeasureDerivation,
-  bar: BeatBoundary,
-): BeatBoundary[] {
-  const boundary = findBoundaryAt(derivation.boundaries, bar);
-  return boundary === undefined
-    ? [bar]
-    : [boundary.position, ...boundary.bars.map((entry) => entry.position)];
-}
-
 /** The measures ending and starting at the bar after element `index`. */
 export function findMeasuresAroundBar(
   derivation: MeasureDerivation,
   index: number,
-): { before: Measure | null; after: Measure | null } {
-  const { measures } = derivation;
-  const positions = getBoundaryPositions(derivation, after(index));
+  measures: readonly Measure[] = derivation.measures,
+): FocusedMeasures {
+  const boundary = findBoundaryAt(derivation.boundaries, after(index));
+  const positions =
+    boundary === undefined
+      ? [after(index)]
+      : [boundary.position, ...boundary.bars.map(({ position }) => position)];
   // Measures are in order and do not overlap, so starts and ends are both
   // in order.
   const find = (key: (measure: Measure) => BeatBoundary) => {
@@ -93,32 +80,17 @@ export interface FocusedMeasures {
 }
 
 /**
- * The measures at an element or bar. `implicit` adds the two-beat measures
- * between marked ones, where numbers start measures.
+ * The measures at an element or bar, among those shown (see
+ * BarAnalysis.measures).
  */
 export function findFocusedMeasures(
   derivation: MeasureDerivation,
-  implicit: ImplicitMeasures | null,
+  measures: readonly Measure[],
   focus: MeasureFocus,
 ): FocusedMeasures {
-  if (focus.kind === 'element') {
-    return {
-      before:
-        findMeasureAtElement(derivation.measures, focus.index) ??
-        (implicit && findImplicitMeasureAt(implicit, focus.index)),
-      after: null,
-    };
-  }
-  const marked = findMeasuresAroundBar(derivation, focus.index);
-  if (implicit === null || (marked.before !== null && marked.after !== null)) {
-    return marked;
-  }
-  const [position] = getBoundaryPositions(derivation, after(focus.index));
-  const around = findImplicitMeasuresAround(implicit, position);
-  return {
-    before: marked.before ?? around.before,
-    after: marked.after ?? around.after,
-  };
+  return focus.kind === 'element'
+    ? { before: findMeasureAtElement(measures, focus.index), after: null }
+    : findMeasuresAroundBar(derivation, focus.index, measures);
 }
 
 /** Formats a beat count for display; unknown beats are "?". */
@@ -176,7 +148,7 @@ export function getMeasureStatus(
   derivation: MeasureDerivation,
   counts: readonly ElementBeatCount[],
   focus: MeasureFocus,
-  measures = findFocusedMeasures(derivation, null, focus),
+  measures = findFocusedMeasures(derivation, derivation.measures, focus),
 ): MeasureStatus | null {
   const numberOf = (measure: Measure | null) =>
     measure == null ? null : getMeasureNumber(derivation, measure);
@@ -303,15 +275,12 @@ function toSpan(
  */
 export function getMeasureSpans(
   elements: readonly ScoreElement[],
-  derivation: MeasureDerivation,
+  measures: readonly Measure[],
   current: readonly Measure[],
   showAll: boolean,
-  implicit: ImplicitMeasures | null = null,
 ): MeasureSpan[] {
   const spans: (MeasureSpan | null)[] = [];
   if (showAll) {
-    const measures =
-      implicit === null ? derivation.measures : getAllMeasures(implicit);
     measures.forEach((measure, i) =>
       spans.push(
         toSpan(elements, measure, i % 2 === 0 ? 'even' : 'odd', false),
@@ -568,19 +537,15 @@ export interface MeasureWarningAnchor {
  * The warning markers, in score order: on the measure's closing bar, on the
  * first neume of a numbered measure without one (it can run on for long), or
  * on the last neume of any other measure without one. A bar after a martyria or
- * another non-neume is marked on the last neume before it. `implicit` adds the
- * beats left over between numbered measures.
+ * another non-neume is marked on the last neume before it.
  */
 export function getWarningAnchors(
   elements: readonly ScoreElement[],
-  derivation: MeasureDerivation,
-  implicit: ImplicitMeasures | null = null,
+  measures: readonly Measure[],
 ): MeasureWarningAnchor[] {
   const anchors: MeasureWarningAnchor[] = [];
 
-  for (const measure of implicit === null
-    ? derivation.measures
-    : derivation.measures.concat(implicit.leftovers)) {
+  for (const measure of measures) {
     if (measure.warnings.length === 0) {
       continue;
     }

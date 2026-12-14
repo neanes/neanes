@@ -20,14 +20,13 @@ import { Staff } from '@/models/Staff';
 
 import { applyBarChanges } from './BarEditing';
 import { applyBarStylePreset } from './BarStyles';
-import type { ImplicitMeasures } from './ImplicitMeasures';
-import { getAllMeasures, isOpenMeasure } from './ImplicitMeasures';
+import { isOpenMeasure } from './ImplicitMeasures';
 import {
   applyStaffBarFields,
   getLastBarAnalysis,
-  getLastImplicitMeasures,
   getNumberBarsInList,
 } from './LegacyBars';
+import type { Measure } from './MeasureDerivation';
 import { getMeasureNumber } from './MeasureDerivation';
 import type { MeasureFocus } from './MeasureFeedback';
 import {
@@ -100,24 +99,20 @@ function derive(pattern: string, preset = BarStylePreset.SimonosPetras) {
     applyBarChanges(getNumberBarsInList(staff, pageSetup));
   }
   applyStaffBarFields(staff, pageSetup);
-  return {
-    elements,
-    ...getLastBarAnalysis(elements)!,
-    implicit: getLastImplicitMeasures(elements),
-  };
+  return { elements, ...getLastBarAnalysis(elements)! };
 }
 
 // Each measure as the elements [first, last] it holds, a star for a marked one.
-function listMeasures(implicit: ImplicitMeasures | null) {
-  return getAllMeasures(implicit!).map(
+function listMeasures(measures: readonly Measure[]) {
+  return measures.map(
     ({ start, end, implicit, warnings }) =>
       `${start.index + 1}-${end.index}${implicit ? '' : '*'}${warnings.includes('oddBeats') ? '!' : ''}`,
   );
 }
 
-const measuresOf = (pattern: string) => listMeasures(derive(pattern).implicit);
+const measuresOf = (pattern: string) => listMeasures(derive(pattern).measures);
 
-describe('getAllMeasures', () => {
+describe('getShownMeasures', () => {
   it('counts by twos where nothing is marked', () => {
     expect(measuresOf('x x x x x')).toEqual(['0-1', '2-3', '4-4']);
   });
@@ -170,14 +165,15 @@ describe('getAllMeasures', () => {
   });
 });
 
-describe('getLastImplicitMeasures', () => {
-  it('finds none where numbers do not start measures', () => {
+describe('the measures of other styles', () => {
+  it('has no implicit ones where numbers do not start measures', () => {
     for (const preset of [
       BarStylePreset.Karas,
       BarStylePreset.NotPrinted,
       BarStylePreset.None,
     ]) {
-      expect(derive('x x x x', preset).implicit).toBeNull();
+      const { derivation, measures } = derive('x x | x x |', preset);
+      expect(measures).toBe(derivation.measures);
     }
   });
 
@@ -198,9 +194,9 @@ describe('getLastImplicitMeasures', () => {
 
 describe('feedback on implicit measures', () => {
   function getStatus(pattern: string, focus: MeasureFocus) {
-    const { derivation, counts, implicit } = derive(pattern);
-    const measures = findFocusedMeasures(derivation, implicit, focus);
-    return getMeasureStatus(derivation, counts, focus, measures);
+    const { derivation, counts, measures } = derive(pattern);
+    const focused = findFocusedMeasures(derivation, measures, focus);
+    return getMeasureStatus(derivation, counts, focus, focused);
   }
 
   it('gives the beat in the status bar', () => {
@@ -220,10 +216,10 @@ describe('feedback on implicit measures', () => {
   });
 
   it('finds the measures on both sides of a bar', () => {
-    const { derivation, implicit } = derive('x x x x | x x 3 x x');
+    const { derivation, measures } = derive('x x x x | x x 3 x x');
 
     expect(
-      findFocusedMeasures(derivation, implicit, { kind: 'bar', index: 3 }),
+      findFocusedMeasures(derivation, measures, { kind: 'bar', index: 3 }),
     ).toMatchObject({
       before: { start: { index: 1 }, end: { index: 3 } },
       after: { start: { index: 3 }, end: { index: 5 } },
@@ -231,10 +227,10 @@ describe('feedback on implicit measures', () => {
   });
 
   it('finds one beside a numbered measure', () => {
-    const { derivation, implicit } = derive('3 x x x x');
+    const { derivation, measures } = derive('3 x x x x');
 
     expect(
-      findFocusedMeasures(derivation, implicit, { kind: 'bar', index: 2 }),
+      findFocusedMeasures(derivation, measures, { kind: 'bar', index: 2 }),
     ).toMatchObject({
       before: { implicit: false, start: { index: -1 } },
       after: { implicit: true, start: { index: 2 }, end: { index: 4 } },
@@ -242,18 +238,16 @@ describe('feedback on implicit measures', () => {
   });
 
   it('tints every measure, alternating', () => {
-    const { elements, derivation, implicit } = derive('x x 3 x x x x');
+    const { elements, measures } = derive('x x 3 x x x x');
 
     expect(
-      getMeasureSpans(elements, derivation, [], true, implicit).map(
-        ({ kind }) => kind,
-      ),
+      getMeasureSpans(elements, measures, [], true).map(({ kind }) => kind),
     ).toEqual(['even', 'odd', 'even']);
   });
 
   it('puts the warning among the others, in score order', () => {
-    const { elements, derivation, implicit } = derive('x 3 x x x x x | x 3 x');
-    const anchors = getWarningAnchors(elements, derivation, implicit);
+    const { elements, measures } = derive('x 3 x x x x x | x 3 x');
+    const anchors = getWarningAnchors(elements, measures);
     const indices = anchors.map(({ index }) => index);
 
     expect(anchors.map(({ measure }) => measure.warnings)).toContainEqual([
@@ -278,7 +272,7 @@ describe('a single beat before a bar or number', () => {
     expect(measuresOf('x x |^ x | x x')).toEqual(['0-1', '2-2*', '3-4']);
     expect(measuresOf('x x martyria ^ x |')).toEqual(['0-2', '3-3*']);
     expect(measuresOf('^ x | 3 x x')).toEqual(['0-0*', '1-3*']);
-    const measures = getAllMeasures(derive('x x |^ x | x x').implicit!);
+    const measures = derive('x x |^ x | x x').measures;
     expect(measures.map(isOpenMeasure)).toEqual([false, false, false]);
   });
 });

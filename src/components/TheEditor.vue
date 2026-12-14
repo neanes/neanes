@@ -311,11 +311,7 @@ import {
   LayoutService,
   type OverlayDiagnosticsContext,
 } from '@/services/LayoutService';
-import {
-  getLastBarAnalysis,
-  getLastImplicitMeasures,
-  pickBarStyle,
-} from '@/services/LegacyBars';
+import { getLastBarAnalysis, pickBarStyle } from '@/services/LegacyBars';
 import {
   cycleMarkedSubdivision,
   deleteMarkedBar,
@@ -1681,11 +1677,7 @@ const measureAnalysis = computed(() => {
   const elements = toRaw(score.value.staff.elements);
   const analysis = getLastBarAnalysis(elements);
   if (analysis != null) {
-    return {
-      elements,
-      ...analysis,
-      implicit: getLastImplicitMeasures(elements),
-    };
+    return { elements, ...analysis };
   }
   // Before the first layout, indices are not yet assigned, and beat
   // counting identifies elements by index.
@@ -1696,7 +1688,7 @@ const measureAnalysis = computed(() => {
     toRaw(score.value.pageSetup),
     counts,
   );
-  return { elements, counts, derivation, implicit: null };
+  return { elements, counts, derivation, measures: derivation.measures };
 });
 
 const measuresAreVisible = ref(editorEnvironment.value.measuresAreVisible);
@@ -1732,8 +1724,8 @@ const focusedMeasures = computed(() => {
   if (focus == null) {
     return null;
   }
-  const { derivation, implicit } = measureAnalysis.value;
-  return findFocusedMeasures(derivation, implicit, focus);
+  const { derivation, measures } = measureAnalysis.value;
+  return findFocusedMeasures(derivation, measures, focus);
 });
 
 const currentMeasures = computed((): Measure[] =>
@@ -1807,8 +1799,8 @@ const measureWarningAnchors = computed(() => {
   if (!showMeasureWarnings.value) {
     return [];
   }
-  const { elements, derivation, implicit } = measureAnalysis.value;
-  return getWarningAnchors(elements, derivation, implicit);
+  const { elements, measures } = measureAnalysis.value;
+  return getWarningAnchors(elements, measures);
 });
 
 function getMeasureWarningMessage(measure: Measure) {
@@ -1898,26 +1890,20 @@ const measureWarnings = computed(() => {
 // The spans of every measure can be many, so they too stay the same while the
 // selection moves.
 const allMeasureSpans = computed(() => {
-  const { elements, derivation, implicit } = measureAnalysis.value;
+  const { elements, measures } = measureAnalysis.value;
   return indexMeasureSpans(
-    getMeasureSpans(
-      elements,
-      derivation,
-      [],
-      measuresAreVisible.value,
-      implicit,
-    ),
+    getMeasureSpans(elements, measures, [], measuresAreVisible.value),
   );
 });
 
 const measureFeedback = computed((): MeasureFeedbackView => {
-  const { elements, derivation } = measureAnalysis.value;
+  const { elements, measures } = measureAnalysis.value;
   return {
     spans: allMeasureSpans.value,
     currentSpans: indexMeasureSpans(
       getMeasureSpans(
         elements,
-        derivation,
+        measures,
         showCurrentMeasure.value ? currentMeasures.value : [],
         false,
       ),
@@ -7864,7 +7850,6 @@ function toggleBar(role: BarRole) {
       ? toggleNumberedBar(
           toRaw(activeStaff.value),
           getNumberedMeasures(),
-          getLastImplicitMeasures(toRaw(activeElements.value)),
           toRaw(element),
           role,
           score.value.pageSetup,

@@ -33,7 +33,6 @@ import { CommandFactory } from './history/CommandService';
 import {
   applyStaffBarFields,
   getLastBarAnalysis,
-  getLastImplicitMeasures,
   getNumberBars,
 } from './LegacyBars';
 import { getWarningAnchors } from './MeasureFeedback';
@@ -113,7 +112,6 @@ function document(elements: ScoreElement[]) {
   applyBarChanges(getNumberBars(workspace.score));
   layout();
   const analysis = () => getLastBarAnalysis(raw())!;
-  const implicit = () => getLastImplicitMeasures(raw());
   const apply = (edit: NumberedMeasureEdit) => {
     workspace.commandService.executeAsBatch(
       createNumberedMeasureCommands(edit),
@@ -144,7 +142,7 @@ function document(elements: ScoreElement[]) {
     analysis,
     measures: () => analysis().derivation.measures,
     warnings: () =>
-      getWarningAnchors(raw(), analysis().derivation, implicit()).flatMap(
+      getWarningAnchors(raw(), analysis().measures).flatMap(
         ({ measure }) => measure.warnings,
       ),
     /** Types a number on a neume. */
@@ -162,16 +160,7 @@ function document(elements: ScoreElement[]) {
       apply(toggleNumberedMeasure(list, analysis(), first, last)),
     /** Presses Bar with one element selected. */
     bar: (index: number, role = MeasureEdge) =>
-      apply(
-        toggleNumberedBar(
-          list,
-          analysis(),
-          implicit(),
-          raw()[index],
-          role,
-          pageSetup,
-        ),
-      ),
+      apply(toggleNumberedBar(list, analysis(), raw()[index], role, pageSetup)),
     barBefore: (index: number) =>
       apply(
         toggleNumberedBarBefore(list, raw()[index], MeasureEdge, pageSetup),

@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
 import { BarRole, BarStylePreset, createBar } from '@/models/Bar';
-import { AlternateLineElement, NoteElement } from '@/models/Element';
+import type { ScoreElement } from '@/models/Element';
+import {
+  AlternateLineElement,
+  MartyriaElement,
+  NoteElement,
+} from '@/models/Element';
 import { Footnote } from '@/models/Footnote';
-import { MeasureNumber, QuantitativeNeume } from '@/models/Neumes';
+import { MeasureBar, MeasureNumber, QuantitativeNeume } from '@/models/Neumes';
 import { PageSetup } from '@/models/PageSetup';
 
 import { applyBarChanges } from './BarEditing';
@@ -137,5 +142,90 @@ describe('fitCopiedMeasures', () => {
     expect(textOf(footnote.staff.elements as NoteElement[])).toBe(
       'x x^ 3x x x| x',
     );
+  });
+
+  describe('into Bars Only', () => {
+    const { None, Karas, SimonosPetras, NotPrinted } = BarStylePreset;
+    const edge = () => createBar(BarRole.MeasureEdge);
+    const note = () => {
+      const element = new NoteElement();
+      element.quantitativeNeume = QuantitativeNeume.Ison;
+      return element;
+    };
+    const fit = (
+      elements: ScoreElement[],
+      preset: BarStylePreset,
+      footnotes: Footnote[] = [],
+    ) =>
+      fitCopiedMeasures(elements, footnotes, style(preset), style(None), end);
+    const barsOf = (elements: readonly ScoreElement[]) =>
+      elements.map(({ barAfter }) => barAfter);
+
+    it('moves a bar to the side of a martyria where it was drawn', () => {
+      const after = [note(), new MartyriaElement(), note()];
+      after[0].barAfter = edge();
+      fit(after, SimonosPetras);
+      expect(barsOf(after)).toEqual([null, edge(), null]);
+
+      const above = [note(), new MartyriaElement(), note()];
+      above[1].barAfter = edge();
+      fit(above, Karas);
+      expect(above[0].barAfter).toMatchObject({
+        glyph: MeasureBar.MeasureBarTop,
+      });
+      expect(above[1].barAfter).toBeNull();
+    });
+
+    it('keeps a bar after a martyria that starts the passage', () => {
+      const elements = [new MartyriaElement(), note()];
+      elements[0].barAfter = edge();
+      fit(elements, Karas);
+      expect(elements[0].barAfter).toMatchObject({
+        role: BarRole.MeasureEdge,
+        glyph: MeasureBar.MeasureBarTop,
+      });
+    });
+
+    it('saves the double bars of a subdivided measure', () => {
+      const elements = [note(), note(), note(), note()];
+      elements[1].barAfter = createBar(BarRole.Subdivision);
+      elements[3].barAfter = edge();
+      fit(elements, Karas);
+      expect(elements[3].barAfter?.glyph).toBe(
+        MeasureBar.MeasureBarShortDouble,
+      );
+    });
+
+    it('moves bars to the start bars of footnotes and alternate lines', () => {
+      const body = () => {
+        const elements = [new MartyriaElement(), note()];
+        elements[0].barAfter = edge();
+        return elements;
+      };
+      const owner = note();
+      const line = new AlternateLineElement();
+      line.elements = body() as AlternateLineElement['elements'];
+      owner.alternateLines = [line];
+      const footnote = new Footnote();
+      footnote.staff.elements = body();
+
+      const [changed] = fit([owner], Karas, [footnote]);
+
+      for (const list of [line, changed.staff]) {
+        expect(list.startBar?.role).toBe(BarRole.MeasureEdge);
+        expect(list.elements[0].barAfter).toBeNull();
+      }
+      expect(footnote.staff.startBar).toBeNull();
+      expect(footnote.staff.elements[0].barAfter).toEqual(edge());
+    });
+
+    it('leaves bars from Bars Only and Not Printed as they are', () => {
+      for (const preset of [None, NotPrinted]) {
+        const elements = [note(), new MartyriaElement(), note()];
+        elements[1].barAfter = edge();
+        fit(elements, preset);
+        expect(barsOf(elements)).toEqual([null, edge(), null]);
+      }
+    });
   });
 });

@@ -68,6 +68,7 @@ import type {
   Rederivation,
 } from './MeasureDerivation';
 import {
+  after,
   beatNumbersAreCounted,
   deriveMeasures,
   findFirstNote,
@@ -228,12 +229,20 @@ export function getBarHeightChanges(
     return [];
   }
   return getBarLists(score).flatMap((list) =>
-    getOverrides(list)
-      .filter(({ bar }) => getGlyphHeight(bar.glyph) === current)
-      .map(({ position, bar }) =>
-        toBarChange(list, position, atHeight(bar, current, height)),
-      ),
+    getHeightChangesInList(list, current, height),
   );
+}
+
+function getHeightChangesInList(
+  list: BarList,
+  current: BarHeight,
+  height: BarHeight,
+): BarChange[] {
+  return getOverrides(list)
+    .filter(({ bar }) => getGlyphHeight(bar.glyph) === current)
+    .map(({ position, bar }) =>
+      toBarChange(list, position, atHeight(bar, current, height)),
+    );
 }
 
 // A bar after the score's bar height changes: a glyph override at the old
@@ -266,79 +275,118 @@ export function getBarsOnlyChanges(
   next: Pick<PageSetup, 'barStylePreset' | 'barHeight'>,
 ): BarChange[] {
   const { pageSetup } = toRaw(score);
-  if (
-    !barTypesAreChosen(next.barStylePreset) ||
-    barTypesAreChosen(pageSetup.barStylePreset) ||
-    !barsArePrinted(pageSetup.barStylePreset)
-  ) {
-    return [];
-  }
-  return getBarLists(score).flatMap((list) => {
-    const derivation = deriveList(list, pageSetup);
-    const doubles = new Set(
-      findStyleDoubles(derivation, pageSetup).map(({ bar }) => bar),
-    );
-    const glyphChanges = derivation.boundaries
-      .flatMap(({ bars }) => bars)
-      .flatMap(({ position, bar }) => {
-        const isAbove =
-          position.position === 'inside' ||
-          isDrawnAboveMartyria(list.elements, position.index, pageSetup);
-        const isDouble = doubles.has(bar);
-        if (!isAbove && !isDouble) {
-          return [];
-        }
-        const glyph = withGlyphHeight(
-          isDouble
-            ? MeasureBar.MeasureBarDouble
-            : getBarTypeGlyph(bar, pageSetup.barHeight),
-          isAbove ? BarHeight.Half : next.barHeight,
-        );
-        return [{ position, bar: withGlyph(bar, glyph) }];
-      });
-
-    // The bars after elements, keyed by index, once changed and moved.
-    const barsAfter = new Map<number, Bar | null>();
-    const inside: BarChange[] = [];
-    for (const { position, bar } of glyphChanges) {
-      if (position.position === 'inside') {
-        inside.push(toBarChange(list, position, bar));
-      } else {
-        barsAfter.set(position.index, bar);
-      }
-    }
-    const getAfter = (index: number) => {
-      const changed = barsAfter.get(index);
-      if (changed !== undefined) {
-        return changed;
-      }
-      const bar = getBarAt(list, { index, position: 'after' });
-      return bar && atHeight(bar, pageSetup.barHeight, next.barHeight);
-    };
-    const moves = derivation.boundaries
-      .flatMap(({ bars }) => bars)
-      .filter(
-        ({ position, bar }) => position.position === 'after' && !bar.startOnly,
+  return startsChoosingBarTypes(pageSetup, next)
+    ? getBarLists(score).flatMap((list) =>
+        getBarsOnlyChangesInList(list, pageSetup, next),
       )
-      .map(({ position: { index } }) => ({
-        from: index,
-        to: getPositionBesideMartyria(list.elements, index, pageSetup),
-        bar: getAfter(index),
-      }))
-      .filter(({ from, to }) => from !== to);
-    // Every bar leaves its place before any arrives, since one can move to
-    // where another was.
-    moves.forEach(({ from }) => barsAfter.set(from, null));
-    for (const { to, bar } of moves) {
-      barsAfter.set(to, mergeBars(getAfter(to), bar));
+    : [];
+}
+
+/**
+ * Whether a change of style is to Bars Only from a style that draws bars its
+ * own way, so that bars change to keep their look (see getBarsOnlyChanges).
+ */
+export function startsChoosingBarTypes(
+  previous: Pick<PageSetup, 'barStylePreset'>,
+  next: Pick<PageSetup, 'barStylePreset'>,
+) {
+  return (
+    barTypesAreChosen(next.barStylePreset) &&
+    !barTypesAreChosen(previous.barStylePreset) &&
+    barsArePrinted(previous.barStylePreset)
+  );
+}
+
+/**
+ * The changes that keep the look of copied bars in a score in Bars Only: those
+ * of getBarHeightChanges and getBarsOnlyChanges, for a list and the alternate
+ * lines of its notes. A passage has no start bar, so a bar that would move
+ * before its first element stays after it.
+ */
+export function getCopiedBarChanges(
+  list: BarList,
+  previous: LegacyBarStyle,
+  next: Pick<PageSetup, 'barHeight'>,
+  { isPassage }: { isPassage: boolean },
+): BarChange[] {
+  return withAlternateLines(list).flatMap((line) => [
+    ...(previous.barHeight === next.barHeight
+      ? []
+      : getHeightChangesInList(line, previous.barHeight, next.barHeight)),
+    ...getBarsOnlyChangesInList(line, previous, next, {
+      hasStartBar: !isPassage || line !== list,
+    }),
+  ]);
+}
+
+function getBarsOnlyChangesInList(
+  list: BarList,
+  previous: LegacyBarStyle,
+  next: Pick<PageSetup, 'barHeight'>,
+  { hasStartBar = true } = {},
+): BarChange[] {
+  const derivation = deriveList(list, previous);
+  const doubles = new Set(
+    findStyleDoubles(derivation, previous).map(({ bar }) => bar),
+  );
+  const bars = derivation.boundaries.flatMap((boundary) => boundary.bars);
+  const glyphChanges = bars.flatMap(({ position, bar }) => {
+    const isAbove =
+      position.position === 'inside' ||
+      isDrawnAboveMartyria(list.elements, position.index, previous);
+    const isDouble = doubles.has(bar);
+    if (!isAbove && !isDouble) {
+      return [];
     }
-    return [
-      ...inside,
-      ...[...barsAfter].map(([index, bar]) =>
-        toBarChange(list, { index, position: 'after' }, bar),
-      ),
-    ];
+    const glyph = withGlyphHeight(
+      isDouble
+        ? MeasureBar.MeasureBarDouble
+        : getBarTypeGlyph(bar, previous.barHeight),
+      isAbove ? BarHeight.Half : next.barHeight,
+    );
+    return [{ position, bar: withGlyph(bar, glyph) }];
   });
+
+  // The bars after elements, keyed by index, once changed and moved.
+  const barsAfter = new Map<number, Bar | null>();
+  const inside: BarChange[] = [];
+  for (const { position, bar } of glyphChanges) {
+    if (position.position === 'inside') {
+      inside.push(toBarChange(list, position, bar));
+    } else {
+      barsAfter.set(position.index, bar);
+    }
+  }
+  const getAfter = (index: number) => {
+    const changed = barsAfter.get(index);
+    if (changed !== undefined) {
+      return changed;
+    }
+    const bar = getBarAt(list, after(index));
+    return bar && atHeight(bar, previous.barHeight, next.barHeight);
+  };
+  const moves = bars
+    .filter(
+      ({ position, bar }) => position.position === 'after' && !bar.startOnly,
+    )
+    .map(({ position: { index } }) => ({
+      from: index,
+      to: getPositionBesideMartyria(list.elements, index, previous),
+      bar: getAfter(index),
+    }))
+    .filter(({ from, to }) => from !== to && (to >= 0 || hasStartBar));
+  // Every bar leaves its place before any arrives, since one can move to
+  // where another was.
+  moves.forEach(({ from }) => barsAfter.set(from, null));
+  for (const { to, bar } of moves) {
+    barsAfter.set(to, mergeBars(getAfter(to), bar));
+  }
+  return [
+    ...inside,
+    ...[...barsAfter].map(([index, bar]) =>
+      toBarChange(list, after(index), bar),
+    ),
+  ];
 }
 
 // The element after which Bars Only has to keep a bar, now after element

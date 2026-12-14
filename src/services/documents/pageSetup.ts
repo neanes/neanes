@@ -5,6 +5,8 @@ import type { NoteElement } from '@/models/Element';
 import { type PageSetup, resolvePageDimensions } from '@/models/PageSetup';
 import type { Score } from '@/models/Score';
 import type { Workspace } from '@/models/Workspace';
+import type { BarStyleSettings } from '@/services/BarStyles';
+import { applyBarStylePreset, getBarStyle } from '@/services/BarStyles';
 import { createBarChangeCommands } from '@/services/elementEditing';
 import { isValidFootnoteStart } from '@/services/FootnoteMarker';
 import type { Command } from '@/services/history/CommandService';
@@ -48,9 +50,9 @@ export function readHeaderFooterSettings(setup: PageSetup) {
  * Commands that go before a page setup change, in its undo step, to keep
  * bars and beat numbers consistent with the new bar style: counted numbers are
  * kept when counting stops, hidden ones go when the new style would draw them,
- * bars keep their glyphs and places in Bars Only (see getBarsOnlyChanges), and saved
- * glyphs follow the bar height. Saved glyphs that then match the style clear
- * themselves (see Workspace).
+ * bars keep their glyphs and places in Bars Only (see getBarsOnlyChanges), and
+ * saved glyphs follow the bar height. Saved glyphs that then match the style
+ * clear themselves (see Workspace).
  */
 export function createBarStyleChangeCommands(
   score: Score,
@@ -83,6 +85,22 @@ function createMeasureNumberCommands(score: Score, next: BarStyle): Command[] {
   );
 }
 
+// A change to another bar style sets that style's options, as in the Page Setup
+// dialog. Options given with it take precedence.
+function getPresetOptions(
+  setup: PageSetup,
+  changes: PageSetupChanges | HeaderFooterChanges,
+): Partial<BarStyleSettings> {
+  const preset =
+    'barStylePreset' in changes ? changes.barStylePreset : undefined;
+  if (preset === undefined || preset === setup.barStylePreset) {
+    return {};
+  }
+  const style = getBarStyle(setup);
+  applyBarStylePreset(style, preset);
+  return style;
+}
+
 // Both settings tools update the same live PageSetup object in one undo step.
 // Template content is managed separately through element transactions.
 export function updatePageSetup(
@@ -95,8 +113,11 @@ export function updatePageSetup(
       ? pageSetupChangesSchema.parse(input)
       : headerFooterChangesSchema.parse(input);
   const setup = workspace.score.pageSetup;
-  const next = { ...setup, ...changes };
-  const values: Partial<PageSetup> = { ...changes };
+  const values: Partial<PageSetup> = {
+    ...getPresetOptions(setup, changes),
+    ...changes,
+  };
+  const next = { ...setup, ...values };
   if (kind === 'page') {
     if (
       !isValidFootnoteStart(

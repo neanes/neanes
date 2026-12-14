@@ -3,9 +3,11 @@ import type { ScoreElement } from '@/models/Element';
 import type { Footnote } from '@/models/Footnote';
 
 import type { BarList } from './BarEditing';
+import { applyBarChanges } from './BarEditing';
 import { cloneFootnote } from './FootnoteService';
 import type { LegacyBarStyle } from './LegacyBars';
 import type { pickBarStyle } from './LegacyBars';
+import { getCopiedBarChanges, startsChoosingBarTypes } from './LegacyBars';
 import { dropPartialMeasures } from './MarkedMeasures';
 import {
   getNumberChangesForStyle,
@@ -36,19 +38,29 @@ export function fitCopiedMeasures(
   }: { destination: BarList; index: number; beforeBar: boolean },
 ): Footnote[] {
   let bodies = footnotes;
-  // The numbers change as with a style change (see
+  // The numbers and bars change as with a style change (see
   // createBarStyleChangeCommands).
-  if (previous !== null && styleChangesNumbers(previous, next)) {
+  const changesBars =
+    previous !== null && startsChoosingBarTypes(previous, next);
+  if (
+    previous !== null &&
+    (changesBars || styleChangesNumbers(previous, next))
+  ) {
     bodies = footnotes.map((footnote) =>
       Object.assign(cloneFootnote(footnote), { id: footnote.id }),
     );
-    for (const list of [
-      { elements, startBar: null },
-      ...bodies.map(({ staff }) => staff),
-    ]) {
-      for (const change of getNumberChangesForStyle(list, previous, next)) {
+    const passage: BarList = { elements: [...elements], startBar: null };
+    for (const list of [passage, ...bodies.map(({ staff }) => staff)]) {
+      const numberChanges = getNumberChangesForStyle(list, previous, next);
+      const barChanges = changesBars
+        ? getCopiedBarChanges(list, previous, next, {
+            isPassage: list === passage,
+          })
+        : [];
+      for (const change of numberChanges) {
         Object.assign(change.note, getNumberValues(change));
       }
+      applyBarChanges(barChanges);
     }
   }
   if (measuresAreMarked(next.barStylePreset)) {

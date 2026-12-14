@@ -83,7 +83,9 @@ it in the same undo step (see `getOverrideClears` in
 Changing `barHeight` switches saved glyphs at the old height to the same shape
 at the new one, and changing to Bars Only saves a double glyph on every bar the
 old style drew as a double, and moves bars to the side of an inline martyria
-where the old style drew them. Bars Only ignores `barMartyriaPlacement`: a bar
+where the old style drew them. Copying elements into a Bars Only score changes
+the copies the same way, except that a bar after a martyria that starts the
+passage stays after it. Bars Only ignores `barMartyriaPlacement`: a bar
 is drawn on the side where it is stored, except that a half-height bar before an
 inline martyria goes above it.
 Bars are not drawn or exported while `barStylePreset` is `NotPrinted`

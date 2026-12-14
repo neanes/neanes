@@ -205,12 +205,12 @@ const zoomFitMenuItemIds: Record<ZoomFitMode, string> = {
   'whole-page': 'view-zoom-whole-page',
 };
 const copyElementLinkMenuItemId = 'edit-copy-element-link';
-const insertBarMenuItemIds = [
-  'insert-bar',
-  'insert-subdivision',
-  'insert-bar-before',
-  'insert-subdivision-before',
-] as const;
+const insertBarMenuItemIds = {
+  bar: 'insert-bar',
+  subdivision: 'insert-subdivision',
+  barBefore: 'insert-bar-before',
+  subdivisionBefore: 'insert-subdivision-before',
+};
 const statusBarMenuItemId = 'view-status-bar';
 const measuresMenuItemId = 'view-measures';
 const unprintedBarsMenuItemId = 'view-unprinted-bars';
@@ -1642,56 +1642,35 @@ function syncUnprintedBarsMenuItem(isVisible: boolean) {
   }
 }
 
-function syncCopyElementLinkMenuItemEnabled(isEnabled: boolean) {
-  copyElementLinkMenuEnabled = isEnabled;
-
+function setMenuItemsEnabled(ids: readonly string[], isEnabled: boolean) {
   const menu = Menu.getApplicationMenu();
 
   if (menu == null) {
     return;
   }
 
-  const item = menu.getMenuItemById(copyElementLinkMenuItemId);
+  for (const id of ids) {
+    const item = menu.getMenuItemById(id);
 
-  if (item != null) {
-    item.enabled = isEnabled;
+    if (item != null) {
+      item.enabled = isEnabled;
+    }
   }
+}
+
+function syncCopyElementLinkMenuItemEnabled(isEnabled: boolean) {
+  copyElementLinkMenuEnabled = isEnabled;
+  setMenuItemsEnabled([copyElementLinkMenuItemId], isEnabled);
 }
 
 function syncInsertBarMenuItemsEnabled(isEnabled: boolean) {
   insertBarMenuEnabled = isEnabled;
-
-  const menu = Menu.getApplicationMenu();
-
-  if (menu == null) {
-    return;
-  }
-
-  for (const id of insertBarMenuItemIds) {
-    const item = menu.getMenuItemById(id);
-
-    if (item != null) {
-      item.enabled = isEnabled;
-    }
-  }
+  setMenuItemsEnabled(Object.values(insertBarMenuItemIds), isEnabled);
 }
 
 function syncWorkspaceTabNavigationMenuItemsEnabled(isEnabled: boolean) {
   workspaceTabNavigationMenuEnabled = isEnabled;
-
-  const menu = Menu.getApplicationMenu();
-
-  if (menu == null) {
-    return;
-  }
-
-  for (const id of workspaceTabNavigationMenuItemIds) {
-    const item = menu.getMenuItemById(id);
-
-    if (item != null) {
-      item.enabled = isEnabled;
-    }
-  }
+  setMenuItemsEnabled(workspaceTabNavigationMenuItemIds, isEnabled);
 }
 
 const ZOOM_COMPARISON_EPSILON = 0.000001;
@@ -2313,7 +2292,7 @@ function createMenu() {
           },
         },
         {
-          id: insertBarMenuItemIds[0],
+          id: insertBarMenuItemIds.bar,
           enabled: insertBarMenuEnabled,
           label: i18next.t(($) => $.menu.insert.bar),
           accelerator: 'CmdOrCtrl+B',
@@ -2326,7 +2305,7 @@ function createMenu() {
           },
         },
         {
-          id: insertBarMenuItemIds[1],
+          id: insertBarMenuItemIds.subdivision,
           enabled: insertBarMenuEnabled,
           label: i18next.t(($) => $.menu.insert.subdivision),
           accelerator: 'CmdOrCtrl+Shift+B',
@@ -2337,7 +2316,7 @@ function createMenu() {
           },
         },
         {
-          id: insertBarMenuItemIds[2],
+          id: insertBarMenuItemIds.barBefore,
           enabled: insertBarMenuEnabled,
           label: i18next.t(($) => $.menu.insert.barBefore),
           accelerator: 'CmdOrCtrl+Alt+B',
@@ -2348,7 +2327,7 @@ function createMenu() {
           },
         },
         {
-          id: insertBarMenuItemIds[3],
+          id: insertBarMenuItemIds.subdivisionBefore,
           enabled: insertBarMenuEnabled,
           label: i18next.t(($) => $.menu.insert.subdivisionBefore),
           accelerator: 'CmdOrCtrl+Alt+Shift+B',

@@ -293,7 +293,7 @@ Document tools default to private documents in the MCP process. Set
 - `get_staff_lyrics`: read the staff lyrics manager text and lock state in bounded chunks, independently of element content. Supply `documentId`, `offset`/`limit` (default/max 8000; minimum 2), and `expectedRevision` for continuations. Returns `text`, `locked`, `offset`, `nextOffset`, `totalLength`, document ID and revision. Offsets count UTF-16 code units and chunks never split surrogate pairs. Concatenate `text` chunks in order; pass the first returned revision as `expectedRevision` to reject mixed-revision reads. Empty text returns an empty final chunk. Does not edit or save.
 - `get_document_properties`: title and author in `properties`, plus the document summary. Pairs with `replace_document_properties`.
 - `get_page_setup`: live page geometry, notation defaults and layout settings in `settings`. Optional `properties` selects fields; `[]` returns only the summary with empty settings. Dimensions are CSS pixels. Typography is managed through paragraph styles; header/footer configuration has its own reader.
-- `update_page_setup`: partial `changes` in one undo step. Requires `expectedRevision`. Omitted fields stay unchanged. `pageWidth`/`pageHeight` are read-only and computed from `pageSize`, `landscape`, and (for `Custom`) `pageWidthCustom`/`pageHeightCustom`. Custom dimensions are before orientation. Margins must leave positive content area. Unknown fields, invalid types and nonpositive dimensions are rejected before mutation. Does not save.
+- `update_page_setup`: partial `changes` in one undo step. Requires `expectedRevision`. Omitted fields stay unchanged, except that changing `barStylePreset` also sets that style's options that are not given. `pageWidth`/`pageHeight` are read-only and computed from `pageSize`, `landscape`, and (for `Custom`) `pageWidthCustom`/`pageHeightCustom`. Custom dimensions are before orientation. Margins must leave positive content area. Unknown fields, invalid types and nonpositive dimensions are rejected before mutation. Does not save.
 - `get_header_footer_settings`: visibility, template selection flags, margins, horizontal rules, `firstPageNumber`, `numerals`, and `richHeaderFooter` in `settings`. Supports the same `properties` projection as `get_page_setup`.
 - `update_header_footer_settings`: partial `changes` in one undo step; requires `expectedRevision`. Preserves template content, including when changing `richHeaderFooter` (the generation preference). Use `get_elements`/`edit_elements` with header/footer collections for content and template type changes. Does not save.
 
@@ -616,7 +616,10 @@ An empty range is a no-op, without a history entry or style imports.
 
 When numbers start measures in the source's bar style but not in the
 destination's, the copies get the bars of their numbered measures as stored
-bars and lose hidden beat numbers, as a bar style change does.
+bars and lose hidden beat numbers, as a bar style change does. When only the
+destination's style is Bars Only (`None`), the copied bars also keep the glyphs
+and places that the source's style draws. A bar after a martyria that starts the
+passage stays after it.
 
 Copies have fresh identities and include lyrics and their flags, break state,
 annotations, alternate lines and their notes, text-box panels, and embedded

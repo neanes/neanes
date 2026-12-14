@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  BarLineBreak,
+  BarMartyriaPlacement,
   BarRole,
   BarStylePreset,
   BarUnbarredStretch,
@@ -305,6 +307,40 @@ describe('focused page and header/footer settings', () => {
     expect(readHeaderFooterSettings(loaded.pageSetup)).toEqual(
       readHeaderFooterSettings(workspace.score.pageSetup),
     );
+  });
+});
+
+describe('bar style changes', () => {
+  it('set the options of the new style, except those given, in one undo step', () => {
+    const workspace = new Workspace();
+    const setup = workspace.score.pageSetup;
+    const original = { ...setup };
+    updatePageSetup(
+      workspace,
+      { barStylePreset: BarStylePreset.SimonosPetras },
+      'page',
+    );
+    expect(setup).toMatchObject({
+      barLineBreak: BarLineBreak.End,
+      barMartyriaPlacement: BarMartyriaPlacement.After,
+    });
+
+    updatePageSetup(workspace, { barStylePreset: BarStylePreset.None }, 'page');
+    expect(setup.barLineBreak).toBe(BarLineBreak.Both);
+    workspace.commandService.undo();
+    expect(setup.barLineBreak).toBe(BarLineBreak.End);
+    workspace.commandService.undo();
+    expect({ ...setup }).toEqual(original);
+
+    updatePageSetup(
+      workspace,
+      { barStylePreset: BarStylePreset.None, barLineBreak: BarLineBreak.Start },
+      'page',
+    );
+    expect(setup.barLineBreak).toBe(BarLineBreak.Start);
+    // The style the score already has keeps the score's own options.
+    updatePageSetup(workspace, { barStylePreset: BarStylePreset.None }, 'page');
+    expect(setup.barLineBreak).toBe(BarLineBreak.Start);
   });
 });
 

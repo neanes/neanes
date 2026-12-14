@@ -50,6 +50,7 @@ import {
   getFthoraChange,
   getMartyriaAlignmentChange,
 } from '@/services/elementEditing';
+import { getInsertionChanges } from '@/services/elementInsertion';
 import {
   createFootnote,
   elementFootnoteIds,
@@ -77,12 +78,7 @@ import {
   type ElementEditBatch,
   elementEditPropertySchemas,
 } from '../contracts/elementEditSchema';
-import {
-  applyBarProperties,
-  getInsertionChanges,
-  removalBarEdits,
-  setStartBar,
-} from './barEdits';
+import { applyBarProperties, removalBarEdits, setStartBar } from './barEdits';
 import type { ElementDiscovery } from './elementDiscovery';
 import {
   childCollections,

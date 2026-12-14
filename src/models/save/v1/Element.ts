@@ -87,7 +87,6 @@ export class NoteElement extends ScoreElement {
   // New name: measureBarRight
   public measureBar: MeasureBar | undefined = undefined;
   public measureNumber: MeasureNumber | undefined = undefined;
-  // A measure starting here whose beats are not a whole number from 2 to 8.
   public noteIndicator: boolean | undefined = undefined;
   public ison: Ison | undefined = undefined;
   public tie: Tie | undefined = undefined;

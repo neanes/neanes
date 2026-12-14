@@ -9,15 +9,11 @@ import { createBarChangeCommands } from '@/services/elementEditing';
 import { isValidFootnoteStart } from '@/services/FootnoteMarker';
 import type { Command } from '@/services/history/CommandService';
 import { CommandFactory } from '@/services/history/CommandService';
-import {
-  getAboveBarChanges,
-  getBarHeightChanges,
-  getDoubleBarChanges,
-} from '@/services/LegacyBars';
+import { getBarHeightChanges, getBarsOnlyChanges } from '@/services/LegacyBars';
 import type { BarStyle } from '@/services/MeasureDerivation';
 import {
-  getCountedMeasureNumbers,
-  getHiddenNumberRemovals,
+  getNumberChangesForStyle,
+  getNumberValues,
 } from '@/services/MeasureNumbers';
 
 import {
@@ -52,9 +48,9 @@ export function readHeaderFooterSettings(setup: PageSetup) {
  * Commands that go before a page setup change, in its undo step, to keep
  * bars and beat numbers consistent with the new bar style: counted numbers are
  * kept when counting stops, hidden ones go when the new style would draw them,
- * double bars stay double and bars above neumes short in Bars Only, and saved glyphs follow the bar
- * height. Saved glyphs that then match the style clear themselves (see
- * Workspace).
+ * double bars stay double and bars above neumes short in Bars Only, and saved
+ * glyphs follow the bar height. Saved glyphs that then match the style clear
+ * themselves (see Workspace).
  */
 export function createBarStyleChangeCommands(
   score: Score,
@@ -62,36 +58,26 @@ export function createBarStyleChangeCommands(
 ): Command[] {
   return [
     ...createMeasureNumberCommands(score, next),
-    // No bar is in both of the first two: one covers bars without a saved
-    // glyph, the other bars with one. The last replaces their changes.
+    // The last replaces any change of the first to the same bar.
     ...createBarChangeCommands([
-      ...getDoubleBarChanges(score, next),
       ...getBarHeightChanges(score, next.barHeight),
-      ...getAboveBarChanges(score, next),
+      ...getBarsOnlyChanges(score, next),
     ]),
   ];
 }
 
 /**
- * Commands that keep counted beat numbers when a page setup change stops
- * counting them (see getCountedMeasureNumbers), and remove hidden ones that it
- * would draw (see getHiddenNumberRemovals).
+ * Commands that keep beat numbers consistent with a page setup change (see
+ * getNumberChangesForStyle).
  */
 function createMeasureNumberCommands(score: Score, next: BarStyle): Command[] {
   const factory = new CommandFactory<NoteElement>();
   return score.staves.flatMap((staff) =>
-    [
-      ...getCountedMeasureNumbers(staff, score.pageSetup, next),
-      ...getHiddenNumberRemovals(staff, score.pageSetup, next),
-    ].map(({ note, measureNumber, offsetX, offsetY }) =>
+    getNumberChangesForStyle(staff, score.pageSetup, next).map((change) =>
       factory.create('update-properties', {
         // As in createBarChangeCommands.
-        target: reactive(note) as NoteElement,
-        newValues: {
-          measureNumber,
-          measureNumberOffsetX: offsetX,
-          measureNumberOffsetY: offsetY,
-        },
+        target: reactive(change.note) as NoteElement,
+        newValues: getNumberValues(change),
       }),
     ),
   );

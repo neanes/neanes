@@ -250,7 +250,6 @@ import {
   changeBarType,
   cycleBar,
   cycleBarType,
-  getBarChangesForInsertion,
   getBarChangesForNeumeChange,
   getBarChangesForReplacement,
   getBarTypeGlyph,
@@ -286,6 +285,7 @@ import {
   getFthoraChange,
   getMartyriaAlignmentChange,
 } from '@/services/elementEditing';
+import { getInsertionChanges } from '@/services/elementInsertion';
 import { getRemovalChanges } from '@/services/elementRemoval';
 import { fontCatalog } from '@/services/FontCatalog';
 import {
@@ -337,13 +337,15 @@ import {
   indexMeasureSpans,
 } from '@/services/MeasureFeedback';
 import { numbersStartMeasures } from '@/services/MeasureNumbers';
-import type { NumberedMeasureEdit } from '@/services/NumberedMeasures';
+import type {
+  BarAnalysis,
+  NumberedMeasureEdit,
+} from '@/services/NumberedMeasures';
 import {
   canFitBar,
   canFitNumber,
   deleteNumberedBar,
   fitNumberedMeasure,
-  getNumberedInsertionChanges,
   insertsBeforeBar,
   toggleNumberedBar,
   toggleNumberedBarBefore,
@@ -1669,15 +1671,25 @@ const statusNeumeNoteDisplay = computed(() => {
     .join(' - ');
 });
 
+interface EditorBarAnalysis extends BarAnalysis {
+  elements: ScoreElement[];
+  /** What the last layout derived, if there was one. */
+  analysis: BarAnalysis | null;
+}
+
 // Measure feedback (editor only, never printed or exported). Measures come
 // from the main staff once per published layout, which replaces `pages`.
 // Layout has just derived them for its bars, so reuse that.
-const measureAnalysis = computed(() => {
+const measureAnalysis = computed((previous?: EditorBarAnalysis) => {
   void pages.value;
   const elements = toRaw(score.value.staff.elements);
   const analysis = getLastBarAnalysis(elements);
   if (analysis != null) {
-    return { elements, ...analysis };
+    // A layout that changes no measure keeps its analysis, and then nothing
+    // computed from this needs to be computed again.
+    return previous?.elements === elements && previous.analysis === analysis
+      ? previous
+      : { elements, analysis, ...analysis };
   }
   // Before the first layout, indices are not yet assigned, and beat
   // counting identifies elements by index.
@@ -1688,7 +1700,13 @@ const measureAnalysis = computed(() => {
     toRaw(score.value.pageSetup),
     counts,
   );
-  return { elements, counts, derivation, measures: derivation.measures };
+  return {
+    elements,
+    analysis: null,
+    counts,
+    derivation,
+    measures: derivation.measures,
+  };
 });
 
 const measuresAreVisible = ref(editorEnvironment.value.measuresAreVisible);
@@ -2875,18 +2893,21 @@ const pageHandlers: ScorePageHandlers = {
         selectBar(staff);
         return;
       }
-      for (const element of staff.elements) {
-        if (toRaw(getOwnedBar(element)) === raw) {
+      // A staff can be long, so search it without its proxies.
+      const elements = toRaw(staff.elements);
+      const index = elements.findIndex(
+        (element) =>
+          getOwnedBar(element) === raw ||
+          (element instanceof NoteElement && element.barInside === raw),
+      );
+      if (index >= 0) {
+        const element = staff.elements[index];
+        if (elements[index].barAfter === raw) {
           selectBar(element);
-          return;
-        }
-        if (
-          element instanceof NoteElement &&
-          toRaw(element.barInside) === raw
-        ) {
+        } else {
           selectedElement.value = element;
-          return;
         }
+        return;
       }
     }
   },
@@ -4013,22 +4034,14 @@ function barMoveCommandsForInsertion(
   if (selectedBarOwner.value instanceof Staff) {
     return [];
   }
-  const beforeBar = insertsBeforeSelectedBar(insertAtIndex);
-  if (numbersStartMeasures(score.value.pageSetup)) {
-    return createBarChangeCommands(
-      getNumberedInsertionChanges(
-        activeStaff.value,
-        insertAtIndex,
-        inserted,
-        beforeBar,
-      ),
-    );
-  }
   return createBarChangeCommands(
-    getBarChangesForInsertion(activeStaff.value, insertAtIndex, inserted, {
-      insideMeasure: beforeBar,
-      merges: measuresAreMarked(score.value.pageSetup.barStylePreset),
-    }),
+    getInsertionChanges(
+      activeStaff.value,
+      insertAtIndex,
+      inserted,
+      score.value.pageSetup,
+      insertsBeforeSelectedBar(insertAtIndex),
+    ),
   );
 }
 
@@ -8118,13 +8131,18 @@ function removalCommands(
 ): Command[] {
   // Deleting neumes never moves bars; a typed measure number moves to the
   // next neume (Simonos Petras).
-  const changes = getRemovalChanges(list, removed, score.value.pageSetup);
+  // This reads the whole list, which is slow through proxies.
+  const changes = getRemovalChanges(
+    toRaw(list),
+    removed.map((element) => toRaw(element)),
+    score.value.pageSetup,
+  );
   const numbers = moveMeasureNumbers ? changes.numbers : [];
   return [
     ...createBarChangeCommands(changes.bars),
     ...numbers.map(({ note, values }) =>
       noteElementCommandFactory.create('update-properties', {
-        target: note,
+        target: reactive(note) as NoteElement,
         newValues: values,
       }),
     ),

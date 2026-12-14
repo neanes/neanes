@@ -6,7 +6,6 @@ import {
   BarLineBreak,
   BarMartyriaPlacement,
   barsArePrinted,
-  BarStylePreset,
   barTypesAreChosen,
   createBar,
   getBarRoleForGlyph,
@@ -36,7 +35,6 @@ import { isSectionMarker } from '@/utils/runningMarkers';
 import type { BarChange, BarHolder, BarList } from './BarEditing';
 import {
   applyBarChanges,
-  findNote,
   getBarAt,
   getBarTypeGlyph,
   getDrawnPosition,
@@ -72,6 +70,7 @@ import type {
 import {
   beatNumbersAreCounted,
   deriveMeasures,
+  findFirstNote,
   findMeasureBreaks,
   hidesMeasureStarts,
   lowerBound,
@@ -80,6 +79,7 @@ import {
 } from './MeasureDerivation';
 import type { MeasureNumberStyle } from './MeasureNumbers';
 import { getDrawnMeasureNumbers, numbersStartMeasures } from './MeasureNumbers';
+import type { BarAnalysis } from './NumberedMeasures';
 import { getNumberedMeasureBars } from './NumberedMeasures';
 
 // Barlines v2 keeps bars as boundaries (Bar) on the element they follow
@@ -93,7 +93,7 @@ import { getNumberedMeasureBars } from './NumberedMeasures';
 //   boundaries directly. It is temporary and goes away with that change.
 //
 // It also keeps saved glyph overrides in line with the bar style
-// (getOverrideClears, getBarHeightChanges, getDoubleBarChanges). Those rules
+// (getOverrideClears, getBarHeightChanges, getBarsOnlyChanges). Those rules
 // are permanent; they are here because getOverrideClears reuses the last pass's
 // measures and the others share its helpers.
 
@@ -247,44 +247,22 @@ export function getBarHeightChanges(
 }
 
 /**
- * The changes that keep double bars double when the score's style changes to
- * Bars Only, which has no measures and so draws none itself: each bar the
- * current style draws as a double on one line gets a double override at the
- * new bar height. Bars with an override keep it (see getBarHeightChanges).
- * Bars that were not printed have no glyph to keep. A subdivision drawn as a
- * double, because it shares a boundary with a measure
- * edge (across a martyria, say), becomes a measure edge too.
+ * The changes that keep the look of bars when the score's style changes to
+ * Bars Only, which has no measures and draws each bar at its own height. Put
+ * these after getBarHeightChanges, which can change the same bars.
+ *
+ * - A bar above a neume or martyria (see resolveBarGlyphs and
+ *   isDrawnAboveMartyria) gets an override of the short glyph it draws.
+ * - Any other bar that the current style draws as a double on one line gets a
+ *   double override at the new bar height. Bars with an override keep it.
+ *
+ * A subdivision drawn as a double, because it shares a boundary with a measure
+ * edge (across a martyria, say), becomes a measure edge too. Bars that were not
+ * printed have no glyph to keep.
  */
-export function getDoubleBarChanges(
+export function getBarsOnlyChanges(
   score: Score,
-  next: BarStyle & BarGlyphStyle,
-): BarChange[] {
-  const { pageSetup } = toRaw(score);
-  if (
-    next.barStylePreset !== BarStylePreset.None ||
-    pageSetup.barStylePreset === BarStylePreset.None ||
-    !barsArePrinted(pageSetup.barStylePreset)
-  ) {
-    return [];
-  }
-  const glyph = withGlyphHeight(MeasureBar.MeasureBarDouble, next.barHeight);
-  return getBarLists(score).flatMap((list) =>
-    findStyleDoubles(deriveList(list, pageSetup), pageSetup).map(
-      ({ position, bar }) => toBarChange(list, position, withGlyph(bar, glyph)),
-    ),
-  );
-}
-
-/**
- * The changes that keep bars above neumes and martyriae short when the score's
- * style changes to Bars Only, which draws them at their own height (see
- * resolveBarGlyphs and isDrawnAboveMartyria): each gets an override of the
- * short glyph it draws. Put these after getDoubleBarChanges and
- * getBarHeightChanges, which can change the same bars.
- */
-export function getAboveBarChanges(
-  score: Score,
-  next: Pick<PageSetup, 'barStylePreset'>,
+  next: Pick<PageSetup, 'barStylePreset' | 'barHeight'>,
 ): BarChange[] {
   const { pageSetup } = toRaw(score);
   if (
@@ -301,20 +279,21 @@ export function getAboveBarChanges(
     );
     return derivation.boundaries
       .flatMap(({ bars }) => bars)
-      .filter(
-        ({ position }) =>
+      .flatMap(({ position, bar }) => {
+        const isAbove =
           position.position === 'inside' ||
-          isDrawnAboveMartyria(list.elements, position.index, pageSetup),
-      )
-      .map(({ position, bar }) => {
-        const glyph = doubles.has(bar)
-          ? MeasureBar.MeasureBarDouble
-          : getBarTypeGlyph(bar, pageSetup.barHeight);
-        return toBarChange(
-          list,
-          position,
-          withGlyph(bar, withGlyphHeight(glyph, BarHeight.Half)),
+          isDrawnAboveMartyria(list.elements, position.index, pageSetup);
+        const isDouble = doubles.has(bar);
+        if (!isAbove && !isDouble) {
+          return [];
+        }
+        const glyph = withGlyphHeight(
+          isDouble
+            ? MeasureBar.MeasureBarDouble
+            : getBarTypeGlyph(bar, pageSetup.barHeight),
+          isAbove ? BarHeight.Half : next.barHeight,
         );
+        return [toBarChange(list, position, withGlyph(bar, glyph))];
       });
   });
 }
@@ -597,16 +576,6 @@ function isBoundaryUnchanged(
     : barInputs.get(elements[index])?.barAfter === bar;
 }
 
-export interface BarAnalysis {
-  counts: readonly ElementBeatCount[];
-  derivation: MeasureDerivation;
-  /**
-   * The measures to show in the editor: those of the derivation and, where
-   * numbers start measures, the implicit ones between them.
-   */
-  measures: readonly Measure[];
-}
-
 export type LegacyBarStyle = BarStyle &
   BarGlyphStyle &
   MeasureNumberStyle &
@@ -761,6 +730,7 @@ function applyAll(
     startBar,
     changed,
   );
+  elements.forEach(recordBarInputs);
   return {
     changed,
     state: {
@@ -973,6 +943,9 @@ function applyEdit(
     startBar,
     changed,
   );
+  // The inputs of the other elements are as the last pass recorded them.
+  elements.slice(first, end).forEach(recordBarInputs);
+  changed.forEach(recordBarInputs);
   return {
     changed,
     state: {
@@ -1144,7 +1117,9 @@ function getAllOverrideClears(
   if (getOverrides(list).length === 0) {
     return [];
   }
-  return toOverrideClears(list, deriveList(list, style), style);
+  return findMatchingOverrides(deriveList(list, style), style).map(
+    ({ position, bar }) => toBarChange(list, position, { ...bar, glyph: null }),
+  );
 }
 
 function deriveList(list: BarList, style: BarStyle) {
@@ -1152,16 +1127,6 @@ function deriveList(list: BarList, style: BarStyle) {
   // Beat counting identifies elements by index.
   elements.forEach((element, index) => (element.index = index));
   return deriveMeasures({ elements, startBar: list.startBar }, style);
-}
-
-function toOverrideClears(
-  list: BarList,
-  derivation: Pick<MeasureDerivation, 'boundaries' | 'measures'>,
-  style: BarGlyphStyle,
-): BarChange[] {
-  return findMatchingOverrides(derivation, style).map(({ position, bar }) =>
-    toBarChange(list, position, { ...bar, glyph: null }),
-  );
 }
 
 const noGlyphs: BoundaryGlyphs = { inline: null, end: null, start: null };
@@ -1352,20 +1317,18 @@ function placeSlots(
     }
   }
 
+  const measures = measuresOverlapping(derivation.measures, from, to);
   const drawnNumbers = getDrawnMeasureNumbers(
     elements,
-    { measures: measuresOverlapping(derivation.measures, from, to) },
+    { measures },
     style,
     from,
     to,
   );
   const uncounted = new Set(
-    measuresOverlapping(derivation.measures, from, to)
+    measures
       .filter((measure) => measure.needsNumber)
-      .map(
-        ({ start, end }) =>
-          elements[findNote(elements, start.index + 1, end.index, 1) ?? -1],
-      ),
+      .map((measure) => findFirstNote(elements, measure)),
   );
   const numbersCounted = beatNumbersAreCounted(style);
 
@@ -1394,7 +1357,7 @@ function placeSlots(
       const note = element as NoteElement;
       note.computedMeasureNumber = drawnNumbers.get(note) ?? null;
       note.needsMeasureNumber =
-        uncounted.has(note) ||
+        uncounted.has(index) ||
         (numbersCounted &&
           note.measureNumber != null &&
           note.computedMeasureNumber == null);
@@ -1429,13 +1392,9 @@ function placeSlots(
       holder.lineBreakBarStart = lineBreak.glyph;
     }
 
-    if (sourceChanged || getDrawnBarState(holder) !== before) {
+    if (sourceChanged || !sameBarState(getDrawnBarState(holder), before)) {
       changed.add(element);
     }
-  }
-
-  for (let index = from; index < to; index++) {
-    recordBarInputs(elements[index]);
   }
 }
 
@@ -1531,7 +1490,13 @@ function getDrawnBarState(holder: BarHolder) {
     note?.measureBarRightOffsetY,
     note?.computedMeasureNumber,
     note?.needsMeasureNumber,
-  ].join();
+  ];
+}
+
+type DrawnBarState = ReturnType<typeof getDrawnBarState>;
+
+function sameBarState(a: DrawnBarState, b: DrawnBarState) {
+  return a.every((value, i) => (value ?? null) === (b[i] ?? null));
 }
 
 // Writes both slots without the note setter's normalization, which would

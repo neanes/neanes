@@ -4,12 +4,13 @@ import type { MeasureNumber } from '@/models/Neumes';
 import type { PageSetup } from '@/models/PageSetup';
 
 import type { BarList } from './BarEditing';
-import { findNote, isMeasureEdge, isNote } from './BarEditing';
+import { isMeasureEdge, isNote } from './BarEditing';
 import type { Beats } from './BeatCounting';
 import type { BarStyle, Measure, MeasureDerivation } from './MeasureDerivation';
 import {
   beatNumbersAreCounted,
   deriveMeasures,
+  findFirstNote,
   getMeasureSource,
   isMeasureBreak,
 } from './MeasureDerivation';
@@ -55,11 +56,6 @@ export function getNumberForBeats(beats: Beats) {
   return beats == null ? null : (beatsToNumber.get(beats) ?? null);
 }
 
-/** The first note that starts at or after the measure's start. */
-function firstNoteIndex(elements: readonly ScoreElement[], measure: Measure) {
-  return findNote(elements, measure.start.index + 1, measure.end.index, 1);
-}
-
 /** The number a measure's count draws, if there is a glyph for it. */
 function countedNumber(measure: Measure) {
   return getNumberForBeats(measure.beats);
@@ -102,7 +98,7 @@ export function getDrawnMeasureNumbers(
     if (numbersStartMeasures(style)) {
       for (const measure of derivation.measures) {
         const number = countedNumber(measure);
-        const first = firstNoteIndex(elements, measure);
+        const first = findFirstNote(elements, measure);
         if (number != null && first != null && first >= from && first < to) {
           drawn.set(elements[first] as NoteElement, number);
         }
@@ -137,21 +133,58 @@ export function getDrawnMeasureNumbers(
   return drawn;
 }
 
-/**
- * A typed number to write when counting stops (null removes it), with its
- * offsets.
- */
-export interface CountedMeasureNumber {
-  note: NoteElement;
-  measureNumber: MeasureNumber | null;
+/** A typed number to write on a note (null removes it), with its offsets. */
+export interface PlacedNumberChange extends MeasureNumberChange {
   offsetX: number | null;
   offsetY: number | null;
 }
 
-interface TargetNumber {
-  measureNumber: MeasureNumber;
-  offsetX: number | null;
-  offsetY: number | null;
+type TargetNumber = Omit<PlacedNumberChange, 'note'>;
+
+/** The note fields that a change sets. */
+export function getNumberValues({
+  measureNumber,
+  offsetX,
+  offsetY,
+}: PlacedNumberChange) {
+  return {
+    measureNumber,
+    measureNumberOffsetX: offsetX,
+    measureNumberOffsetY: offsetY,
+  };
+}
+
+// Whether a style change would draw numbers that were hidden.
+function showsHiddenNumbers(previous: MeasureNumberStyle, next: BarStyle) {
+  return numbersAreHidden(previous) && !numbersStartMeasures(next);
+}
+
+function stopsCounting(previous: BarStyle, next: BarStyle) {
+  return beatNumbersAreCounted(previous) && !beatNumbersAreCounted(next);
+}
+
+/** Whether a style change can change numbers (see getNumberChangesForStyle). */
+export function styleChangesNumbers(
+  previous: MeasureNumberStyle,
+  next: BarStyle,
+) {
+  return showsHiddenNumbers(previous, next) || stopsCounting(previous, next);
+}
+
+/**
+ * What a style change does to the numbers of a list: counted ones are kept
+ * when counting stops (see getCountedMeasureNumbers), and hidden ones that
+ * the new style would draw go (see getHiddenNumberRemovals).
+ */
+export function getNumberChangesForStyle(
+  list: BarList,
+  previous: MeasureNumberStyle,
+  next: BarStyle,
+): PlacedNumberChange[] {
+  return [
+    ...getCountedMeasureNumbers(list, previous, next),
+    ...getHiddenNumberRemovals(list, previous, next),
+  ];
 }
 
 /**
@@ -160,12 +193,12 @@ interface TargetNumber {
  * Where numbers start measures in the new style as well, its own option says
  * whether they are drawn.
  */
-export function getHiddenNumberRemovals(
+function getHiddenNumberRemovals(
   { elements }: BarList,
   previous: MeasureNumberStyle,
   next: BarStyle,
-): CountedMeasureNumber[] {
-  if (!numbersAreHidden(previous) || numbersStartMeasures(next)) {
+): PlacedNumberChange[] {
+  if (!showsHiddenNumbers(previous, next)) {
     return [];
   }
   return elements
@@ -202,9 +235,9 @@ export function getCountedMeasureNumbers(
   list: BarList,
   previous: MeasureNumberStyle,
   next: BarStyle,
-): CountedMeasureNumber[] {
-  const result: CountedMeasureNumber[] = [];
-  if (!beatNumbersAreCounted(previous) || beatNumbersAreCounted(next)) {
+): PlacedNumberChange[] {
+  const result: PlacedNumberChange[] = [];
+  if (!stopsCounting(previous, next)) {
     return result;
   }
   const startsMeasures = numbersStartMeasures(next);
@@ -287,9 +320,9 @@ function getDrawnTargets(
 
 // Each counted measure's number, on its first note (see
 // getCountedMeasureNumbers). Matches getDrawnMeasureNumbers: a measure draws
-// a number when a note starting in it has one. A typed number cannot start a measure inside
-// a neume, so a measure starting at a bar inside one gets no number rather
-// than one starting a measure of the wrong length.
+// a number when a note starting in it has one. A typed number cannot start a
+// measure inside a neume, so a measure starting at a bar inside one gets no
+// number rather than one starting a measure of the wrong length.
 function getMeasureStartNumbers(
   elements: readonly ScoreElement[],
   derivation: MeasureDerivation,
@@ -300,7 +333,7 @@ function getMeasureStartNumbers(
     if (measureNumber == null || measure.start.position === 'inside') {
       continue;
     }
-    const first = firstNoteIndex(elements, measure);
+    const first = findFirstNote(elements, measure);
     if (first == null) {
       continue;
     }
@@ -322,33 +355,24 @@ function getMeasureStartNumbers(
   return targets;
 }
 
-/** A number moving to another note when its neume is deleted. */
-export interface MeasureNumberMove {
-  note: NoteElement;
-  measureNumber: MeasureNumber | null;
-  offsetX: number | null;
-  offsetY: number | null;
-}
-
 /**
  * Deleting a numbered neume moves its number to the next neume that
  * survives, so the measure keeps its start. The number (with its offsets) is
  * dropped if that neume already has one or is past the end of the measure, if
- * a section marker comes first, or if no neume follows. Only where numbers start
- * measures (see numbersStartMeasures); elsewhere a number is a mark and goes
- * with its neume.
+ * a section marker comes first, or if no neume follows. Only where numbers
+ * start measures (see numbersStartMeasures); elsewhere a number is a mark and
+ * goes with its neume.
  */
 export function getMeasureNumberMovesForRemoval(
   elements: readonly ScoreElement[],
   removed: ReadonlySet<ScoreElement>,
   style: MeasureNumberStyle,
-): MeasureNumberMove[] {
+): PlacedNumberChange[] {
   if (!numbersStartMeasures(style)) {
     return [];
   }
 
-  const moves: MeasureNumberMove[] = [];
-  const taken = new Set<NoteElement>();
+  const moves: PlacedNumberChange[] = [];
 
   elements.forEach((element, index) => {
     if (!removed.has(element) || !isNote(element)) {
@@ -371,10 +395,8 @@ export function getMeasureNumberMovesForRemoval(
       }
       if (
         candidate.measureNumber == null &&
-        !taken.has(candidate) &&
         !elements.slice(index, next).some(endsMeasure)
       ) {
-        taken.add(candidate);
         moves.push({
           note: candidate,
           measureNumber: element.measureNumber,

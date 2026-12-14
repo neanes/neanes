@@ -1,9 +1,4 @@
-import {
-  BarHeight,
-  BarRole,
-  createBar,
-  measureNumberBeats,
-} from '@/models/Bar';
+import { BarHeight, BarRole, measureNumberBeats } from '@/models/Bar';
 import type { NoteElement, ScoreElement } from '@/models/Element';
 import { MeasureNumber } from '@/models/Neumes';
 import type { PageSetup } from '@/models/PageSetup';
@@ -11,37 +6,42 @@ import type { PageSetup } from '@/models/PageSetup';
 import type { BarChange, BarList } from './BarEditing';
 import {
   applyBarChanges,
+  createStartBar,
   cycleBar,
   findNote,
   getBarAt,
+  getBarBeforePosition,
   getBarChangesForInsertion,
   holdsBars,
   isMeasureEdge,
   isNote,
   mergeBars,
   positionAfter,
-  positionBefore,
   toBarChange,
   toggleBarBefore,
   visibleBar,
+  withoutEnd,
+  withoutStart,
 } from './BarEditing';
 import type { BeatBoundary, ElementBeatCount } from './BeatCounting';
 import { beatsBetween, findBeatsEnd, isZeroBeatsBetween } from './BeatCounting';
 import {
   BarChangeSet,
   deleteMarkedBar,
+  dropMeasureEdges,
   endsMeasureAt,
   findLastEdge,
   getMeasureExtent,
   getMeasureStartAt,
   insertsInsideMeasure,
-  toggleMarkedMeasure,
+  toggleMeasureAt,
 } from './MarkedMeasures';
 import type { BarStyle, Measure, MeasureDerivation } from './MeasureDerivation';
 import {
   after,
   compare,
   findBoundaryAt,
+  findFirstNote,
   hidesMeasureStarts,
   isMeasureBreak,
   lowerBound,
@@ -67,6 +67,15 @@ export interface MeasureAnalysis {
   derivation: MeasureDerivation;
 }
 
+/** A MeasureAnalysis with the measures to show in the editor. */
+export interface BarAnalysis extends MeasureAnalysis {
+  /**
+   * Those of the derivation and, where numbers start measures, the implicit
+   * ones between them.
+   */
+  measures: readonly Measure[];
+}
+
 const noEdit: NumberedMeasureEdit = { bars: [], numbers: [] };
 
 const clearNumber = (note: NoteElement): MeasureNumberChange => ({
@@ -74,13 +83,13 @@ const clearNumber = (note: NoteElement): MeasureNumberChange => ({
   measureNumber: null,
 });
 
-/** The first note after a position, up to another: it has the number. */
+// The first note of a measure: it has the number.
 function getFirstNote(
   elements: readonly ScoreElement[],
   start: BeatBoundary,
   end: BeatBoundary,
 ) {
-  const index = findNote(elements, start.index + 1, end.index, 1);
+  const index = findFirstNote(elements, { start, end });
   return index === null ? null : (elements[index] as NoteElement);
 }
 
@@ -159,8 +168,7 @@ function moveEnd(
 ): BarChange[] {
   const { start, end } = getEnds(derivation, measure.start, measure.end);
   const changes = new BarChangeSet(list, true);
-  const bar = getBarAt(list, end);
-  changes.set(end, bar?.startsMeasure ? { ...bar, startOnly: true } : null);
+  changes.set(end, withoutEnd(getBarAt(list, end)));
   changes.clearBetween(start, to, isMeasureEdge);
   changes.markMeasure(start, to);
   return changes.toBarChanges();
@@ -206,27 +214,27 @@ export function toggleTypedNumber(
 ): NumberedMeasureEdit {
   const measureNumber = note.measureNumber === number ? null : number;
   const numbers = [{ note, measureNumber }];
-  const measure =
-    analysis === null
-      ? null
-      : findMeasureAtElement(
-          analysis.derivation.measures,
-          list.elements.indexOf(note),
-        );
-  if (measure === null || !isMarked(list, analysis!, measure)) {
+  if (analysis === null) {
+    return { bars: [], numbers };
+  }
+  const measure = findMeasureAtElement(
+    analysis.derivation.measures,
+    list.elements.indexOf(note),
+  );
+  if (measure === null || !isMarked(list, analysis, measure)) {
     return { bars: [], numbers };
   }
   const first = getFirstNote(list.elements, measure.start, measure.end);
   if (first !== note || measureNumber === null) {
-    const removal = removeMeasure(list, analysis!, measure);
+    const removal = removeMeasure(list, analysis, measure);
     return {
       bars: removal.bars,
       numbers: first === note ? numbers : [...removal.numbers, ...numbers],
     };
   }
-  const end = findNewEnd(list, analysis!, measure, number);
+  const end = findNewEnd(list, analysis, measure, number);
   return {
-    bars: end === null ? [] : moveEnd(list, analysis!, measure, end),
+    bars: end === null ? [] : moveEnd(list, analysis, measure, end),
     numbers,
   };
 }
@@ -282,7 +290,7 @@ export function toggleNumberedMeasure(
     numbers.set(note, { note, measureNumber });
   }
   return {
-    bars: toggleMarkedMeasure(list, first, end, true),
+    bars: toggleMeasureAt(list, extent, true),
     numbers: [...numbers.values()],
   };
 }
@@ -359,7 +367,7 @@ function toggleMeasureEnd(
  */
 export function toggleNumberedBar(
   list: BarList,
-  analysis: (MeasureAnalysis & { measures: readonly Measure[] }) | null,
+  analysis: BarAnalysis | null,
   element: ScoreElement,
   role: BarRole,
   style: NumberedBarStyle,
@@ -385,7 +393,11 @@ export function toggleNumberedBar(
       isZeroBeatsBetween(analysis.counts, measure.start, after(index - 1))
     ) {
       return {
-        bars: toggleMarkedMeasure(list, index, index, true),
+        bars: toggleMeasureAt(
+          list,
+          getMeasureExtent(list, index, index, true),
+          true,
+        ),
         numbers: [],
       };
     }
@@ -403,11 +415,7 @@ export function toggleNumberedBarBefore(
   role: BarRole,
   style: NumberedBarStyle,
 ): NumberedMeasureEdit {
-  const index = list.elements.indexOf(element);
-  const half = style.barHeight === BarHeight.Half;
-  const position = holdsBars(element)
-    ? positionBefore(list.elements, index, half)
-    : positionAfter(list, index, half);
+  const position = getBarBeforePosition(list, element, style.barHeight);
   return (
     toggleMeasureEnd(list, position, role, style) ?? {
       bars: toggleBarBefore(list, element, role, style.barHeight),
@@ -512,21 +520,11 @@ export function getNumberedInsertionChanges(
     return [];
   }
   return [
-    toBarChange(
-      list,
-      position,
-      bar.startOnly ? null : { ...bar, startsMeasure: false },
-    ),
+    toBarChange(list, position, withoutStart(bar)),
     {
       element: last,
       key: 'barAfter',
-      value: mergeBars(
-        last.barAfter,
-        createBar(BarRole.MeasureEdge, {
-          startsMeasure: true,
-          startOnly: true,
-        }),
-      ),
+      value: mergeBars(last.barAfter, createStartBar()),
     },
   ];
 }
@@ -544,16 +542,9 @@ export function fitPastedMeasures(
   beforeBar: boolean,
 ) {
   if (insertsInsideMeasure(destination, after(index - 1), beforeBar)) {
-    for (const element of elements) {
-      if (isMeasureEdge(element.barAfter)) {
-        element.barAfter = null;
-      }
-      if (isNote(element)) {
-        element.measureNumber = null;
-        if (isMeasureEdge(element.barInside)) {
-          element.barInside = null;
-        }
-      }
+    dropMeasureEdges(elements);
+    for (const note of elements.filter(isNote)) {
+      note.measureNumber = null;
     }
     return;
   }
@@ -561,12 +552,6 @@ export function fitPastedMeasures(
   const last = findLastEdge(list);
   if (last !== null && last.bar.startsMeasure) {
     const { position, bar } = last;
-    applyBarChanges([
-      toBarChange(
-        list,
-        position,
-        bar.startOnly ? null : { ...bar, startsMeasure: false },
-      ),
-    ]);
+    applyBarChanges([toBarChange(list, position, withoutStart(bar))]);
   }
 }

@@ -1,9 +1,13 @@
-import { BarRole } from '@/models/Bar';
-
 import type { BeatBoundary, Beats, ElementBeatCount } from './BeatCounting';
 import { beatsBetween, snap } from './BeatCounting';
 import type { Measure, MeasureDerivation } from './MeasureDerivation';
-import { after, compare, lowerBound, noNumber } from './MeasureDerivation';
+import {
+  after,
+  compare,
+  hasEndBar,
+  lowerBound,
+  noNumber,
+} from './MeasureDerivation';
 
 // Where numbers start measures (see numbersStartMeasures), only unusual
 // measures are marked, and the music between them goes by twos. These two-beat
@@ -89,10 +93,7 @@ export function getShownMeasures(
     }
     if (e < edges.length && compare(edges[e].position, stretch.end) <= 0) {
       stretch.end = edges[e].position;
-      // A bar that only starts the measure after it does not end this one.
-      stretch.endBar = edges[e].bars.some(
-        ({ bar }) => bar.role === BarRole.MeasureEdge && !bar.startOnly,
-      );
+      stretch.endBar = hasEndBar(edges[e]);
       stretch.closed = true;
     }
     addMeasures(counts, stretch, shown);

@@ -7,36 +7,16 @@ import { cloneFootnote } from './FootnoteService';
 import type { LegacyBarStyle } from './LegacyBars';
 import type { pickBarStyle } from './LegacyBars';
 import { dropPartialMeasures } from './MarkedMeasures';
-import { beatNumbersAreCounted } from './MeasureDerivation';
-import type { MeasureNumberStyle } from './MeasureNumbers';
 import {
-  getCountedMeasureNumbers,
-  getHiddenNumberRemovals,
-  numbersAreHidden,
+  getNumberChangesForStyle,
+  getNumberValues,
   numbersStartMeasures,
+  styleChangesNumbers,
 } from './MeasureNumbers';
 import { fitPastedMeasures } from './NumberedMeasures';
 
 /** The bar style a passage was copied from. */
 export type CopiedStyle = ReturnType<typeof pickBarStyle>;
-
-// Makes the numbers fit the style `next`, as a style change does (see
-// createBarStyleChangeCommands): counted numbers become the counts of the
-// passage, and numbers that were hidden and would be drawn go.
-function fitNumbers(
-  list: BarList,
-  previous: MeasureNumberStyle,
-  next: LegacyBarStyle,
-) {
-  for (const { note, measureNumber, offsetX, offsetY } of [
-    ...getCountedMeasureNumbers(list, previous, next),
-    ...getHiddenNumberRemovals(list, previous, next),
-  ]) {
-    note.measureNumber = measureNumber;
-    note.measureNumberOffsetX = offsetX;
-    note.measureNumberOffsetY = offsetY;
-  }
-}
 
 /**
  * Makes the bars and numbers of a copied passage fit the score of the style
@@ -56,11 +36,9 @@ export function fitCopiedMeasures(
   }: { destination: BarList; index: number; beforeBar: boolean },
 ): Footnote[] {
   let bodies = footnotes;
-  if (
-    previous !== null &&
-    ((numbersAreHidden(previous) && !numbersStartMeasures(next)) ||
-      (beatNumbersAreCounted(previous) && !beatNumbersAreCounted(next)))
-  ) {
+  // The numbers change as with a style change (see
+  // createBarStyleChangeCommands).
+  if (previous !== null && styleChangesNumbers(previous, next)) {
     bodies = footnotes.map((footnote) =>
       Object.assign(cloneFootnote(footnote), { id: footnote.id }),
     );
@@ -68,7 +46,9 @@ export function fitCopiedMeasures(
       { elements, startBar: null },
       ...bodies.map(({ staff }) => staff),
     ]) {
-      fitNumbers(list, previous, next);
+      for (const change of getNumberChangesForStyle(list, previous, next)) {
+        Object.assign(change.note, getNumberValues(change));
+      }
     }
   }
   if (measuresAreMarked(next.barStylePreset)) {

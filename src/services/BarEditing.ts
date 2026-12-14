@@ -183,6 +183,24 @@ export function withRole(bar: Bar, role: BarRole): Bar {
   };
 }
 
+/** A bar that only starts a measure. */
+export function createStartBar(): Bar {
+  return createBar(BarRole.MeasureEdge, {
+    startsMeasure: true,
+    startOnly: true,
+  });
+}
+
+/** What is left of a bar when the measure it starts goes, if anything. */
+export function withoutStart(bar: Bar): Bar | null {
+  return bar.startOnly ? null : { ...bar, startsMeasure: false };
+}
+
+/** What is left of a bar when the measure it ends goes, if anything. */
+export function withoutEnd(bar: Bar | null): Bar | null {
+  return bar?.startsMeasure ? { ...bar, startOnly: true } : null;
+}
+
 // A bar with another glyph override and the role it implies.
 export function withGlyph(bar: Bar, glyph: MeasureBar): Bar {
   return { ...withRole(bar, getBarRoleForGlyph(glyph)), glyph };
@@ -290,7 +308,7 @@ export function getSettledPosition(
 
 // Where the bar before a neume or martyria goes: above a neume with a split
 // point at half height, else after the previous element.
-export function positionBefore(
+function positionBefore(
   elements: readonly ScoreElement[],
   index: number,
   half: boolean,
@@ -298,6 +316,22 @@ export function positionBefore(
   return half && hasSplitPoint(elements[index])
     ? { index, position: 'inside' }
     : { index: index - 1, position: 'after' };
+}
+
+/**
+ * Where Bar Before puts a bar on an element: before a neume or martyria, and
+ * else just before the next one. Null when it could not be drawn.
+ */
+export function getBarBeforePosition(
+  list: BarList,
+  element: ScoreElement,
+  barHeight: BarHeight,
+): BeatBoundary | null {
+  const index = list.elements.indexOf(element);
+  const half = barHeight === BarHeight.Half;
+  return holdsBars(element)
+    ? positionBefore(list.elements, index, half)
+    : positionAfter(list, index, half);
 }
 
 // Where the bar after an element goes, or null when it could not be drawn.
@@ -402,11 +436,7 @@ export function toggleBarBefore(
   role: BarRole,
   barHeight: BarHeight,
 ): BarChange[] {
-  const index = list.elements.indexOf(element);
-  const half = barHeight === BarHeight.Half;
-  const position = holdsBars(element)
-    ? positionBefore(list.elements, index, half)
-    : positionAfter(list, index, half);
+  const position = getBarBeforePosition(list, element, barHeight);
   if (position === null) {
     return [];
   }

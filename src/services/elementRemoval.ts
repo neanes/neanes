@@ -7,13 +7,15 @@ import { getMarkedBarBeforeRun } from './MarkedMeasures';
 import type { MeasureNumberStyle } from './MeasureNumbers';
 import {
   getMeasureNumberMovesForRemoval,
+  getNumberValues,
   numbersStartMeasures,
 } from './MeasureNumbers';
 
 /**
  * What removing elements does to bars and typed measure numbers: bars stay
  * in place (see getBarChangesForRemoval and, for marked measures,
- * getMarkedBarBeforeRun) and a typed number moves to the next neume (see getMeasureNumberMovesForRemoval). Compute before removing.
+ * getMarkedBarBeforeRun) and a typed number moves to the next neume (see
+ * getMeasureNumberMovesForRemoval). Compute before removing.
  */
 export function getRemovalChanges(
   list: BarList,
@@ -33,13 +35,6 @@ export function getRemovalChanges(
       list.elements,
       removedSet,
       style,
-    ).map((move) => ({
-      note: move.note,
-      values: {
-        measureNumber: move.measureNumber,
-        measureNumberOffsetX: move.offsetX,
-        measureNumberOffsetY: move.offsetY,
-      },
-    })),
+    ).map((move) => ({ note: move.note, values: getNumberValues(move) })),
   };
 }

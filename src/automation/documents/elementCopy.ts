@@ -6,6 +6,7 @@ import type { Score } from '@/models/Score';
 import type { Workspace } from '@/models/Workspace';
 import { fitCopiedMeasures } from '@/services/CopiedMeasures';
 import { createBarChangeCommands } from '@/services/elementEditing';
+import { getInsertionChanges } from '@/services/elementInsertion';
 import {
   captureFootnotes,
   prepareFootnotePaste,
@@ -24,7 +25,6 @@ import {
 } from '@/utils/clipboardStyles';
 
 import { elementPropertySchemas } from '../contracts/elementPropertySchemas';
-import { getInsertionChanges } from './barEdits';
 import { childCollections } from './elementDiscovery';
 import type { ElementEditPlan } from './elementEdits';
 

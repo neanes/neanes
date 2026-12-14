@@ -7,7 +7,9 @@ import type { ScoreElement } from '@/models/Element';
 import type { BarChange, BarList, PlacedBar } from './BarEditing';
 import {
   applyBarChanges,
+  createStartBar,
   cycleBar,
+  findNote,
   getBarAt,
   hasSplitPoint,
   isMeasureEdge,
@@ -15,6 +17,7 @@ import {
   toBarChange,
   toElementBarChange,
   toggleBarBefore,
+  withoutEnd,
 } from './BarEditing';
 import type { BeatBoundary } from './BeatCounting';
 import { countBeatsAround, knownTwelfths } from './BeatCounting';
@@ -162,10 +165,6 @@ export class BarChangeSet {
     });
   }
 
-  public add(change: BarChange) {
-    this.set(getChangePosition(this.list, change), change.value);
-  }
-
   /**
    * Removes the measure from `start` to `end` with its subdivisions. An edge
    * shared with the measure beside it stays for that one.
@@ -179,21 +178,14 @@ export class BarChangeSet {
         : null,
     );
     this.clearBetween(start, end, () => true);
-    const endBar = getBarAt(this.list, end)!;
-    this.set(end, endBar.startsMeasure ? { ...endBar, startOnly: true } : null);
+    this.set(end, withoutEnd(getBarAt(this.list, end)));
   }
 
   /** Puts the bars of a measure at `start` and `end`, keeping edges there. */
   public markMeasure(start: BeatBoundary, end: BeatBoundary) {
     const startBar = this.edgeAt(start);
     if (startBar === null) {
-      this.set(
-        start,
-        createBar(BarRole.MeasureEdge, {
-          startsMeasure: true,
-          startOnly: true,
-        }),
-      );
+      this.set(start, createStartBar());
     } else {
       this.set(
         start,
@@ -352,29 +344,28 @@ export function getMeasureExtent(
  *
  * Measures do not overlap: any other measure the neumes belong to is removed.
  * A bar already at either end is used, also from beyond a martyria and the
- * like, which take no beats. `numbered` is for measures with numbers (see
- * NumberedMeasures).
+ * like, which take no beats.
  */
 export function toggleMarkedMeasure(
   list: BarList,
   start: number,
   end: number,
+): BarChange[] {
+  const first = findNote(list.elements, start, end, 1);
+  return first === null
+    ? []
+    : toggleMeasureAt(list, getMeasureExtent(list, first, end, false));
+}
+
+/**
+ * toggleMarkedMeasure for an extent from getMeasureExtent. `numbered` is for
+ * measures with numbers (see NumberedMeasures).
+ */
+export function toggleMeasureAt(
+  list: BarList,
+  { start: startAt, end: endAt }: { start: BeatBoundary; end: BeatBoundary },
   numbered = false,
 ): BarChange[] {
-  const { elements } = list;
-  let first = start;
-  while (first <= end && !isNote(elements[first])) {
-    first++;
-  }
-  if (first > end) {
-    return [];
-  }
-  const { start: startAt, end: endAt } = getMeasureExtent(
-    list,
-    first,
-    end,
-    numbered,
-  );
   const startBar = getBarAt(list, startAt);
   const endBar = getBarAt(list, endAt);
   const changes = new BarChangeSet(list, numbered);
@@ -537,6 +528,18 @@ export function insertsInsideMeasure(
     : startsMeasureAt(list, { position, bar });
 }
 
+/** Removes the measure edges of new elements, leaving only subdivisions. */
+export function dropMeasureEdges(elements: readonly ScoreElement[]) {
+  for (const element of elements) {
+    if (isMeasureEdge(element.barAfter)) {
+      element.barAfter = null;
+    }
+    if (isNote(element) && isMeasureEdge(element.barInside)) {
+      element.barInside = null;
+    }
+  }
+}
+
 /**
  * Removes the bars that do not belong with new elements about to be pasted:
  * those that mark no whole measure among them, since a lone end would change
@@ -550,11 +553,10 @@ export function dropPartialMeasures(
   index: number,
   beforeBar: boolean,
 ) {
-  const insideMeasure = insertsInsideMeasure(
-    destination,
-    after(index - 1),
-    beforeBar,
-  );
+  if (insertsInsideMeasure(destination, after(index - 1), beforeBar)) {
+    dropMeasureEdges(elements);
+    return;
+  }
   const list: BarList = { elements, startBar: null };
   const kept = new Set<Bar>();
   let start: Bar | null = null;
@@ -578,8 +580,7 @@ export function dropPartialMeasures(
   }
   const changes = new BarChangeSet(list);
   for (const { position, bar } of all) {
-    const keeps = insideMeasure ? !isMeasureEdge(bar) : kept.has(bar);
-    if (!keeps) {
+    if (!kept.has(bar)) {
       changes.set(position, null);
     } else if (bar === start) {
       // It ends a measure, but the one it starts is not whole.

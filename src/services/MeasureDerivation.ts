@@ -171,6 +171,27 @@ export const after = (index: number): BeatBoundary => ({
   position: 'after',
 });
 
+/**
+ * The index of the first note that starts in a measure, which has its number.
+ * A note split by the start of the measure starts in the one before.
+ */
+export function findFirstNote(
+  elements: readonly ScoreElement[],
+  { start, end }: Pick<Measure, 'start' | 'end'>,
+) {
+  return findNote(elements, start.index + 1, end.index, 1);
+}
+
+/**
+ * Whether the bars at a boundary end the measure before it. One that only
+ * starts the next measure does not.
+ */
+export function hasEndBar({ bars }: Pick<MeasureBoundary, 'bars'>) {
+  return bars.some(
+    ({ bar }) => bar.role === BarRole.MeasureEdge && !bar.startOnly,
+  );
+}
+
 // A boundary while merging. Section edges have no role of their own.
 interface Item {
   position: BeatBoundary;
@@ -737,12 +758,7 @@ function deriveOpen(
   const edge = items[to];
   const isCut = nextNumber !== null && compare(nextNumber, edge.position) < 0;
   const end = isCut ? nextNumber : edge.position;
-  // A bar that only starts the next measure does not end this one.
-  const endBar =
-    !isCut &&
-    edge.bars.some(
-      ({ bar }) => bar.role === BarRole.MeasureEdge && !bar.startOnly,
-    );
+  const endBar = !isCut && hasEndBar(edge);
 
   const measure = buildMeasure(
     section,

@@ -70,7 +70,6 @@ describe('applyBarStylePreset', () => {
     expect(karas.barMeasureSides).toBe(BarMeasureSides.Both);
     expect(karas.barMartyriaPlacement).toBe(BarMartyriaPlacement.Above);
     expect(karas.barHeight).toBe(BarHeight.Half);
-    expect(karas.barNumberEveryMeasure).toBe(false);
   });
 
   it('sets the Simonos Petras options', () => {
@@ -78,7 +77,6 @@ describe('applyBarStylePreset', () => {
       barUnbarredStretch: BarUnbarredStretch.Unmarked,
       barHeight: BarHeight.Full,
       barMeasureSides: BarMeasureSides.End,
-      barNumberEveryMeasure: false,
       barMartyriaPlacement: BarMartyriaPlacement.After,
       barLineBreak: BarLineBreak.End,
     });
@@ -101,7 +99,6 @@ describe('applyBarStylePreset', () => {
           barStylePreset: next,
           barUnbarredStretch: BarUnbarredStretch.Unmarked,
           barMeasureSides: BarMeasureSides.End,
-          barNumberEveryMeasure: false,
         });
       }
     },
@@ -234,27 +231,18 @@ describe('getBarStyleSample', () => {
       'barMartyriaPlacement',
       BarMartyriaPlacement.After,
     );
-    setBarStyleOption(settings, 'barNumberEveryMeasure', true);
 
     expect(settings.barStylePreset).toBe(BarStylePreset.Custom);
     expect(sample(settings)).toEqual([
-      1,
-      MeasureNumber.Four,
-      3,
+      4,
       MeasureBar.MeasureBarDouble,
-      1,
-      MeasureNumber.Six,
-      3,
+      4,
       MeasureBar.MeasureBarTheseos,
       2,
       MeasureBar.MeasureBarDouble,
-      1,
-      MeasureNumber.Three,
-      2,
-      MeasureBar.MeasureBarRight,
-      1,
-      MeasureNumber.Four,
       3,
+      MeasureBar.MeasureBarRight,
+      4,
       'M',
       MeasureBar.MeasureBarRight,
     ]);

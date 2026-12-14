@@ -300,10 +300,42 @@ describe('applyLegacyBarFields', () => {
 
     applyLegacyBarFields(elements, style(BarHeight.Half));
 
+    // The stronger of the two ends the line.
+    expect(slots(elements)).toEqual([
+      [null, MeasureBarShortDouble],
+      [null, null],
+      [null, null],
+    ]);
+  });
+
+  it('draws a bar after a right-aligned martyria at the line break', () => {
+    const elements = [note(), martyria(), note()];
+    (elements[1] as MartyriaElement).alignRight = true;
+    elements[1].barAfter = createBar(BarRole.MeasureEdge);
+    const drawn = (preset: BarStylePreset, barLineBreak: BarLineBreak) => {
+      const pageSetup = style(BarHeight.Half);
+      Object.assign(pageSetup, { barStylePreset: preset, barLineBreak });
+      applyLegacyBarFields(elements, pageSetup);
+      const [before, , after] = slots(elements);
+      return [before![1], after![0]];
+    };
+    const { Karas, None } = BarStylePreset;
+
+    expect(drawn(Karas, BarLineBreak.End)).toEqual([MeasureBarTop, null]);
+    expect(drawn(Karas, BarLineBreak.Start)).toEqual([null, MeasureBarTop]);
+    expect(drawn(Karas, BarLineBreak.Both)).toEqual([
+      MeasureBarTop,
+      MeasureBarTop,
+    ]);
+    // Older scores open like this, and drew it only at the start.
+    expect(drawn(None, BarLineBreak.Both)).toEqual([null, MeasureBarTop]);
+
+    elements.pop();
+    expect(slots(elements).length).toBe(2);
+    applyLegacyBarFields(elements, style(BarHeight.Half));
     expect(slots(elements)).toEqual([
       [null, MeasureBarTop],
       [null, null],
-      [MeasureBarShortDouble, null],
     ]);
   });
 
@@ -504,6 +536,23 @@ describe('line-break glyphs', () => {
     expect(lineBreak(elements[2])).toEqual([null, MeasureBarShortDouble]);
   });
 
+  it('starts the next line with the bar after an inline martyria', () => {
+    for (const lineBreakMode of Object.values(BarLineBreak)) {
+      const { elements: notes, pageSetup } = measures(lineBreakMode);
+      pageSetup.barMartyriaPlacement = BarMartyriaPlacement.After;
+      const elements = [...notes.slice(0, 2), martyria(), ...notes.slice(2)];
+
+      applyLegacyBarFields(elements, pageSetup);
+
+      // Nothing for the end of the line, so the bar stays on the note.
+      expect((elements[3] as NoteElement).measureBarLeft).toBe(
+        MeasureBarShortDouble,
+      );
+      expect((elements[3] as NoteElement).lineBreakBarEnd).toBeNull();
+      expect((elements[2] as MartyriaElement).measureBarRight).toBeNull();
+    }
+  });
+
   it('reports the elements whose drawn bars changed', () => {
     const { elements, pageSetup } = measures(BarLineBreak.Both);
 
@@ -668,7 +717,6 @@ describe('bar serialization', () => {
     score.pageSetup.barStylePreset = BarStylePreset.Karas;
     score.pageSetup.barUnbarredStretch = BarUnbarredStretch.Measure;
     score.pageSetup.barHeight = BarHeight.Full;
-    score.pageSetup.barNumberEveryMeasure = true;
     score.pageSetup.barLineBreak = BarLineBreak.Start;
     score.pageSetup.barMeasureSides = BarMeasureSides.Both;
     score.pageSetup.barMartyriaPlacement = BarMartyriaPlacement.After;
@@ -679,7 +727,6 @@ describe('bar serialization', () => {
       barStylePreset: BarStylePreset.Karas,
       barUnbarredStretch: BarUnbarredStretch.Measure,
       barHeight: BarHeight.Full,
-      barNumberEveryMeasure: true,
       barLineBreak: BarLineBreak.Start,
       barMeasureSides: BarMeasureSides.Both,
       barMartyriaPlacement: BarMartyriaPlacement.After,

@@ -1,5 +1,5 @@
 import type { Bar } from '@/models/Bar';
-import { BarHeight, BarRole } from '@/models/Bar';
+import { BarHeight, BarRole, barTypesAreChosen } from '@/models/Bar';
 import { toInlineMeasureBar } from '@/models/NeumeReplacements';
 import { MeasureBar } from '@/models/Neumes';
 import type { PageSetup } from '@/models/PageSetup';
@@ -29,7 +29,7 @@ export interface BoundaryGlyphs {
   start: MeasureBar | null;
 }
 
-export type BarGlyphStyle = Pick<PageSetup, 'barHeight'>;
+export type BarGlyphStyle = Pick<PageSetup, 'barHeight' | 'barStylePreset'>;
 
 const SINGLE = {
   [BarHeight.Full]: MeasureBar.MeasureBarRight,
@@ -111,7 +111,10 @@ export function hasDoubleOuterBars(measure: Measure) {
  * without overrides): double if the measure has double outer bars, else
  * single, at the style's bar height.
  */
-export function getMeasureEdgeGlyph(measure: Measure, style: BarGlyphStyle) {
+export function getMeasureEdgeGlyph(
+  measure: Measure,
+  style: Pick<BarGlyphStyle, 'barHeight'>,
+) {
   return hasDoubleOuterBars(measure)
     ? DOUBLE[style.barHeight]
     : SINGLE[style.barHeight];
@@ -131,7 +134,9 @@ function positionKey({ index, position }: BeatBoundary) {
  * - A measure edge draws, on each side, a double bar if the measure on that
  *   side has double outer bars (see hasDoubleOuterBars), otherwise a single
  *   bar. On one line the stronger of the two is drawn.
- * - The bar height option picks full or short glyphs.
+ * - The bar height option picks full or short glyphs, but a bar inside a
+ *   neume, drawn above it, is always short unless the user chooses the types
+ *   of bars (see barTypesAreChosen).
  */
 export function resolveBarGlyphs(
   derivation: Pick<MeasureDerivation, 'boundaries' | 'measures'>,
@@ -178,7 +183,18 @@ export function resolveBarGlyphs(
         ? toInlineMeasureBar(startOverride)
         : styleGlyph(measuresStarting.get(key));
 
-    result.set(boundary, { inline: strongerGlyph(end, start), end, start });
+    const glyphs = { inline: strongerGlyph(end, start), end, start };
+    result.set(
+      boundary,
+      boundary.position.position === 'inside' &&
+        !barTypesAreChosen(style.barStylePreset)
+        ? {
+            inline: withGlyphHeight(glyphs.inline!, BarHeight.Half),
+            end: withGlyphHeight(end, BarHeight.Half),
+            start: withGlyphHeight(start, BarHeight.Half),
+          }
+        : glyphs,
+    );
   }
 
   return result;

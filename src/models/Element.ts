@@ -615,8 +615,10 @@ export class NoteElement extends FootnoteAnchorElement {
   // line). Set by applyLegacyBarFields.
   public lineBreakBarEnd: MeasureBar | null = null;
   public lineBreakBarStart: MeasureBar | null = null;
-  // Whether the marked measure this note starts needs a number that its beats
-  // do not give (see Measure.needsNumber). Set by applyLegacyBarFields.
+  // Whether the editor shows that a number is missing here: the marked measure
+  // this note starts needs one that its beats do not give (see
+  // Measure.needsNumber), or the note's counted number has no glyph or no
+  // measure. Set by applyLegacyBarFields.
   public needsMeasureNumber: boolean = false;
   // The measure number drawn above the note: typed or counted, by the bar
   // style (set by applyLegacyBarFields; see getDrawnMeasureNumbers).

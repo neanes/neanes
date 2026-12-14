@@ -152,7 +152,6 @@
     "sharp": "Диез",
     "measureNumber": "Номер такта",
     "measureNumberCounted": "Номер такта, вычисляется по тактовым чертам",
-    "measureNumberAutomatic": "«Нумеровать каждый такт» уже ставит число в этом такте",
     "noteIndicator": "Обозначение ноты",
     "isonIndicator": "Знак исона",
     "acceptsLyrics": "Допускает текст",

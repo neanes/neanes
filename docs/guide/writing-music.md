@@ -122,7 +122,7 @@ Choose a type to add a bar before the selected element, choose it again to move 
 
 A bar can also go before the first neume of a score. Moving left from that neume selects the bar, and moving left again goes to the start of the score.
 
-In the styles that mark measures, Neanes chooses how each bar is drawn from the bar style in Page Setup and the measures on either side. A measure with a subdivision gets double bars (unless it is longer than 12 beats), and a bar next to a martyria is drawn above it, unless the martyria is aligned right. When a line breaks at a bar, the bar is drawn at the end of the line. Deleting neumes never moves bars: deleting every neume of a measure leaves one bar, the stronger of the two.
+In the styles that mark measures, Neanes chooses how each bar is drawn from the bar style in Page Setup and the measures on either side. A measure with a subdivision gets double bars (unless it is longer than 12 beats), and a bar above a neume is at half height. The style also decides whether a bar next to a martyria goes above or after it, and where a bar is drawn when a line breaks there. Deleting neumes never moves bars: deleting every neume of a measure leaves one bar, the stronger of the two.
 
 In a classical score, which prints no bars, choose the **Not Printed** bar style and mark only the measures you want to:
 
@@ -138,7 +138,7 @@ In a score from an earlier version, where you chose each bar's glyph, a bar keep
 On a selected quantitative neume, the **Measure Number** control adds a number above the music; choose the same number again to remove it. What the number means depends on the **What counts as a measure** option of the bar style:
 
 - **Two beats, unless numbered** (Simonos Petras): you choose the number. It starts a measure of that many beats at its neume, and Neanes adds the bar where those beats end. See [Number measures as in the Simonos Petras scores](#number-measures-as-in-the-simonos-petras-scores).
-- **Every stretch between bars is a measure** (Karas): Neanes counts the number. **Measure Number** is a single button that adds or removes the number of the selected neume's measure. The number goes on the first neume of the measure, whichever neume is selected. It shows the beats of the measure, and it updates when you move the bars. To number every measure, turn on **Number every measure** in the bar style; the button and its shortcuts then do nothing in measures that are already numbered.
+- **Every stretch between bars is a measure** (Karas): Neanes counts the number. **Measure Number** is a single button that adds a number above the selected neume, or removes it. You decide which neumes of a measure show one. It shows the beats of the whole measure that the neume starts in, and it updates when you move the bars. While you edit, a question mark shows where there is no number to draw: outside a measure, or where the beats are not a whole number from 2 to 8.
 - With the **Bars Only** or **Not Printed** style, the number is printed as you typed it.
 
 ### Number measures as in the Simonos Petras scores

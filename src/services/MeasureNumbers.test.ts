@@ -19,13 +19,10 @@ import { PageSetup } from '@/models/PageSetup';
 
 import { applyLegacyBarFields } from './LegacyBars';
 import { deriveMeasures } from './MeasureDerivation';
-import { findMeasureAtElement } from './MeasureFeedback';
 import type { MeasureNumberStyle } from './MeasureNumbers';
 import {
   getCountedMeasureNumbers,
-  getCountedNumberToggle,
   getDrawnMeasureNumbers,
-  getEveryMeasureNumberIndex,
   getMeasureNumberMovesForRemoval,
 } from './MeasureNumbers';
 
@@ -51,21 +48,18 @@ function pageSetup(overrides: Partial<PageSetup>) {
 const SIMONOS_PETRAS = {
   barStylePreset: BarStylePreset.SimonosPetras,
   barUnbarredStretch: BarUnbarredStretch.Unmarked,
-  barNumberEveryMeasure: false,
   barPrintBeatNumbers: true,
 };
 
 const KARAS = {
   barStylePreset: BarStylePreset.Karas,
   barUnbarredStretch: BarUnbarredStretch.Measure,
-  barNumberEveryMeasure: false,
   barPrintBeatNumbers: true,
 };
 
 const NONE = {
   barStylePreset: BarStylePreset.None,
   barUnbarredStretch: BarUnbarredStretch.Unmarked,
-  barNumberEveryMeasure: false,
   barPrintBeatNumbers: true,
 };
 
@@ -98,12 +92,6 @@ describe('getDrawnMeasureNumbers', () => {
     ]);
   });
 
-  it('draws typed numbers whatever "Number every measure" says', () => {
-    expect(
-      drawn(typed(), { ...SIMONOS_PETRAS, barNumberEveryMeasure: true }),
-    ).toEqual([null, MeasureNumber.Three, null, null]);
-  });
-
   it('draws no typed numbers without "Print beat numbers"', () => {
     const hidden = { barPrintBeatNumbers: false };
     expect(drawn(typed(), { ...SIMONOS_PETRAS, ...hidden })).toEqual([
@@ -130,33 +118,7 @@ describe('getDrawnMeasureNumbers', () => {
     ]);
   });
 
-  it('numbers every closed measure with "Number every measure"', () => {
-    const elements = [
-      n(),
-      n({ bar: true }),
-      n({ number: MeasureNumber.Two }),
-      n(),
-      n({ bar: true }),
-      n({ bar: true }),
-      n(),
-      n(),
-    ];
-
-    // 2 beats, 3 beats (the typed 2 draws the count), a single beat (no
-    // glyph for 1), then an open measure.
-    expect(drawn(elements, { ...KARAS, barNumberEveryMeasure: true })).toEqual([
-      MeasureNumber.Two,
-      null,
-      MeasureNumber.Three,
-      null,
-      null,
-      null,
-      null,
-      null,
-    ]);
-  });
-
-  it('draws the counted beats for typed numbers only by default', () => {
+  it('draws the counted beats for typed numbers only', () => {
     const elements = [
       n(),
       n({ bar: true }),
@@ -182,105 +144,6 @@ describe('getDrawnMeasureNumbers', () => {
       null,
       MeasureNumber.Two,
       null,
-    ]);
-  });
-});
-
-describe('getEveryMeasureNumberIndex', () => {
-  function indices(elements: ScoreElement[], style: MeasureNumberStyle) {
-    elements.forEach((element, index) => (element.index = index));
-    return deriveMeasures({ elements, startBar: null }, style).measures.map(
-      (measure) => getEveryMeasureNumberIndex(elements, measure, style),
-    );
-  }
-
-  // 2 beats, 3 beats, a single beat (no glyph for 1), then an open measure.
-  const score = () => [
-    n(),
-    n({ bar: true }),
-    n({ number: MeasureNumber.Two }),
-    n({ number: MeasureNumber.Two }),
-    n({ bar: true }),
-    n({ bar: true }),
-    n(),
-    n(),
-  ];
-
-  it('finds the first neume of each measure that draws a number', () => {
-    expect(indices(score(), { ...KARAS, barNumberEveryMeasure: true })).toEqual(
-      [0, 2, null, null],
-    );
-  });
-
-  it('finds none unless every measure is numbered from the bars', () => {
-    for (const style of [
-      KARAS,
-      { ...SIMONOS_PETRAS, barNumberEveryMeasure: true },
-    ]) {
-      const result = indices(score(), style);
-      expect(result.length).toBeGreaterThan(0);
-      expect(result.every((index) => index == null)).toBe(true);
-    }
-  });
-});
-
-describe('getCountedNumberToggle', () => {
-  const EVERY = { ...KARAS, barNumberEveryMeasure: true };
-
-  function toggle(
-    elements: ScoreElement[],
-    index: number,
-    style: MeasureNumberStyle = KARAS,
-  ) {
-    elements.forEach((element, i) => (element.index = i));
-    const { measures } = deriveMeasures({ elements, startBar: null }, style);
-    return getCountedNumberToggle(
-      elements,
-      findMeasureAtElement(measures, index),
-      elements[index] as NoteElement,
-      style,
-      MeasureNumber.Two,
-    ).map(({ note, measureNumber }) => [note.index, measureNumber]);
-  }
-
-  // Measures of 2 and 3 beats; `numbered` are the notes with a number.
-  const score = (...numbered: number[]) =>
-    [false, true, false, false, true].map((bar, index) =>
-      n({
-        bar,
-        number: numbered.includes(index) ? MeasureNumber.Two : undefined,
-      }),
-    );
-
-  it('numbers the first neume whichever neume is selected', () => {
-    for (const index of [2, 3, 4]) {
-      expect(toggle(score(0), index)).toEqual([[2, MeasureNumber.Two]]);
-    }
-  });
-
-  it('skips elements before the first neume', () => {
-    expect(toggle([sectionMarker(), ...score()], 2)).toEqual([
-      [1, MeasureNumber.Two],
-    ]);
-  });
-
-  it('removes every number in the measure from any neume', () => {
-    expect(toggle(score(0, 2), 4)).toEqual([[2, null]]);
-    expect(toggle(score(0, 3, 4), 2)).toEqual([
-      [3, null],
-      [4, null],
-    ]);
-  });
-
-  it('only removes other numbers where every measure is numbered', () => {
-    expect(toggle(score(2), 3, EVERY)).toEqual([]);
-    expect(toggle(score(2, 4), 3, EVERY)).toEqual([[4, null]]);
-  });
-
-  it('toggles the neume itself outside a measure', () => {
-    expect(toggle([n(), n()], 1)).toEqual([[1, MeasureNumber.Two]]);
-    expect(toggle([n(), n({ number: MeasureNumber.Two })], 1)).toEqual([
-      [1, null],
     ]);
   });
 });
@@ -398,41 +261,6 @@ describe('getCountedMeasureNumbers', () => {
     expect(after.measures).toEqual([{ start: -1, end: 3, beats: 4 }]);
   });
 
-  it('writes the numbers of "Number every measure" when counting stops', () => {
-    const score = () => [
-      n(),
-      n({ bar: true }),
-      n(),
-      n(),
-      n({ bar: true }),
-      n(),
-    ];
-    const style = { ...KARAS, barNumberEveryMeasure: true };
-
-    for (const next of [SIMONOS_PETRAS, NONE]) {
-      const elements = score();
-      const before = layout(elements, style);
-      apply(
-        getCountedMeasureNumbers({ elements, startBar: null }, style, next),
-      );
-      const after = layout(elements, next);
-
-      // 2 and 3 beats, then an open measure, which draws nothing.
-      expect(after.numbers).toEqual(before.numbers);
-      expect(after.numbers).toEqual([
-        MeasureNumber.Two,
-        null,
-        MeasureNumber.Three,
-        null,
-        null,
-        null,
-      ]);
-      if (next === SIMONOS_PETRAS) {
-        expect(after.measures).toEqual(before.measures.slice(0, 2));
-      }
-    }
-  });
-
   it('leaves a measure starting inside a neume unnumbered', () => {
     const elements = [
       n(),
@@ -443,16 +271,15 @@ describe('getCountedMeasureNumbers', () => {
     ];
     elements[1].quantitativeNeume = QuantitativeNeume.RunningElaphron;
     elements[1].barInside = createBar(BarRole.MeasureEdge);
-    const style = { ...KARAS, barNumberEveryMeasure: true };
-    const counted = layout(elements, style);
+    const counted = layout(elements, KARAS);
 
     // The measure from inside the running elaphron draws its count, but no
     // typed number can start it there.
     expect(counted.measures[1].start).toBe(1);
-    expect(counted.numbers[2]).not.toBeNull();
+    expect(counted.numbers[3]).not.toBeNull();
     const changes = getCountedMeasureNumbers(
       { elements, startBar: null },
-      style,
+      KARAS,
       SIMONOS_PETRAS,
     );
     expect(pairs(changes)).toEqual([[elements[3], null]]);
@@ -496,50 +323,36 @@ describe('getCountedMeasureNumbers', () => {
     }
   });
 
-  it('carries the offsets of a number moved to the start of its measure', () => {
-    const elements = [
-      n(),
-      n({ number: MeasureNumber.Seven }),
-      n({ number: MeasureNumber.Two }),
-      n({ bar: true }),
-    ];
-    elements[0].measureNumberOffsetX = 3;
-    elements[1].measureNumberOffsetX = 5;
-    elements[1].measureNumberOffsetY = -10;
-    elements[2].measureNumberOffsetY = 7;
-
-    // The first typed number's offsets move with it; the others are cleared.
-    expect(
+  it('keeps offsets only on a number that stays on its neume', () => {
+    const score = (first?: MeasureNumber) => {
+      const elements = [
+        n({ number: first }),
+        n({ number: MeasureNumber.Seven }),
+        n({ bar: true }),
+      ];
+      elements[0].measureNumberOffsetX = 3;
+      elements[1].measureNumberOffsetX = 5;
+      return elements;
+    };
+    const change = (elements: NoteElement[]) =>
       getCountedMeasureNumbers(
         { elements, startBar: null },
         KARAS,
         SIMONOS_PETRAS,
-      ),
-    ).toEqual([
-      {
-        note: elements[0],
-        measureNumber: MeasureNumber.Four,
-        offsetX: 5,
-        offsetY: -10,
-      },
-      { note: elements[1], measureNumber: null, offsetX: null, offsetY: null },
-      { note: elements[2], measureNumber: null, offsetX: null, offsetY: null },
-    ]);
+      ).map(({ note, measureNumber, offsetX }) => [
+        note.index,
+        measureNumber,
+        offsetX,
+      ]);
 
-    // A number drawn on the first note by "Number every measure" keeps its
-    // place.
-    expect(
-      getCountedMeasureNumbers(
-        { elements, startBar: null },
-        { ...KARAS, barNumberEveryMeasure: true },
-        SIMONOS_PETRAS,
-      )[0],
-    ).toEqual({
-      note: elements[0],
-      measureNumber: MeasureNumber.Four,
-      offsetX: 3,
-      offsetY: null,
-    });
+    expect(change(score())).toEqual([
+      [0, MeasureNumber.Three, null],
+      [1, null, null],
+    ]);
+    expect(change(score(MeasureNumber.Two))).toEqual([
+      [0, MeasureNumber.Three, 3],
+      [1, null, null],
+    ]);
   });
 
   it('changes nothing while numbers stay counted or were typed', () => {
@@ -605,13 +418,28 @@ describe('bars on both sides of a typed measure', () => {
     const elements = [n(), n(), n({ bar: true })];
     applyLegacyBarFields(elements, pageSetup(KARAS));
 
-    const changed = applyLegacyBarFields(
-      elements,
-      pageSetup({ ...KARAS, barNumberEveryMeasure: true }),
-    );
+    elements[1].measureNumber = MeasureNumber.Two;
+    const changed = applyLegacyBarFields(elements, pageSetup(KARAS));
 
-    expect([...changed]).toEqual([elements[0]]);
-    expect(elements[0].drawnMeasureNumber).toBe(MeasureNumber.Three);
+    expect([...changed]).toEqual([elements[1]]);
+    expect(elements[1].drawnMeasureNumber).toBe(MeasureNumber.Three);
+  });
+
+  it('marks counted numbers that have no glyph or no measure', () => {
+    const elements = [
+      n({ number: MeasureNumber.Two }),
+      n({ number: MeasureNumber.Two, bar: true }),
+      n({ number: MeasureNumber.Two, bar: true }),
+      n({ bar: true }),
+    ];
+    const marked = () => elements.map((note) => note.needsMeasureNumber);
+
+    applyLegacyBarFields(elements, pageSetup(KARAS));
+    expect(marked()).toEqual([false, false, true, false]);
+
+    elements.forEach((note) => (note.barAfter = null));
+    applyLegacyBarFields(elements, pageSetup(KARAS));
+    expect(marked()).toEqual([true, true, true, false]);
   });
 
   it('draws the typed number of a note outside a staff', () => {

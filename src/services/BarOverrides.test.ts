@@ -570,7 +570,8 @@ describe('saved glyphs that match the style', () => {
 
     expect(inside.barInside).toEqual(
       createBar(BarRole.MeasureEdge, {
-        glyph: MeasureBarDouble,
+        // Above a neume, so it stays short.
+        glyph: MeasureBarShortDouble,
         offsetX: 0.5,
       }),
     );
@@ -583,6 +584,41 @@ describe('saved glyphs that match the style', () => {
         edge(),
       ]);
     }
+  });
+
+  it('keep bars above neumes and martyriae short in Bars Only', () => {
+    const inside = note(QuantitativeNeume.RunningElaphron);
+    inside.barInside = edge();
+    const martyria = new MartyriaElement();
+    const elements = [note(), inside, note(), martyria, note(), note()];
+    elements[2].barAfter = edge();
+    elements[4].barAfter = edge();
+    const workspace = workspaceWith(elements, BarStylePreset.Karas);
+    updatePageSetup(workspace, { barHeight: BarHeight.Full }, 'page');
+    layOut(workspace);
+    const drawn = () =>
+      [inside, martyria, elements[5]].map(
+        (element) => (element as NoteElement).measureBarLeft,
+      );
+    const expected = [
+      MeasureBar.MeasureBarTopAbove,
+      MeasureBar.MeasureBarTopAbove,
+      MeasureBar.MeasureBarRight,
+    ];
+    expect(drawn()).toEqual(expected);
+
+    switchStyle(workspace, BarStylePreset.None);
+    expect(drawn()).toEqual(expected);
+    expect(inside.barInside).toEqual(saved(MeasureBarTop));
+
+    switchStyle(workspace, BarStylePreset.SimonosPetras);
+    expect(inside.barInside).toEqual(edge());
+
+    // In Bars Only the user can still choose a full bar there.
+    switchStyle(workspace, BarStylePreset.None);
+    inside.barInside = saved(MeasureBar.MeasureBarRight);
+    layOut(workspace);
+    expect(inside.measureBarLeft).toBe(MeasureBar.MeasureBarRightAbove);
   });
 
   it('stay while bars are not printed, which draw nothing', () => {

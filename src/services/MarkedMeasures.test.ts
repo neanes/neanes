@@ -31,7 +31,6 @@ import { deriveMeasures } from './MeasureDerivation';
 const style = {
   barStylePreset: BarStylePreset.NotPrinted,
   barUnbarredStretch: BarUnbarredStretch.Unmarked,
-  barNumberEveryMeasure: false,
   barPrintBeatNumbers: true,
 };
 

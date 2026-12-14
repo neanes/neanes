@@ -7,6 +7,7 @@ import {
   BarMartyriaPlacement,
   barsArePrinted,
   BarStylePreset,
+  barTypesAreChosen,
   createBar,
   getBarRoleForGlyph,
 } from '@/models/Bar';
@@ -37,6 +38,7 @@ import {
   applyBarChanges,
   findNote,
   getBarAt,
+  getBarTypeGlyph,
   getDrawnPosition,
   getSettledPosition,
   holdsBars,
@@ -72,6 +74,7 @@ import type {
   Rederivation,
 } from './MeasureDerivation';
 import {
+  beatNumbersAreCounted,
   deriveMeasures,
   findMeasureBreaks,
   hidesMeasureStarts,
@@ -272,6 +275,65 @@ export function getDoubleBarChanges(
     findStyleDoubles(deriveList(list, pageSetup), pageSetup).map(
       ({ position, bar }) => toBarChange(list, position, withGlyph(bar, glyph)),
     ),
+  );
+}
+
+/**
+ * The changes that keep bars above neumes and martyriae short when the score's
+ * style changes to Bars Only, which draws them at their own height (see
+ * resolveBarGlyphs and isDrawnAboveMartyria): each gets an override of the
+ * short glyph it draws. Put these after getDoubleBarChanges and
+ * getBarHeightChanges, which can change the same bars.
+ */
+export function getAboveBarChanges(
+  score: Score,
+  next: Pick<PageSetup, 'barStylePreset'>,
+): BarChange[] {
+  const { pageSetup } = toRaw(score);
+  if (
+    !barTypesAreChosen(next.barStylePreset) ||
+    barTypesAreChosen(pageSetup.barStylePreset) ||
+    !barsArePrinted(pageSetup.barStylePreset)
+  ) {
+    return [];
+  }
+  return getBarLists(score).flatMap((list) => {
+    const derivation = deriveList(list, pageSetup);
+    const doubles = new Set(
+      findStyleDoubles(derivation, pageSetup).map(({ bar }) => bar),
+    );
+    return derivation.boundaries
+      .flatMap(({ bars }) => bars)
+      .filter(
+        ({ position }) =>
+          position.position === 'inside' ||
+          isDrawnAboveMartyria(list.elements, position.index, pageSetup),
+      )
+      .map(({ position, bar }) => {
+        const glyph = doubles.has(bar)
+          ? MeasureBar.MeasureBarDouble
+          : getBarTypeGlyph(bar, pageSetup.barHeight);
+        return toBarChange(
+          list,
+          position,
+          withGlyph(bar, withGlyphHeight(glyph, BarHeight.Half)),
+        );
+      });
+  });
+}
+
+// Whether the style draws the bar after element `index` above an inline
+// martyria on either side of it. Such a bar is short; where the user chooses
+// the types of bars, only a short one goes above.
+function isDrawnAboveMartyria(
+  elements: readonly ScoreElement[],
+  index: number,
+  style: Pick<PageSetup, 'barStylePreset' | 'barMartyriaPlacement'>,
+) {
+  return (
+    !barTypesAreChosen(style.barStylePreset) &&
+    style.barMartyriaPlacement === BarMartyriaPlacement.Above &&
+    (isInlineMartyria(elements[index]) || isInlineMartyria(elements[index + 1]))
   );
 }
 
@@ -553,7 +615,6 @@ export type LegacyBarStyle = BarStyle &
 export const barStyleKeys = [
   'barStylePreset',
   'barUnbarredStretch',
-  'barNumberEveryMeasure',
   'barPrintBeatNumbers',
   'barHeight',
   'barLineBreak',
@@ -916,10 +977,10 @@ function applyEdit(
   const { derivation } = rederivation;
   resolveGlyphs(rederivation.changed, style);
   const changed = new Set<ScoreElement>();
-  // A bar after element K draws on K, K + 1 or K + 2 (see above).
+  // A bar after element K draws on K - 1 to K + 2 (see placeSlots).
   placeSlots(
     elements,
-    rederivation.first,
+    Math.max(0, rederivation.first - 1),
     Math.min(elements.length, rederivation.end + 2),
     derivation,
     style,
@@ -1147,8 +1208,8 @@ function resolveGlyphs(
 }
 
 // Sets the slots of the bar holders in [from, to). A slot depends on the bars
-// of the two elements before it and the slot after it, so those are worked
-// out too but not set.
+// of the two elements before it and the one after it, and on the two slots
+// after it, so those are worked out too but not set.
 function placeSlots(
   elements: readonly ScoreElement[],
   from: number,
@@ -1159,7 +1220,7 @@ function placeSlots(
   changed: Set<ScoreElement>,
 ) {
   const sourceFrom = Math.max(0, from - 2);
-  const slotEnd = Math.min(elements.length, to + 1);
+  const slotEnd = Math.min(elements.length, to + 2);
   const infoOf = (bar: Bar) => barGlyphs.get(bar);
   const glyphOf = (bar: Bar) => infoOf(bar)?.glyph ?? null;
 
@@ -1193,18 +1254,65 @@ function placeSlots(
   const barsAfterMartyriae =
     style.barMartyriaPlacement === BarMartyriaPlacement.After;
 
+  // A right-aligned martyria ends its line, so a bar after it is at a line
+  // break: it is drawn after the neume before the martyria, at the start of
+  // the next line, or both. In Bars Only, "both" is also how older scores
+  // open, and they drew it only at the start.
+  const endsLine =
+    style.barLineBreak === BarLineBreak.End ||
+    (style.barLineBreak === BarLineBreak.Both &&
+      !barTypesAreChosen(style.barStylePreset));
+  const placeBarAfterRightMartyria = (index: number, bar: Bar) => {
+    const { end, start, glyph, bars } = infoOf(bar)!;
+    const previous = index > sourceFrom ? slotAt(index - 1) : null;
+    const next = isRightAlignedMartyria(elements[index + 1] ?? null)
+      ? null
+      : slotAt(index + 1);
+    if (previous == null && next == null) {
+      const current = slotAt(index)!;
+      current.right = glyph;
+      current.rightBar = bar;
+      return;
+    }
+    // With a bar before the martyria too, the stronger is drawn.
+    const ending = bars === 1 ? end : glyph;
+    if (
+      previous != null &&
+      (next == null || endsLine) &&
+      strongerGlyph(previous.right, ending) !== previous.right
+    ) {
+      previous.right = ending;
+      previous.rightBar = bar;
+    }
+    if (
+      next != null &&
+      next.left == null &&
+      (previous == null || style.barLineBreak !== BarLineBreak.End)
+    ) {
+      next.left = bars === 1 ? start : glyph;
+      next.leftBar = bar;
+    }
+  };
+
   // A slot past slotEnd is never set, so dropping a bar there is harmless.
   // The start bar lies at -1, where there is no element and no slot.
   for (
     let barIndex = sourceFrom === 0 ? -1 : sourceFrom;
-    barIndex < to;
+    barIndex < Math.min(elements.length, to + 1);
     barIndex++
   ) {
     const bar = barIndex < 0 ? startBar : elements[barIndex].barAfter;
-    const glyph = bar == null ? null : glyphOf(bar);
-    if (bar == null || glyph == null) {
+    const drawn = bar == null ? null : glyphOf(bar);
+    if (bar == null || drawn == null) {
       continue;
     }
+    if (isRightAlignedMartyria(elements[barIndex] ?? null)) {
+      placeBarAfterRightMartyria(barIndex, bar);
+      continue;
+    }
+    const glyph = isDrawnAboveMartyria(elements, barIndex, style)
+      ? withGlyphHeight(drawn, BarHeight.Half)
+      : drawn;
 
     // With bars after martyriae, a bar before an inline martyria is drawn
     // after it. A martyria has no beats, so the boundary is the same.
@@ -1264,6 +1372,7 @@ function placeSlots(
           elements[findNote(elements, start.index + 1, end.index, 1) ?? -1],
       ),
   );
+  const numbersCounted = beatNumbersAreCounted(style);
 
   for (let index = from; index < to; index++) {
     const element = elements[index];
@@ -1289,7 +1398,11 @@ function placeSlots(
     if (element.elementType === ElementType.Note) {
       const note = element as NoteElement;
       note.computedMeasureNumber = drawnNumbers.get(note) ?? null;
-      note.needsMeasureNumber = uncounted.has(note);
+      note.needsMeasureNumber =
+        uncounted.has(note) ||
+        (numbersCounted &&
+          note.measureNumber != null &&
+          note.computedMeasureNumber == null);
       note.measureBarLeftOffsetX = slot.leftBar?.offsetX ?? null;
       note.measureBarLeftOffsetY = slot.leftBar?.offsetY ?? null;
       note.measureBarRightOffsetX = slot.rightBar?.offsetX ?? null;
@@ -1298,7 +1411,9 @@ function placeSlots(
 
     // The glyphs a line break before this element draws. A bar inside a
     // neume is not at a break. A boundary written as several bars draws each
-    // on its own side, so only the start side's own glyph is left here.
+    // on its own side, so only the start side's own glyph is left here. A line
+    // ends with a bar only after a neume: after an inline martyria, say, the
+    // bar starts the next line whatever the style.
     const lineBreak =
       slot.leftBar == null || insideBars.has(slot.leftBar)
         ? null
@@ -1307,8 +1422,8 @@ function placeSlots(
       holder.lineBreakBarEnd = null;
       holder.lineBreakBarStart = null;
     } else if (
-      lineBreak.bars === 1 ||
-      element.elementType === ElementType.Martyria
+      element.elementType === ElementType.Martyria ||
+      (lineBreak.bars === 1 && isNote(elements[index - 1]))
     ) {
       holder.lineBreakBarEnd =
         style.barLineBreak === BarLineBreak.Start ? null : lineBreak.end;

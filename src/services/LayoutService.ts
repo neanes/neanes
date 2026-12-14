@@ -2509,6 +2509,7 @@ export class LayoutService {
           // reductions in the previous boundary's post-break glue, leaving the
           // note's position unchanged. At a break the spacer remains at the
           // start of the next line and reserves real room.
+          const startsParagraph = layoutWorkspace.pendingParagraph.length === 0;
           const lineStartReservationWidth =
             martyriaBarTransferWidth + leadingLyricHyphenReservationWidth;
           if (lineStartReservationWidth > 0) {
@@ -2525,7 +2526,9 @@ export class LayoutService {
           // a box of the negative width, the first box of the next line,
           // pulls the note left over the unused room. On one line they
           // cancel. The glue must follow glue, so it is no break of its own.
+          // A paragraph always starts a line, so there only the box is needed.
           const lineStartBarReduction =
+            startsParagraph ||
             layoutWorkspace.pendingParagraph.at(-1)?.type === 'glue'
               ? this.getLineStartBarReduction(
                   noteElement,
@@ -2535,16 +2538,13 @@ export class LayoutService {
               : 0;
           noteElement.computedLineStartBarReduction = lineStartBarReduction;
           if (lineStartBarReduction !== 0) {
-            this.addGlue(
-              {
-                type: 'glue',
-                width: lineStartBarReduction,
-                stretch: 0,
-                shrink: 0,
-              },
-              layoutWorkspace,
-              'line-start-bar',
-            );
+            if (!startsParagraph) {
+              this.addGlue(
+                this.fixedGlue(lineStartBarReduction),
+                layoutWorkspace,
+                'line-start-bar',
+              );
+            }
             this.addAnonymousBox(
               -lineStartBarReduction,
               layoutWorkspace,

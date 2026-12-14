@@ -195,6 +195,7 @@ import type {
   Fthora,
   Ison,
   MeasureBar,
+  MeasureNumber,
   Note,
   TempoSign,
   Tie,
@@ -202,7 +203,6 @@ import type {
 import {
   Accidental,
   GorgonNeume,
-  MeasureNumber,
   NeumeSelection,
   QuantitativeNeume,
   TimeNeume,
@@ -331,7 +331,6 @@ import {
 import type { MeasureFocus } from '@/services/MeasureFeedback';
 import {
   findFocusedMeasures,
-  findMeasureAtElement,
   findNextWarning,
   formatBeats,
   getBeatsLabel,
@@ -341,10 +340,7 @@ import {
   getWarningMessages,
   indexMeasureSpans,
 } from '@/services/MeasureFeedback';
-import {
-  getCountedNumberToggle,
-  numbersStartMeasures,
-} from '@/services/MeasureNumbers';
+import { numbersStartMeasures } from '@/services/MeasureNumbers';
 import type { NumberedMeasureEdit } from '@/services/NumberedMeasures';
 import {
   canFitBar,
@@ -1747,46 +1743,6 @@ const currentMeasures = computed((): Measure[] =>
         (measure) => measure != null,
       ),
 );
-
-// What choosing a number on the neume changes where beat numbers are counted,
-// from the measures of the last layout. The toolbar and shortcuts edit the
-// selected alternate line when it has neumes (see
-// selectedElementForNeumeToolbar), and layout derives measures for each
-// alternate line on its own.
-function getMeasureNumberToggle(note: NoteElement, number: MeasureNumber) {
-  const alternateLine = selectedWorkspace.value.selectedAlternateLineElement;
-  const elements = toRaw(
-    alternateLine != null && alternateLine.elements.length > 0
-      ? alternateLine.elements
-      : activeElements.value,
-  );
-  const element = toRaw(note);
-  const analysis = getLastBarAnalysis(elements);
-  // The neume may not be laid out yet.
-  const measure =
-    analysis == null || elements[element.index] !== element
-      ? null
-      : findMeasureAtElement(analysis.derivation.measures, element.index);
-  return getCountedNumberToggle(
-    elements,
-    measure,
-    element,
-    score.value.pageSetup,
-    number,
-  );
-}
-
-// Whether "Number every measure" leaves nothing to toggle for the neume in the
-// toolbar. Each layout replaces `pages`.
-const measureNumberAutomatic = computed(() => {
-  void pages.value;
-  return (
-    inspectorContext.value.kind === 'neume' &&
-    beatNumbersAreCounted(score.value.pageSetup) &&
-    getMeasureNumberToggle(inspectorContext.value.element, MeasureNumber.Two)
-      .length === 0
-  );
-});
 
 const statusMeasureLabel = computed(() => {
   const focus = measureFocus.value;
@@ -7789,10 +7745,9 @@ function setTimeNeume(element: NoteElement, neume: TimeNeume) {
   }
 }
 
-// Where beat numbers are counted, the number belongs to the whole measure (see
-// getCountedNumberToggle). Where numbers start measures, it makes one (see
-// toggleTypedNumber). Otherwise it goes on the neume as typed, and choosing
-// the same number again removes it.
+// Where numbers start measures, a number makes one (see toggleTypedNumber).
+// Otherwise it goes on the neume, and choosing it again removes it. Where beat
+// numbers are counted, any number draws the count, so any removes it.
 function setMeasureNumber(element: NoteElement, neume: MeasureNumber) {
   if (numbersStartMeasures(score.value.pageSetup)) {
     const alternateLine = selectedWorkspace.value.selectedAlternateLineElement;
@@ -7810,14 +7765,10 @@ function setMeasureNumber(element: NoteElement, neume: MeasureNumber) {
     );
     return;
   }
-  if (!beatNumbersAreCounted(score.value.pageSetup)) {
-    updateNoteAndSave(element, {
-      measureNumber: neume === element.measureNumber ? null : neume,
-    });
-    return;
-  }
-  const changes = getMeasureNumberToggle(element, neume);
-  applyMeasureEdit({ bars: [], numbers: changes });
+  const isChosen = beatNumbersAreCounted(score.value.pageSetup)
+    ? element.measureNumber != null
+    : element.measureNumber === neume;
+  updateNoteAndSave(element, { measureNumber: isChosen ? null : neume });
 }
 
 // Each bar action is one undo step.
@@ -12462,7 +12413,6 @@ function renderTabLabel(tab: Tab) {
           :page-setup="score.pageSetup"
           :neume-keyboard="neumeKeyboard"
           :inner-neume="toolbarInnerNeume"
-          :measure-number-automatic="measureNumberAutomatic"
           @update="updateNoteAndSave(inspectorContext.element, $event)"
           @update:inner-neume="toolbarInnerNeume = $event"
           @update:accidental="setAccidental(inspectorContext.element, $event)"

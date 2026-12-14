@@ -10,6 +10,7 @@ import { isValidFootnoteStart } from '@/services/FootnoteMarker';
 import type { Command } from '@/services/history/CommandService';
 import { CommandFactory } from '@/services/history/CommandService';
 import {
+  getAboveBarChanges,
   getBarHeightChanges,
   getDoubleBarChanges,
 } from '@/services/LegacyBars';
@@ -51,7 +52,7 @@ export function readHeaderFooterSettings(setup: PageSetup) {
  * Commands that go before a page setup change, in its undo step, to keep
  * bars and beat numbers consistent with the new bar style: counted numbers are
  * kept when counting stops, hidden ones go when the new style would draw them,
- * double bars stay double in Bars Only, and saved glyphs follow the bar
+ * double bars stay double and bars above neumes short in Bars Only, and saved glyphs follow the bar
  * height. Saved glyphs that then match the style clear themselves (see
  * Workspace).
  */
@@ -61,11 +62,12 @@ export function createBarStyleChangeCommands(
 ): Command[] {
   return [
     ...createMeasureNumberCommands(score, next),
-    // No bar is in both: one covers bars without a saved glyph, the other
-    // bars with one.
+    // No bar is in both of the first two: one covers bars without a saved
+    // glyph, the other bars with one. The last replaces their changes.
     ...createBarChangeCommands([
       ...getDoubleBarChanges(score, next),
       ...getBarHeightChanges(score, next.barHeight),
+      ...getAboveBarChanges(score, next),
     ]),
   ];
 }

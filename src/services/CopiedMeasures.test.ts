@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { BarStylePreset } from '@/models/Bar';
+import { BarRole, BarStylePreset, createBar } from '@/models/Bar';
 import { AlternateLineElement, NoteElement } from '@/models/Element';
 import { Footnote } from '@/models/Footnote';
 import { MeasureNumber, QuantitativeNeume } from '@/models/Neumes';
@@ -75,6 +75,37 @@ describe('fitCopiedMeasures', () => {
   it('drops hidden numbers where they would be drawn', () => {
     const none = style(BarStylePreset.None);
     expect(paste(neumes(6), hidden, none)).toBe('x x^ x x x| x');
+  });
+
+  it('writes counted numbers as the counts of the passage', () => {
+    const score = () => {
+      const elements = neumes(6);
+      // Measures of 3 and 3 beats; the number is on the second's last neume.
+      elements.forEach((note) => {
+        note.barAfter = null;
+        note.measureNumber = null;
+      });
+      elements[2].barAfter = createBar(BarRole.MeasureEdge);
+      elements[5].barAfter = createBar(BarRole.MeasureEdge);
+      elements[5].measureNumber = MeasureNumber.Two;
+      return elements;
+    };
+    const numbers = (next: BarStylePreset) => {
+      const elements = score();
+      paste(elements, style(BarStylePreset.Karas), style(next));
+      return elements.map((note) => note.measureNumber);
+    };
+
+    expect(numbers(BarStylePreset.SimonosPetras)).toEqual([
+      null,
+      null,
+      null,
+      Three,
+      null,
+      null,
+    ]);
+    expect(numbers(BarStylePreset.None)[5]).toBe(Three);
+    expect(numbers(BarStylePreset.Karas)[5]).toBe(MeasureNumber.Two);
   });
 
   it('drops the start of a measure whose end was not copied', () => {

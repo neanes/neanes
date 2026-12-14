@@ -210,15 +210,14 @@
         </ToolbarButton>
       </AppTooltip>
       <ToolbarSeparator />
-      <AppTooltip v-if="measureNumbersCounted" :tooltip="measureNumberTitle">
+      <AppTooltip
+        v-if="measureNumbersCounted"
+        :tooltip="tooltip(MeasureNumber.Two)"
+      >
         <ToolbarButton
           variant="secondary"
           class="chrome-button"
-          :aria-disabled="measureNumberAutomatic"
-          @click="
-            !measureNumberAutomatic &&
-            $emit('update:measureNumber', MeasureNumber.Two)
-          "
+          @click="$emit('update:measureNumber', MeasureNumber.Two)"
         >
           <NeumeIcon name="measure-number-2" />
         </ToolbarButton>
@@ -869,11 +868,6 @@ const props = defineProps({
     type: Object as PropType<NeumeKeyboard>,
     required: true,
   },
-  // Whether "Number every measure" already numbers this neume.
-  measureNumberAutomatic: {
-    type: Boolean,
-    default: false,
-  },
 });
 
 const emit = defineEmits([
@@ -965,12 +959,6 @@ const isonDisabled = computed(() =>
 // so the button is a toggle instead of a menu of numbers.
 const measureNumbersCounted = computed(() =>
   beatNumbersAreCounted(props.pageSetup),
-);
-
-const measureNumberTitle = computed(() =>
-  props.measureNumberAutomatic
-    ? t(($) => $.toolbar.neume.measureNumberAutomatic, { ns: 'toolbar' })
-    : tooltip(MeasureNumber.Two),
 );
 
 const spathiDisabled = computed(

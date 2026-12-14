@@ -30,7 +30,6 @@ export type BarStyleSettings = Pick<
   | 'barUnbarredStretch'
   | 'barHeight'
   | 'barMeasureSides'
-  | 'barNumberEveryMeasure'
   | 'barPrintBeatNumbers'
   | 'barMartyriaPlacement'
   | 'barLineBreak'
@@ -42,10 +41,7 @@ export const barStyleLastUsedKey = 'barStyleLastUsed';
 export type BarStyleOptions = Omit<BarStyleSettings, 'barStylePreset'>;
 
 type MeasureOption =
-  | 'barUnbarredStretch'
-  | 'barMeasureSides'
-  | 'barNumberEveryMeasure'
-  | 'barPrintBeatNumbers';
+  'barUnbarredStretch' | 'barMeasureSides' | 'barPrintBeatNumbers';
 
 /**
  * The options each named preset sets. Custom keeps whatever options the
@@ -66,7 +62,6 @@ export const barStylePresets: Record<
   [BarStylePreset.None]: {
     barUnbarredStretch: BarUnbarredStretch.Unmarked,
     barMeasureSides: BarMeasureSides.End,
-    barNumberEveryMeasure: false,
     barPrintBeatNumbers: true,
   },
   // Bars are never drawn, so what they would look like does not matter; it is
@@ -74,7 +69,6 @@ export const barStylePresets: Record<
   [BarStylePreset.NotPrinted]: {
     barUnbarredStretch: BarUnbarredStretch.Unmarked,
     barMeasureSides: BarMeasureSides.End,
-    barNumberEveryMeasure: false,
     barPrintBeatNumbers: true,
   },
   // Only unusual measures are marked, with a beat number and a full bar at
@@ -83,7 +77,6 @@ export const barStylePresets: Record<
     barUnbarredStretch: BarUnbarredStretch.Unmarked,
     barHeight: BarHeight.Full,
     barMeasureSides: BarMeasureSides.End,
-    barNumberEveryMeasure: false,
     barPrintBeatNumbers: true,
     barMartyriaPlacement: BarMartyriaPlacement.After,
     barLineBreak: BarLineBreak.End,
@@ -93,7 +86,6 @@ export const barStylePresets: Record<
     barUnbarredStretch: BarUnbarredStretch.Measure,
     barHeight: BarHeight.Half,
     barMeasureSides: BarMeasureSides.Both,
-    barNumberEveryMeasure: false,
     barPrintBeatNumbers: true,
     barMartyriaPlacement: BarMartyriaPlacement.Above,
     barLineBreak: BarLineBreak.Both,
@@ -106,7 +98,6 @@ export function getBarStyle(pageSetup: BarStyleSettings): BarStyleSettings {
     barUnbarredStretch: pageSetup.barUnbarredStretch,
     barHeight: pageSetup.barHeight,
     barMeasureSides: pageSetup.barMeasureSides,
-    barNumberEveryMeasure: pageSetup.barNumberEveryMeasure,
     barPrintBeatNumbers: pageSetup.barPrintBeatNumbers,
     barMartyriaPlacement: pageSetup.barMartyriaPlacement,
     barLineBreak: pageSetup.barLineBreak,
@@ -185,7 +176,6 @@ export function parseBarStyle(value: unknown): BarStyleSettings | null {
     !isEnumValue(BarUnbarredStretch, style.barUnbarredStretch) ||
     !isEnumValue(BarHeight, style.barHeight) ||
     !isEnumValue(BarMeasureSides, style.barMeasureSides) ||
-    typeof style.barNumberEveryMeasure !== 'boolean' ||
     typeof style.barPrintBeatNumbers !== 'boolean' ||
     !isEnumValue(BarMartyriaPlacement, style.barMartyriaPlacement) ||
     !isEnumValue(BarLineBreak, style.barLineBreak)

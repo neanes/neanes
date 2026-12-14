@@ -32,6 +32,7 @@ const KARAS_STYLE = {
 function glyphStyle(overrides: Partial<BarGlyphStyle> = {}): BarGlyphStyle {
   return {
     barHeight: BarHeight.Half,
+    barStylePreset: BarStylePreset.Karas,
     ...overrides,
   };
 }

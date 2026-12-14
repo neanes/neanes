@@ -1645,28 +1645,6 @@
                         </Select>
                       </Field>
                       <Field
-                        v-if="measureOptionsOffered"
-                        orientation="horizontal"
-                      >
-                        <Checkbox
-                          id="page-setup-bar-number-every-measure"
-                          :model-value="form.barNumberEveryMeasure"
-                          :disabled="!beatNumbersCounted"
-                          @update:model-value="
-                            setBarStyleOption(
-                              form,
-                              'barNumberEveryMeasure',
-                              $event === true,
-                            )
-                          "
-                        />
-                        <FieldLabel for="page-setup-bar-number-every-measure">{{
-                          $t(($) => $.dialog.pageSetup.barNumberEveryMeasure, {
-                            ns: 'dialog',
-                          })
-                        }}</FieldLabel>
-                      </Field>
-                      <Field
                         v-if="numbersStartMeasures(form)"
                         orientation="horizontal"
                       >
@@ -2381,8 +2359,7 @@ const measureOptionsOffered = computed(
     barOptionsOffered.value &&
     form.value.barStylePreset !== BarStylePreset.None,
 );
-// Whether beat numbers are counted from the bars, which "Number every
-// measure" needs.
+// Whether beat numbers are counted from the bars.
 const beatNumbersCounted = computed(() => beatNumbersAreCounted(form.value));
 // Leaves out the score's neume spacing, which could make the sample overflow.
 const barSample = computed(() => {

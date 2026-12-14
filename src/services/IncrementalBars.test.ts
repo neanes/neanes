@@ -287,13 +287,11 @@ const styles = [
   {
     barStylePreset: BarStylePreset.Karas,
     barUnbarredStretch: BarUnbarredStretch.Measure,
-    barNumberEveryMeasure: true,
   },
   {
     barStylePreset: BarStylePreset.SimonosPetras,
     barUnbarredStretch: BarUnbarredStretch.Unmarked,
     barMeasureSides: BarMeasureSides.Both,
-    barNumberEveryMeasure: true,
   },
   {
     barStylePreset: BarStylePreset.Karas,
@@ -309,7 +307,6 @@ const styles = [
   {
     barStylePreset: BarStylePreset.Karas,
     barUnbarredStretch: BarUnbarredStretch.Measure,
-    barNumberEveryMeasure: false,
   },
   {
     barStylePreset: BarStylePreset.NotPrinted,

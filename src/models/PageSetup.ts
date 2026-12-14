@@ -201,7 +201,6 @@ export class PageSetup {
   public barStylePreset: BarStylePreset = BarStylePreset.None;
   public barUnbarredStretch: BarUnbarredStretch = BarUnbarredStretch.Unmarked;
   public barHeight: BarHeight = BarHeight.Half;
-  public barNumberEveryMeasure = false;
   // Whether typed beat numbers are drawn where they start measures (see
   // numbersStartMeasures). Otherwise only the editor shows them.
   public barPrintBeatNumbers = true;

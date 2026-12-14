@@ -75,7 +75,6 @@ export const pageSetupSchema = z.strictObject({
   barStylePreset: z.enum(BarStylePreset),
   barUnbarredStretch: z.enum(BarUnbarredStretch),
   barHeight: z.enum(BarHeight),
-  barNumberEveryMeasure: z.boolean(),
   barPrintBeatNumbers: z.boolean(),
   barLineBreak: z.enum(BarLineBreak),
   barMeasureSides: z.enum(BarMeasureSides),

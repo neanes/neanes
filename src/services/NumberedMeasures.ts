@@ -19,7 +19,6 @@ import {
   positionAfter,
   toBarChange,
   toggleBarBefore,
-  visibleBar,
   withoutEnd,
   withoutStart,
 } from './BarEditing';
@@ -240,7 +239,8 @@ export function toggleTypedNumber(
 }
 
 /**
- * Bar (Ctrl/Cmd+B) on the selected elements start..end (inclusive): makes
+ * Bar (Ctrl/Cmd+B) on the selected elements start..end (inclusive), or on the
+ * one selected, which is all it does where numbers start measures: makes
  * their neumes a marked measure (see toggleMarkedMeasure), or removes the
  * measure they already are. Its number is the count of their beats, or none
  * if that is not a whole 2 to 8.
@@ -337,91 +337,37 @@ export function deleteNumberedBar(
   };
 }
 
-// Bar or Subdivision where a bar already starts or ends a measure: Bar deletes
-// it, and Subdivision, which would divide nothing, does nothing. Null where
-// the bar is only a bar.
-function toggleMeasureEnd(
-  list: BarList,
-  position: BeatBoundary | null,
-  role: BarRole,
-  style: NumberedBarStyle,
-): NumberedMeasureEdit | null {
-  if (position === null || getMeasureStartAt(list, position) === null) {
-    return null;
-  }
-  if (role === BarRole.Subdivision) {
-    return noEdit;
-  }
-  return visibleBar(getBarAt(list, position)) === null
-    ? null
-    : deleteNumberedBar(list, position, style);
-}
+// Whether a bar at a position starts or ends a measure. A subdivision there
+// would divide nothing.
+const isMeasureEnd = (list: BarList, position: BeatBoundary | null) =>
+  position !== null && getMeasureStartAt(list, position) !== null;
 
 /**
- * Bar (Ctrl/Cmd+B) and Subdivision (Ctrl/Cmd+Shift+B) on a selected element,
- * as cycleBar, except that:
- *
- * - Bar on a neume of at most one beat that starts an implicit measure makes
- *   it a measure, a pick-up.
- * - Bar where a measure ends deletes it.
+ * Subdivision (Ctrl/Cmd+Shift+B) on a selected element, as cycleBar, except
+ * that it does nothing where a measure starts or ends.
  */
-export function toggleNumberedBar(
+export function cycleNumberedSubdivision(
   list: BarList,
-  analysis: BarAnalysis | null,
   element: ScoreElement,
-  role: BarRole,
-  style: NumberedBarStyle,
-): NumberedMeasureEdit {
+  { barHeight }: NumberedBarStyle,
+): BarChange[] {
   const index = list.elements.indexOf(element);
-  const half = style.barHeight === BarHeight.Half;
-  const atEnd =
-    toggleMeasureEnd(list, positionAfter(list, index, half), role, style) ??
-    (isNote(element)
-      ? toggleMeasureEnd(list, { index, position: 'inside' }, role, style)
-      : null);
-  if (atEnd !== null) {
-    return atEnd;
-  }
-  if (role === BarRole.MeasureEdge && analysis !== null && isNote(element)) {
-    const { duration } = analysis.counts[index];
-    const measure = findMeasureAtElement(analysis.measures, index);
-    if (
-      measure?.implicit &&
-      duration !== null &&
-      duration > 0 &&
-      duration <= 1 &&
-      isZeroBeatsBetween(analysis.counts, measure.start, after(index - 1))
-    ) {
-      return {
-        bars: toggleMeasureAt(
-          list,
-          getMeasureExtent(list, index, index, true),
-          true,
-        ),
-        numbers: [],
-      };
-    }
-  }
-  return {
-    bars: cycleBar(list, element, role, style.barHeight),
-    numbers: [],
-  };
+  const half = barHeight === BarHeight.Half;
+  return isMeasureEnd(list, positionAfter(list, index, half)) ||
+    (isNote(element) && isMeasureEnd(list, { index, position: 'inside' }))
+    ? []
+    : cycleBar(list, element, BarRole.Subdivision, barHeight);
 }
 
-/** Bar Before and Subdivision Before, as toggleBarBefore. */
-export function toggleNumberedBarBefore(
+/** Subdivision Before, as cycleNumberedSubdivision. */
+export function toggleNumberedSubdivisionBefore(
   list: BarList,
   element: ScoreElement,
-  role: BarRole,
-  style: NumberedBarStyle,
-): NumberedMeasureEdit {
-  const position = getBarBeforePosition(list, element, style.barHeight);
-  return (
-    toggleMeasureEnd(list, position, role, style) ?? {
-      bars: toggleBarBefore(list, element, role, style.barHeight),
-      numbers: [],
-    }
-  );
+  { barHeight }: NumberedBarStyle,
+): BarChange[] {
+  return isMeasureEnd(list, getBarBeforePosition(list, element, barHeight))
+    ? []
+    : toggleBarBefore(list, element, BarRole.Subdivision, barHeight);
 }
 
 /**

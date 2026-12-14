@@ -217,7 +217,7 @@
             {{ $t(($) => $.menu.insert.subdivision, { ns: 'menu' }) }}
           </MenubarItem>
           <MenubarItem
-            :disabled="!props.canInsertBar"
+            :disabled="!props.canInsertBarBefore"
             @select="onClickInsertBarBefore"
           >
             <PhLineVertical />
@@ -584,6 +584,7 @@ import {
 const props = defineProps<{
   canCopyElementLink: boolean;
   canInsertBar: boolean;
+  canInsertBarBefore: boolean;
   canNavigateWorkspaceTabs: boolean;
   paneVisibility: WorkspacePaneVisibility;
   showDeveloperPanels: boolean;

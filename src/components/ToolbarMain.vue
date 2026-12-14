@@ -238,7 +238,7 @@
         <div v-if="!barTypesOffered" class="toolbar-aligned-group">
           <ToolbarSeparator />
           <ToolbarBarButtons
-            :marks-measures="measuresAreMarked(barStylePreset)"
+            :marks-measures="barMarksMeasures"
             @toggle-after="$emit('toggle-bar', $event)"
             @toggle-before="$emit('toggle-bar-before', $event)"
           />
@@ -539,7 +539,7 @@ import {
   ToolbarToggleItem,
 } from '@/components/ui/toolbar';
 import type { BarStylePreset } from '@/models/Bar';
-import { barTypesAreChosen, measuresAreMarked } from '@/models/Bar';
+import { barTypesAreChosen } from '@/models/Bar';
 import { LineBreakType } from '@/models/Element';
 import { EntryMode } from '@/models/EntryMode';
 import type { MeasureBar } from '@/models/Neumes';
@@ -637,6 +637,10 @@ const props = defineProps({
     required: true,
   },
   canRedo: {
+    type: Boolean,
+    required: true,
+  },
+  barMarksMeasures: {
     type: Boolean,
     required: true,
   },

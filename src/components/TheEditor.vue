@@ -344,12 +344,12 @@ import type {
 import {
   canFitBar,
   canFitNumber,
+  cycleNumberedSubdivision,
   deleteNumberedBar,
   fitNumberedMeasure,
   insertsBeforeBar,
-  toggleNumberedBar,
-  toggleNumberedBarBefore,
   toggleNumberedMeasure,
+  toggleNumberedSubdivisionBefore,
   toggleTypedNumber,
 } from '@/services/NumberedMeasures';
 import { createParagraphStyleUpdateCommands } from '@/services/paragraphStyles';
@@ -1180,6 +1180,17 @@ const canCopyElementLink = computed(() => selectedElement.value?.id != null);
 // button and a shortcut for each type of bar instead.
 const canInsertBar = computed(
   () => !barTypesAreChosen(score.value.pageSetup.barStylePreset),
+);
+
+// Whether Bar makes the selected neumes a measure, rather than placing a bar.
+const barMarksMeasures = computed(
+  () =>
+    measuresAreMarked(score.value.pageSetup.barStylePreset) ||
+    numbersStartMeasures(score.value.pageSetup),
+);
+
+const canInsertBarBefore = computed(
+  () => canInsertBar.value && !barMarksMeasures.value,
 );
 
 const selectedElementForNeumeToolbar = computed(() => {
@@ -2278,6 +2289,14 @@ watch(
   canInsertBar,
   (enabled) => {
     EventBus.$emit(IpcRendererChannels.SetInsertBarEnabled, enabled);
+  },
+  { immediate: true },
+);
+
+watch(
+  canInsertBarBefore,
+  (enabled) => {
+    EventBus.$emit(IpcRendererChannels.SetInsertBarBeforeEnabled, enabled);
   },
   { immediate: true },
 );
@@ -7807,10 +7826,11 @@ function getNumberedMeasures() {
 // Bar (Ctrl/Cmd+B) and Subdivision (Ctrl/Cmd+Shift+B), after the selected
 // element. The element stays selected, so it can still be edited and pressing
 // again moves or removes the bar (see cycleBar). With a range selected, Bar
-// makes the range a measure; where numbers start measures, it numbers it.
+// makes the range a measure.
 //
-// Where the user marks measures, Bar always acts on measures: it makes the
-// selected neumes one, or removes the one they are. Subdivision divides them.
+// Where the user marks measures, or numbers start them, Bar always acts on
+// measures: it makes the selected neumes one, or removes the one they are.
+// Subdivision divides them.
 function toggleBar(role: BarRole) {
   if (
     !canInsertBar.value ||
@@ -7823,31 +7843,22 @@ function toggleBar(role: BarRole) {
     toggleMarkedBar(role);
     return;
   }
+  if (numbersStartMeasures(score.value.pageSetup)) {
+    toggleNumberedBar(role);
+    return;
+  }
 
   const { barHeight } = score.value.pageSetup;
   if (selectionRange.value != null) {
     if (role === BarRole.MeasureEdge) {
-      const start = Math.min(
-        selectionRange.value.start,
-        selectionRange.value.end,
-      );
-      const end = Math.max(
-        selectionRange.value.start,
-        selectionRange.value.end,
-      );
-      const measures = getNumberedMeasures();
-      applyMeasureEdit(
-        measures == null
-          ? {
-              bars: groupAsMeasure(activeStaff.value, start, end, barHeight),
-              numbers: [],
-            }
-          : toggleNumberedMeasure(
-              toRaw(activeStaff.value),
-              measures,
-              start,
-              end,
-            ),
+      const { start, end } = selectionRange.value;
+      applyBarEdit(
+        groupAsMeasure(
+          activeStaff.value,
+          Math.min(start, end),
+          Math.max(start, end),
+          barHeight,
+        ),
       );
     }
     return;
@@ -7871,23 +7882,41 @@ function toggleBar(role: BarRole) {
   }
 
   const element = selectedElement.value;
-  if (element == null) {
+  if (element != null) {
+    applyBarEdit(cycleBar(activeStaff.value, element, role, barHeight));
+  }
+}
+
+// The measures come from the last layout of the active staff.
+function toggleNumberedBar(role: BarRole) {
+  const list = toRaw(activeStaff.value);
+  const element = selectedBarOwner.value == null ? selectedElement.value : null;
+  if (role === BarRole.Subdivision) {
+    if (selectionRange.value == null && element != null) {
+      applyBarEdit(
+        cycleNumberedSubdivision(list, toRaw(element), score.value.pageSetup),
+      );
+    }
     return;
   }
-  applyMeasureEdit(
-    numbersStartMeasures(score.value.pageSetup)
-      ? toggleNumberedBar(
-          toRaw(activeStaff.value),
-          getNumberedMeasures(),
-          toRaw(element),
-          role,
-          score.value.pageSetup,
-        )
-      : {
-          bars: cycleBar(activeStaff.value, element, role, barHeight),
-          numbers: [],
-        },
-  );
+  const analysis = getLastBarAnalysis(toRaw(list.elements));
+  if (analysis == null) {
+    return;
+  }
+  if (selectionRange.value != null) {
+    const { start, end } = selectionRange.value;
+    applyMeasureEdit(
+      toggleNumberedMeasure(
+        list,
+        analysis,
+        Math.min(start, end),
+        Math.max(start, end),
+      ),
+    );
+  } else if (element != null) {
+    const index = list.elements.indexOf(toRaw(element));
+    applyMeasureEdit(toggleNumberedMeasure(list, analysis, index, index));
+  }
 }
 
 function toggleMarkedBar(role: BarRole) {
@@ -7914,8 +7943,8 @@ function toggleMarkedBar(role: BarRole) {
 }
 
 // Bar Before (Ctrl/Cmd+Alt+B) and Subdivision Before (Ctrl/Cmd+Alt+Shift+B).
-// The element stays selected, so pressing again removes the bar. Where the
-// user marks measures, there are no single bars to put before an element.
+// The element stays selected, so pressing again removes the bar. Where Bar
+// acts on measures, there are no single bars to put before an element.
 function toggleBarBeforeSelection(role: BarRole) {
   const element = selectedElement.value;
   if (
@@ -7930,14 +7959,15 @@ function toggleBarBeforeSelection(role: BarRole) {
       return;
     }
     if (numbersStartMeasures(score.value.pageSetup)) {
-      applyMeasureEdit(
-        toggleNumberedBarBefore(
-          toRaw(activeStaff.value),
-          toRaw(element),
-          role,
-          score.value.pageSetup,
-        ),
-      );
+      if (role === BarRole.Subdivision) {
+        applyBarEdit(
+          toggleNumberedSubdivisionBefore(
+            toRaw(activeStaff.value),
+            toRaw(element),
+            score.value.pageSetup,
+          ),
+        );
+      }
       return;
     }
     applyBarEdit(
@@ -12044,6 +12074,7 @@ function renderTabLabel(tab: Tab) {
       class="no-print"
       :can-copy-element-link="canCopyElementLink"
       :can-insert-bar="canInsertBar"
+      :can-insert-bar-before="canInsertBarBefore"
       :can-navigate-workspace-tabs="canNavigateWorkspaceTabs"
       :pane-visibility="paneVisibility"
       :show-developer-panels="showDeveloperPanels"
@@ -12066,6 +12097,7 @@ function renderTabLabel(tab: Tab) {
       :can-undo="canUndo"
       :can-redo="canRedo"
       :bar-style-preset="score.pageSetup.barStylePreset"
+      :bar-marks-measures="barMarksMeasures"
       :selected-bar-type="selectedBarType"
       @toggle-bar="toggleBar"
       @toggle-bar-before="toggleBarBeforeSelection"

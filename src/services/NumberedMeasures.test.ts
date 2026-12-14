@@ -40,14 +40,14 @@ import type { NumberedMeasureEdit } from './NumberedMeasures';
 import {
   canFitBar,
   canFitNumber,
+  cycleNumberedSubdivision,
   deleteNumberedBar,
   fitNumberedMeasure,
   fitPastedMeasures,
   getNumberedInsertionChanges,
   insertsBeforeBar,
-  toggleNumberedBar,
-  toggleNumberedBarBefore,
   toggleNumberedMeasure,
+  toggleNumberedSubdivisionBefore,
   toggleTypedNumber,
 } from './NumberedMeasures';
 import { SaveService } from './SaveService';
@@ -159,12 +159,19 @@ function document(elements: ScoreElement[]) {
     mark: (first: number, last: number) =>
       apply(toggleNumberedMeasure(list, analysis(), first, last)),
     /** Presses Bar with one element selected. */
-    bar: (index: number, role = MeasureEdge) =>
-      apply(toggleNumberedBar(list, analysis(), raw()[index], role, pageSetup)),
-    barBefore: (index: number) =>
-      apply(
-        toggleNumberedBarBefore(list, raw()[index], MeasureEdge, pageSetup),
-      ),
+    bar: (index: number) =>
+      apply(toggleNumberedMeasure(list, analysis(), index, index)),
+    /** Presses Subdivision with one element selected. */
+    subdivision: (index: number) =>
+      apply({
+        bars: cycleNumberedSubdivision(list, raw()[index], pageSetup),
+        numbers: [],
+      }),
+    subdivisionBefore: (index: number) =>
+      apply({
+        bars: toggleNumberedSubdivisionBefore(list, raw()[index], pageSetup),
+        numbers: [],
+      }),
     remove: (position: BeatBoundary) =>
       apply(deleteNumberedBar(list, position, pageSetup)),
     fit: (change: 'bar' | 'number') =>
@@ -425,10 +432,52 @@ describe('a pick-up', () => {
     expect(score.warnings()).toEqual([]);
   });
 
-  it('is only a bar elsewhere in a stretch', () => {
+  it('can be any beat, and leaves a warning on a beat left before it', () => {
     const score = document(isons(6));
     score.bar(1);
-    expect(score.text()).toBe('x x| x x x x');
+    expect(score.text()).toBe('x^ x| x x x x');
+    expect(score.warnings()).toEqual(['oddBeats']);
+    score.bar(0);
+    expect(score.text()).toBe('^x|^ x| x x x x');
+    expect(score.warnings()).toEqual([]);
+    score.undo();
+    score.bar(1);
+    expect(score.text()).toBe('x x x x x x');
+  });
+
+  it('is the same beat whether or not it has a bar already', () => {
+    const score = document([n(), n({ bar: true }), ...isons(2)]);
+    score.bar(1);
+    expect(score.text()).toBe('x^ x| x x');
+    score.bar(1);
+    expect(score.text()).toBe('x x x x');
+  });
+});
+
+describe('Bar on one neume', () => {
+  it('makes a longer one a measure with its number', () => {
+    const score = document([
+      n(),
+      n({ time: TimeNeume.Klasma_Top }),
+      ...isons(2),
+    ]);
+    score.bar(1);
+    expect(score.text()).toBe('x^ 2x| x x');
+    expect(score.warnings()).toEqual(['oddBeats']);
+    score.bar(1);
+    expect(score.text()).toBe('x x x x');
+  });
+
+  it('replaces the measure it is in', () => {
+    const score = document([n({ number: Three }), ...isons(3)]);
+    score.bar(2);
+    expect(score.text()).toBe('x x^ x| x');
+  });
+
+  it('does nothing on other elements', () => {
+    const score = document([...isons(2), new MartyriaElement(), ...isons(2)]);
+    score.bar(2);
+    expect(score.text()).toBe('x x m x x');
   });
 });
 
@@ -436,12 +485,6 @@ describe('deleting a bar', () => {
   it('takes the measure and its number from its end', () => {
     const score = document([n(), n({ number: Two }), ...isons(3)]);
     score.remove(after(2));
-    expect(score.text()).toBe('x x x x x');
-    score.undo();
-    score.bar(2);
-    expect(score.text()).toBe('x x x x x');
-    score.undo();
-    score.barBefore(3);
     expect(score.text()).toBe('x x x x x');
   });
 
@@ -466,11 +509,19 @@ describe('deleting a bar', () => {
     score.bar(0);
     expect(score.drawn()).toEqual([0, 2]);
   });
+});
 
-  it('never puts a subdivision over the end of a measure', () => {
-    const score = document([n({ number: Two }), ...isons(3)]);
-    score.bar(1, Subdivision);
-    expect(score.text()).toBe('^2x x| x x');
+describe('a subdivision', () => {
+  it('divides a measure, and never replaces its end', () => {
+    const score = document([n({ number: Four }), ...isons(5)]);
+    score.subdivision(1);
+    expect(score.text()).toBe('^4x x: x x| x x');
+    score.subdivision(1);
+    score.subdivisionBefore(2);
+    expect(score.text()).toBe('^4x x: x x| x x');
+    score.subdivision(3);
+    score.subdivisionBefore(4);
+    expect(score.text()).toBe('^4x x: x x| x x');
   });
 });
 

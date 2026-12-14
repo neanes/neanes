@@ -179,6 +179,7 @@ let quitting = false;
 let developerPaneEnabled = false;
 let copyElementLinkMenuEnabled = false;
 let insertBarMenuEnabled = true;
+let insertBarBeforeMenuEnabled = true;
 let paneMenuVisibility = createDefaultPaneVisibility();
 let statusBarMenuVisible = true;
 let measuresMenuVisible = false;
@@ -208,9 +209,9 @@ const copyElementLinkMenuItemId = 'edit-copy-element-link';
 const insertBarMenuItemIds = {
   bar: 'insert-bar',
   subdivision: 'insert-subdivision',
-  barBefore: 'insert-bar-before',
   subdivisionBefore: 'insert-subdivision-before',
 };
+const insertBarBeforeMenuItemId = 'insert-bar-before';
 const statusBarMenuItemId = 'view-status-bar';
 const measuresMenuItemId = 'view-measures';
 const unprintedBarsMenuItemId = 'view-unprinted-bars';
@@ -1668,6 +1669,11 @@ function syncInsertBarMenuItemsEnabled(isEnabled: boolean) {
   setMenuItemsEnabled(Object.values(insertBarMenuItemIds), isEnabled);
 }
 
+function syncInsertBarBeforeMenuItemEnabled(isEnabled: boolean) {
+  insertBarBeforeMenuEnabled = isEnabled;
+  setMenuItemsEnabled([insertBarBeforeMenuItemId], isEnabled);
+}
+
 function syncWorkspaceTabNavigationMenuItemsEnabled(isEnabled: boolean) {
   workspaceTabNavigationMenuEnabled = isEnabled;
   setMenuItemsEnabled(workspaceTabNavigationMenuItemIds, isEnabled);
@@ -2316,8 +2322,8 @@ function createMenu() {
           },
         },
         {
-          id: insertBarMenuItemIds.barBefore,
-          enabled: insertBarMenuEnabled,
+          id: insertBarBeforeMenuItemId,
+          enabled: insertBarBeforeMenuEnabled,
           label: i18next.t(($) => $.menu.insert.barBefore),
           accelerator: 'CmdOrCtrl+Alt+B',
           click(menuItem, browserWindow, event) {
@@ -2778,6 +2784,13 @@ ipcMain.on(
   IpcRendererChannels.SetInsertBarEnabled,
   (event, isEnabled: boolean) => {
     syncInsertBarMenuItemsEnabled(isEnabled);
+  },
+);
+
+ipcMain.on(
+  IpcRendererChannels.SetInsertBarBeforeEnabled,
+  (event, isEnabled: boolean) => {
+    syncInsertBarBeforeMenuItemEnabled(isEnabled);
   },
 );
 

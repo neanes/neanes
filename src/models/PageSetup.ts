@@ -5,7 +5,6 @@ import {
   BarMartyriaPlacement,
   BarMeasureSides,
   BarStylePreset,
-  BarUnbarredStretch,
 } from './Bar';
 import type {
   FootnoteFormat,
@@ -199,7 +198,6 @@ export class PageSetup {
   // from these. Legacy scores load with the None preset; their bars keep the
   // glyphs they were drawn with as overrides.
   public barStylePreset: BarStylePreset = BarStylePreset.None;
-  public barUnbarredStretch: BarUnbarredStretch = BarUnbarredStretch.Unmarked;
   public barHeight: BarHeight = BarHeight.Half;
   // Whether typed beat numbers are drawn where they start measures (see
   // numbersStartMeasures). Otherwise only the editor shows them.

@@ -1,12 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Bar } from '@/models/Bar';
-import {
-  BarRole,
-  BarStylePreset,
-  BarUnbarredStretch,
-  createBar,
-} from '@/models/Bar';
+import { BarRole, BarStylePreset, createBar } from '@/models/Bar';
 import type { ScoreElement } from '@/models/Element';
 import {
   DropCapElement,
@@ -32,17 +27,14 @@ import {
 
 const KARAS: BarStyle = {
   barStylePreset: BarStylePreset.Karas,
-  barUnbarredStretch: BarUnbarredStretch.Measure,
 };
 
 const SIMONOS_PETRAS: BarStyle = {
   barStylePreset: BarStylePreset.SimonosPetras,
-  barUnbarredStretch: BarUnbarredStretch.Unmarked,
 };
 
 const NONE: BarStyle = {
   barStylePreset: BarStylePreset.None,
-  barUnbarredStretch: BarUnbarredStretch.Unmarked,
 };
 
 describe('subdivision commands', () => {
@@ -56,16 +48,6 @@ describe('subdivision commands', () => {
     ).toBe(false);
     expect(subdivisionsAreOffered(SIMONOS_PETRAS)).toBe(false);
     expect(subdivisionsAreOffered(NONE)).toBe(false);
-  });
-
-  it('uses the measure setting for Custom styles', () => {
-    const style: BarStyle = {
-      ...SIMONOS_PETRAS,
-      barStylePreset: BarStylePreset.Custom,
-    };
-    expect(subdivisionsAreOffered(style)).toBe(false);
-    style.barUnbarredStretch = BarUnbarredStretch.Measure;
-    expect(subdivisionsAreOffered(style)).toBe(true);
   });
 });
 
@@ -493,7 +475,6 @@ describe('the whole-beats warning', () => {
 describe('deriveMeasures, bars not printed', () => {
   const NOT_PRINTED: BarStyle = {
     barStylePreset: BarStylePreset.NotPrinted,
-    barUnbarredStretch: BarUnbarredStretch.Unmarked,
   };
   const extents = (elements: ScoreElement[], startBar: Bar | null = null) => {
     elements.forEach((element, index) => (element.index = index));

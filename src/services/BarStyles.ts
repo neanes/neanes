@@ -6,7 +6,6 @@ import {
   BarRole,
   barsArePrinted,
   BarStylePreset,
-  BarUnbarredStretch,
   createBar,
 } from '@/models/Bar';
 import { MartyriaElement, NoteElement } from '@/models/Element';
@@ -21,13 +20,13 @@ import type { PageSetup } from '@/models/PageSetup';
 
 import { applyBarChanges } from './BarEditing';
 import { applyLegacyBarFields, getNumberBarsInList } from './LegacyBars';
+import { beatNumbersAreCounted } from './MeasureDerivation';
 import { numbersStartMeasures } from './MeasureNumbers';
 
 /** The page setup fields that make up a score's bar style. */
 export type BarStyleSettings = Pick<
   PageSetup,
   | 'barStylePreset'
-  | 'barUnbarredStretch'
   | 'barHeight'
   | 'barMeasureSides'
   | 'barPrintBeatNumbers'
@@ -35,22 +34,21 @@ export type BarStyleSettings = Pick<
   | 'barLineBreak'
 >;
 
-/** The local storage key of the last bar style chosen, for new scores. */
-export const barStyleLastUsedKey = 'barStyleLastUsed';
+// The local storage key of the last bar style chosen, for new scores.
+const barStyleLastUsedKey = 'barStyleLastUsed';
 
 export type BarStyleOptions = Omit<BarStyleSettings, 'barStylePreset'>;
 
-type MeasureOption =
-  'barUnbarredStretch' | 'barMeasureSides' | 'barPrintBeatNumbers';
+// The options that decide how measures are drawn, which Bars Only and Not
+// Printed set without offering them.
+type MeasureOption = 'barMeasureSides' | 'barPrintBeatNumbers';
 
 /**
- * The options each named preset sets. Custom keeps whatever options the
- * score has. Bars Only sets the ones that need measures, which it does not
- * offer, and the line break, for which it has a default. It keeps the height,
+ * The options each style sets. The style decides what a measure is; these
+ * only decide how its bars and numbers are drawn. Bars Only keeps the height,
  * which bars without a glyph override have, and ignores the martyria
- * placement. Not Printed offers no options and sets just the ones that need
- * measures. Simonos Petras and Karas follow the conventions in
- * neanes/neanes#151.
+ * placement. Not Printed draws nothing. Simonos Petras and Karas follow the
+ * conventions in neanes/neanes#151.
  */
 export const barStylePresets: Record<
   BarStylePreset.SimonosPetras | BarStylePreset.Karas,
@@ -64,7 +62,6 @@ export const barStylePresets: Record<
   // Bars are marks only: no measures are derived. A bar at a line break is
   // drawn on both lines, as in scores from before bar styles.
   [BarStylePreset.None]: {
-    barUnbarredStretch: BarUnbarredStretch.Unmarked,
     barMeasureSides: BarMeasureSides.End,
     barPrintBeatNumbers: true,
     barLineBreak: BarLineBreak.Both,
@@ -72,14 +69,12 @@ export const barStylePresets: Record<
   // Bars are never drawn, so what they would look like does not matter; it is
   // kept for going back to a style that draws them.
   [BarStylePreset.NotPrinted]: {
-    barUnbarredStretch: BarUnbarredStretch.Unmarked,
     barMeasureSides: BarMeasureSides.End,
     barPrintBeatNumbers: true,
   },
   // Only unusual measures are marked, with a beat number and a full bar at
   // the end.
   [BarStylePreset.SimonosPetras]: {
-    barUnbarredStretch: BarUnbarredStretch.Unmarked,
     barHeight: BarHeight.Full,
     barMeasureSides: BarMeasureSides.End,
     barPrintBeatNumbers: true,
@@ -88,7 +83,6 @@ export const barStylePresets: Record<
   },
   // Every measure is marked with half bars on both sides.
   [BarStylePreset.Karas]: {
-    barUnbarredStretch: BarUnbarredStretch.Measure,
     barHeight: BarHeight.Half,
     barMeasureSides: BarMeasureSides.Both,
     barPrintBeatNumbers: true,
@@ -97,10 +91,43 @@ export const barStylePresets: Record<
   },
 };
 
+/**
+ * The options the user can choose in each style (see PageSetupDialog). Beat
+ * numbers can be hidden only where typed numbers start measures
+ * (numbersStartMeasures); elsewhere they always draw.
+ */
+export const barStyleOptionKeys: Record<
+  BarStylePreset,
+  readonly (keyof BarStyleOptions)[]
+> = {
+  [BarStylePreset.None]: ['barLineBreak'],
+  [BarStylePreset.NotPrinted]: [],
+  [BarStylePreset.SimonosPetras]: [
+    'barMeasureSides',
+    'barPrintBeatNumbers',
+    'barHeight',
+    'barMartyriaPlacement',
+    'barLineBreak',
+  ],
+  [BarStylePreset.Karas]: [
+    'barMeasureSides',
+    'barHeight',
+    'barMartyriaPlacement',
+    'barLineBreak',
+  ],
+};
+
+// The local storage key of the options last chosen in each style.
+const barStyleOptionsKey = 'barStyleOptions';
+
+/** The options remembered for each style, as chosen in Page Setup. */
+export type RememberedBarStyleOptions = Partial<
+  Record<BarStylePreset, Partial<BarStyleOptions>>
+>;
+
 export function getBarStyle(pageSetup: BarStyleSettings): BarStyleSettings {
   return {
     barStylePreset: pageSetup.barStylePreset,
-    barUnbarredStretch: pageSetup.barUnbarredStretch,
     barHeight: pageSetup.barHeight,
     barMeasureSides: pageSetup.barMeasureSides,
     barPrintBeatNumbers: pageSetup.barPrintBeatNumbers,
@@ -109,55 +136,63 @@ export function getBarStyle(pageSetup: BarStyleSettings): BarStyleSettings {
   };
 }
 
-/** Selects a preset, setting its options (see barStylePresets). */
+// The options of `style` that the user can choose in its style.
+function getChosenOptions(style: BarStyleSettings): Partial<BarStyleOptions> {
+  return Object.fromEntries(
+    barStyleOptionKeys[style.barStylePreset].map((key) => [key, style[key]]),
+  );
+}
+
+/** Selects a style, setting its default options (see barStylePresets). */
 export function applyBarStylePreset(
   target: BarStyleSettings,
   preset: BarStylePreset,
 ) {
   target.barStylePreset = preset;
-  if (preset !== BarStylePreset.Custom) {
-    Object.assign(target, barStylePresets[preset]);
-  }
+  Object.assign(target, barStylePresets[preset]);
 }
 
 /**
- * Selects a preset while editing a score's style. Going back to the preset the
- * score has restores the score's own options, which can differ from the
- * preset's: an old score opens with Bars Only at the height of its bars.
+ * Selects a style while editing a score's style, with the options remembered
+ * for it, if any. Remembered options can include ones the user cannot choose:
+ * going back to the score's own style restores all of its options, and an old
+ * score opens with Bars Only at the height of its bars.
  */
 export function selectBarStylePreset(
   target: BarStyleSettings,
   preset: BarStylePreset,
-  scoreStyle: BarStyleSettings,
+  remembered: RememberedBarStyleOptions,
 ) {
-  if (preset === scoreStyle.barStylePreset) {
-    Object.assign(target, getBarStyle(scoreStyle));
-  } else {
-    applyBarStylePreset(target, preset);
-  }
+  applyBarStylePreset(target, preset);
+  Object.assign(target, remembered[preset]);
 }
 
 /**
- * Changes one option. A named preset whose option changes becomes Custom,
- * except None, whose bars are marks only and whose measure options are not
- * offered.
+ * Records the options of `style` as the ones to use the next time its style
+ * is selected. Only the options the user can choose are kept.
  */
-export function setBarStyleOption<K extends keyof BarStyleOptions>(
-  target: BarStyleSettings,
-  key: K,
-  value: BarStyleOptions[K],
-) {
-  const options: BarStyleOptions = target;
-  if (options[key] === value) {
-    return;
-  }
-  options[key] = value;
-  if (
-    target.barStylePreset !== BarStylePreset.None &&
-    target.barStylePreset !== BarStylePreset.Custom
-  ) {
-    target.barStylePreset = BarStylePreset.Custom;
-  }
+export function rememberBarStyleOptions(
+  remembered: RememberedBarStyleOptions,
+  style: BarStyleSettings,
+): RememberedBarStyleOptions {
+  return { ...remembered, [style.barStylePreset]: getChosenOptions(style) };
+}
+
+/** Whether every option the user can choose is at its style's default. */
+export function barStyleOptionsAreDefault(style: BarStyleSettings) {
+  const defaults: Partial<BarStyleOptions> =
+    barStylePresets[style.barStylePreset];
+  return barStyleOptionKeys[style.barStylePreset].every(
+    (key) => style[key] === defaults[key],
+  );
+}
+
+/** Sets every option the user can choose to its style's default. */
+export function restoreBarStyleDefaults(target: BarStyleSettings) {
+  Object.assign(
+    target,
+    getChosenOptions({ ...target, ...barStylePresets[target.barStylePreset] }),
+  );
 }
 
 export function isEnumValue<T extends Record<string, string>>(
@@ -167,27 +202,102 @@ export function isEnumValue<T extends Record<string, string>>(
   return Object.values(values).includes(value as string);
 }
 
+// Whether each option of a stored style is valid.
+const barStyleOptionIsValid: {
+  [K in keyof BarStyleOptions]: (value: unknown) => boolean;
+} = {
+  barHeight: (value) => isEnumValue(BarHeight, value),
+  barMeasureSides: (value) => isEnumValue(BarMeasureSides, value),
+  barPrintBeatNumbers: (value) => typeof value === 'boolean',
+  barMartyriaPlacement: (value) => isEnumValue(BarMartyriaPlacement, value),
+  barLineBreak: (value) => isEnumValue(BarLineBreak, value),
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
 /**
  * Reads a stored bar style, such as the last used style. Returns null unless
  * every field is valid.
  */
 export function parseBarStyle(value: unknown): BarStyleSettings | null {
-  if (typeof value !== 'object' || value === null) {
-    return null;
-  }
-  const style = value as Record<string, unknown>;
   if (
-    !isEnumValue(BarStylePreset, style.barStylePreset) ||
-    !isEnumValue(BarUnbarredStretch, style.barUnbarredStretch) ||
-    !isEnumValue(BarHeight, style.barHeight) ||
-    !isEnumValue(BarMeasureSides, style.barMeasureSides) ||
-    typeof style.barPrintBeatNumbers !== 'boolean' ||
-    !isEnumValue(BarMartyriaPlacement, style.barMartyriaPlacement) ||
-    !isEnumValue(BarLineBreak, style.barLineBreak)
+    !isRecord(value) ||
+    !isEnumValue(BarStylePreset, value.barStylePreset) ||
+    !Object.entries(barStyleOptionIsValid).every(([key, isValid]) =>
+      isValid(value[key]),
+    )
   ) {
     return null;
   }
-  return getBarStyle(style as unknown as BarStyleSettings);
+  return getBarStyle(value as unknown as BarStyleSettings);
+}
+
+/**
+ * Reads the stored options of each style (see rememberBarStyleOptions),
+ * keeping only the valid options the user can choose in that style.
+ */
+export function parseRememberedBarStyleOptions(
+  value: unknown,
+): RememberedBarStyleOptions {
+  if (!isRecord(value)) {
+    return {};
+  }
+  const remembered: RememberedBarStyleOptions = {};
+  for (const preset of Object.values(BarStylePreset)) {
+    const options = value[preset];
+    if (isRecord(options)) {
+      remembered[preset] = Object.fromEntries(
+        barStyleOptionKeys[preset]
+          .filter((key) => barStyleOptionIsValid[key](options[key]))
+          .map((key) => [key, options[key]]),
+      );
+    }
+  }
+  return remembered;
+}
+
+/** The last bar style chosen in Page Setup, if any is stored. */
+export function loadLastUsedBarStyle(): BarStyleSettings | null {
+  try {
+    return parseBarStyle(
+      JSON.parse(localStorage.getItem(barStyleLastUsedKey) ?? 'null'),
+    );
+  } catch (error) {
+    console.error(error);
+    return null;
+  }
+}
+
+/** The options last chosen in each style (see rememberBarStyleOptions). */
+export function loadRememberedBarStyleOptions(): RememberedBarStyleOptions {
+  try {
+    return parseRememberedBarStyleOptions(
+      JSON.parse(localStorage.getItem(barStyleOptionsKey) ?? 'null'),
+    );
+  } catch (error) {
+    console.error(error);
+    return {};
+  }
+}
+
+/**
+ * Stores a style chosen in Page Setup as the one for new scores, and its
+ * options as the ones to use the next time its style is selected.
+ */
+export function saveBarStyleChoice(style: BarStyleSettings) {
+  try {
+    localStorage.setItem(barStyleLastUsedKey, JSON.stringify(style));
+    localStorage.setItem(
+      barStyleOptionsKey,
+      JSON.stringify(
+        rememberBarStyleOptions(loadRememberedBarStyleOptions(), style),
+      ),
+    );
+  } catch (error) {
+    console.error(error);
+  }
 }
 
 // The neumes for a part of 2, 3 or 4 beats. Each part ends on the note before
@@ -231,8 +341,6 @@ function createSampleMartyria() {
   return martyria;
 }
 
-// Apart from None and Not Printed, the sample follows the options, not the
-// preset name, so that Custom styles get the one that fits them.
 function createSampleElements(style: BarStyleSettings) {
   // Bars are marks only, or not drawn at all.
   if (
@@ -247,7 +355,7 @@ function createSampleElements(style: BarStyleSettings) {
   }
   // Every measure is marked: a plain measure, the most common subdivided one,
   // a short one, and a plain one.
-  if (style.barUnbarredStretch === BarUnbarredStretch.Measure) {
+  if (beatNumbersAreCounted(style)) {
     return [
       ...createSamplePart(4, BarRole.MeasureEdge),
       ...createSamplePart(4, BarRole.Subdivision),

@@ -90,8 +90,8 @@ is drawn on the side where it is stored, except that a half-height bar before an
 inline martyria goes above it.
 
 `Subdivision` is valid for `barAfterRole`, `barInsideRole`, and `set_start_bar`
-only in Bars Only (`barStylePreset: None`) or when every stretch between bars
-is a measure (`barUnbarredStretch: Measure`, excluding `NotPrinted`). Other
+only in Bars Only (`barStylePreset: None`) or Karas (`barStylePreset: Karas`),
+where every stretch between bars is a measure. Other
 styles discard subdivisions on paste and page setup changes.
 
 Bars are not drawn or exported while `barStylePreset` is `NotPrinted`

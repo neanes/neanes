@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  BarRole,
-  BarStylePreset,
-  BarUnbarredStretch,
-  createBar,
-} from '@/models/Bar';
+import { BarRole, BarStylePreset, createBar } from '@/models/Bar';
 import type { ScoreElement } from '@/models/Element';
 import {
   AlternateLineElement,
@@ -122,16 +117,11 @@ describe('fitCopiedMeasures', () => {
     expect(paste(neumes(6).slice(0, 4), simonos, simonos)).toBe('x x 3x x');
   });
 
-  it.each([
-    BarStylePreset.NotPrinted,
-    BarStylePreset.SimonosPetras,
-    BarStylePreset.Custom,
-  ])(
+  it.each([BarStylePreset.NotPrinted, BarStylePreset.SimonosPetras])(
     'drops copied subdivisions in %s with marked or numbered measures',
     (preset) => {
       const previous = style(BarStylePreset.Karas);
       const next = style(preset);
-      next.barUnbarredStretch = BarUnbarredStretch.Unmarked;
       const subdivision = createBar(BarRole.Subdivision);
       const elements = neumes(6);
       elements[2].barAfter = subdivision;

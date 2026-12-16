@@ -4,9 +4,7 @@ import {
   BarRole,
   BarStylePreset,
   barTypesAreChosen,
-  BarUnbarredStretch,
   measureNumberBeats,
-  measuresAreMarked,
 } from '@/models/Bar';
 import type { NoteElement, ScoreElement } from '@/models/Element';
 import { ElementType } from '@/models/Element';
@@ -159,7 +157,7 @@ export interface MeasureDerivation {
   numbered: boolean;
 }
 
-export type BarStyle = Pick<PageSetup, 'barStylePreset' | 'barUnbarredStretch'>;
+export type BarStyle = Pick<PageSetup, 'barStylePreset'>;
 
 /** Whether a measure is long (see MAX_MEASURE_BEATS). */
 export function isLongMeasure(measure: Measure) {
@@ -331,19 +329,22 @@ function deriveSections(
 }
 
 /**
- * Where the measures of a style come from: nowhere, the stretches between
- * bars, only the stretches the user marks, or those and typed numbers.
+ * Where the measures of a style come from: nowhere (Bars Only), every stretch
+ * between bars (Karas), only the stretches the user marks (Not Printed), or
+ * those and typed numbers, with two-beat measures assumed between them
+ * (Simonos Petras).
  */
 export function getMeasureSource(style: BarStyle) {
-  if (style.barStylePreset === BarStylePreset.None) {
-    return 'none';
+  switch (style.barStylePreset) {
+    case BarStylePreset.None:
+      return 'none';
+    case BarStylePreset.NotPrinted:
+      return 'marked';
+    case BarStylePreset.Karas:
+      return 'everyStretch';
+    case BarStylePreset.SimonosPetras:
+      return 'typedNumbers';
   }
-  if (measuresAreMarked(style.barStylePreset)) {
-    return 'marked';
-  }
-  return style.barUnbarredStretch === BarUnbarredStretch.Measure
-    ? 'everyStretch'
-    : 'typedNumbers';
 }
 
 /**

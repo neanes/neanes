@@ -8,12 +8,7 @@ import {
   elementQueryShape,
 } from '@/automation/contracts/elementSchemas';
 import { elementSearchShape } from '@/automation/contracts/elementSearchSchema';
-import {
-  BarRole,
-  BarStylePreset,
-  BarUnbarredStretch,
-  createBar,
-} from '@/models/Bar';
+import { BarRole, BarStylePreset, createBar } from '@/models/Bar';
 import type { NoteElement } from '@/models/Element';
 import { MeasureBar, MeasureNumber } from '@/models/Neumes';
 import { Workspace } from '@/models/Workspace';
@@ -122,11 +117,7 @@ describe('MCP bar edits', () => {
     expect(notes().map(({ barAfter }) => barAfter)).toEqual([null, null]);
   });
 
-  it.each([
-    BarStylePreset.NotPrinted,
-    BarStylePreset.SimonosPetras,
-    BarStylePreset.Custom,
-  ])(
+  it.each([BarStylePreset.NotPrinted, BarStylePreset.SimonosPetras])(
     'rejects new subdivisions in %s with numbered or marked measures',
     (preset) => {
       const { edit, notes, update, workspace } = document(['RunningElaphron']);
@@ -312,7 +303,6 @@ describe('MCP bar edits', () => {
     );
     Object.assign(workspace.score.pageSetup, {
       barStylePreset: BarStylePreset.Karas,
-      barUnbarredStretch: BarUnbarredStretch.Measure,
     });
     const double = createBar(BarRole.MeasureEdge, {
       glyph: MeasureBar.MeasureBarShortDouble,
@@ -370,7 +360,6 @@ describe('MCP bar edits', () => {
       'Ison',
     ]);
     workspace.score.pageSetup.barStylePreset = BarStylePreset.SimonosPetras;
-    workspace.score.pageSetup.barUnbarredStretch = BarUnbarredStretch.Unmarked;
     update(1, { measureNumber: 'Three', measureNumberOffsetY: -0.2 });
 
     edit([{ action: 'remove', elementRef: ref(1) }]);

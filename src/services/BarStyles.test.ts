@@ -6,7 +6,6 @@ import {
   BarMartyriaPlacement,
   BarMeasureSides,
   BarStylePreset,
-  BarUnbarredStretch,
 } from '@/models/Bar';
 import { NoteElement } from '@/models/Element';
 import { isMeasureBarAboveVariant } from '@/models/NeumeReplacements';
@@ -16,12 +15,17 @@ import { PageSetup } from '@/models/PageSetup';
 import type { BarStyleSettings } from './BarStyles';
 import {
   applyBarStylePreset,
+  barStyleOptionKeys,
+  barStyleOptionsAreDefault,
   getBarStyle,
   getBarStyleSample,
   parseBarStyle,
+  parseRememberedBarStyleOptions,
+  rememberBarStyleOptions,
+  restoreBarStyleDefaults,
   selectBarStylePreset,
-  setBarStyleOption,
 } from './BarStyles';
+import { numbersStartMeasures } from './MeasureNumbers';
 
 function style(preset: BarStylePreset) {
   const pageSetup = new PageSetup();
@@ -65,7 +69,6 @@ describe('applyBarStylePreset', () => {
   it('sets the options of a named preset', () => {
     const karas = style(BarStylePreset.Karas);
 
-    expect(karas.barUnbarredStretch).toBe(BarUnbarredStretch.Measure);
     expect(karas.barLineBreak).toBe(BarLineBreak.Both);
     expect(karas.barMeasureSides).toBe(BarMeasureSides.Both);
     expect(karas.barMartyriaPlacement).toBe(BarMartyriaPlacement.Above);
@@ -74,7 +77,6 @@ describe('applyBarStylePreset', () => {
 
   it('sets the Simonos Petras options', () => {
     expect(style(BarStylePreset.SimonosPetras)).toMatchObject({
-      barUnbarredStretch: BarUnbarredStretch.Unmarked,
       barHeight: BarHeight.Full,
       barMeasureSides: BarMeasureSides.End,
       barMartyriaPlacement: BarMartyriaPlacement.After,
@@ -97,7 +99,6 @@ describe('applyBarStylePreset', () => {
         expect(after).toEqual({
           ...before,
           barStylePreset: next,
-          barUnbarredStretch: BarUnbarredStretch.Unmarked,
           barMeasureSides: BarMeasureSides.End,
           // Bars Only has a default for this one.
           ...(next === BarStylePreset.None && {
@@ -107,67 +108,142 @@ describe('applyBarStylePreset', () => {
       }
     },
   );
-
-  it('keeps the options when switching to Custom', () => {
-    const pageSetup = new PageSetup();
-    applyBarStylePreset(pageSetup, BarStylePreset.Karas);
-    pageSetup.barHeight = BarHeight.Full;
-
-    applyBarStylePreset(pageSetup, BarStylePreset.Custom);
-
-    expect(getBarStyle(pageSetup)).toEqual({
-      ...style(BarStylePreset.Karas),
-      barStylePreset: BarStylePreset.Custom,
-      barHeight: BarHeight.Full,
-    });
-  });
 });
 
 describe('selectBarStylePreset', () => {
-  it.each([BarStylePreset.None, BarStylePreset.Custom])(
-    'restores the options of a %s score when its preset is chosen again',
-    (preset) => {
-      const scoreStyle = {
-        ...style(BarStylePreset.None),
-        barStylePreset: preset,
-        barHeight: BarHeight.Full,
-        barLineBreak: BarLineBreak.Both,
-      };
-      const form = { ...scoreStyle };
+  it('sets the defaults of a style with no remembered options', () => {
+    const form = style(BarStylePreset.SimonosPetras);
 
-      selectBarStylePreset(form, BarStylePreset.Karas, scoreStyle);
-      expect(form).toEqual(style(BarStylePreset.Karas));
+    selectBarStylePreset(form, BarStylePreset.Karas, {});
 
-      selectBarStylePreset(form, preset, scoreStyle);
-      expect(form).toEqual(scoreStyle);
-    },
-  );
+    expect(form).toEqual(style(BarStylePreset.Karas));
+  });
+
+  it('restores the options remembered for a style', () => {
+    const form = style(BarStylePreset.SimonosPetras);
+    const karas = { ...style(BarStylePreset.Karas), barHeight: BarHeight.Full };
+
+    selectBarStylePreset(
+      form,
+      BarStylePreset.Karas,
+      rememberBarStyleOptions({}, karas),
+    );
+
+    expect(form).toEqual(karas);
+  });
+
+  it('restores all the options of the score, even those not offered', () => {
+    // An old score opens with Bars Only at the height of its bars.
+    const scoreStyle = {
+      ...style(BarStylePreset.None),
+      barHeight: BarHeight.Full,
+    };
+    const form = style(BarStylePreset.Karas);
+
+    selectBarStylePreset(form, BarStylePreset.None, {
+      [BarStylePreset.None]: getBarStyle(scoreStyle),
+    });
+
+    expect(form).toEqual(scoreStyle);
+  });
 });
 
-describe('setBarStyleOption', () => {
-  it('turns a named preset into Custom when an option changes', () => {
-    const settings = style(BarStylePreset.Karas);
+describe('barStyleOptionKeys', () => {
+  it('offers beat numbers exactly where typed numbers start measures', () => {
+    for (const preset of Object.values(BarStylePreset)) {
+      expect(barStyleOptionKeys[preset].includes('barPrintBeatNumbers')).toBe(
+        numbersStartMeasures(style(preset)),
+      );
+    }
+  });
+});
 
-    setBarStyleOption(settings, 'barHeight', BarHeight.Full);
+describe('rememberBarStyleOptions', () => {
+  it('keeps only the options the style offers', () => {
+    const settings = {
+      ...style(BarStylePreset.None),
+      barHeight: BarHeight.Full,
+      barLineBreak: BarLineBreak.End,
+    };
 
-    expect(settings.barStylePreset).toBe(BarStylePreset.Custom);
+    expect(rememberBarStyleOptions({}, settings)).toEqual({
+      [BarStylePreset.None]: { barLineBreak: BarLineBreak.End },
+    });
+  });
+
+  it('keeps the options of the other styles', () => {
+    const karas = style(BarStylePreset.Karas);
+    const simonosPetras = style(BarStylePreset.SimonosPetras);
+
+    const remembered = rememberBarStyleOptions(
+      rememberBarStyleOptions({}, karas),
+      simonosPetras,
+    );
+
+    expect(Object.keys(remembered)).toEqual([
+      BarStylePreset.Karas,
+      BarStylePreset.SimonosPetras,
+    ]);
+  });
+});
+
+describe('parseRememberedBarStyleOptions', () => {
+  it('reads stored options', () => {
+    const remembered = rememberBarStyleOptions(
+      {},
+      { ...style(BarStylePreset.Karas), barHeight: BarHeight.Full },
+    );
+
+    expect(
+      parseRememberedBarStyleOptions(JSON.parse(JSON.stringify(remembered))),
+    ).toEqual(remembered);
+  });
+
+  it('drops invalid options, options not offered, and unknown styles', () => {
+    expect(
+      parseRememberedBarStyleOptions({
+        [BarStylePreset.Karas]: {
+          barHeight: 'Tall',
+          barLineBreak: BarLineBreak.End,
+          barPrintBeatNumbers: false,
+        },
+        Custom: { barHeight: BarHeight.Full },
+      }),
+    ).toEqual({
+      [BarStylePreset.Karas]: { barLineBreak: BarLineBreak.End },
+    });
+    expect(parseRememberedBarStyleOptions(null)).toEqual({});
+  });
+});
+
+describe('restoreBarStyleDefaults', () => {
+  it.each([
+    BarStylePreset.None,
+    BarStylePreset.SimonosPetras,
+    BarStylePreset.Karas,
+  ])('restores the options %s offers', (preset) => {
+    const settings = {
+      ...style(preset),
+      barHeight: BarHeight.Full,
+      barLineBreak: BarLineBreak.Start,
+      barPrintBeatNumbers: false,
+    };
+    expect(barStyleOptionsAreDefault(settings)).toBe(false);
+
+    restoreBarStyleDefaults(settings);
+
+    expect(barStyleOptionsAreDefault(settings)).toBe(true);
+  });
+
+  it('leaves the options a style does not offer', () => {
+    const settings = {
+      ...style(BarStylePreset.None),
+      barHeight: BarHeight.Full,
+    };
+
+    expect(barStyleOptionsAreDefault(settings)).toBe(true);
+    restoreBarStyleDefaults(settings);
     expect(settings.barHeight).toBe(BarHeight.Full);
-  });
-
-  it('keeps the preset when the value does not change', () => {
-    const settings = style(BarStylePreset.Karas);
-
-    setBarStyleOption(settings, 'barHeight', settings.barHeight);
-
-    expect(settings.barStylePreset).toBe(BarStylePreset.Karas);
-  });
-
-  it('keeps None, whose bars are marks only', () => {
-    const settings = style(BarStylePreset.None);
-
-    setBarStyleOption(settings, 'barHeight', BarHeight.Full);
-
-    expect(settings.barStylePreset).toBe(BarStylePreset.None);
   });
 });
 
@@ -227,16 +303,13 @@ describe('getBarStyleSample', () => {
     ]);
   });
 
-  it('follows the options of a Custom style', () => {
-    const settings = style(BarStylePreset.Karas);
-    setBarStyleOption(settings, 'barHeight', BarHeight.Full);
-    setBarStyleOption(
-      settings,
-      'barMartyriaPlacement',
-      BarMartyriaPlacement.After,
-    );
+  it('follows the options of the style', () => {
+    const settings = {
+      ...style(BarStylePreset.Karas),
+      barHeight: BarHeight.Full,
+      barMartyriaPlacement: BarMartyriaPlacement.After,
+    };
 
-    expect(settings.barStylePreset).toBe(BarStylePreset.Custom);
     expect(sample(settings)).toEqual([
       4,
       MeasureBar.MeasureBarDouble,
@@ -253,8 +326,10 @@ describe('getBarStyleSample', () => {
   });
 
   it('draws a bar at the start of a numbered measure with bars on both sides', () => {
-    const settings = style(BarStylePreset.SimonosPetras);
-    setBarStyleOption(settings, 'barMeasureSides', BarMeasureSides.Both);
+    const settings = {
+      ...style(BarStylePreset.SimonosPetras),
+      barMeasureSides: BarMeasureSides.Both,
+    };
 
     expect(sample(settings)).toEqual([
       4,

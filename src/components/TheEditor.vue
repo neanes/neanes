@@ -260,9 +260,9 @@ import {
   toggleBarBefore,
 } from '@/services/BarEditing';
 import {
-  barStyleLastUsedKey,
   getBarStyle,
-  parseBarStyle,
+  loadLastUsedBarStyle,
+  saveBarStyleChoice,
 } from '@/services/BarStyles';
 import type { BeatBoundary } from '@/services/BeatCounting';
 import { countBeats } from '@/services/BeatCounting';
@@ -9071,17 +9071,15 @@ function runWithResizableParagraphStyleRecalc(operation: () => void) {
   }
 }
 
-// New scores start with the last bar style chosen in Page Setup. Other page
-// setup updates (Insert Header, say) carry the score's style unchanged and
-// do not count as a choice.
+// New scores start with the last bar style chosen in Page Setup, and each style
+// starts with the options last chosen in it. Other page setup updates (Insert
+// Header, say) carry the score's style unchanged and do not count as a choice.
 function updatePageSetupFromDialog(pageSetup: PageSetup) {
-  const style = JSON.stringify(getBarStyle(pageSetup));
-  if (style !== JSON.stringify(getBarStyle(score.value.pageSetup))) {
-    try {
-      localStorage.setItem(barStyleLastUsedKey, style);
-    } catch (error) {
-      console.error(error);
-    }
+  const style = getBarStyle(pageSetup);
+  if (
+    JSON.stringify(style) !== JSON.stringify(getBarStyle(score.value.pageSetup))
+  ) {
+    saveBarStyleChoice(style);
   }
   updatePageSetup(pageSetup);
 }
@@ -11424,15 +11422,9 @@ function createDefaultScore() {
     console.error(error);
   }
 
-  try {
-    const barStyle = parseBarStyle(
-      JSON.parse(localStorage.getItem(barStyleLastUsedKey) ?? 'null'),
-    );
-    if (barStyle != null) {
-      Object.assign(score.pageSetup, barStyle);
-    }
-  } catch (error) {
-    console.error(error);
+  const barStyle = loadLastUsedBarStyle();
+  if (barStyle != null) {
+    Object.assign(score.pageSetup, barStyle);
   }
 
   // Saved paragraph style preferences take precedence over typography carried

@@ -7,7 +7,6 @@ import {
   BarMeasureSides,
   BarRole,
   BarStylePreset,
-  BarUnbarredStretch,
   createBar,
 } from '@/models/Bar';
 import type { ScoreElement } from '@/models/Element';
@@ -243,35 +242,28 @@ function randomEdit(rand: Random, elements: ScoreElement[]): ScoreElement[] {
 const styles = [
   {
     barStylePreset: BarStylePreset.Karas,
-    barUnbarredStretch: BarUnbarredStretch.Measure,
   },
   {
     barStylePreset: BarStylePreset.SimonosPetras,
-    barUnbarredStretch: BarUnbarredStretch.Unmarked,
     barMeasureSides: BarMeasureSides.Both,
   },
   {
-    barStylePreset: BarStylePreset.Karas,
-    barUnbarredStretch: BarUnbarredStretch.Unmarked,
+    barStylePreset: BarStylePreset.SimonosPetras,
     barMartyriaPlacement: BarMartyriaPlacement.After,
     barLineBreak: BarLineBreak.Start,
   },
   {
     barStylePreset: BarStylePreset.None,
-    barUnbarredStretch: BarUnbarredStretch.Unmarked,
     barMartyriaPlacement: BarMartyriaPlacement.After,
   }, // Counted numbers on typed neumes only.
   {
     barStylePreset: BarStylePreset.Karas,
-    barUnbarredStretch: BarUnbarredStretch.Measure,
   },
   {
     barStylePreset: BarStylePreset.NotPrinted,
-    barUnbarredStretch: BarUnbarredStretch.Unmarked,
   },
   {
-    barStylePreset: BarStylePreset.Custom,
-    barUnbarredStretch: BarUnbarredStretch.Unmarked,
+    barStylePreset: BarStylePreset.SimonosPetras,
     barMeasureSides: BarMeasureSides.End,
     barPrintBeatNumbers: false,
   },

@@ -90,8 +90,9 @@ function createMeasureNumberCommands(score: Score, next: BarStyle): Command[] {
   );
 }
 
-// A change to another bar style sets that style's options, as in the Page Setup
-// dialog. Options given with it take precedence.
+// A change to another bar style sets that style's default options. Unlike the
+// Page Setup dialog, it does not use the options last chosen in the style.
+// Options given with it take precedence.
 function getPresetOptions(
   setup: PageSetup,
   changes: PageSetupChanges | HeaderFooterChanges,

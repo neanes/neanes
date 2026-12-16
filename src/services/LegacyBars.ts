@@ -734,7 +734,6 @@ export type LegacyBarStyle = BarStyle &
 // Every style field the pass reads.
 export const barStyleKeys = [
   'barStylePreset',
-  'barUnbarredStretch',
   'barPrintBeatNumbers',
   'barHeight',
   'barLineBreak',

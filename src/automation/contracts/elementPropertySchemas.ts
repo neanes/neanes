@@ -121,7 +121,7 @@ export const elementPropertySchemas = {
       .enum(Neumes.MeasureNumber)
       .optional()
       .describe(
-        'Beat count. With page setup barUnbarredStretch Unmarked (Simonos Petras) it starts a measure of that many beats here, and Neanes adds its bars. Removing this note moves it to the next note. With barUnbarredStretch Measure (Karas) any value draws the counted beats of the measure the note starts in. With the None preset it is drawn as typed.',
+        'Beat count. With page setup barStylePreset SimonosPetras it starts a measure of that many beats here, and Neanes adds its bars. Removing this note moves it to the next note. With Karas any value draws the counted beats of the measure the note starts in. With the None preset it is drawn as typed.',
       ),
     measureNumberOffsetX: z.number().optional(),
     measureNumberOffsetY: z.number().optional(),

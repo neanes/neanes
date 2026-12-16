@@ -12,7 +12,6 @@ import type {
   BarMartyriaPlacement,
   BarMeasureSides,
   BarStylePreset,
-  BarUnbarredStretch,
 } from './Bar';
 
 export type PageSize =
@@ -135,7 +134,6 @@ export class PageSetup {
   public measureNumberDefaultStrokeWidth = 0;
   // Bar style; omitted at the defaults.
   public barStylePreset: BarStylePreset | undefined = undefined;
-  public barUnbarredStretch: BarUnbarredStretch | undefined = undefined;
   public barHeight: BarHeight | undefined = undefined;
   public barPrintBeatNumbers: boolean | undefined = undefined;
   public barLineBreak: BarLineBreak | undefined = undefined;

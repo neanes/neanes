@@ -21,7 +21,7 @@ import {
 
 export type MeasureNumberStyle = Pick<
   PageSetup,
-  'barStylePreset' | 'barUnbarredStretch' | 'barPrintBeatNumbers'
+  'barStylePreset' | 'barPrintBeatNumbers'
 >;
 
 const beatsToNumber = new Map(

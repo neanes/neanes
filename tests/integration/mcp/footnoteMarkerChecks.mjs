@@ -205,8 +205,10 @@ export async function checkFootnoteMarkerCollisionSpacing(
           melkiteRtl: rtl,
           neumeDefaultFontFamily: rtl ? 'NeanesRTL' : 'Neanes',
           barHeight: scenario.bar === 'MeasureBarRight' ? 'Full' : 'Half',
+          // Karas, with the end-side bars of the style this scenario was
+          // written for.
           ...(isDouble
-            ? { barStylePreset: 'Custom', barUnbarredStretch: 'Measure' }
+            ? { barStylePreset: 'Karas', barMeasureSides: 'End' }
             : {}),
         },
       });

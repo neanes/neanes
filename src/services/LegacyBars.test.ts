@@ -8,7 +8,6 @@ import {
   BarMeasureSides,
   BarRole,
   BarStylePreset,
-  BarUnbarredStretch,
   createBar,
 } from '@/models/Bar';
 import type { ScoreElement } from '@/models/Element';
@@ -79,7 +78,7 @@ function style(barHeight: BarHeight) {
 // A style that places bars beside martyriae itself, as Bars Only does not.
 function placingStyle(barMartyriaPlacement: BarMartyriaPlacement) {
   const pageSetup = style(BarHeight.Half);
-  pageSetup.barStylePreset = BarStylePreset.Custom;
+  pageSetup.barStylePreset = BarStylePreset.SimonosPetras;
   pageSetup.barMartyriaPlacement = barMartyriaPlacement;
   pageSetup.barLineBreak = BarLineBreak.End;
   return pageSetup;
@@ -536,7 +535,6 @@ describe('line-break glyphs', () => {
     elements[5].barAfter = createBar(BarRole.MeasureEdge);
     const pageSetup = style(BarHeight.Half);
     pageSetup.barStylePreset = BarStylePreset.Karas;
-    pageSetup.barUnbarredStretch = BarUnbarredStretch.Measure;
     pageSetup.barLineBreak = lineBreakMode;
     return { elements, pageSetup };
   }
@@ -751,7 +749,6 @@ describe('bar serialization', () => {
     expect(save(score).pageSetup.barStylePreset).toBeUndefined();
 
     score.pageSetup.barStylePreset = BarStylePreset.Karas;
-    score.pageSetup.barUnbarredStretch = BarUnbarredStretch.Measure;
     score.pageSetup.barHeight = BarHeight.Full;
     score.pageSetup.barLineBreak = BarLineBreak.Start;
     score.pageSetup.barMeasureSides = BarMeasureSides.Both;
@@ -761,7 +758,6 @@ describe('bar serialization', () => {
 
     expect(loaded.pageSetup).toMatchObject({
       barStylePreset: BarStylePreset.Karas,
-      barUnbarredStretch: BarUnbarredStretch.Measure,
       barHeight: BarHeight.Full,
       barLineBreak: BarLineBreak.Start,
       barMeasureSides: BarMeasureSides.Both,

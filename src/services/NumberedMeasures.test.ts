@@ -7,7 +7,6 @@ import {
   BarMeasureSides,
   BarRole,
   BarStylePreset,
-  BarUnbarredStretch,
   createBar,
 } from '@/models/Bar';
 import type { ScoreElement } from '@/models/Element';
@@ -96,7 +95,6 @@ function document(elements: ScoreElement[]) {
   const workspace = reactive(new Workspace()) as Workspace;
   const { staff, pageSetup } = workspace.score;
   pageSetup.barStylePreset = BarStylePreset.SimonosPetras;
-  pageSetup.barUnbarredStretch = BarUnbarredStretch.Unmarked;
   pageSetup.barMeasureSides = BarMeasureSides.End;
   pageSetup.barHeight = BarHeight.Full;
   staff.elements.splice(0, staff.elements.length, ...elements);
@@ -605,7 +603,6 @@ describe('fitPastedMeasures', () => {
 describe('changing the bar style', () => {
   const karas = {
     barStylePreset: BarStylePreset.Karas,
-    barUnbarredStretch: BarUnbarredStretch.Measure,
     barMeasureSides: BarMeasureSides.Both,
   };
 
@@ -614,10 +611,7 @@ describe('changing the bar style', () => {
     const text = score.text();
     expect(score.drawn()).toEqual([4]);
 
-    score.setStyle({
-      barStylePreset: BarStylePreset.Custom,
-      barMeasureSides: BarMeasureSides.Both,
-    });
+    score.setStyle({ barMeasureSides: BarMeasureSides.Both });
     expect(score.drawn()).toEqual([1, 4]);
     score.setStyle({ barMeasureSides: BarMeasureSides.End });
     expect(score.drawn()).toEqual([4]);
@@ -627,7 +621,6 @@ describe('changing the bar style', () => {
     expect(score.measures().map(({ beats }) => beats)).toEqual([2, 3, 2]);
     score.setStyle({
       barStylePreset: BarStylePreset.SimonosPetras,
-      barUnbarredStretch: BarUnbarredStretch.Unmarked,
       barMeasureSides: BarMeasureSides.End,
     });
     expect(score.drawn()).toEqual([4]);

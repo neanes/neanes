@@ -6,7 +6,6 @@ import {
   BarMartyriaPlacement,
   BarMeasureSides,
   BarStylePreset,
-  BarUnbarredStretch,
 } from '@/models/Bar';
 import { footnoteSymbolSequences } from '@/models/FootnoteNumbering';
 import { type PageSize, pageSizes, pageSizeUnits } from '@/models/PageSetup';
@@ -73,7 +72,6 @@ export const pageSetupSchema = z.strictObject({
   measureNumberDefaultColor: z.string(),
   measureNumberDefaultStrokeWidth: z.number().nonnegative(),
   barStylePreset: z.enum(BarStylePreset),
-  barUnbarredStretch: z.enum(BarUnbarredStretch),
   barHeight: z.enum(BarHeight),
   barPrintBeatNumbers: z.boolean(),
   barLineBreak: z.enum(BarLineBreak),

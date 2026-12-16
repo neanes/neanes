@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  BarHeight,
-  BarRole,
-  BarStylePreset,
-  BarUnbarredStretch,
-  createBar,
-} from '@/models/Bar';
+import { BarHeight, BarRole, BarStylePreset, createBar } from '@/models/Bar';
 import type { ScoreElement } from '@/models/Element';
 import { MartyriaElement, NoteElement } from '@/models/Element';
 import { MeasureBar } from '@/models/Neumes';
@@ -26,7 +20,6 @@ const {
 
 const KARAS_STYLE = {
   barStylePreset: BarStylePreset.Karas,
-  barUnbarredStretch: BarUnbarredStretch.Measure,
 };
 
 function glyphStyle(overrides: Partial<BarGlyphStyle> = {}): BarGlyphStyle {

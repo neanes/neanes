@@ -8,7 +8,6 @@ import {
   BarMeasureSides,
   BarRole,
   BarStylePreset,
-  BarUnbarredStretch,
   createBar,
 } from '@/models/Bar';
 import type { ScoreElement } from '@/models/Element';
@@ -70,7 +69,6 @@ import type {
   BarMartyriaPlacement as BarMartyriaPlacement_v1,
   BarMeasureSides as BarMeasureSides_v1,
   BarStylePreset as BarStylePreset_v1,
-  BarUnbarredStretch as BarUnbarredStretch_v1,
 } from '@/models/save/v1/Bar';
 import { Bar as Bar_v1, BarRole as BarRole_v1 } from '@/models/save/v1/Bar';
 import type { ScoreElement as ScoreElement_v1 } from '@/models/save/v1/Element';
@@ -2377,10 +2375,6 @@ export class SaveService {
       p.barStylePreset,
       defaults.barStylePreset,
     ) as BarStylePreset_v1 | undefined;
-    pageSetup.barUnbarredStretch = ifChanged(
-      p.barUnbarredStretch,
-      defaults.barUnbarredStretch,
-    ) as BarUnbarredStretch_v1 | undefined;
     pageSetup.barHeight = ifChanged(p.barHeight, defaults.barHeight) as
       BarHeight_v1 | undefined;
     pageSetup.barPrintBeatNumbers = ifChanged(
@@ -2412,11 +2406,6 @@ export class SaveService {
       p.barStylePreset,
       BarStylePreset,
       pageSetup.barStylePreset,
-    );
-    pageSetup.barUnbarredStretch = pick(
-      p.barUnbarredStretch,
-      BarUnbarredStretch,
-      pageSetup.barUnbarredStretch,
     );
     pageSetup.barHeight = pick(p.barHeight, BarHeight, pageSetup.barHeight);
     pageSetup.barPrintBeatNumbers = p.barPrintBeatNumbers !== false;

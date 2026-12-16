@@ -7,7 +7,6 @@ import {
   BarMartyriaPlacement,
   BarRole,
   BarStylePreset,
-  BarUnbarredStretch,
   createBar,
   getBarRoleForGlyph,
 } from '@/models/Bar';
@@ -454,7 +453,6 @@ describe('saved glyphs that match the style', () => {
       workspace,
       {
         barStylePreset: BarStylePreset.Karas,
-        barUnbarredStretch: BarUnbarredStretch.Measure,
       },
       'page',
     );
@@ -494,7 +492,6 @@ describe('saved glyphs that match the style', () => {
       barHeight: BarHeight.Half,
       barLineBreak: BarLineBreak.Both,
       barMartyriaPlacement: BarMartyriaPlacement.Above,
-      barUnbarredStretch: BarUnbarredStretch.Unmarked,
     });
 
     workspace.commandService.undo();
@@ -842,7 +839,6 @@ describe('saved glyphs that match the style', () => {
       workspace,
       {
         barStylePreset: BarStylePreset.Karas,
-        barUnbarredStretch: BarUnbarredStretch.Measure,
         barHeight: BarHeight.Half,
       },
       'page',

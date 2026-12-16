@@ -1546,11 +1546,7 @@
                         <Select
                           :model-value="form.barStylePreset"
                           @update:model-value="
-                            selectBarStylePreset(
-                              form,
-                              $event as BarStylePreset,
-                              pageSetup,
-                            )
+                            selectBarStyle($event as BarStylePreset)
                           "
                         >
                           <SelectTrigger id="page-setup-bar-style"
@@ -1567,53 +1563,7 @@
                         </Select>
                       </Field>
                       <Field
-                        v-if="styleOptionsOffered"
-                        orientation="horizontal"
-                      >
-                        <FieldContent>
-                          <FieldLabel for="page-setup-bar-unbarred-stretch">{{
-                            $t(($) => $.dialog.pageSetup.barUnbarredStretch, {
-                              ns: 'dialog',
-                            })
-                          }}</FieldLabel>
-                          <FieldDescription>{{
-                            $t(
-                              beatNumbersCounted
-                                ? ($) =>
-                                    $.dialog.pageSetup.barBeatNumbersCounted
-                                : ($) => $.dialog.pageSetup.barBeatNumbersTyped,
-                              { ns: 'dialog' },
-                            )
-                          }}</FieldDescription>
-                        </FieldContent>
-                        <Select
-                          :model-value="form.barUnbarredStretch"
-                          @update:model-value="
-                            setBarStyleOption(
-                              form,
-                              'barUnbarredStretch',
-                              $event as BarUnbarredStretch,
-                            )
-                          "
-                        >
-                          <SelectTrigger id="page-setup-bar-unbarred-stretch"
-                            ><SelectValue
-                          /></SelectTrigger>
-                          <SelectContent>
-                            <SelectItem
-                              v-for="[
-                                value,
-                                label,
-                              ] in barUnbarredStretchOptions"
-                              :key="value"
-                              :value="value"
-                              >{{ $t(label, { ns: 'dialog' }) }}</SelectItem
-                            >
-                          </SelectContent>
-                        </Select>
-                      </Field>
-                      <Field
-                        v-if="styleOptionsOffered"
+                        v-if="barOptionOffered('barMeasureSides')"
                         orientation="horizontal"
                       >
                         <FieldLabel for="page-setup-bar-sides">{{
@@ -1621,16 +1571,7 @@
                             ns: 'dialog',
                           })
                         }}</FieldLabel>
-                        <Select
-                          :model-value="form.barMeasureSides"
-                          @update:model-value="
-                            setBarStyleOption(
-                              form,
-                              'barMeasureSides',
-                              $event as BarMeasureSides,
-                            )
-                          "
-                        >
+                        <Select v-model="form.barMeasureSides">
                           <SelectTrigger id="page-setup-bar-sides"
                             ><SelectValue
                           /></SelectTrigger>
@@ -1645,18 +1586,14 @@
                         </Select>
                       </Field>
                       <Field
-                        v-if="numbersStartMeasures(form)"
+                        v-if="barOptionOffered('barPrintBeatNumbers')"
                         orientation="horizontal"
                       >
                         <Checkbox
                           id="page-setup-bar-print-beat-numbers"
                           :model-value="form.barPrintBeatNumbers"
                           @update:model-value="
-                            setBarStyleOption(
-                              form,
-                              'barPrintBeatNumbers',
-                              $event === true,
-                            )
+                            form.barPrintBeatNumbers = $event === true
                           "
                         />
                         <FieldLabel for="page-setup-bar-print-beat-numbers">{{
@@ -1677,7 +1614,7 @@
                     </FieldLegend>
                     <FieldGroup class="gap-4">
                       <Field
-                        v-if="styleOptionsOffered"
+                        v-if="barOptionOffered('barHeight')"
                         orientation="horizontal"
                       >
                         <FieldLabel for="page-setup-bar-height">{{
@@ -1685,16 +1622,7 @@
                             ns: 'dialog',
                           })
                         }}</FieldLabel>
-                        <Select
-                          :model-value="form.barHeight"
-                          @update:model-value="
-                            setBarStyleOption(
-                              form,
-                              'barHeight',
-                              $event as BarHeight,
-                            )
-                          "
-                        >
+                        <Select v-model="form.barHeight">
                           <SelectTrigger id="page-setup-bar-height"
                             ><SelectValue
                           /></SelectTrigger>
@@ -1709,7 +1637,7 @@
                         </Select>
                       </Field>
                       <Field
-                        v-if="styleOptionsOffered"
+                        v-if="barOptionOffered('barMartyriaPlacement')"
                         orientation="horizontal"
                       >
                         <FieldLabel for="page-setup-bar-martyria">{{
@@ -1717,16 +1645,7 @@
                             ns: 'dialog',
                           })
                         }}</FieldLabel>
-                        <Select
-                          :model-value="form.barMartyriaPlacement"
-                          @update:model-value="
-                            setBarStyleOption(
-                              form,
-                              'barMartyriaPlacement',
-                              $event as BarMartyriaPlacement,
-                            )
-                          "
-                        >
+                        <Select v-model="form.barMartyriaPlacement">
                           <SelectTrigger id="page-setup-bar-martyria"
                             ><SelectValue
                           /></SelectTrigger>
@@ -1743,22 +1662,16 @@
                           </SelectContent>
                         </Select>
                       </Field>
-                      <Field orientation="horizontal">
+                      <Field
+                        v-if="barOptionOffered('barLineBreak')"
+                        orientation="horizontal"
+                      >
                         <FieldLabel for="page-setup-bar-line-break">{{
                           $t(($) => $.dialog.pageSetup.barLineBreak, {
                             ns: 'dialog',
                           })
                         }}</FieldLabel>
-                        <Select
-                          :model-value="form.barLineBreak"
-                          @update:model-value="
-                            setBarStyleOption(
-                              form,
-                              'barLineBreak',
-                              $event as BarLineBreak,
-                            )
-                          "
-                        >
+                        <Select v-model="form.barLineBreak">
                           <SelectTrigger id="page-setup-bar-line-break"
                             ><SelectValue
                           /></SelectTrigger>
@@ -1774,6 +1687,20 @@
                       </Field>
                     </FieldGroup>
                   </FieldSet>
+                  <div v-if="!barStyleOptionsAreDefault(form)">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      @click="restoreBarStyleDefaults(form)"
+                    >
+                      <PhArrowCounterClockwise />
+                      {{
+                        $t(($) => $.dialog.pageSetup.barRestoreDefaults, {
+                          ns: 'dialog',
+                        })
+                      }}
+                    </Button>
+                  </div>
                 </template>
 
                 <template v-else-if="section.value === 'neumeStyles'">
@@ -2012,7 +1939,6 @@ import {
   BarMeasureSides,
   barsArePrinted,
   BarStylePreset,
-  BarUnbarredStretch,
 } from '@/models/Bar';
 import type { MartyriaElement, TempoElement } from '@/models/Element';
 import { ElementType, NoteElement } from '@/models/Element';
@@ -2039,18 +1965,24 @@ import {
   resolveParagraphStyle,
 } from '@/models/ParagraphStyle';
 import { PageSetup as PageSetup_v1 } from '@/models/save/v1/PageSetup';
+import type {
+  BarStyleOptions,
+  RememberedBarStyleOptions,
+} from '@/services/BarStyles';
 import {
+  barStyleOptionKeys,
+  barStyleOptionsAreDefault,
+  getBarStyle,
   getBarStyleSample,
+  loadRememberedBarStyleOptions,
+  restoreBarStyleDefaults,
   selectBarStylePreset,
-  setBarStyleOption,
 } from '@/services/BarStyles';
 import { fontService } from '@/services/FontService';
 import {
   isValidFootnoteStart,
   MAX_FOOTNOTE_START_NUMBER,
 } from '@/services/FootnoteMarker';
-import { beatNumbersAreCounted } from '@/services/MeasureDerivation';
-import { numbersStartMeasures } from '@/services/MeasureNumbers';
 import { NeumeMappingService } from '@/services/NeumeMappingService';
 import { SaveService } from '@/services/SaveService';
 import {
@@ -2299,7 +2231,6 @@ const barStylePresetOptions = new Map<BarStylePreset, DialogSelector>([
   ],
   [BarStylePreset.Karas, ($) => $.dialog.pageSetup.barStyleKaras],
   [BarStylePreset.NotPrinted, ($) => $.dialog.pageSetup.barStyleNotPrinted],
-  [BarStylePreset.Custom, ($) => $.dialog.pageSetup.barStyleCustom],
 ]);
 
 const barStylePresetDescriptions: Record<BarStylePreset, DialogSelector> = {
@@ -2309,19 +2240,7 @@ const barStylePresetDescriptions: Record<BarStylePreset, DialogSelector> = {
   [BarStylePreset.Karas]: ($) => $.dialog.pageSetup.barStyleKarasDescription,
   [BarStylePreset.NotPrinted]: ($) =>
     $.dialog.pageSetup.barStyleNotPrintedDescription,
-  [BarStylePreset.Custom]: ($) => $.dialog.pageSetup.barStyleCustomDescription,
 };
-
-const barUnbarredStretchOptions = new Map<BarUnbarredStretch, DialogSelector>([
-  [
-    BarUnbarredStretch.Measure,
-    ($) => $.dialog.pageSetup.barEveryStretchMeasure,
-  ],
-  [
-    BarUnbarredStretch.Unmarked,
-    ($) => $.dialog.pageSetup.barNumberedStretchesMeasures,
-  ],
-]);
 
 const barHeightOptions = new Map<BarHeight, DialogSelector>([
   [BarHeight.Half, ($) => $.dialog.pageSetup.barHeightHalf],
@@ -2358,16 +2277,23 @@ const footnoteSymbolValid = ref(true);
 const barOptionsOffered = computed(() =>
   barsArePrinted(form.value.barStylePreset),
 );
-// With the None style, bars are marks only and no measures are derived, so the
-// options that need measures are hidden too. So are the height and the martyria
-// placement, which the user chooses for each bar.
-const styleOptionsOffered = computed(
-  () =>
-    barOptionsOffered.value &&
-    form.value.barStylePreset !== BarStylePreset.None,
-);
-// Whether beat numbers are counted from the bars.
-const beatNumbersCounted = computed(() => beatNumbersAreCounted(form.value));
+// Whether the score's style offers an option (see barStyleOptionKeys).
+function barOptionOffered(key: keyof BarStyleOptions) {
+  return barStyleOptionKeys[form.value.barStylePreset].includes(key);
+}
+// The options to restore when the user selects a style again: the ones last
+// chosen in it, those chosen in it while the dialog is open, and the score's
+// own for its style. Unlike the stored options, these keep every option of a
+// style left while the dialog is open, so going back restores all of them.
+let rememberedBarStyleOptions: RememberedBarStyleOptions =
+  loadRememberedBarStyleOptions();
+function selectBarStyle(preset: BarStylePreset) {
+  rememberedBarStyleOptions = {
+    ...rememberedBarStyleOptions,
+    [form.value.barStylePreset]: getBarStyle(form.value),
+  };
+  selectBarStylePreset(form.value, preset, rememberedBarStyleOptions);
+}
 // Leaves out the score's neume spacing, which could make the sample overflow.
 const barSample = computed(() => {
   const elements = getBarStyleSample(form.value);

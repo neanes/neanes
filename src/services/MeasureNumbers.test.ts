@@ -5,7 +5,6 @@ import {
   BarMeasureSides,
   BarRole,
   BarStylePreset,
-  BarUnbarredStretch,
   createBar,
 } from '@/models/Bar';
 import type { ScoreElement } from '@/models/Element';
@@ -47,19 +46,16 @@ function pageSetup(overrides: Partial<PageSetup>) {
 
 const SIMONOS_PETRAS = {
   barStylePreset: BarStylePreset.SimonosPetras,
-  barUnbarredStretch: BarUnbarredStretch.Unmarked,
   barPrintBeatNumbers: true,
 };
 
 const KARAS = {
   barStylePreset: BarStylePreset.Karas,
-  barUnbarredStretch: BarUnbarredStretch.Measure,
   barPrintBeatNumbers: true,
 };
 
 const NONE = {
   barStylePreset: BarStylePreset.None,
-  barUnbarredStretch: BarUnbarredStretch.Unmarked,
   barPrintBeatNumbers: true,
 };
 
@@ -149,10 +145,7 @@ describe('getDrawnMeasureNumbers', () => {
 });
 
 describe('getCountedMeasureNumbers', () => {
-  const NUMBERED_ONLY = {
-    barStylePreset: BarStylePreset.Custom,
-    barUnbarredStretch: BarUnbarredStretch.Unmarked,
-  };
+  const NUMBERED_ONLY = { barStylePreset: BarStylePreset.SimonosPetras };
 
   function karasScore() {
     const alternate = new AlternateLineElement();
@@ -359,10 +352,7 @@ describe('getCountedMeasureNumbers', () => {
     const { elements } = karasScore();
 
     expect(
-      getCountedMeasureNumbers({ elements, startBar: null }, KARAS, {
-        ...KARAS,
-        barStylePreset: BarStylePreset.Custom,
-      }),
+      getCountedMeasureNumbers({ elements, startBar: null }, KARAS, KARAS),
     ).toEqual([]);
     expect(
       getCountedMeasureNumbers(

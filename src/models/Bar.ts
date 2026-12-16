@@ -98,7 +98,6 @@ export enum BarStylePreset {
    * score (classical scores).
    */
   NotPrinted = 'NotPrinted',
-  Custom = 'Custom',
 }
 
 /**
@@ -123,16 +122,6 @@ export function measuresAreMarked(preset: BarStylePreset) {
  */
 export function barTypesAreChosen(preset: BarStylePreset) {
   return preset === BarStylePreset.None;
-}
-
-/**
- * What a stretch between two boundaries means: a measure (every measure is
- * marked, as in Karas) or unmarked unless something says it is a measure
- * (only unusual measures are marked, as in Simonos Petras).
- */
-export enum BarUnbarredStretch {
-  Measure = 'Measure',
-  Unmarked = 'Unmarked',
 }
 
 export enum BarHeight {

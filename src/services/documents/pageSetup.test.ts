@@ -5,7 +5,6 @@ import {
   BarMartyriaPlacement,
   BarRole,
   BarStylePreset,
-  BarUnbarredStretch,
   createBar,
 } from '@/models/Bar';
 import { AlternateLineElement, NoteElement } from '@/models/Element';
@@ -313,11 +312,7 @@ describe('focused page and header/footer settings', () => {
 });
 
 describe('bar style changes', () => {
-  it.each([
-    BarStylePreset.NotPrinted,
-    BarStylePreset.SimonosPetras,
-    BarStylePreset.Custom,
-  ])(
+  it.each([BarStylePreset.NotPrinted, BarStylePreset.SimonosPetras])(
     'removes subdivisions in %s with marked or numbered measures, with undo',
     (preset) => {
       const workspace = new Workspace();
@@ -340,10 +335,7 @@ describe('bar style changes', () => {
       score.staff.startBar = subdivision;
       score.staff.elements = [note];
       applyBarStylePreset(score.pageSetup, BarStylePreset.Karas);
-      const changes = {
-        barStylePreset: preset,
-        barUnbarredStretch: BarUnbarredStretch.Unmarked,
-      };
+      const changes = { barStylePreset: preset };
       const barsOf = (current: typeof score) => {
         const first = current.staff.elements[0] as NoteElement;
         return [
@@ -401,7 +393,6 @@ describe('counted beat numbers', () => {
     const workspace = new Workspace();
     const setup = workspace.score.pageSetup;
     setup.barStylePreset = BarStylePreset.Karas;
-    setup.barUnbarredStretch = BarUnbarredStretch.Measure;
     const notes = [0, 1].map(() => {
       const note = new NoteElement();
       note.quantitativeNeume = QuantitativeNeume.Ison;
@@ -413,16 +404,16 @@ describe('counted beat numbers', () => {
 
     updatePageSetup(
       workspace,
-      { barUnbarredStretch: BarUnbarredStretch.Unmarked },
+      { barStylePreset: BarStylePreset.SimonosPetras },
       'page',
     );
 
     expect(notes[0].measureNumber).toBe(MeasureNumber.Two);
-    expect(setup.barUnbarredStretch).toBe(BarUnbarredStretch.Unmarked);
+    expect(setup.barStylePreset).toBe(BarStylePreset.SimonosPetras);
 
     workspace.commandService.undo();
 
     expect(notes[0].measureNumber).toBe(MeasureNumber.Five);
-    expect(setup.barUnbarredStretch).toBe(BarUnbarredStretch.Measure);
+    expect(setup.barStylePreset).toBe(BarStylePreset.Karas);
   });
 });

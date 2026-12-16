@@ -1,12 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Bar } from '@/models/Bar';
-import {
-  BarRole,
-  BarStylePreset,
-  BarUnbarredStretch,
-  createBar,
-} from '@/models/Bar';
+import { BarRole, BarStylePreset, createBar } from '@/models/Bar';
 import type { ScoreElement } from '@/models/Element';
 import { MartyriaElement, NoteElement, TextBoxElement } from '@/models/Element';
 import { QuantitativeNeume } from '@/models/Neumes';
@@ -31,7 +26,6 @@ import { getDerivedMeasureEnd } from './MeasureFeedback';
 
 const style = {
   barStylePreset: BarStylePreset.NotPrinted,
-  barUnbarredStretch: BarUnbarredStretch.Unmarked,
   barPrintBeatNumbers: true,
 };
 

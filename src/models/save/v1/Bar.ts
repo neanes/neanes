@@ -10,12 +10,6 @@ export enum BarStylePreset {
   SimonosPetras = 'SimonosPetras',
   Karas = 'Karas',
   NotPrinted = 'NotPrinted',
-  Custom = 'Custom',
-}
-
-export enum BarUnbarredStretch {
-  Measure = 'Measure',
-  Unmarked = 'Unmarked',
 }
 
 export enum BarHeight {

@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  BarRole,
-  BarStylePreset,
-  BarUnbarredStretch,
-  createBar,
-} from '@/models/Bar';
+import { BarRole, BarStylePreset, createBar } from '@/models/Bar';
 import type { ScoreElement } from '@/models/Element';
 import {
   DropCapElement,
@@ -36,12 +31,10 @@ import {
 
 const KARAS: BarStyle = {
   barStylePreset: BarStylePreset.Karas,
-  barUnbarredStretch: BarUnbarredStretch.Measure,
 };
 
 const SIMONOS_PETRAS: BarStyle = {
   barStylePreset: BarStylePreset.SimonosPetras,
-  barUnbarredStretch: BarUnbarredStretch.Unmarked,
 };
 
 const after = (index: number): BeatBoundary => ({ index, position: 'after' });

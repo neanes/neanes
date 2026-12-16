@@ -110,7 +110,7 @@ The way you add bars depends on the bar style in Page Setup. **Bar** and **Subdi
 
 Select a quantitative neume or martyria and press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>B</kbd>, choose `Insert > Bar`, or choose **Bar** in the main toolbar to put a bar after it. The element stays selected, so you can keep adding signs to it, and choosing **Bar** again removes the bar. To put a bar before the selected element instead, press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Alt</kbd>+<kbd>B</kbd>, choose `Insert > Bar Before`, or open the menu beside **Bar** and choose **Before**; do the same again to remove it.
 
-A subdivision (theseos) splits a measure into groups. In **Karas** and in **Custom** styles where **Every stretch between bars is a measure**, press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd>, choose `Insert > Subdivision`, or choose **Subdivision** in the main toolbar. Add <kbd>Alt</kbd> for one before the selected element. Using **Bar** on a subdivision turns it into a bar, and the other way around.
+A subdivision (theseos) splits a measure into groups. In **Karas**, press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd>, choose `Insert > Subdivision`, or choose **Subdivision** in the main toolbar. Add <kbd>Alt</kbd> for one before the selected element. Using **Bar** on a subdivision turns it into a bar, and the other way around.
 
 Some neumes, such as Running Elaphron and Kentemata with Oligon, hold a half-height bar above them. A half-height bar that would be directly before one of these neumes goes above it. The exception is a bar after a martyria that is not aligned right, which stays with the martyria. On one of these neumes, choosing **Bar** when the bar is after it moves a bar above the neume before removing it.
 
@@ -140,12 +140,12 @@ In a classical score, which prints no bars, choose the **Not Printed** bar style
 
 To hide the brackets, turn off `View > Show Unprinted Bars`; a selected one always shows. Copying neumes copies the measures that are wholly among them, with the neume before each one.
 
-In a score from an earlier version, where you chose each bar's glyph, a bar keeps its old glyph wherever the bar style would draw a different one, so the score looks the same when you open it. Once an edit or a new bar style draws the same glyph, the bar follows the style from then on. To fix a bar that still looks different, choose its type in **Bars Only**; in the other styles, delete it and add it again. In **Karas** or a **Custom** style where **Every stretch between bars is a measure**, add a subdivision to a measure to give it double bars.
+In a score from an earlier version, where you chose each bar's glyph, a bar keeps its old glyph wherever the bar style would draw a different one, so the score looks the same when you open it. Once an edit or a new bar style draws the same glyph, the bar follows the style from then on. To fix a bar that still looks different, choose its type in **Bars Only**; in the other styles, delete it and add it again. In **Karas**, add a subdivision to a measure to give it double bars.
 
-On a selected quantitative neume, the **Measure Number** control adds a number above the music; choose the same number again to remove it. What the number means depends on the **What counts as a measure** option of the bar style:
+On a selected quantitative neume, the **Measure Number** control adds a number above the music; choose the same number again to remove it. What the number means depends on the bar style:
 
-- **Two beats, unless numbered** (Simonos Petras): you choose the number. It starts a measure of that many beats at its neume, and Neanes adds the bar where those beats end. See [Number measures as in the Simonos Petras scores](#number-measures-as-in-the-simonos-petras-scores).
-- **Every stretch between bars is a measure** (Karas): Neanes counts the number. **Measure Number** is a single button that adds a number above the selected neume, or removes it. You decide which neumes of a measure show one. It shows the beats of the whole measure that the neume starts in, and it updates when you move the bars. While you edit, a question mark shows where there is no number to draw: outside a measure, or where the beats are not a whole number from 2 to 8.
+- **Simonos Petras**: you choose the number. It starts a measure of that many beats at its neume, and Neanes adds the bar where those beats end. See [Number measures as in the Simonos Petras scores](#number-measures-as-in-the-simonos-petras-scores).
+- **Karas**: Neanes counts the number. **Measure Number** is a single button that adds a number above the selected neume, or removes it. You decide which neumes of a measure show one. It shows the beats of the whole measure that the neume starts in, and it updates when you move the bars. While you edit, a question mark shows where there is no number to draw: outside a measure, or where the beats are not a whole number from 2 to 8.
 - With the **Bars Only** or **Not Printed** style, the number is printed as you typed it.
 
 ### Number measures as in the Simonos Petras scores

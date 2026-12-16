@@ -89,6 +89,7 @@
   },
   "measureFeedback": {
     "tooLong": "This measure has more than {{max}} beats.",
+    "marksTooLong": "These bars are more than {{max}} beats apart, so they mark no measure.",
     "beatsMismatch": "This measure has {{beats}} beats, but its number says {{expected}}.",
     "beatsMismatchLong": "This measure has more than {{max}} beats, but its number says {{expected}}.",
     "beatsEndInsideNeume": "{{count}} beats end inside a neume, where a bar cannot go.",

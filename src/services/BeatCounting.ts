@@ -454,6 +454,43 @@ export function knownTwelfths(count: ElementBeatCount) {
   return twelfths;
 }
 
+/**
+ * Known beats between two boundaries, `from` before or equal to `to`, in
+ * twelfths, as knownBeatsTotals counts them, and whether any atom between
+ * cannot be counted. `countOf` gives the count of each element from `from`
+ * to `to`.
+ */
+export function countTwelfthsBetween(
+  countOf: (index: number) => ElementBeatCount,
+  from: BeatBoundary,
+  to: BeatBoundary,
+) {
+  const atomOf = ({ index, position }: BeatBoundary) =>
+    position === 'after'
+      ? { element: index + 1, atom: 0 }
+      : {
+          element: index,
+          atom: countOf(index).splitOffset === undefined ? 0 : SPLIT_ATOM_INDEX,
+        };
+  const fromAtom = atomOf(from);
+  const toAtom = atomOf(to);
+  let twelfths = 0;
+  let unknown = false;
+  for (let e = fromAtom.element; e <= toAtom.element; e++) {
+    if (e === toAtom.element && toAtom.atom === 0) {
+      break;
+    }
+    const { atoms } = countOf(e);
+    const last =
+      e === toAtom.element ? Math.min(toAtom.atom, atoms.length) : atoms.length;
+    for (let a = e === fromAtom.element ? fromAtom.atom : 0; a < last; a++) {
+      twelfths += atomTwelfths(atoms[a]);
+      unknown ||= atoms[a] == null;
+    }
+  }
+  return { twelfths, unknown };
+}
+
 /** Whether two counts are the same. */
 export function sameBeatCount(a: ElementBeatCount, b: ElementBeatCount) {
   return (

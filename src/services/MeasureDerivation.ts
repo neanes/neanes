@@ -33,12 +33,41 @@ import {
 /**
  * Measures with more than this many known beats are long. Real measures are
  * never that long, so a long measure is a warning, and counting stops there.
+ * Where measures are grouped (see measuresAreGrouped), a marked measure can
+ * be no longer: see isMarkedMeasureSpan.
  */
 export const MAX_MEASURE_BEATS = 12;
+
+/**
+ * The most elements a marked measure spans, counted as the difference of the
+ * element positions of its ends. Beats that cannot be counted count as none,
+ * so this bounds the search for the other end of a measure where they do.
+ * Real measures of 12 beats have far fewer elements.
+ */
+export const MAX_MARKED_MEASURE_ELEMENTS = 200;
+
+/**
+ * Whether a marked measure can run from `start` to `end`, with `known` beats
+ * that can be counted between them: one that grew longer marks no measure
+ * (see MeasureDerivation.longMarks). The editor asks the same when it looks
+ * for the other end of a measure (see MarkedMeasures).
+ */
+export function isMarkedMeasureSpan(
+  known: number,
+  start: BeatBoundary,
+  end: BeatBoundary,
+) {
+  return (
+    known <= MAX_MEASURE_BEATS &&
+    end.index - start.index <= MAX_MARKED_MEASURE_ELEMENTS
+  );
+}
 
 export type MeasureWarning =
   /** A long measure: more than MAX_MEASURE_BEATS known beats. */
   | 'tooLong'
+  /** Bars marked as a measure that grew too long (see longMarks). */
+  | 'marksTooLong'
   /** A numbered measure has another number of beats. */
   | 'beatsMismatch'
   /** A number whose beats run out where no bar can go. */
@@ -116,6 +145,13 @@ export interface MeasureDerivation {
   edges: MeasureBoundary[];
   /** In score order; each section's measures are together. */
   measures: Measure[];
+  /**
+   * Where measures are grouped, the stretches marked as measures that are no
+   * longer measures because they grew too long (see isMarkedMeasureSpan), in
+   * score order. Each has only the `marksTooLong` warning, and is in no other
+   * list.
+   */
+  longMarks: Measure[];
   /**
    * Whether every measure is numbered within its section (Karas); see
    * getMeasureNumber. Otherwise measures are not numbered (Simonos Petras).
@@ -240,7 +276,7 @@ export function deriveMeasures(
   counts: readonly ElementBeatCount[] = countBeats(elements),
   breaks: readonly number[] = findMeasureBreaks(elements),
 ): MeasureDerivation {
-  const { boundaries, measures } = deriveSections(
+  const { boundaries, measures, longMarks } = deriveSections(
     { elements, startBar },
     getSections(breaks, elements.length),
     style,
@@ -250,6 +286,7 @@ export function deriveMeasures(
     boundaries,
     edges: boundaries.filter(isEdgeBoundary),
     measures,
+    longMarks,
     numbered: beatNumbersAreCounted(style),
   };
 }
@@ -263,6 +300,7 @@ function deriveSections(
 ) {
   const boundaries: MeasureBoundary[] = [];
   const measures: Measure[] = [];
+  const longMarks: Measure[] = [];
   for (const section of sections) {
     const items = mergeZeroBeatItems(
       [
@@ -285,11 +323,11 @@ function deriveSections(
       }
     });
     measures.push(
-      ...deriveItemMeasures(elements, items, section, style, source),
+      ...deriveItemMeasures(elements, items, section, style, source, longMarks),
     );
   }
 
-  return { boundaries, measures };
+  return { boundaries, measures, longMarks };
 }
 
 /**
@@ -363,20 +401,18 @@ function deriveItemMeasures(
   section: Section,
   style: BarStyle,
   source: BeatSource,
+  longMarks: Measure[],
 ) {
   const measureSource = getMeasureSource(style);
   switch (measureSource) {
     case 'none':
       return [];
     case 'typedNumbers':
-      return deriveNumbered(elements, items, section, source);
+      return deriveNumbered(elements, items, section, source, longMarks);
+    case 'marked':
+      return deriveEveryStretch(items, section, source, longMarks);
     default:
-      return deriveEveryStretch(
-        items,
-        section,
-        source,
-        measureSource === 'marked',
-      );
+      return deriveEveryStretch(items, section, source, null);
   }
 }
 
@@ -608,11 +644,13 @@ function buildMeasure(
   };
 }
 
+// The measures between the edges of a section. With `longMarks`, only the
+// marked ones (see startsMeasure), and those too long go to `longMarks`.
 function deriveEveryStretch(
   items: Item[],
   section: Section,
   source: BeatSource,
-  markedOnly: boolean,
+  longMarks: Measure[] | null,
 ) {
   const measures: Measure[] = [];
   let startIndex = 0;
@@ -627,8 +665,31 @@ function deriveEveryStretch(
     const innerStart = startIndex + 1;
 
     if (
+      longMarks !== null &&
+      startsMeasure(start) &&
+      hasEdgeBar(end) &&
+      !isMarkedMeasureSpan(
+        source.known(start.position, end.position),
+        start.position,
+        end.position,
+      )
+    ) {
+      longMarks.push({
+        section: section.number,
+        start: start.position,
+        end: end.position,
+        startBar: true,
+        endBar: true,
+        implicit: false,
+        subdivisions: [],
+        parts: [],
+        beats: null,
+        ...noNumber,
+        warnings: ['marksTooLong'],
+      });
+    } else if (
       source.between(start.position, end.position) !== 0 &&
-      (markedOnly
+      (longMarks !== null
         ? startsMeasure(start) && hasEdgeBar(end)
         : hasEdgeBar(start) || hasEdgeBar(end))
     ) {
@@ -667,8 +728,19 @@ function deriveNumbered(
   items: Item[],
   section: Section,
   source: BeatSource,
+  longMarks: Measure[],
 ) {
-  const marked = deriveEveryStretch(items, section, source, true);
+  const sectionLongMarks: Measure[] = [];
+  const marked = deriveEveryStretch(items, section, source, sectionLongMarks);
+  // One with a number is that number's measure, which says it is too long.
+  longMarks.push(
+    ...sectionLongMarks.filter((mark) => {
+      const first = findFirstNote(elements, mark);
+      return (
+        first === null || (elements[first] as NoteElement).measureNumber == null
+      );
+    }),
+  );
   const numbers: { index: number; beats: number }[] = [];
   for (let index = section.first; index < section.end; index++) {
     const element = elements[index];
@@ -909,6 +981,7 @@ export function rederiveSections(
         changed.boundaries.filter(isEdgeBoundary),
       ),
       measures: spliceMeasures(previous.measures, changed.measures, range),
+      longMarks: spliceMeasures(previous.longMarks, changed.longMarks, range),
       numbered: previous.numbered,
     },
     changed,

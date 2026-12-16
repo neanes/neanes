@@ -2,7 +2,7 @@ import type { Bar } from '@/models/Bar';
 import type { NoteElement, ScoreElement } from '@/models/Element';
 import { ElementType } from '@/models/Element';
 
-import { findNote } from './BarEditing';
+import { findNote, isMeasureEdge } from './BarEditing';
 import type { BeatBoundary, Beats, ElementBeatCount } from './BeatCounting';
 import { beatsBetween, knownBeatsUpTo } from './BeatCounting';
 import { isOpenMeasure } from './ImplicitMeasures';
@@ -396,6 +396,38 @@ export interface TickElement {
   element: ScoreElement;
   left: number;
   right: number;
+}
+
+/**
+ * Which end of a marked measure the stored bar at a position is, from the
+ * measures of a derivation, as getMeasureEnd answers it from the bars. Where
+ * bars merge, the first ends the measure before them and the last starts the
+ * one after.
+ */
+export function getDerivedMeasureEnd(
+  { boundaries, measures }: Pick<MeasureDerivation, 'boundaries' | 'measures'>,
+  position: BeatBoundary,
+): MeasureEnd | null {
+  const boundary = findBoundaryAt(boundaries, position);
+  if (boundary === undefined) {
+    return null;
+  }
+  const edges = boundary.bars.filter(({ bar }) => isMeasureEdge(bar));
+  const isEdgeAt = (edge: (typeof edges)[number] | undefined) =>
+    edge !== undefined && compare(edge.position, position) === 0;
+  const at = boundary.position;
+  const next = lowerBound(measures, (m) => compare(m.start, at) < 0);
+  const following = measures[next] as Measure | undefined;
+  const preceding = measures[next - 1] as Measure | undefined;
+  const starts =
+    isEdgeAt(edges.at(-1)) &&
+    following !== undefined &&
+    compare(following.start, at) === 0;
+  const ends =
+    isEdgeAt(edges[0]) &&
+    preceding !== undefined &&
+    compare(preceding.end, at) === 0;
+  return starts ? (ends ? 'both' : 'start') : ends ? 'end' : null;
 }
 
 /** A bar that is not printed, as the editor marks it on a line. */

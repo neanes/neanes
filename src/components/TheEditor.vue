@@ -1833,8 +1833,8 @@ const measureWarningAnchors = computed(() => {
   if (!showMeasureWarnings.value) {
     return [];
   }
-  const { elements, measures } = measureAnalysis.value;
-  return getWarningAnchors(elements, measures);
+  const { elements, measures, derivation } = measureAnalysis.value;
+  return getWarningAnchors(elements, [...measures, ...derivation.longMarks]);
 });
 
 function getMeasureWarningMessage(measure: Measure) {
@@ -1843,6 +1843,11 @@ function getMeasureWarningMessage(measure: Measure) {
       switch (warning) {
         case 'tooLong':
           return t(($) => $.toolbar.measureFeedback.tooLong, {
+            ns: 'toolbar',
+            max: MAX_MEASURE_BEATS,
+          });
+        case 'marksTooLong':
+          return t(($) => $.toolbar.measureFeedback.marksTooLong, {
             ns: 'toolbar',
             max: MAX_MEASURE_BEATS,
           });

@@ -819,11 +819,13 @@ import {
   footnoteMarkerText,
 } from '@/services/FootnoteLayout';
 import { LayoutService } from '@/services/LayoutService';
+import { getLastBarAnalysis } from '@/services/LegacyBars';
 import { getLyricsBaseline } from '@/services/LyricsLayout';
 import { getMeasureEnd } from '@/services/MarkedMeasures';
 import {
   findMeasureSpans,
   getBarTicks,
+  getDerivedMeasureEnd,
   getMeasureBand,
   isTintedElement,
 } from '@/services/MeasureFeedback';
@@ -1587,10 +1589,20 @@ function getLineBarTicks(line: Line) {
   const { neumeDefaultFontSize } = score.value.pageSetup;
   const fontSize = withZoom(neumeDefaultFontSize);
 
+  // The measures of the last layout, if it covered this staff.
+  const derivation =
+    staff === undefined
+      ? undefined
+      : getLastBarAnalysis(toRaw(staff.elements))?.derivation;
   return getBarTicks(
     tickElements,
     barBefore,
-    (position) => (staff === undefined ? null : getMeasureEnd(staff, position)),
+    (position) =>
+      derivation !== undefined
+        ? getDerivedMeasureEnd(derivation, position)
+        : staff === undefined
+          ? null
+          : getMeasureEnd(staff, position),
     neumeDefaultFontSize / 2,
   ).flatMap(({ bar, kind, inside, x }, i) => {
     const selected = toRaw(bar) === toRaw(selectedBar);

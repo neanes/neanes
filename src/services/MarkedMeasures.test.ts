@@ -14,6 +14,7 @@ import { QuantitativeNeume } from '@/models/Neumes';
 import type { BarChange, BarList } from './BarEditing';
 import {
   applyBarChanges,
+  createStartBar,
   getBarAt,
   getBarChangesForInsertion,
 } from './BarEditing';
@@ -25,6 +26,7 @@ import {
   toggleMarkedMeasure,
 } from './MarkedMeasures';
 import { deriveMeasures } from './MeasureDerivation';
+import { getDerivedMeasureEnd } from './MeasureFeedback';
 
 const style = {
   barStylePreset: BarStylePreset.NotPrinted,
@@ -262,6 +264,80 @@ describe('removing and inserting elements', () => {
   });
 });
 
+describe('measures that grow too long', () => {
+  const x = (n: number) => 'x'.repeat(n);
+  const M = (n: number) => 'M'.repeat(n);
+  // What the editor says of each measure edge, and what the derivation says.
+  const ends = (text: string) => {
+    const list = parse(text);
+    const derivation = deriveMeasures(list, style);
+    const edges = [-1, ...list.elements.keys()]
+      .map((index) => ({ index, position: 'after' as const }))
+      .filter((at) => getBarAt(list, at)?.role === BarRole.MeasureEdge);
+    return {
+      editor: edges.map((at) => getMeasureEnd(list, at)),
+      derived: edges.map((at) => getDerivedMeasureEnd(derivation, at)),
+      measures: derivation.measures.length,
+      longMarks: derivation.longMarks.map(({ warnings }) => warnings),
+    };
+  };
+
+  it('keeps a measure of 12 beats', () => {
+    expect(ends(`[${x(12)}|`)).toEqual({
+      editor: ['start', 'end'],
+      derived: ['start', 'end'],
+      measures: 1,
+      longMarks: [],
+    });
+  });
+
+  it('marks no measure past 12 beats, with a warning', () => {
+    expect(ends(`[${x(13)}|`)).toEqual({
+      editor: [null, null],
+      derived: [null, null],
+      measures: 0,
+      longMarks: [['marksTooLong']],
+    });
+    expect(ends(`[${x(13)}|${x(3)}|`).editor).toEqual([null, null, null]);
+  });
+
+  it('marks no measure over too many elements without beats', () => {
+    expect(ends(`[x${M(197)}x|`).editor).toEqual(['start', 'end']);
+    expect(ends(`[x${M(200)}x|`)).toEqual({
+      editor: [null, null],
+      derived: [null, null],
+      measures: 0,
+      longMarks: [['marksTooLong']],
+    });
+  });
+
+  it('finds the start of a measure far before its end', () => {
+    // The search walks back past many elements without beats.
+    expect(ends(`${x(30)}[x${M(150)}x|${x(30)}`).editor).toEqual([
+      'start',
+      'end',
+    ]);
+  });
+
+  it('marks again a measure inside bars too far apart', () => {
+    // The bar at the start would otherwise end at the new measure. It stays
+    // as a bar unless it was there only to start the measure.
+    expect(toggle(`[${x(13)}|`, 5)).toBe(`|${x(5)}[x|${x(7)}|`);
+    const list = parse(`x${x(13)}|`);
+    list.elements[0].barAfter = createStartBar();
+    applyBarChanges(toggleMarkedMeasure(list, 6, 6));
+    expect(draw(list)).toBe(`${x(6)}[x|${x(7)}|`);
+  });
+
+  it('deletes only the bar of bars too far apart', () => {
+    expect(
+      edit(`[${x(13)}|x`, (list) =>
+        deleteMarkedBar(list, { index: 12, position: 'after' }),
+      ),
+    ).toBe(`[${x(14)}`);
+  });
+});
+
 describe('getMeasureEnd', () => {
   it('matches the derived measures after random edits', () => {
     let seed = 1;
@@ -314,14 +390,13 @@ describe('getMeasureEnd', () => {
       );
       const ends = edges.map((at) => getMeasureEnd(list, at));
       const context = `step ${step}: ${draw(list)}`;
-      expect(ends, context).not.toContain(null);
-      const starts = ends.filter((end) => end !== 'end').length;
-      expect(starts, context).toBe(
-        edges.filter((at) => getBarAt(list, at)!.startsMeasure).length,
+      const derivation = deriveMeasures(list, style);
+      expect(ends, context).toEqual(
+        edges.map((at) => getDerivedMeasureEnd(derivation, at)),
       );
       if (!draw(list).includes('M')) {
-        expect(deriveMeasures(list, style).measures, context).toHaveLength(
-          starts,
+        expect(derivation.measures, context).toHaveLength(
+          ends.filter((end) => end !== 'end' && end !== null).length,
         );
       }
     }

@@ -89,6 +89,7 @@
   },
   "measureFeedback": {
     "tooLong": "Această măsură are mai mult de {{max}} timpi.",
+    "marksTooLong": "Aceste bare sunt la mai mult de {{max}} timpi una de alta, deci nu marchează nicio măsură.",
     "beatsMismatch": "Această măsură are {{beats}} timpi, dar numărul ei indică {{expected}}.",
     "beatsMismatchLong": "Această măsură are mai mult de {{max}} timpi, dar numărul ei indică {{expected}}.",
     "beatsEndInsideNeume": "{{count}} timpi se termină în interiorul unei neume, unde nu poate sta o bară.",

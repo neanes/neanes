@@ -16,63 +16,59 @@ import {
   withoutEnd,
 } from './BarEditing';
 import type { BeatBoundary } from './BeatCounting';
-import { countBeatsAround, knownTwelfths } from './BeatCounting';
+import {
+  countBeatsAround,
+  countTwelfthsBetween,
+  knownTwelfths,
+} from './BeatCounting';
 import {
   after,
   compare,
+  isMarkedMeasureSpan,
   isMeasureBreak,
+  MAX_MARKED_MEASURE_ELEMENTS,
   MAX_MEASURE_BEATS,
 } from './MeasureDerivation';
 
 // Marked measures: the ones the user marks where bars are not printed (see
 // measuresAreMarked), and the unusual ones where only those are marked (see
 // NumberedMeasures). The bar at the start of one has `startsMeasure`, and it
-// runs to the next measure edge in its section. These functions look for the
-// nearest bars, and never further than MAX_REACH elements, so that their cost
-// does not depend on the length of the score.
-
-/**
- * How far from a bar the other end of its measure can be, in elements. A new
- * measure has at most MAX_MEASURE_BEATS beats, which no score spreads over so
- * many; one that grew past this counts as having no other end.
- */
-const MAX_REACH = 200;
+// runs to the next measure edge in its section, if that is near enough (see
+// isMarkedMeasureSpan). These functions look for the nearest bars, never
+// further than a marked measure can span, so that their cost does not depend
+// on the length of the score. They read the raw elements: reactive ones are
+// much slower.
 
 const samePosition = (a: BeatBoundary, b: BeatBoundary) => compare(a, b) === 0;
 
-// The positions before `from` in its section, nearest first.
+// The positions before `from` in its section, nearest first, as far as a
+// marked measure ending at `from` can start.
 function* positionsBefore(
   { elements }: BarList,
   from: BeatBoundary,
 ): Generator<BeatBoundary> {
-  let { index } = from;
-  if (from.position === 'after' && index >= 0) {
-    if (isMeasureBreak(elements[index])) {
+  if (from.position === 'after' && from.index >= 0) {
+    if (isMeasureBreak(elements[from.index])) {
       return;
     }
-    if (isNote(elements[index])) {
-      yield { index, position: 'inside' };
+    if (isNote(elements[from.index])) {
+      yield { index: from.index, position: 'inside' };
     }
   }
-  if (index < 0) {
-    return;
-  }
-  const least = Math.max(index - MAX_REACH, 0);
-  for (index--; index >= least; index--) {
+  const least = Math.max(from.index - MAX_MARKED_MEASURE_ELEMENTS, -1);
+  for (let index = from.index - 1; index >= least; index--) {
     yield after(index);
-    if (isMeasureBreak(elements[index])) {
+    if (index < 0 || isMeasureBreak(elements[index])) {
       return;
     }
     if (isNote(elements[index])) {
       yield { index, position: 'inside' };
     }
-  }
-  if (least === 0) {
-    yield after(-1);
   }
 }
 
-// The positions after `from` in its section, nearest first.
+// The positions after `from` in its section, nearest first, as far as a
+// marked measure starting at `from` can end.
 function* positionsAfter(
   { elements }: BarList,
   from: BeatBoundary,
@@ -80,8 +76,11 @@ function* positionsAfter(
   if (from.position === 'inside') {
     yield after(from.index);
   }
-  const end = Math.min(from.index + 1 + MAX_REACH, elements.length);
-  for (let index = from.index + 1; index < end; index++) {
+  const most = Math.min(
+    from.index + MAX_MARKED_MEASURE_ELEMENTS,
+    elements.length - 1,
+  );
+  for (let index = from.index + 1; index <= most; index++) {
     if (isMeasureBreak(elements[index])) {
       return;
     }
@@ -105,26 +104,69 @@ function findEdge(
   return null;
 }
 
-// These read the raw elements: reactive ones are much slower.
 const edgeBefore = (list: BarList, position: BeatBoundary) =>
   findEdge(toRaw(list), positionsBefore(toRaw(list), position));
 
 const edgeAfter = (list: BarList, position: BeatBoundary) =>
   findEdge(toRaw(list), positionsAfter(toRaw(list), position));
 
+// Whether the stretch between two measure edges is a marked measure, as
+// MeasureDerivation decides: it has beats, but not too many. Only its own
+// beats are counted, with the few elements around that change them.
+function isMeasureSpan(list: BarList, start: BeatBoundary, end: BeatBoundary) {
+  if (end.index - start.index > MAX_MARKED_MEASURE_ELEMENTS) {
+    return false;
+  }
+  const counts = countBeatsAround(
+    toRaw(list).elements,
+    Math.max(start.index, 0),
+    end.index + 1,
+  );
+  const { twelfths, unknown } = countTwelfthsBetween(
+    (index) => counts(index)!,
+    start,
+    end,
+  );
+  return (
+    (twelfths > 0 || unknown) && isMarkedMeasureSpan(twelfths / 12, start, end)
+  );
+}
+
+// Where the marked measure that ends at a position starts, if one does.
+function measureStartBefore(list: BarList, position: BeatBoundary) {
+  const start = edgeBefore(list, position);
+  return start?.bar.startsMeasure &&
+    isMeasureSpan(list, start.position, position)
+    ? start.position
+    : null;
+}
+
+// Where the marked measure that starts at a bar ends, if one does.
+function measureEndAfter(list: BarList, { position, bar }: PlacedBar) {
+  if (!bar.startsMeasure) {
+    return null;
+  }
+  const end = edgeAfter(list, position);
+  return end !== null && isMeasureSpan(list, position, end.position)
+    ? end.position
+    : null;
+}
+
 // Whether a marked measure ends at a measure edge at a position, and whether
 // one starts there.
 export const endsMeasureAt = (list: BarList, position: BeatBoundary) =>
-  edgeBefore(list, position)?.bar.startsMeasure === true;
+  measureStartBefore(list, position) !== null;
 
-const startsMeasureAt = (list: BarList, { position, bar }: PlacedBar) =>
-  bar.startsMeasure && edgeAfter(list, position) !== null;
+const startsMeasureAt = (list: BarList, placed: PlacedBar) =>
+  measureEndAfter(list, placed) !== null;
 
 /** The measure around a position with no measure edge: its two edges. */
 function measureAround(list: BarList, position: BeatBoundary) {
   const start = edgeBefore(list, position);
   const end = start?.bar.startsMeasure ? edgeAfter(list, position) : null;
-  return end === null ? null : { start: start!.position, end: end.position };
+  return end !== null && isMeasureSpan(list, start!.position, end.position)
+    ? { start: start!.position, end: end.position }
+    : null;
 }
 
 /**
@@ -173,6 +215,21 @@ export class BarChangeSet {
     const startBar = this.edgeAt(start);
     if (startBar === null) {
       this.set(start, createStartBar());
+      // A bar before that starts a measure grown too long would now end at the
+      // new bar, making a measure nobody marked: it starts none.
+      const before = edgeBefore(this.list, start);
+      if (
+        before !== null &&
+        before.bar.startsMeasure &&
+        measureEndAfter(this.list, before) === null
+      ) {
+        this.set(
+          before.position,
+          before.bar.startOnly
+            ? null
+            : { ...before.bar, startsMeasure: false, startOnly: false },
+        );
+      }
     } else {
       this.set(
         start,
@@ -240,7 +297,8 @@ function edgeBeside(list: BarList, note: number, step: -1 | 1) {
  *   as the running elaphron, the first note often finishes the beat before
  *   it. So a measure starting with such a neume starts inside it, and one
  *   that ends just before it ends inside it too.
- * - It has at most MAX_MEASURE_BEATS beats: the rest are left out.
+ * - It has at most MAX_MEASURE_BEATS beats and spans at most
+ *   MAX_MARKED_MEASURE_ELEMENTS elements: the rest are left out.
  * - It stays in one section.
  *
  * With `startsAtNeume`, it never starts inside the first neume, which has its
@@ -255,8 +313,11 @@ export function getMeasureExtent(
   const { elements } = list;
   const limit = MAX_MEASURE_BEATS * 12;
   const whole = (twelfths: number) => twelfths % 12 === 0;
-  const stop = Math.min(last, first + MAX_REACH);
-  const counts = countBeatsAround(toRaw(list).elements, first, stop + 2);
+  const counts = countBeatsAround(
+    toRaw(list).elements,
+    first,
+    Math.min(last, first + MAX_MARKED_MEASURE_ELEMENTS) + 2,
+  );
   const countOf = (index: number) => counts(index)!;
   // Twelfths of a beat before a neume's split point, if it has one.
   const splitAt = (index: number) => {
@@ -274,6 +335,8 @@ export function getMeasureExtent(
   const start: BeatBoundary =
     besideStart ??
     (startsInside ? { index: first, position: 'inside' } : after(first - 1));
+  // The end can be inside the neume after the last one.
+  const stop = Math.min(last, start.index + MAX_MARKED_MEASURE_ELEMENTS - 1);
 
   let total = startsInside ? -firstSplit : 0;
   let end = after(first);
@@ -306,7 +369,10 @@ export function getMeasureExtent(
 
   // All the neumes fit, so the measure ends after the last one.
   const besideEnd = edgeBeside(list, lastNote, 1);
-  if (besideEnd !== null) {
+  if (
+    besideEnd !== null &&
+    besideEnd.index - start.index <= MAX_MARKED_MEASURE_ELEMENTS
+  ) {
     return { start, end: besideEnd };
   }
   const next = lastNote + 1;
@@ -357,9 +423,12 @@ export function toggleMeasureAt(
   const endBar = getBarAt(list, endAt);
   const changes = new BarChangeSet(list, numbered);
 
-  if (isMeasureEdge(startBar) && startBar.startsMeasure) {
-    const next = edgeAfter(list, startAt);
-    if (next !== null && samePosition(next.position, endAt)) {
+  if (isMeasureEdge(startBar)) {
+    const end = measureEndAfter(list, {
+      position: startAt,
+      bar: startBar,
+    });
+    if (end !== null && samePosition(end, endAt)) {
       changes.removeMeasure(startAt, endAt);
       return changes.toBarChanges();
     }
@@ -398,10 +467,13 @@ export function deleteMarkedBar(
   const end = getMeasureEnd(list, position);
   switch (numbered && end === 'both' ? 'end' : end) {
     case 'start':
-      changes.removeMeasure(position, edgeAfter(list, position)!.position);
+      changes.removeMeasure(
+        position,
+        measureEndAfter(list, { position, bar })!,
+      );
       break;
     case 'end':
-      changes.removeMeasure(edgeBefore(list, position)!.position, position);
+      changes.removeMeasure(measureStartBefore(list, position)!, position);
       break;
     default:
       changes.set(position, null);
@@ -554,7 +626,7 @@ export function getMeasureStartAt(
     case null:
       return null;
     default:
-      return edgeBefore(list, position)!.position;
+      return measureStartBefore(list, position)!;
   }
 }
 

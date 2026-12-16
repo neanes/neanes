@@ -27,7 +27,7 @@ import {
   getNumberBarsInList,
 } from './LegacyBars';
 import type { Measure } from './MeasureDerivation';
-import { getMeasureNumber } from './MeasureDerivation';
+import { deriveMeasures, getMeasureNumber } from './MeasureDerivation';
 import type { MeasureFocus } from './MeasureFeedback';
 import {
   findFocusedMeasures,
@@ -308,8 +308,23 @@ describe('getWarningMessages', () => {
     getWarningMessages(derive(pattern).derivation.measures[0]);
   const beats = (count: number) => Array(count).fill('x').join(' ');
 
-  it('says that a long measure is long, not uncountable', () => {
-    expect(messagesOf(`^ ${beats(13)} |`)).toEqual(['tooLong']);
+  it('says that bars too far apart mark no measure', () => {
+    const { derivation } = derive(`^ ${beats(13)} |`);
+    expect(derivation.measures).toEqual([]);
+    expect(derivation.longMarks.map(getWarningMessages)).toEqual([
+      ['marksTooLong'],
+    ]);
+  });
+
+  it('lets the number of bars too far apart say so', () => {
+    // A numbered measure that grew: its number is still on its first neume.
+    const pageSetup = new PageSetup();
+    applyBarStylePreset(pageSetup, BarStylePreset.SimonosPetras);
+    const staff = read(`^ 3 ${beats(12)} |`);
+    staff.elements.forEach((element, index) => (element.index = index));
+    const derivation = deriveMeasures(staff, pageSetup);
+    expect(derivation.longMarks).toEqual([]);
+    expect(derivation.measures.map(getWarningMessages)).toEqual([['tooLong']]);
   });
 
   it('says that beats are uncountable when one is unknown', () => {

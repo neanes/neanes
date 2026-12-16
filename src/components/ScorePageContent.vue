@@ -812,6 +812,7 @@ import {
 } from '@/models/ParagraphStyle';
 import type { Score } from '@/models/Score';
 import { getBarAt } from '@/services/BarEditing';
+import type { BeatBoundary } from '@/services/BeatCounting';
 import {
   FOOTNOTE_OVERFLOW_NOTICE_HEIGHT,
   footnoteBodyMarkerText,
@@ -1589,20 +1590,22 @@ function getLineBarTicks(line: Line) {
   const { neumeDefaultFontSize } = score.value.pageSetup;
   const fontSize = withZoom(neumeDefaultFontSize);
 
-  // The measures of the last layout, if it covered this staff.
+  // The measures of the last layout, if it covered this staff, else the bars.
   const derivation =
     staff === undefined
       ? undefined
       : getLastBarAnalysis(toRaw(staff.elements))?.derivation;
+  const measureEnd =
+    staff === undefined
+      ? () => null
+      : derivation === undefined
+        ? (position: BeatBoundary) => getMeasureEnd(staff, position)
+        : (position: BeatBoundary) =>
+            getDerivedMeasureEnd(derivation, position);
   return getBarTicks(
     tickElements,
     barBefore,
-    (position) =>
-      derivation !== undefined
-        ? getDerivedMeasureEnd(derivation, position)
-        : staff === undefined
-          ? null
-          : getMeasureEnd(staff, position),
+    measureEnd,
     neumeDefaultFontSize / 2,
   ).flatMap(({ bar, kind, inside, x }, i) => {
     const selected = toRaw(bar) === toRaw(selectedBar);

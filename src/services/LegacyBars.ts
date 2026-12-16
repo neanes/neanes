@@ -649,15 +649,19 @@ function getListSettlements(
     if (drawn === null) {
       continue;
     }
-    const target = getSettledPosition(
+    let target = getSettledPosition(
       elements,
       drawn,
-      printed &&
-        isHalfHeight(bar, barHeight) &&
-        // A measure keeps its beats.
-        !bar.startsMeasure &&
-        !endsMeasureAt(raw, { index, position: 'after' }),
+      printed && isHalfHeight(bar, barHeight) && !bar.startsMeasure,
     );
+    // A measure keeps its beats. Asked only of a bar that would move, as
+    // finding the measure counts its beats.
+    if (
+      target.position === 'inside' &&
+      endsMeasureAt(raw, { index, position: 'after' })
+    ) {
+      target = getSettledPosition(elements, drawn, false);
+    }
     if (target.index === index) {
       continue;
     }

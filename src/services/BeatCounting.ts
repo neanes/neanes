@@ -147,9 +147,20 @@ export function countBeatsAround(
   first: number,
   end: number,
 ) {
-  const from = Math.max(first - COUNT_MARGIN, 0);
+  const { counts, offset } = countWindow(elements, first, end);
+  return (index: number): ElementBeatCount | undefined =>
+    counts[index - offset];
+}
+
+// The counts of countBeatsAround, from the element at `offset`.
+function countWindow(
+  elements: readonly ScoreElement[],
+  first: number,
+  end: number,
+) {
+  const offset = Math.max(first - COUNT_MARGIN, 0);
   const window = elements.slice(
-    from,
+    offset,
     Math.min(end + COUNT_MARGIN, elements.length),
   );
   // Counting identifies elements by index.
@@ -157,7 +168,34 @@ export function countBeatsAround(
   window.forEach((element, i) => (element.index = i));
   const counts = countBeats(window);
   window.forEach((element, i) => (element.index = indices[i]));
-  return (index: number): ElementBeatCount | undefined => counts[index - from];
+  return { counts, offset };
+}
+
+/**
+ * Beats between two boundaries, `from` before or equal to `to`, as
+ * beatsBetween gives them, and known beats up to `limit`, as knownBeatsUpTo
+ * gives them. Only the elements between and a few around them are counted,
+ * as countBeatsAround counts them.
+ */
+export function countBeatsBetween(
+  elements: readonly ScoreElement[],
+  from: BeatBoundary,
+  to: BeatBoundary,
+  limit: number,
+) {
+  const { counts, offset } = countWindow(
+    elements,
+    Math.max(from.index, 0),
+    to.index + 1,
+  );
+  const shift = (boundary: BeatBoundary) => ({
+    ...boundary,
+    index: boundary.index - offset,
+  });
+  return {
+    beats: beatsBetween(counts, shift(from), shift(to)),
+    known: knownBeatsUpTo(counts, shift(from), shift(to), limit),
+  };
 }
 
 /**
@@ -452,43 +490,6 @@ export function knownTwelfths(count: ElementBeatCount) {
     twelfths += atomTwelfths(atom);
   }
   return twelfths;
-}
-
-/**
- * Known beats between two boundaries, `from` before or equal to `to`, in
- * twelfths, as knownBeatsTotals counts them, and whether any atom between
- * cannot be counted. `countOf` gives the count of each element from `from`
- * to `to`.
- */
-export function countTwelfthsBetween(
-  countOf: (index: number) => ElementBeatCount,
-  from: BeatBoundary,
-  to: BeatBoundary,
-) {
-  const atomOf = ({ index, position }: BeatBoundary) =>
-    position === 'after'
-      ? { element: index + 1, atom: 0 }
-      : {
-          element: index,
-          atom: countOf(index).splitOffset === undefined ? 0 : SPLIT_ATOM_INDEX,
-        };
-  const fromAtom = atomOf(from);
-  const toAtom = atomOf(to);
-  let twelfths = 0;
-  let unknown = false;
-  for (let e = fromAtom.element; e <= toAtom.element; e++) {
-    if (e === toAtom.element && toAtom.atom === 0) {
-      break;
-    }
-    const { atoms } = countOf(e);
-    const last =
-      e === toAtom.element ? Math.min(toAtom.atom, atoms.length) : atoms.length;
-    for (let a = e === fromAtom.element ? fromAtom.atom : 0; a < last; a++) {
-      twelfths += atomTwelfths(atoms[a]);
-      unknown ||= atoms[a] == null;
-    }
-  }
-  return { twelfths, unknown };
 }
 
 /** Whether two counts are the same. */

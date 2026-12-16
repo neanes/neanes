@@ -14,11 +14,12 @@ import {
   isNote,
   toBarChange,
   withoutEnd,
+  withoutStart,
 } from './BarEditing';
 import type { BeatBoundary } from './BeatCounting';
 import {
   countBeatsAround,
-  countTwelfthsBetween,
+  countBeatsBetween,
   knownTwelfths,
 } from './BeatCounting';
 import {
@@ -117,19 +118,13 @@ function isMeasureSpan(list: BarList, start: BeatBoundary, end: BeatBoundary) {
   if (end.index - start.index > MAX_MARKED_MEASURE_ELEMENTS) {
     return false;
   }
-  const counts = countBeatsAround(
+  const { beats, known } = countBeatsBetween(
     toRaw(list).elements,
-    Math.max(start.index, 0),
-    end.index + 1,
-  );
-  const { twelfths, unknown } = countTwelfthsBetween(
-    (index) => counts(index)!,
     start,
     end,
+    MAX_MEASURE_BEATS,
   );
-  return (
-    (twelfths > 0 || unknown) && isMarkedMeasureSpan(twelfths / 12, start, end)
-  );
+  return beats !== 0 && isMarkedMeasureSpan(known, start, end);
 }
 
 // Where the marked measure that ends at a position starts, if one does.
@@ -163,10 +158,8 @@ const startsMeasureAt = (list: BarList, placed: PlacedBar) =>
 /** The measure around a position with no measure edge: its two edges. */
 function measureAround(list: BarList, position: BeatBoundary) {
   const start = edgeBefore(list, position);
-  const end = start?.bar.startsMeasure ? edgeAfter(list, position) : null;
-  return end !== null && isMeasureSpan(list, start!.position, end.position)
-    ? { start: start!.position, end: end.position }
-    : null;
+  const end = start === null ? null : measureEndAfter(list, start);
+  return end === null ? null : { start: start!.position, end };
 }
 
 /**
@@ -223,12 +216,7 @@ export class BarChangeSet {
         before.bar.startsMeasure &&
         measureEndAfter(this.list, before) === null
       ) {
-        this.set(
-          before.position,
-          before.bar.startOnly
-            ? null
-            : { ...before.bar, startsMeasure: false, startOnly: false },
-        );
+        this.set(before.position, withoutStart(before.bar));
       }
     } else {
       this.set(
@@ -464,19 +452,13 @@ export function deleteMarkedBar(
     return [];
   }
   const changes = new BarChangeSet(list);
-  const end = getMeasureEnd(list, position);
-  switch (numbered && end === 'both' ? 'end' : end) {
-    case 'start':
-      changes.removeMeasure(
-        position,
-        measureEndAfter(list, { position, bar })!,
-      );
-      break;
-    case 'end':
-      changes.removeMeasure(measureStartBefore(list, position)!, position);
-      break;
-    default:
-      changes.set(position, null);
+  const { start, end } = measureEndsAt(list, position);
+  if (end !== null && start === null) {
+    changes.removeMeasure(position, end);
+  } else if (start !== null && (end === null || numbered)) {
+    changes.removeMeasure(start, position);
+  } else {
+    changes.set(position, null);
   }
   return changes.toBarChanges();
 }
@@ -620,14 +602,8 @@ export function getMeasureStartAt(
   list: BarList,
   position: BeatBoundary,
 ): BeatBoundary | null {
-  switch (getMeasureEnd(list, position)) {
-    case 'start':
-      return position;
-    case null:
-      return null;
-    default:
-      return measureStartBefore(list, position)!;
-  }
+  const { start, end } = measureEndsAt(list, position);
+  return start ?? (end === null ? null : position);
 }
 
 /** The last measure edge in a list. */
@@ -650,11 +626,24 @@ export function getMeasureEnd(
   list: BarList,
   position: BeatBoundary,
 ): MeasureEnd | null {
+  const { start, end } = measureEndsAt(list, position);
+  return end !== null
+    ? start !== null
+      ? 'both'
+      : 'start'
+    : start !== null
+      ? 'end'
+      : null;
+}
+
+// For the bar at a position, where the marked measure that it ends starts,
+// and where the one that it starts ends.
+function measureEndsAt(list: BarList, position: BeatBoundary) {
   const bar = getBarAt(list, position);
-  if (!isMeasureEdge(bar)) {
-    return null;
-  }
-  const starts = startsMeasureAt(list, { position, bar });
-  const ends = endsMeasureAt(list, position);
-  return starts ? (ends ? 'both' : 'start') : ends ? 'end' : null;
+  return isMeasureEdge(bar)
+    ? {
+        start: measureStartBefore(list, position),
+        end: measureEndAfter(list, { position, bar }),
+      }
+    : { start: null, end: null };
 }

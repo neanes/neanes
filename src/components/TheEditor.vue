@@ -1834,7 +1834,10 @@ const measureWarningAnchors = computed(() => {
     return [];
   }
   const { elements, measures, derivation } = measureAnalysis.value;
-  return getWarningAnchors(elements, [...measures, ...derivation.longMarks]);
+  return [
+    ...getWarningAnchors(elements, measures),
+    ...getWarningAnchors(elements, derivation.longMarks),
+  ];
 });
 
 function getMeasureWarningMessage(measure: Measure) {

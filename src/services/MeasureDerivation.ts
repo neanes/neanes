@@ -664,10 +664,13 @@ function deriveEveryStretch(
     const end = items[i];
     const innerStart = startIndex + 1;
 
+    const markedOnly = longMarks !== null;
+    const candidate = markedOnly
+      ? startsMeasure(start) && hasEdgeBar(end)
+      : hasEdgeBar(start) || hasEdgeBar(end);
     if (
-      longMarks !== null &&
-      startsMeasure(start) &&
-      hasEdgeBar(end) &&
+      candidate &&
+      markedOnly &&
       !isMarkedMeasureSpan(
         source.known(start.position, end.position),
         start.position,
@@ -688,10 +691,8 @@ function deriveEveryStretch(
         warnings: ['marksTooLong'],
       });
     } else if (
-      source.between(start.position, end.position) !== 0 &&
-      (longMarks !== null
-        ? startsMeasure(start) && hasEdgeBar(end)
-        : hasEdgeBar(start) || hasEdgeBar(end))
+      candidate &&
+      source.between(start.position, end.position) !== 0
     ) {
       measures.push(
         buildMeasure(

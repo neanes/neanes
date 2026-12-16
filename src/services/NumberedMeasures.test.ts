@@ -497,6 +497,17 @@ describe('deleting a bar', () => {
   });
 });
 
+describe('a numbered measure that grows past 12 beats', () => {
+  it('gets its bars again where its number says', () => {
+    // So its bars never stay too far apart, as they can where measures are
+    // marked without numbers.
+    const score = document([n({ number: Two }), n()]);
+    score.insert(1, isons(12), false);
+    expect(score.text()).toBe(`^2x x|${' x'.repeat(12)}|`);
+    expect(score.analysis().derivation.longMarks).toEqual([]);
+  });
+});
+
 describe('beats that do not agree with the number', () => {
   it('can give way to the number, or the number to them', () => {
     const score = document([

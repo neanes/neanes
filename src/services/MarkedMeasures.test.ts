@@ -20,12 +20,13 @@ import {
 } from './BarEditing';
 import { getRemovalChanges } from './elementRemoval';
 import {
+  BarChangeSet,
   deleteMarkedBar,
   dropPartialMeasures,
   getMeasureEnd,
   toggleMarkedMeasure,
 } from './MarkedMeasures';
-import { deriveMeasures } from './MeasureDerivation';
+import { after, deriveMeasures } from './MeasureDerivation';
 import { getDerivedMeasureEnd } from './MeasureFeedback';
 
 const style = {
@@ -327,6 +328,24 @@ describe('measures that grow too long', () => {
     list.elements[0].barAfter = createStartBar();
     applyBarChanges(toggleMarkedMeasure(list, 6, 6));
     expect(draw(list)).toBe(`${x(6)}[x|${x(7)}|`);
+  });
+
+  it('reads the bars as changed so far', () => {
+    const list = parse(`[${x(13)}|`);
+    const changes = new BarChangeSet(list);
+    // A start already removed stays removed.
+    changes.set(after(-1), null);
+    changes.markMeasure(after(4), after(5));
+    applyBarChanges(changes.toBarChanges());
+    expect(draw(list)).toBe(`${x(5)}[x|${x(7)}|`);
+
+    // An edge already put between ends the measure before instead.
+    const other = parse(`[${x(13)}|`);
+    const more = new BarChangeSet(other);
+    more.set(after(2), createBar(BarRole.MeasureEdge));
+    more.markMeasure(after(4), after(5));
+    applyBarChanges(more.toBarChanges());
+    expect(draw(other)).toBe(`[${x(3)}|${x(2)}[x|${x(7)}|`);
   });
 
   it('deletes only the bar of bars too far apart', () => {

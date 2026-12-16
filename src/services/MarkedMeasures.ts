@@ -208,16 +208,7 @@ export class BarChangeSet {
     const startBar = this.edgeAt(start);
     if (startBar === null) {
       this.set(start, createStartBar());
-      // A bar before that starts a measure grown too long would now end at the
-      // new bar, making a measure nobody marked: it starts none.
-      const before = edgeBefore(this.list, start);
-      if (
-        before !== null &&
-        before.bar.startsMeasure &&
-        measureEndAfter(this.list, before) === null
-      ) {
-        this.set(before.position, withoutStart(before.bar));
-      }
+      this.unmarkLongBefore(start);
     } else {
       this.set(
         start,
@@ -228,6 +219,34 @@ export class BarChangeSet {
     }
     const endBar = this.edgeAt(end) ?? createBar(BarRole.MeasureEdge);
     this.set(end, endBar.startOnly ? { ...endBar, startOnly: false } : endBar);
+  }
+
+  // A bar before a new edge at `start` that starts a measure grown too long
+  // would now end at the new edge, making a measure nobody marked: it starts
+  // none. The bar is taken as changed so far, and an edge already put between
+  // them ends its measure instead.
+  private unmarkLongBefore(start: BeatBoundary) {
+    const before = edgeBefore(this.list, start);
+    if (before === null) {
+      return;
+    }
+    const changed = this.values.get(
+      `${before.position.index} ${before.position.position}`,
+    );
+    const bar = changed === undefined ? before.bar : changed.value;
+    const edgeBetween = [...this.values.values()].some(
+      ({ position, value }) =>
+        isMeasureEdge(value) &&
+        compare(position, before.position) > 0 &&
+        compare(position, start) < 0,
+    );
+    if (
+      bar?.startsMeasure &&
+      !edgeBetween &&
+      measureEndAfter(this.list, before) === null
+    ) {
+      this.set(before.position, withoutStart(bar));
+    }
   }
 
   // The measure edge at a position as changed so far, or else as stored.

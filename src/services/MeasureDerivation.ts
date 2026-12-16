@@ -3,6 +3,7 @@ import {
   BarMeasureSides,
   BarRole,
   BarStylePreset,
+  barTypesAreChosen,
   BarUnbarredStretch,
   measureNumberBeats,
   measuresAreMarked,
@@ -314,6 +315,19 @@ export function getMeasureSource(style: BarStyle) {
  */
 export function beatNumbersAreCounted(style: BarStyle) {
   return getMeasureSource(style) === 'everyStretch';
+}
+
+/**
+ * Whether the editor offers the measure subdivision commands: only where
+ * every stretch between bars is a measure, as beat numbers are counted.
+ */
+export const subdivisionsAreOffered = beatNumbersAreCounted;
+
+/** Bars Only also allows manually placed theseos glyphs. */
+export function subdivisionBarsAreAllowed(style: BarStyle) {
+  return (
+    barTypesAreChosen(style.barStylePreset) || subdivisionsAreOffered(style)
+  );
 }
 
 /**

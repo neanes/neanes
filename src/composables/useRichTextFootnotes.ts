@@ -12,6 +12,8 @@ import {
 } from '@/models/ParagraphStyle';
 import type { Score } from '@/models/Score';
 import type { Workspace } from '@/models/Workspace';
+import { parseBarStyle } from '@/services/BarStyles';
+import { fitCopiedFootnote } from '@/services/CopiedMeasures';
 import {
   cloneFootnote,
   createFootnote,
@@ -20,6 +22,7 @@ import {
   planRichTextFootnoteUpdate,
 } from '@/services/FootnoteService';
 import { CommandFactory } from '@/services/history/CommandService';
+import { pickBarStyle } from '@/services/LegacyBars';
 import { needsFootnoteSettlement } from '@/services/rendering/workspaceLayoutSettlement';
 import {
   activeRichTextContentKeys,
@@ -220,6 +223,7 @@ export function useRichTextFootnotes(
       }
       return JSON.stringify({
         body: SaveService.SaveFootnote(body),
+        barStyle: pickBarStyle(workspace.value.score.pageSetup),
         paragraphStyles: workspace.value.score.paragraphStyles.map((style) =>
           SaveService.SaveParagraphStyle(style),
         ),
@@ -240,6 +244,8 @@ export function useRichTextFootnotes(
         body: ReturnType<typeof SaveService.SaveFootnote>;
         paragraphStyles: ReturnType<typeof SaveService.SaveParagraphStyle>[];
         initialMartyriaStyles?: unknown;
+        // Absent from footnotes copied by older versions.
+        barStyle?: unknown;
       };
       const sourceStyles = saved.paragraphStyles.map((style) =>
         SaveService.LoadParagraphStyle_v1(style),
@@ -249,12 +255,18 @@ export function useRichTextFootnotes(
         saved.initialMartyriaStyles,
         sourceStyles,
       );
-      const copy = cloneFootnote(
-        SaveService.LoadFootnote_v1(
-          saved.body,
-          workspace.value.score.pageSetup,
-          clipboardInitialMartyriaStyles,
+      const { pageSetup } = workspace.value.score;
+      // The bars and numbers change as with a passage pasted from that style.
+      const copy = fitCopiedFootnote(
+        cloneFootnote(
+          SaveService.LoadFootnote_v1(
+            saved.body,
+            pageSetup,
+            clipboardInitialMartyriaStyles,
+          ),
         ),
+        parseBarStyle(saved.barStyle),
+        pageSetup,
       );
       if (
         copy.staff.elements.some(

@@ -421,11 +421,7 @@ export function planElementEdits(
       element.data = update.data;
     }
     // Bar fields edit one Bar value per slot (barAfter, barInside).
-    applyBarProperties(
-      element,
-      update,
-      workspace.score.pageSetup.barStylePreset,
-    );
+    applyBarProperties(element, update, workspace.score.pageSetup);
     // Apply setters in model-schema order, regardless of JSON key order.
     for (const key of Object.keys(schema.shape)) {
       if (Object.hasOwn(update, key)) {
@@ -752,7 +748,7 @@ export function planElementEdits(
       if (list === undefined) {
         throw new Error('INVALID_ELEMENT_COLLECTION');
       }
-      setStartBar(list, action.bar, workspace.score.pageSetup.barStylePreset);
+      setStartBar(list, action.bar, workspace.score.pageSetup);
     } else if (action.action === 'set_staff_lyrics') {
       const collection = resolveCollection(action.collection);
       const setup = lyricSetups.get(collection)!;

@@ -210,7 +210,7 @@
             {{ $t(($) => $.menu.insert.bar, { ns: 'menu' }) }}
           </MenubarItem>
           <MenubarItem
-            :disabled="!props.canInsertBar"
+            :disabled="!props.canInsertSubdivision"
             @select="onClickInsertSubdivision"
           >
             <PhDotsSixVertical />
@@ -224,7 +224,7 @@
             {{ $t(($) => $.menu.insert.barBefore, { ns: 'menu' }) }}
           </MenubarItem>
           <MenubarItem
-            :disabled="!props.canInsertBar"
+            :disabled="!props.canInsertSubdivision"
             @select="onClickInsertSubdivisionBefore"
           >
             <PhDotsSixVertical />
@@ -585,6 +585,7 @@ const props = defineProps<{
   canCopyElementLink: boolean;
   canInsertBar: boolean;
   canInsertBarBefore: boolean;
+  canInsertSubdivision: boolean;
   canNavigateWorkspaceTabs: boolean;
   paneVisibility: WorkspacePaneVisibility;
   showDeveloperPanels: boolean;

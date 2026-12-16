@@ -1,4 +1,4 @@
-import { BarHeight, BarRole, measureNumberBeats } from '@/models/Bar';
+import { measureNumberBeats } from '@/models/Bar';
 import type { NoteElement, ScoreElement } from '@/models/Element';
 import { MeasureNumber } from '@/models/Neumes';
 import type { PageSetup } from '@/models/PageSetup';
@@ -7,18 +7,14 @@ import type { BarChange, BarList } from './BarEditing';
 import {
   applyBarChanges,
   createStartBar,
-  cycleBar,
   findNote,
   getBarAt,
-  getBarBeforePosition,
   getBarChangesForInsertion,
   holdsBars,
   isMeasureEdge,
   isNote,
   mergeBars,
-  positionAfter,
   toBarChange,
-  toggleBarBefore,
   withoutEnd,
   withoutStart,
 } from './BarEditing';
@@ -27,10 +23,9 @@ import { beatsBetween, findBeatsEnd, isZeroBeatsBetween } from './BeatCounting';
 import {
   BarChangeSet,
   deleteMarkedBar,
-  dropMeasureEdges,
+  dropPastedBars,
   endsMeasureAt,
   findLastEdge,
-  getMeasureEnd,
   getMeasureExtent,
   getMeasureStartAt,
   insertsInsideMeasure,
@@ -337,39 +332,6 @@ export function deleteNumberedBar(
   };
 }
 
-// Whether a bar at a position starts or ends a measure. A subdivision there
-// would divide nothing.
-const isMeasureEnd = (list: BarList, position: BeatBoundary | null) =>
-  position !== null && getMeasureEnd(list, position) !== null;
-
-/**
- * Subdivision (Ctrl/Cmd+Shift+B) on a selected element, as cycleBar, except
- * that it does nothing where a measure starts or ends.
- */
-export function cycleNumberedSubdivision(
-  list: BarList,
-  element: ScoreElement,
-  barHeight: BarHeight,
-): BarChange[] {
-  const index = list.elements.indexOf(element);
-  const half = barHeight === BarHeight.Half;
-  return isMeasureEnd(list, positionAfter(list, index, half)) ||
-    (isNote(element) && isMeasureEnd(list, { index, position: 'inside' }))
-    ? []
-    : cycleBar(list, element, BarRole.Subdivision, barHeight);
-}
-
-/** Subdivision Before, as cycleNumberedSubdivision. */
-export function toggleNumberedSubdivisionBefore(
-  list: BarList,
-  element: ScoreElement,
-  barHeight: BarHeight,
-): BarChange[] {
-  return isMeasureEnd(list, getBarBeforePosition(list, element, barHeight))
-    ? []
-    : toggleBarBefore(list, element, BarRole.Subdivision, barHeight);
-}
-
 /**
  * Corrects a measure with other beats than its number: either its end moves
  * to where the number says ('bar'), or the number becomes the counted beats
@@ -478,8 +440,8 @@ export function getNumberedInsertionChanges(
 /**
  * Fits the measures of new elements to where they are about to be pasted: at
  * `index` in `destination`, before the bar there if `beforeBar`. Inside a
- * measure, only subdivisions stay. Elsewhere, a bar starts a measure only with
- * one to end it.
+ * measure, no pasted bars stay. Elsewhere, a bar starts a measure only with one
+ * to end it.
  */
 export function fitPastedMeasures(
   elements: readonly ScoreElement[],
@@ -488,7 +450,7 @@ export function fitPastedMeasures(
   beforeBar: boolean,
 ) {
   if (insertsInsideMeasure(destination, after(index - 1), beforeBar)) {
-    dropMeasureEdges(elements);
+    dropPastedBars(elements);
     for (const note of elements.filter(isNote)) {
       note.measureNumber = null;
     }

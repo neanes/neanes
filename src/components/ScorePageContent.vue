@@ -1793,8 +1793,7 @@ defineExpose({
   border-end-end-radius: 0;
 }
 
-/* Editor-only mark for a bar that is not printed: a neutral line with a
-   pointer at its top, dotted for a subdivision. It takes no room; the box
+/* Editor-only mark for a bar that is not printed. It takes no room; the box
    around the line is only easier to click. */
 .bar-tick {
   position: absolute;
@@ -1836,18 +1835,10 @@ defineExpose({
   border-inline-start-width: calc(1px * var(--zoom, 1));
 }
 
-.bar-tick.subdivision::after,
+/* A bar from another style, which marks nothing here. */
 .bar-tick.other::after {
   inset-inline-start: 50%;
   border-inline-start-width: calc(1px * var(--zoom, 1));
-}
-
-.bar-tick.subdivision::after {
-  border-inline-start-style: dotted;
-}
-
-/* A bar from another style, which marks nothing here. */
-.bar-tick.other::after {
   opacity: 0.5;
 }
 

@@ -100,7 +100,9 @@ With **Not Printed**, only the stretches you mark are measures: select the neume
 
 **Bars Only** has one option, where a bar at a line break is drawn, since line breaks can move as you edit. You choose everything else for each bar. A bar beside a martyria is drawn on the side where you put it, except that a half-height bar before the martyria goes above it.
 
-In **Simonos Petras**, **Karas**, and **Custom**, a measure with a subdivision always gets double bars around it, unless it is longer than 12 beats. The options choose which stretches count as measures, the bar height, whether bars go at the end or on both sides of a measure, where a bar beside a martyria goes, and where a bar at a line break is drawn.
+In **Karas** and in **Custom** styles where **Every stretch between bars is a measure**, a measure with a subdivision gets double bars around it, unless it is longer than 12 beats. The options in **Simonos Petras**, **Karas**, and **Custom** choose which stretches count as measures, the bar height, whether bars go at the end or on both sides of a measure, where a bar beside a martyria goes, and where a bar at a line break is drawn.
+
+Switching to **Not Printed**, **Simonos Petras**, or a **Custom** style set to **Two beats, unless numbered** removes subdivisions. Undo restores them along with the previous style. Neanes also drops subdivisions when you paste a passage into a score using one of these styles.
 
 In these styles, a bar above a neume such as Running Elaphron, or above a martyria, is always at half height, even when the other bars are full height.
 
@@ -108,7 +110,7 @@ With **After the martyria**, a martyria never ends a line with a bar to its righ
 
 In every style, a bar before a right-aligned martyria is drawn after the last neume before it, never above the martyria.
 
-A score from an earlier version opens with **Bars Only** and the bar height that most of its bars have. Single bars and subdivisions at that height follow the options of any other style you choose; double bars and bars of the other height keep their old glyphs until the style draws the same ones. When you change the bar height in a style that offers it, old glyphs at the previous height change with it.
+A score from an earlier version opens with **Bars Only** and the bar height that most of its bars have. Single bars at that height follow the bar style you choose. Subdivisions at that height follow the style when every stretch between bars is a measure. Double bars and bars of the other height keep their old glyphs until the style draws the same ones. When you change the bar height in a style that offers it, old glyphs at the previous height change with it.
 
 Where measures have two beats unless they are numbered, turn off **Print beat numbers** to leave the numbers out of the printed score and every export. They still place the bars, and show faintly while you edit. If you then choose a style in which numbers do not start measures, the hidden numbers are removed. In such a style, the bars that ended the numbered measures stay where they were as ordinary bars. If every stretch between bars is a measure there, as in **Karas**, each numbered measure also gets a bar at its start, so it keeps its length. The same happens when you paste numbered measures into a score with such a style.
 

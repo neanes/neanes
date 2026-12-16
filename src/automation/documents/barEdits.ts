@@ -16,6 +16,8 @@ import type { MeasureBar } from '@/models/Neumes';
 import type { BarList } from '@/services/BarEditing';
 import { applyBarChanges, holdsBars, withRole } from '@/services/BarEditing';
 import { getRemovalChanges } from '@/services/elementRemoval';
+import type { BarStyle } from '@/services/MeasureDerivation';
+import { subdivisionBarsAreAllowed } from '@/services/MeasureDerivation';
 import type { MeasureNumberStyle } from '@/services/MeasureNumbers';
 
 // A Glyph can be set only in Bars Only, as in the editor, and must be one for
@@ -49,6 +51,17 @@ function withField(bar: Bar, field: BarField, value: unknown): Bar {
   return { ...bar, [key]: value ?? createBar(bar.role)[key] };
 }
 
+function checkSubdivisionRole(
+  role: BarRole | null | undefined,
+  style: BarStyle,
+) {
+  if (role === BarRole.Subdivision && !subdivisionBarsAreAllowed(style)) {
+    throw new Error(
+      'INVALID_ELEMENT_EDIT: Subdivision bars require Bars Only or a style where every stretch between bars is a measure.',
+    );
+  }
+}
+
 /**
  * Applies the flat bar fields of a property update (see barProperties) to
  * the element's Bar values and removes them from `update`. A Role of null
@@ -59,7 +72,7 @@ function withField(bar: Bar, field: BarField, value: unknown): Bar {
 export function applyBarProperties(
   element: ScoreElement,
   update: Record<string, unknown>,
-  barStylePreset: BarStylePreset,
+  style: BarStyle,
 ) {
   for (const slot of barSlots) {
     const keys = barFields.filter((field) =>
@@ -72,6 +85,7 @@ export function applyBarProperties(
     let bar = (Reflect.get(element, slot) as Bar | null | undefined) ?? null;
     if (keys.includes('Role')) {
       const role = update[`${slot}Role`] as BarRole | null | undefined;
+      checkSubdivisionRole(role, style);
       if (role == null) {
         bar = null;
       } else if (bar == null) {
@@ -108,7 +122,7 @@ export function applyBarProperties(
           `${slot}Role`,
           value as MeasureBar,
           bar,
-          barStylePreset,
+          style.barStylePreset,
         );
       }
       bar = withField(bar, field, value);
@@ -133,18 +147,15 @@ export function applyBarProperties(
  * Sets the bar before the first element of a list (see Staff.startBar), which
  * must be a neume or martyria; null removes it.
  */
-export function setStartBar(
-  list: BarList,
-  bar: Bar | null,
-  barStylePreset: BarStylePreset,
-) {
+export function setStartBar(list: BarList, bar: Bar | null, style: BarStyle) {
   if (bar !== null && !holdsBars(list.elements[0])) {
     throw new Error(
       'INVALID_ELEMENT_EDIT: A start bar needs a Note or Martyria as the first element; elsewhere use barAfter on the element before the bar.',
     );
   }
+  checkSubdivisionRole(bar?.role, style);
   if (bar?.glyph != null) {
-    checkGlyph('glyph', 'role', bar.glyph, bar, barStylePreset);
+    checkGlyph('glyph', 'role', bar.glyph, bar, style.barStylePreset);
   }
   if (bar?.startsMeasure && bar.role !== BarRole.MeasureEdge) {
     throw new Error(

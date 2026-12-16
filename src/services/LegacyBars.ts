@@ -5,6 +5,7 @@ import {
   BarHeight,
   BarLineBreak,
   BarMartyriaPlacement,
+  BarRole,
   barsArePrinted,
   barTypesAreChosen,
   createBar,
@@ -77,6 +78,7 @@ import {
   lowerBound,
   rederiveSections,
   spliceMeasures,
+  subdivisionBarsAreAllowed,
 } from './MeasureDerivation';
 import type { MeasureNumberStyle } from './MeasureNumbers';
 import { getDrawnMeasureNumbers, numbersStartMeasures } from './MeasureNumbers';
@@ -439,6 +441,40 @@ export function withAlternateLines(staff: BarList): BarList[] {
       .filter(hasAlternateLines)
       .flatMap((note) => note.alternateLines),
   ];
+}
+
+// The changes that remove the subdivisions of one list, not of its alternate
+// lines.
+function getSubdivisionRemovals(list: BarList): BarChange[] {
+  const changes: BarChange[] = [];
+  if (list.startBar?.role === BarRole.Subdivision) {
+    changes.push({ list, key: 'startBar', value: null });
+  }
+  for (const element of toRaw(list.elements)) {
+    if (element.barAfter?.role === BarRole.Subdivision) {
+      changes.push({ element, key: 'barAfter', value: null });
+    }
+    if (isNote(element) && element.barInside?.role === BarRole.Subdivision) {
+      changes.push({ element, key: 'barInside', value: null });
+    }
+  }
+  return changes;
+}
+
+/** Drops the subdivisions of a staff or passage, including its alternate lines. */
+export function dropSubdivisions(list: BarList) {
+  applyBarChanges(withAlternateLines(list).flatMap(getSubdivisionRemovals));
+}
+
+/** Removes every subdivision of the score if the style `next` stops allowing them. */
+export function getSubdivisionChanges(
+  score: Score,
+  next: BarStyle,
+): BarChange[] {
+  return subdivisionBarsAreAllowed(score.pageSetup) &&
+    !subdivisionBarsAreAllowed(next)
+    ? getBarLists(score).flatMap(getSubdivisionRemovals)
+    : [];
 }
 
 interface BarOverride {

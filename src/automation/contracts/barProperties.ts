@@ -48,7 +48,7 @@ function barShape(slot: BarSlot) {
       .enum(BarRole)
       .optional()
       .describe(
-        `A bar ${where}. MeasureEdge ends a measure; Subdivision (theseos) splits one. Null removes the bar with its overrides.`,
+        `Bar ${where}. Subdivision needs Bars Only or every stretch a measure. Null removes the bar.`,
       ),
     [`${slot}Glyph`]: z
       .enum(inlineGlyphs)

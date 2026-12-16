@@ -14,7 +14,6 @@ import type { ScoreElement } from '@/models/Element';
 import { MartyriaElement, ModeKeyElement, NoteElement } from '@/models/Element';
 import {
   GorgonNeume,
-  MeasureBar,
   MeasureNumber,
   QuantitativeNeume,
   TimeNeume,
@@ -40,14 +39,12 @@ import type { NumberedMeasureEdit } from './NumberedMeasures';
 import {
   canFitBar,
   canFitNumber,
-  cycleNumberedSubdivision,
   deleteNumberedBar,
   fitNumberedMeasure,
   fitPastedMeasures,
   getNumberedInsertionChanges,
   insertsBeforeBar,
   toggleNumberedMeasure,
-  toggleNumberedSubdivisionBefore,
   toggleTypedNumber,
 } from './NumberedMeasures';
 import { SaveService } from './SaveService';
@@ -161,21 +158,6 @@ function document(elements: ScoreElement[]) {
     /** Presses Bar with one element selected. */
     bar: (index: number) =>
       apply(toggleNumberedMeasure(list, analysis(), index, index)),
-    /** Presses Subdivision with one element selected. */
-    subdivision: (index: number) =>
-      apply({
-        bars: cycleNumberedSubdivision(list, raw()[index], pageSetup.barHeight),
-        numbers: [],
-      }),
-    subdivisionBefore: (index: number) =>
-      apply({
-        bars: toggleNumberedSubdivisionBefore(
-          list,
-          raw()[index],
-          pageSetup.barHeight,
-        ),
-        numbers: [],
-      }),
     remove: (position: BeatBoundary) =>
       apply(deleteNumberedBar(list, position, pageSetup)),
     fit: (change: 'bar' | 'number') =>
@@ -515,20 +497,6 @@ describe('deleting a bar', () => {
   });
 });
 
-describe('a subdivision', () => {
-  it('divides a measure, and never replaces its end', () => {
-    const score = document([n({ number: Four }), ...isons(5)]);
-    score.subdivision(1);
-    expect(score.text()).toBe('^4x x: x x| x x');
-    score.subdivision(1);
-    score.subdivisionBefore(2);
-    expect(score.text()).toBe('^4x x: x x| x x');
-    score.subdivision(3);
-    score.subdivisionBefore(4);
-    expect(score.text()).toBe('^4x x: x x| x x');
-  });
-});
-
 describe('beats that do not agree with the number', () => {
   it('can give way to the number, or the number to them', () => {
     const score = document([
@@ -667,14 +635,6 @@ describe('changing the bar style', () => {
     ]);
     section.setStyle(karas);
     expect(section.drawn()).toEqual([2]);
-  });
-
-  it('keeps a double bar double in Bars Only', () => {
-    const elements = [n({ number: Four }), ...isons(5)];
-    elements[1].barAfter = createBar(Subdivision);
-    const score = document(elements);
-    score.setStyle({ barStylePreset: BarStylePreset.None });
-    expect(elements[3].barAfter?.glyph).toBe(MeasureBar.MeasureBarDouble);
   });
 
   it('removes hidden numbers that the new style would draw', () => {

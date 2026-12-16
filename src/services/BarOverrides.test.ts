@@ -621,13 +621,15 @@ describe('saved glyphs that match the style', () => {
     expect(inside.measureBarLeft).toBe(MeasureBar.MeasureBarRightAbove);
   });
 
-  it('stay while bars are not printed, which draw nothing', () => {
+  it('keeps measure edge overrides and drops subdivisions in Not Printed', () => {
     const elements = twoMeasures();
     elements[9].barAfter = subdivision();
     const workspace = workspaceWith(elements, BarStylePreset.None);
     layOut(workspace);
     const bars = () => elements.map(({ barAfter }) => barAfter);
-    const before = bars();
+    const edges = bars().map((bar) =>
+      bar?.role === BarRole.Subdivision ? null : bar,
+    );
     const slots = () =>
       elements.flatMap((element) => {
         const { measureBarLeft, measureBarRight } = element as NoteElement;
@@ -642,11 +644,15 @@ describe('saved glyphs that match the style', () => {
     layOut(workspace);
     expect(slots()).toEqual([]);
     setBar(workspace, elements[0], null);
-    expect(bars()).toEqual(before);
+    expect(bars()).toEqual(edges);
 
     switchStyle(workspace, BarStylePreset.None);
-    expect(bars()).toEqual(before);
-    expect(slots()).toEqual(drawn);
+    expect(bars()).toEqual(edges);
+    expect(slots()).toEqual(
+      drawn.filter(
+        (glyph) => getBarRoleForGlyph(glyph) === BarRole.MeasureEdge,
+      ),
+    );
   });
 
   it('stay full and after the martyria from Simonos Petras to Bars Only', () => {

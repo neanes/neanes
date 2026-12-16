@@ -17,6 +17,7 @@ import {
 import type { NoteElement } from '@/models/Element';
 import { MeasureBar, MeasureNumber } from '@/models/Neumes';
 import { Workspace } from '@/models/Workspace';
+import { applyBarStylePreset } from '@/services/BarStyles';
 
 import { ElementDiscovery } from './elementDiscovery';
 import { applyElementEdits, planElementEdits } from './elementEdits';
@@ -107,9 +108,6 @@ describe('MCP bar edits', () => {
     workspace.score.pageSetup.barStylePreset = BarStylePreset.NotPrinted;
     const start = createBar(BarRole.MeasureEdge, { startsMeasure: true });
 
-    expect(() =>
-      update(0, { barAfterRole: 'Subdivision', barAfterStartsMeasure: true }),
-    ).toThrow('barAfterStartsMeasure');
     update(0, { barAfterRole: 'MeasureEdge', barAfterStartsMeasure: true });
     update(2, { barAfterRole: 'MeasureEdge' });
     expect(notes()[0].barAfter).toEqual(start);
@@ -123,6 +121,31 @@ describe('MCP bar edits', () => {
     edit([{ action: 'remove', elementRef: ref(1) }]);
     expect(notes().map(({ barAfter }) => barAfter)).toEqual([null, null]);
   });
+
+  it.each([
+    BarStylePreset.NotPrinted,
+    BarStylePreset.SimonosPetras,
+    BarStylePreset.Custom,
+  ])(
+    'rejects new subdivisions in %s with numbered or marked measures',
+    (preset) => {
+      const { edit, notes, update, workspace } = document(['RunningElaphron']);
+      const { pageSetup, staff } = workspace.score;
+      applyBarStylePreset(pageSetup, BarStylePreset.SimonosPetras);
+      applyBarStylePreset(pageSetup, preset);
+
+      const error =
+        'Subdivision bars require Bars Only or a style where every stretch between bars is a measure.';
+      expect(() => update(0, { barAfterRole: 'Subdivision' })).toThrow(error);
+      expect(() => update(0, { barInsideRole: 'Subdivision' })).toThrow(error);
+      expect(() =>
+        edit([{ action: 'set_start_bar', bar: { role: 'Subdivision' } }]),
+      ).toThrow(error);
+      expect(notes()[0].barAfter).toBeNull();
+      expect(notes()[0].barInside).toBeNull();
+      expect(staff.startBar).toBeNull();
+    },
+  );
 
   it('sets the bar before the first element', () => {
     const { discovery, edit, workspace } = document(['Ison', 'Oligon']);

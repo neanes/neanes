@@ -212,7 +212,7 @@
                   }}
                 </FieldLabel>
               </Field>
-              <Field orientation="horizontal">
+              <Field v-if="subdivisionsAllowed" orientation="horizontal">
                 <Checkbox
                   id="export-dialog-display-measure-subdivisions"
                   v-model="musicXmlOptions.displayMeasureSubdivisions"
@@ -395,6 +395,11 @@ const props = defineProps({
     required: true,
   },
   showItemInFolderSupported: {
+    type: Boolean,
+    required: true,
+  },
+  // Whether the score's bar style can have subdivisions to display.
+  subdivisionsAllowed: {
     type: Boolean,
     required: true,
   },

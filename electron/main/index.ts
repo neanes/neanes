@@ -180,6 +180,7 @@ let developerPaneEnabled = false;
 let copyElementLinkMenuEnabled = false;
 let insertBarMenuEnabled = true;
 let insertBarBeforeMenuEnabled = true;
+let insertSubdivisionMenuEnabled = false;
 let paneMenuVisibility = createDefaultPaneVisibility();
 let statusBarMenuVisible = true;
 let measuresMenuVisible = false;
@@ -206,11 +207,9 @@ const zoomFitMenuItemIds: Record<ZoomFitMode, string> = {
   'whole-page': 'view-zoom-whole-page',
 };
 const copyElementLinkMenuItemId = 'edit-copy-element-link';
-const insertBarMenuItemIds = {
-  bar: 'insert-bar',
-  subdivision: 'insert-subdivision',
-  subdivisionBefore: 'insert-subdivision-before',
-};
+const insertBarMenuItemId = 'insert-bar';
+const insertSubdivisionMenuItemId = 'insert-subdivision';
+const insertSubdivisionBeforeMenuItemId = 'insert-subdivision-before';
 const insertBarBeforeMenuItemId = 'insert-bar-before';
 const statusBarMenuItemId = 'view-status-bar';
 const measuresMenuItemId = 'view-measures';
@@ -1664,14 +1663,22 @@ function syncCopyElementLinkMenuItemEnabled(isEnabled: boolean) {
   setMenuItemsEnabled([copyElementLinkMenuItemId], isEnabled);
 }
 
-function syncInsertBarMenuItemsEnabled(isEnabled: boolean) {
+function syncInsertBarMenuItemEnabled(isEnabled: boolean) {
   insertBarMenuEnabled = isEnabled;
-  setMenuItemsEnabled(Object.values(insertBarMenuItemIds), isEnabled);
+  setMenuItemsEnabled([insertBarMenuItemId], isEnabled);
 }
 
 function syncInsertBarBeforeMenuItemEnabled(isEnabled: boolean) {
   insertBarBeforeMenuEnabled = isEnabled;
   setMenuItemsEnabled([insertBarBeforeMenuItemId], isEnabled);
+}
+
+function syncInsertSubdivisionMenuItemsEnabled(isEnabled: boolean) {
+  insertSubdivisionMenuEnabled = isEnabled;
+  setMenuItemsEnabled(
+    [insertSubdivisionMenuItemId, insertSubdivisionBeforeMenuItemId],
+    isEnabled,
+  );
 }
 
 function syncWorkspaceTabNavigationMenuItemsEnabled(isEnabled: boolean) {
@@ -2298,7 +2305,7 @@ function createMenu() {
           },
         },
         {
-          id: insertBarMenuItemIds.bar,
+          id: insertBarMenuItemId,
           enabled: insertBarMenuEnabled,
           label: i18next.t(($) => $.menu.insert.bar),
           accelerator: 'CmdOrCtrl+B',
@@ -2311,8 +2318,8 @@ function createMenu() {
           },
         },
         {
-          id: insertBarMenuItemIds.subdivision,
-          enabled: insertBarMenuEnabled,
+          id: insertSubdivisionMenuItemId,
+          enabled: insertSubdivisionMenuEnabled,
           label: i18next.t(($) => $.menu.insert.subdivision),
           accelerator: 'CmdOrCtrl+Shift+B',
           click(menuItem, browserWindow, event) {
@@ -2333,8 +2340,8 @@ function createMenu() {
           },
         },
         {
-          id: insertBarMenuItemIds.subdivisionBefore,
-          enabled: insertBarMenuEnabled,
+          id: insertSubdivisionBeforeMenuItemId,
+          enabled: insertSubdivisionMenuEnabled,
           label: i18next.t(($) => $.menu.insert.subdivisionBefore),
           accelerator: 'CmdOrCtrl+Alt+Shift+B',
           click(menuItem, browserWindow, event) {
@@ -2783,7 +2790,7 @@ ipcMain.on(
 ipcMain.on(
   IpcRendererChannels.SetInsertBarEnabled,
   (event, isEnabled: boolean) => {
-    syncInsertBarMenuItemsEnabled(isEnabled);
+    syncInsertBarMenuItemEnabled(isEnabled);
   },
 );
 
@@ -2791,6 +2798,13 @@ ipcMain.on(
   IpcRendererChannels.SetInsertBarBeforeEnabled,
   (event, isEnabled: boolean) => {
     syncInsertBarBeforeMenuItemEnabled(isEnabled);
+  },
+);
+
+ipcMain.on(
+  IpcRendererChannels.SetInsertSubdivisionEnabled,
+  (event, isEnabled: boolean) => {
+    syncInsertSubdivisionMenuItemsEnabled(isEnabled);
   },
 );
 

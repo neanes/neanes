@@ -19,12 +19,10 @@ import {
 } from './BarEditing';
 import { getRemovalChanges } from './elementRemoval';
 import {
-  cycleMarkedSubdivision,
   deleteMarkedBar,
   dropPartialMeasures,
   getMeasureEnd,
   toggleMarkedMeasure,
-  toggleMarkedSubdivisionBefore,
 } from './MarkedMeasures';
 import { deriveMeasures } from './MeasureDerivation';
 
@@ -190,32 +188,6 @@ describe('toggleMarkedMeasure', () => {
   });
 });
 
-describe('subdivisions of marked measures', () => {
-  const cycle = (text: string, index: number) =>
-    edit(text, (list) => cycleMarkedSubdivision(list, list.elements[index]));
-  const before = (text: string, index: number) =>
-    edit(text, (list) =>
-      toggleMarkedSubdivisionBefore(list, list.elements[index]),
-    );
-
-  it('go only inside a measure', () => {
-    expect(cycle('x[xx|xx', 1)).toBe('x[x:x|xx');
-    expect(cycle('x[x:x|xx', 1)).toBe('x[xx|xx');
-    expect(cycle('x[xx|xx', 0)).toBe('x[xx|xx');
-    expect(cycle('x[xx|xx', 2)).toBe('x[xx|xx');
-    expect(cycle('x[xx|xx', 3)).toBe('x[xx|xx');
-    expect(before('x[xx|xx', 2)).toBe('x[x:x|xx');
-    expect(before('x[xx|xx', 1)).toBe('x[xx|xx');
-  });
-
-  it('go inside the last neume if it has a split point', () => {
-    expect(cycle('[xe|', 1)).toBe('[x(:)e|');
-    expect(cycle('[x(:)e|', 1)).toBe('[xe|');
-    expect(cycle('[ex|', 0)).toBe('[e:x|');
-    expect(cycle('[e:x|', 0)).toBe('[(:)ex|');
-  });
-});
-
 describe('deleteMarkedBar', () => {
   const remove = (text: string, index: number) =>
     edit(text, (list) => deleteMarkedBar(list, { index, position: 'after' }));
@@ -284,7 +256,7 @@ describe('removing and inserting elements', () => {
   });
 
   it('leaves the measure it pastes into whole', () => {
-    expect(paste('[xx|', 0, 'x[x:x|x')).toBe('[xxx:xxx|');
+    expect(paste('[xx|', 0, 'x[x:x|x')).toBe('[xxxxxx|');
     expect(paste('[xx|', 1, 'x[x|')).toBe('[xxxx|');
     expect(paste('x[x|', 0, 'x[x|')).toBe('xx[x[x|');
   });
@@ -302,7 +274,7 @@ describe('getMeasureEnd', () => {
       const { length } = list.elements;
       const start = rand(length);
       const end = Math.min(start + rand(6), length - 1);
-      const kind = rand(5);
+      const kind = rand(4);
       if (kind === 0 && length > 20) {
         const removed = list.elements.slice(start, end + 1);
         applyBarChanges(getRemovalChanges(list, removed, style).bars);
@@ -317,10 +289,8 @@ describe('getMeasureEnd', () => {
           }),
         );
         list.elements.splice(start + 1, 0, ...elements);
-      } else if (kind === 2) {
-        applyBarChanges(cycleMarkedSubdivision(list, list.elements[start]));
       } else if (
-        kind === 3 &&
+        kind === 2 &&
         getBarAt(list, { index: start, position: 'after' }) !== null
       ) {
         applyBarChanges(

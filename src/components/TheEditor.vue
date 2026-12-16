@@ -313,10 +313,8 @@ import {
 } from '@/services/LayoutService';
 import { getLastBarAnalysis, pickBarStyle } from '@/services/LegacyBars';
 import {
-  cycleMarkedSubdivision,
   deleteMarkedBar,
   toggleMarkedMeasure,
-  toggleMarkedSubdivisionBefore,
 } from '@/services/MarkedMeasures';
 import type { Measure } from '@/services/MeasureDerivation';
 import {
@@ -324,6 +322,8 @@ import {
   deriveMeasures,
   MAX_MEASURE_BEATS,
   measuresAreGrouped,
+  subdivisionBarsAreAllowed,
+  subdivisionsAreOffered,
 } from '@/services/MeasureDerivation';
 import type { MeasureFocus } from '@/services/MeasureFeedback';
 import {
@@ -345,12 +345,10 @@ import type {
 import {
   canFitBar,
   canFitNumber,
-  cycleNumberedSubdivision,
   deleteNumberedBar,
   fitNumberedMeasure,
   insertsBeforeBar,
   toggleNumberedMeasure,
-  toggleNumberedSubdivisionBefore,
   toggleTypedNumber,
 } from '@/services/NumberedMeasures';
 import { createParagraphStyleUpdateCommands } from '@/services/paragraphStyles';
@@ -1177,8 +1175,7 @@ function indexOfSelectedBar() {
   return selectedWorkspace.value.indexOfSelectedBar();
 }
 const canCopyElementLink = computed(() => selectedElement.value?.id != null);
-// Bar and Subdivision mark measures, which Bars Only does not have. It has a
-// button and a shortcut for each type of bar instead.
+// Bars Only offers a button and shortcut for each type of bar.
 const canInsertBar = computed(
   () => !barTypesAreChosen(score.value.pageSetup.barStylePreset),
 );
@@ -1190,6 +1187,10 @@ const barMarksMeasures = computed(() =>
 
 const canInsertBarBefore = computed(
   () => canInsertBar.value && !barMarksMeasures.value,
+);
+
+const canInsertSubdivision = computed(() =>
+  subdivisionsAreOffered(score.value.pageSetup),
 );
 
 const selectedElementForNeumeToolbar = computed(() => {
@@ -2296,6 +2297,14 @@ watch(
   canInsertBarBefore,
   (enabled) => {
     EventBus.$emit(IpcRendererChannels.SetInsertBarBeforeEnabled, enabled);
+  },
+  { immediate: true },
+);
+
+watch(
+  canInsertSubdivision,
+  (enabled) => {
+    EventBus.$emit(IpcRendererChannels.SetInsertSubdivisionEnabled, enabled);
   },
   { immediate: true },
 );
@@ -7829,21 +7838,20 @@ function getNumberedMeasures() {
 //
 // Where the user marks measures, or numbers start them, Bar always acts on
 // measures: it makes the selected neumes one, or removes the one they are.
-// Subdivision divides them.
 function toggleBar(role: BarRole) {
+  const canInsert =
+    role === BarRole.Subdivision
+      ? canInsertSubdivision.value
+      : canInsertBar.value;
   if (
-    !canInsertBar.value ||
+    !canInsert ||
     selectedWorkspace.value.selectedAlternateLineElement != null
   ) {
     return;
   }
 
   if (barMarksMeasures.value) {
-    if (role === BarRole.Subdivision) {
-      toggleMeasureSubdivision();
-    } else {
-      toggleMeasure();
-    }
+    toggleMeasure();
     return;
   }
 
@@ -7910,27 +7918,6 @@ function toggleMeasure() {
   }
 }
 
-function toggleMeasureSubdivision() {
-  const element = selectedElement.value;
-  if (
-    selectionRange.value != null ||
-    selectedBarOwner.value != null ||
-    element == null
-  ) {
-    return;
-  }
-  const { barStylePreset, barHeight } = score.value.pageSetup;
-  applyBarEdit(
-    measuresAreMarked(barStylePreset)
-      ? cycleMarkedSubdivision(activeStaff.value, element)
-      : cycleNumberedSubdivision(
-          toRaw(activeStaff.value),
-          toRaw(element),
-          barHeight,
-        ),
-  );
-}
-
 // Bar Before (Ctrl/Cmd+Alt+B) and Subdivision Before (Ctrl/Cmd+Alt+Shift+B).
 // The element stays selected, so pressing again removes the bar. Where Bar
 // acts on measures, there are no single bars to put before an element.
@@ -7939,7 +7926,7 @@ function toggleBarBeforeSelection(role: BarRole) {
   const canInsert =
     role === BarRole.MeasureEdge
       ? canInsertBarBefore.value
-      : canInsertBar.value;
+      : canInsertSubdivision.value;
   if (
     !canInsert ||
     element == null ||
@@ -7948,20 +7935,8 @@ function toggleBarBeforeSelection(role: BarRole) {
     return;
   }
 
-  const { barStylePreset, barHeight } = score.value.pageSetup;
-  if (measuresAreMarked(barStylePreset)) {
-    applyBarEdit(toggleMarkedSubdivisionBefore(activeStaff.value, element));
-  } else if (numbersStartMeasures(score.value.pageSetup)) {
-    applyBarEdit(
-      toggleNumberedSubdivisionBefore(
-        toRaw(activeStaff.value),
-        toRaw(element),
-        barHeight,
-      ),
-    );
-  } else {
-    applyBarEdit(toggleBarBefore(activeStaff.value, element, role, barHeight));
-  }
+  const { barHeight } = score.value.pageSetup;
+  applyBarEdit(toggleBarBefore(activeStaff.value, element, role, barHeight));
 }
 
 // The bar types of the toolbar and the W shortcuts. Only Bars Only lets the
@@ -12058,6 +12033,7 @@ function renderTabLabel(tab: Tab) {
       :can-copy-element-link="canCopyElementLink"
       :can-insert-bar="canInsertBar"
       :can-insert-bar-before="canInsertBarBefore"
+      :can-insert-subdivision="canInsertSubdivision"
       :can-navigate-workspace-tabs="canNavigateWorkspaceTabs"
       :pane-visibility="paneVisibility"
       :show-developer-panels="showDeveloperPanels"
@@ -12081,6 +12057,7 @@ function renderTabLabel(tab: Tab) {
       :can-redo="canRedo"
       :bar-style-preset="score.pageSetup.barStylePreset"
       :bar-marks-measures="barMarksMeasures"
+      :can-insert-subdivision="canInsertSubdivision"
       :selected-bar-type="selectedBarType"
       @toggle-bar="toggleBar"
       @toggle-bar-before="toggleBarBeforeSelection"
@@ -12764,6 +12741,7 @@ function renderTabLabel(tab: Tab) {
       :default-format="exportFormat"
       :page-count="pageCount"
       :show-item-in-folder-supported="ipcService.isShowItemInFolderSupported()"
+      :subdivisions-allowed="subdivisionBarsAreAllowed(score.pageSetup)"
       @export-as-png="exportAsPng"
       @export-as-music-xml="exportAsMusicXml"
       @export-as-latex="exportAsLatex"

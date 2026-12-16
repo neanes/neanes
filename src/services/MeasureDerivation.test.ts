@@ -27,6 +27,7 @@ import {
   deriveMeasures,
   getMeasureNumber,
   getSectionMeasureCount,
+  subdivisionsAreOffered,
 } from './MeasureDerivation';
 
 const KARAS: BarStyle = {
@@ -43,6 +44,30 @@ const NONE: BarStyle = {
   barStylePreset: BarStylePreset.None,
   barUnbarredStretch: BarUnbarredStretch.Unmarked,
 };
+
+describe('subdivision commands', () => {
+  it('offers subdivision commands only in Karas among the presets', () => {
+    expect(subdivisionsAreOffered(KARAS)).toBe(true);
+    expect(
+      subdivisionsAreOffered({
+        ...SIMONOS_PETRAS,
+        barStylePreset: BarStylePreset.NotPrinted,
+      }),
+    ).toBe(false);
+    expect(subdivisionsAreOffered(SIMONOS_PETRAS)).toBe(false);
+    expect(subdivisionsAreOffered(NONE)).toBe(false);
+  });
+
+  it('uses the measure setting for Custom styles', () => {
+    const style: BarStyle = {
+      ...SIMONOS_PETRAS,
+      barStylePreset: BarStylePreset.Custom,
+    };
+    expect(subdivisionsAreOffered(style)).toBe(false);
+    style.barUnbarredStretch = BarUnbarredStretch.Measure;
+    expect(subdivisionsAreOffered(style)).toBe(true);
+  });
+});
 
 const after = (index: number): BeatBoundary => ({ index, position: 'after' });
 const inside = (index: number): BeatBoundary => ({ index, position: 'inside' });
@@ -289,7 +314,7 @@ describe('deriveMeasures, only unusual measures marked', () => {
     derive(elements, SIMONOS_PETRAS, startBar).measures;
 
   it('measures from a bar that starts a measure to the next edge', () => {
-    const elements = notes('x ^ x : x x | x');
+    const elements = notes('x ^ x x x | x');
     elements[1].measureNumber = MeasureNumber.Three;
 
     expect(measuresOf(elements)).toMatchObject([
@@ -299,7 +324,7 @@ describe('deriveMeasures, only unusual measures marked', () => {
         startBar: true,
         endBar: true,
         beats: 3,
-        parts: [1, 2],
+        parts: [3],
         expectedBeats: 3,
         needsNumber: false,
         fitPosition: after(3),

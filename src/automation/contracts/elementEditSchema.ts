@@ -423,7 +423,7 @@ const elementEditActionSchema = z.discriminatedUnion('action', [
     bar: startBarSchema
       .nullable()
       .describe(
-        'The bar before the first Note or Martyria of a staff or alternate line; null removes it. Other bars are barAfter/barInside properties.',
+        'Bar before the first Note or Martyria; null removes it. Subdivision needs Bars Only or every stretch a measure.',
       ),
   }),
   z.strictObject({

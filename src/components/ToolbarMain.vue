@@ -1,9 +1,6 @@
 <template>
   <div class="main-toolbar chrome-toolbar">
-    <div
-      class="toolbar-left"
-      :class="barTypesOffered ? 'has-bar-types' : 'has-bar-buttons'"
-    >
+    <div class="toolbar-left">
       <Toolbar class="row chrome-toolbar-row" loop>
         <div class="toolbar-leading-group">
           <div class="toolbar-leading-section">
@@ -235,14 +232,6 @@
             />
           </div>
         </div>
-        <div v-if="!barTypesOffered" class="toolbar-aligned-group">
-          <ToolbarSeparator />
-          <ToolbarBarButtons
-            :marks-measures="barMarksMeasures"
-            @toggle-after="$emit('toggle-bar', $event)"
-            @toggle-before="$emit('toggle-bar-before', $event)"
-          />
-        </div>
         <div class="toolbar-aligned-group">
           <ToolbarSeparator />
           <AppTooltip
@@ -409,12 +398,20 @@
           </AppTooltip>
         </div>
       </Toolbar>
-      <div v-if="barTypesOffered" class="toolbar-bar-types">
-        <div class="toolbar-bar-types-separator" />
+      <div class="toolbar-bars">
+        <div class="toolbar-bars-separator" />
         <ToolbarBarTypes
+          v-if="barTypesOffered"
           :neume-keyboard="neumeKeyboard"
           :selected-type="selectedBarType"
           @select="$emit('select-bar-type', $event)"
+        />
+        <ToolbarBarButtons
+          v-else
+          :marks-measures="barMarksMeasures"
+          :can-insert-subdivision="canInsertSubdivision"
+          @toggle-after="$emit('toggle-bar', $event)"
+          @toggle-before="$emit('toggle-bar-before', $event)"
         />
       </div>
     </div>
@@ -644,6 +641,10 @@ const props = defineProps({
     type: Boolean,
     required: true,
   },
+  canInsertSubdivision: {
+    type: Boolean,
+    required: true,
+  },
   barStylePreset: {
     type: String as PropType<BarStylePreset>,
     required: true,
@@ -866,21 +867,16 @@ function resetZoomInput() {
   row-gap: 3px;
 }
 
-/* Bar and Subdivision sit below Undo and Redo, so the controls below Delete
- * and the zoom take two columns. */
-.has-bar-buttons .toolbar-primary-group-zoom {
-  grid-column: 3 / span 2;
-}
-
-/* The bar types span both rows at the end. */
-.toolbar-bar-types {
+/* The bar controls of the style span both rows at the end, so the rest of the
+ * toolbar stays put when the style changes. */
+.toolbar-bars {
   display: flex;
   grid-column: 5;
   grid-row: 1 / span 2;
   align-items: center;
 }
 
-.toolbar-bar-types-separator {
+.toolbar-bars-separator {
   align-self: stretch;
   width: 1px;
   margin: 2px 6px;
@@ -889,13 +885,9 @@ function resetZoomInput() {
 
 .row {
   display: grid;
-  grid-column: 1 / -1;
+  grid-column: 1 / span 4;
   grid-template-columns: subgrid;
   align-items: center;
-}
-
-.has-bar-types > .row {
-  grid-column: 1 / span 4;
 }
 
 .toolbar-leading-group,

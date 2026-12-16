@@ -88,6 +88,12 @@ the copies the same way, except that a bar after a martyria that starts the
 passage stays after it. Bars Only ignores `barMartyriaPlacement`: a bar
 is drawn on the side where it is stored, except that a half-height bar before an
 inline martyria goes above it.
+
+`Subdivision` is valid for `barAfterRole`, `barInsideRole`, and `set_start_bar`
+only in Bars Only (`barStylePreset: None`) or when every stretch between bars
+is a measure (`barUnbarredStretch: Measure`, excluding `NotPrinted`). Other
+styles discard subdivisions on paste and page setup changes.
+
 Bars are not drawn or exported while `barStylePreset` is `NotPrinted`
 (classical scores), and saved glyphs are kept for a style that draws them.
 There, the only measures are those the user marks: `barAfterStartsMeasure`

@@ -1,5 +1,4 @@
 import type { Bar } from '@/models/Bar';
-import { BarRole } from '@/models/Bar';
 import type { NoteElement, ScoreElement } from '@/models/Element';
 import { ElementType } from '@/models/Element';
 
@@ -403,7 +402,7 @@ export interface TickElement {
 export interface BarTick {
   bar: Bar;
   /** Which end of a marked measure it is, or what else. */
-  kind: MeasureEnd | 'subdivision' | 'other';
+  kind: MeasureEnd | 'other';
   /** Whether it is inside a neume, at its split point. */
   inside: boolean;
   x: number;
@@ -429,14 +428,11 @@ export function getBarTicks(
   maxGap: number,
 ): BarTick[] {
   const ticks: BarTick[] = [];
-  const kindOf = (bar: Bar, position: BeatBoundary) =>
-    bar.role === BarRole.Subdivision
-      ? 'subdivision'
-      : (getMeasureEnd(position) ?? 'other');
+  const kindOf = (position: BeatBoundary) => getMeasureEnd(position) ?? 'other';
 
   if (barBefore != null && line.length > 0) {
     const { index } = line[0].element;
-    const kind = kindOf(barBefore, after(index - 1));
+    const kind = kindOf(after(index - 1));
     const starts = kind === 'start' || kind === 'both';
     if (starts || index === 0) {
       ticks.push({
@@ -455,7 +451,7 @@ export function getBarTicks(
     if (barInside != null) {
       ticks.push({
         bar: barInside,
-        kind: kindOf(barInside, {
+        kind: kindOf({
           index: element.index,
           position: 'inside',
         }),
@@ -467,7 +463,7 @@ export function getBarTicks(
     if (bar == null) {
       return;
     }
-    const kind = kindOf(bar, after(element.index));
+    const kind = kindOf(after(element.index));
     const next = line[i + 1];
     if (next !== undefined) {
       const middle = (right + next.left) / 2;

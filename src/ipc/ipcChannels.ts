@@ -127,6 +127,7 @@ export enum IpcRendererChannels {
   SetCopyElementLinkEnabled = 'SetCopyElementLinkEnabled',
   SetInsertBarEnabled = 'SetInsertBarEnabled',
   SetInsertBarBeforeEnabled = 'SetInsertBarBeforeEnabled',
+  SetInsertSubdivisionEnabled = 'SetInsertSubdivisionEnabled',
   SetWorkspaceTabNavigationEnabled = 'SetWorkspaceTabNavigationEnabled',
   SetWorkspacePaneVisibility = 'SetWorkspacePaneVisibility',
   SetStatusBarVisibility = 'SetStatusBarVisibility',

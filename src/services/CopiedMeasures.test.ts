@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { BarRole, BarStylePreset, createBar } from '@/models/Bar';
+import {
+  BarRole,
+  BarStylePreset,
+  BarUnbarredStretch,
+  createBar,
+} from '@/models/Bar';
 import type { ScoreElement } from '@/models/Element';
 import {
   AlternateLineElement,
@@ -13,7 +18,7 @@ import { PageSetup } from '@/models/PageSetup';
 
 import { applyBarChanges } from './BarEditing';
 import { applyBarStylePreset } from './BarStyles';
-import { fitCopiedMeasures } from './CopiedMeasures';
+import { fitCopiedFootnote, fitCopiedMeasures } from './CopiedMeasures';
 import { getNumberBarsInList } from './LegacyBars';
 
 const { Three } = MeasureNumber;
@@ -116,6 +121,39 @@ describe('fitCopiedMeasures', () => {
   it('drops the start of a measure whose end was not copied', () => {
     expect(paste(neumes(6).slice(0, 4), simonos, simonos)).toBe('x x 3x x');
   });
+
+  it.each([
+    BarStylePreset.NotPrinted,
+    BarStylePreset.SimonosPetras,
+    BarStylePreset.Custom,
+  ])(
+    'drops copied subdivisions in %s with marked or numbered measures',
+    (preset) => {
+      const previous = style(BarStylePreset.Karas);
+      const next = style(preset);
+      next.barUnbarredStretch = BarUnbarredStretch.Unmarked;
+      const subdivision = createBar(BarRole.Subdivision);
+      const elements = neumes(6);
+      elements[2].barAfter = subdivision;
+      const line = new AlternateLineElement();
+      line.startBar = subdivision;
+      elements[2].alternateLines = [line];
+      const footnote = new Footnote();
+      footnote.staff.startBar = subdivision;
+      const [body] = fitCopiedMeasures(
+        elements,
+        [footnote],
+        previous,
+        next,
+        end,
+      );
+
+      expect(elements[2].barAfter).toBeNull();
+      expect(line.startBar).toBeNull();
+      expect(body.staff.startBar).toBeNull();
+      expect(footnote.staff.startBar).toEqual(subdivision);
+    },
+  );
 
   it('does the same in alternate lines and footnotes, without changing the originals', () => {
     const note = new NoteElement();
@@ -227,5 +265,34 @@ describe('fitCopiedMeasures', () => {
         expect(barsOf(elements)).toEqual([null, edge(), null]);
       }
     });
+  });
+});
+
+describe('fitCopiedFootnote', () => {
+  const footnoteText = (footnote: Footnote) =>
+    textOf(footnote.staff.elements as NoteElement[]);
+
+  it('fits a footnote pasted on its own as a footnote of a passage', () => {
+    const footnote = new Footnote();
+    footnote.staff.elements = neumes(6);
+    const previous = style(BarStylePreset.SimonosPetras, false);
+
+    const body = fitCopiedFootnote(
+      footnote,
+      previous,
+      style(BarStylePreset.None),
+    );
+
+    expect(body.id).toBe(footnote.id);
+    expect(footnoteText(body)).toBe('x x^ x x x| x');
+    expect(footnoteText(footnote)).toBe('x x^ 3x x x| x');
+  });
+
+  it('returns the footnote unchanged from the same style', () => {
+    const footnote = new Footnote();
+    footnote.staff.elements = neumes(6);
+    const simonos = style(BarStylePreset.SimonosPetras);
+
+    expect(fitCopiedFootnote(footnote, simonos, simonos)).toBe(footnote);
   });
 });

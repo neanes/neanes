@@ -1,22 +1,18 @@
 import { toRaw } from 'vue';
 
 import type { Bar } from '@/models/Bar';
-import { BarHeight, BarRole, createBar } from '@/models/Bar';
+import { BarRole, createBar } from '@/models/Bar';
 import type { ScoreElement } from '@/models/Element';
 
 import type { BarChange, BarList, PlacedBar } from './BarEditing';
 import {
   applyBarChanges,
   createStartBar,
-  cycleBar,
   findNote,
   getBarAt,
-  hasSplitPoint,
   isMeasureEdge,
   isNote,
   toBarChange,
-  toElementBarChange,
-  toggleBarBefore,
   withoutEnd,
 } from './BarEditing';
 import type { BeatBoundary } from './BeatCounting';
@@ -129,15 +125,6 @@ function measureAround(list: BarList, position: BeatBoundary) {
   const start = edgeBefore(list, position);
   const end = start?.bar.startsMeasure ? edgeAfter(list, position) : null;
   return end === null ? null : { start: start!.position, end: end.position };
-}
-
-function getChangePosition(list: BarList, change: BarChange): BeatBoundary {
-  return change.key === 'startBar'
-    ? after(-1)
-    : {
-        index: list.elements.indexOf(change.element),
-        position: change.key === 'barInside' ? 'inside' : 'after',
-      };
 }
 
 /**
@@ -393,56 +380,6 @@ export function toggleMeasureAt(
   return changes.toBarChanges();
 }
 
-// Subdivision changes, if they leave measure edges alone and put bars only
-// inside a measure: elsewhere there is nothing to divide.
-function withinMeasure(list: BarList, changes: BarChange[]) {
-  const allowed = changes.every((change) => {
-    const position = getChangePosition(list, change);
-    return (
-      !isMeasureEdge(getBarAt(list, position)) &&
-      (change.value === null || measureAround(list, position) !== null)
-    );
-  });
-  return allowed ? changes : [];
-}
-
-/**
- * Subdivision (Ctrl/Cmd+Shift+B) on a selected element, as cycleBar, but only
- * inside a marked measure. After its last neume there is only the end, so a
- * subdivision can go just inside that neume, if it has a split point.
- */
-export function cycleMarkedSubdivision(
-  list: BarList,
-  element: ScoreElement,
-): BarChange[] {
-  if (!isMeasureEdge(element.barAfter)) {
-    return withinMeasure(
-      list,
-      cycleBar(list, element, BarRole.Subdivision, BarHeight.Full),
-    );
-  }
-  return hasSplitPoint(element)
-    ? withinMeasure(list, [
-        toElementBarChange(
-          element,
-          'inside',
-          element.barInside == null ? createBar(BarRole.Subdivision) : null,
-        ),
-      ])
-    : [];
-}
-
-/** Subdivision Before, as toggleBarBefore, but only inside a measure. */
-export function toggleMarkedSubdivisionBefore(
-  list: BarList,
-  element: ScoreElement,
-): BarChange[] {
-  return withinMeasure(
-    list,
-    toggleBarBefore(list, element, BarRole.Subdivision, BarHeight.Full),
-  );
-}
-
 /**
  * Deletes the bar at a position. An end of a measure takes the whole measure
  * with it, since the measure would otherwise run on to another bar. A bar
@@ -528,13 +465,11 @@ export function insertsInsideMeasure(
     : startsMeasureAt(list, { position, bar });
 }
 
-/** Removes the measure edges of new elements, leaving only subdivisions. */
-export function dropMeasureEdges(elements: readonly ScoreElement[]) {
+/** Removes the bars of a passage pasted inside another measure. */
+export function dropPastedBars(elements: readonly ScoreElement[]) {
   for (const element of elements) {
-    if (isMeasureEdge(element.barAfter)) {
-      element.barAfter = null;
-    }
-    if (isNote(element) && isMeasureEdge(element.barInside)) {
+    element.barAfter = null;
+    if (isNote(element)) {
       element.barInside = null;
     }
   }
@@ -543,7 +478,7 @@ export function dropMeasureEdges(elements: readonly ScoreElement[]) {
 /**
  * Removes the bars that do not belong with new elements about to be pasted:
  * those that mark no whole measure among them, since a lone end would change
- * the measures around it. Inside a measure, only subdivisions stay.
+ * the measures around it. Inside a measure, no pasted bars stay.
  *
  * They go into `destination` at `index`, before the bar there if `beforeBar`.
  */
@@ -554,13 +489,12 @@ export function dropPartialMeasures(
   beforeBar: boolean,
 ) {
   if (insertsInsideMeasure(destination, after(index - 1), beforeBar)) {
-    dropMeasureEdges(elements);
+    dropPastedBars(elements);
     return;
   }
   const list: BarList = { elements, startBar: null };
   const kept = new Set<Bar>();
   let start: Bar | null = null;
-  let inner: Bar[] = [];
   const all: PlacedBar[] = [];
   for (const position of everyPosition(elements)) {
     const bar = getBarAt(list, position);
@@ -569,14 +503,13 @@ export function dropPartialMeasures(
     }
     all.push({ position, bar });
     if (!isMeasureEdge(bar)) {
-      inner.push(bar);
       continue;
     }
     if (start !== null) {
-      [start, ...inner, bar].forEach((entry) => kept.add(entry));
+      kept.add(start);
+      kept.add(bar);
     }
     start = bar.startsMeasure ? bar : null;
-    inner = [];
   }
   const changes = new BarChangeSet(list);
   for (const { position, bar } of all) {

@@ -365,7 +365,7 @@ describe('getBarTicks', () => {
   it('puts bars between elements, inside neumes and at the line edges', () => {
     const [first, second, third] = [0, 1, 2].map(() => new NoteElement());
     const startBar = bar();
-    first.barAfter = createBar(BarRole.Subdivision);
+    first.barAfter = bar();
     second.barInside = bar();
     third.barAfter = bar();
 
@@ -378,7 +378,7 @@ describe('getBarTicks', () => {
 
     expect(ticks).toEqual([
       { bar: startBar, kind: 'other', inside: false, x: 10 },
-      { bar: first.barAfter, kind: 'subdivision', inside: false, x: 25 },
+      { bar: first.barAfter, kind: 'other', inside: false, x: 25 },
       { bar: second.barInside, kind: 'other', inside: true, x: 40 },
       { bar: third.barAfter, kind: 'other', inside: false, x: 70 },
     ]);

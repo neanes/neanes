@@ -48,7 +48,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@ckeditor/ckeditor5-vue": "^9.0.0",
+    "@ckeditor/ckeditor5-vue": "^9.0.1",
     "@csstools/css-parser-algorithms": "^4.0.3",
     "@csstools/css-tokenizer": "^4.0.2",
     "@fontsource-variable/inter": "^5.3.1",

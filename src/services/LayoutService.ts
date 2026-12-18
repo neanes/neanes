@@ -2582,12 +2582,10 @@ export class LayoutService {
             layoutWorkspace,
             lineStartReservationWidth,
             leftProjection,
-            Math.min(
-              noteElement.lyricsWidth > 0
-                ? this.getLyricTextLeft(noteElement)
-                : Infinity,
-              generatedBounds?.left ?? Infinity,
-              leadingLyricHyphen?.offset ?? Infinity,
+            this.getLineStartContentLeft(
+              noteElement,
+              generatedBounds?.left,
+              leadingLyricHyphen?.offset,
             ),
             pageSetup,
             measureBarWidthMap,
@@ -2694,7 +2692,7 @@ export class LayoutService {
               noteElement.spaceAfter,
               nextGeneratedBounds?.left,
             );
-          let nextLeadingLyricHyphenReservation = 0;
+          let nextLeadingLyricHyphen: LeadingHyphen | null = null;
           if (nextNoteElement != null) {
             nextNoteElement.leadingLyricHyphenOffset = 0;
             nextNoteElement.leadingLyricHyphenReservationWidth = 0;
@@ -2725,13 +2723,11 @@ export class LayoutService {
               leadingLyricHyphenGeometry.hyphenOffset;
             nextNoteElement.leadingLyricHyphenReservationWidth =
               leadingLyricHyphenGeometry.reservationWidth;
-            nextLeadingLyricHyphenReservation =
-              leadingLyricHyphenGeometry.reservationWidth;
-            layoutWorkspace.pendingLeadingLyricHyphen = {
-              offset: leadingLyricHyphenGeometry.hyphenOffset,
-              width: leadingLyricHyphenGeometry.reservationWidth,
-            };
+            nextLeadingLyricHyphen = this.getLeadingHyphen(nextNoteElement);
           }
+          layoutWorkspace.pendingLeadingLyricHyphen = nextLeadingLyricHyphen;
+          const nextLeadingLyricHyphenReservation =
+            nextLeadingLyricHyphen?.width ?? 0;
           showPreviousLineHyphen =
             !noteElement.pageBreak &&
             !blockedMelismaNotes.has(noteElement) &&
@@ -5484,6 +5480,23 @@ export class LayoutService {
           noteElement.lyricsWidth +
           noteElement.lyricsHorizontalOffset) /
           2;
+  }
+
+  // The leftmost of the note's lyric, generated Greek repetition text, and
+  // leading hyphen, relative to the note's left edge, or Infinity when there
+  // are none.
+  private static getLineStartContentLeft(
+    noteElement: NoteElement,
+    generatedLeft: number | undefined,
+    hyphenOffset: number | undefined,
+  ) {
+    return Math.min(
+      noteElement.lyricsWidth > 0
+        ? this.getLyricTextLeft(noteElement)
+        : Infinity,
+      generatedLeft ?? Infinity,
+      hyphenOffset ?? Infinity,
+    );
   }
 
   private static getUnpunctuatedLyricWidth(note: NoteElement) {

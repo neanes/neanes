@@ -925,9 +925,10 @@ describe('a note that starts a line at a reduced left bar', () => {
       workspace,
       reservation,
       leftProjection,
-      Math.min(
-        LayoutService['getLyricTextLeft'](note),
-        geometry?.hyphenOffset ?? Infinity,
+      LayoutService['getLineStartContentLeft'](
+        note,
+        undefined,
+        geometry?.hyphenOffset,
       ),
       setup,
       bars,

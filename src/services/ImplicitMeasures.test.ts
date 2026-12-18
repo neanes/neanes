@@ -354,6 +354,9 @@ describe('getWarningMessages', () => {
     staff.elements.forEach((element, index) => (element.index = index));
     const derivation = deriveMeasures(staff, pageSetup);
     expect(derivation.longMarks).toEqual([]);
+    expect(derivation.measures).toMatchObject([
+      { expectedBeats: 3, warnings: ['tooLong'] },
+    ]);
     expect(derivation.measures.map(getWarningMessages)).toEqual([['tooLong']]);
   });
 

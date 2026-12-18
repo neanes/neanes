@@ -1858,12 +1858,6 @@ function getMeasureWarningMessage(measure: Measure) {
             beats: formatBeats(measure.beats),
             expected: measure.expectedBeats,
           });
-        case 'beatsMismatchLong':
-          return t(($) => $.toolbar.measureFeedback.beatsMismatchLong, {
-            ns: 'toolbar',
-            max: MAX_MEASURE_BEATS,
-            expected: measure.expectedBeats,
-          });
         case 'beatsEndInsideNeume':
           return t(($) => $.toolbar.measureFeedback.beatsEndInsideNeume, {
             ns: 'toolbar',

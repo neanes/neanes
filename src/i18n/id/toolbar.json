@@ -91,7 +91,6 @@
     "tooLong": "Birama ini memiliki lebih dari {{max}} ketukan.",
     "marksTooLong": "Garis birama ini berjarak lebih dari {{max}} ketukan, jadi tidak menandai birama.",
     "beatsMismatch": "Birama ini memiliki {{beats}} ketukan, tetapi angkanya menyatakan {{expected}}.",
-    "beatsMismatchLong": "Birama ini memiliki lebih dari {{max}} ketukan, tetapi angkanya menyatakan {{expected}}.",
     "beatsEndInsideNeume": "{{count}} ketukan berakhir di dalam neume, tempat garis birama tidak dapat diletakkan.",
     "beatsEndInsideNeume_one": "{{count}} ketukan berakhir di dalam neume, tempat garis birama tidak dapat diletakkan.",
     "beatsEndInsideNeume_few": "{{count}} ketukan berakhir di dalam neume, tempat garis birama tidak dapat diletakkan.",

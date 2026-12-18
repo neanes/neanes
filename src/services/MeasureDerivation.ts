@@ -795,7 +795,7 @@ function deriveNumbered(
 }
 
 // Compares a marked measure with its number, or says that it needs one.
-// `next` is the measure after it.
+// `next` is the measure after it. Marked measures are never long.
 function checkNumber(
   measure: Measure,
   next: Measure | undefined,
@@ -818,7 +818,7 @@ function checkNumber(
   ) {
     measure.fitPosition = run.position;
   }
-  if (isLongMeasure(measure) || (beats !== null && beats !== expectedBeats)) {
+  if (beats !== null && beats !== expectedBeats) {
     measure.warnings = replaceNotWhole(measure.warnings, 'beatsMismatch');
   }
 }

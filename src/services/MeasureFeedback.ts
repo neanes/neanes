@@ -512,20 +512,13 @@ export function getBarTicks(
   return ticks;
 }
 
-/** A warning as the user reads it (see getWarningMessages). */
-type MeasureWarningMessage = MeasureWarning | 'beatsMismatchLong';
-
 /**
- * What to say about a measure's warnings. A long measure has no counted beats
- * (see isLongMeasure), but they are only uncountable when one is unknown. A
- * warning about the number otherwise explains a measure that runs on too long.
+ * What to say about a measure's warnings. One that needs a number but has
+ * unknown beats says so. Another warning about a number explains a measure that
+ * runs on too long.
  */
-export function getWarningMessages(measure: Measure): MeasureWarningMessage[] {
+export function getWarningMessages(measure: Measure): MeasureWarning[] {
   const { warnings } = measure;
-  const isLong = isLongMeasure(measure);
-  if (isLong && warnings.includes('noNumber')) {
-    return ['tooLong'];
-  }
   return warnings
     .filter(
       (warning) =>
@@ -534,11 +527,9 @@ export function getWarningMessages(measure: Measure): MeasureWarningMessage[] {
         warnings.length === 1,
     )
     .map((warning) =>
-      isLong && warning === 'beatsMismatch'
-        ? 'beatsMismatchLong'
-        : warning === 'noNumber' && measure.beats == null
-          ? 'beatsUnknown'
-          : warning,
+      warning === 'noNumber' && measure.beats == null
+        ? 'beatsUnknown'
+        : warning,
     );
 }
 

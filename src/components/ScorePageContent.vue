@@ -747,7 +747,7 @@ import {
   PhTextAlignCenter,
 } from '@phosphor-icons/vue';
 import i18next from 'i18next';
-import type { CSSProperties } from 'vue';
+import type { ComponentPublicInstance, CSSProperties } from 'vue';
 import { computed, nextTick, type StyleValue, toRaw, toRef } from 'vue';
 
 import AlternateLine from '@/components/AlternateLine.vue';
@@ -1482,38 +1482,64 @@ function hasActiveKeepWithNext(element: ScoreElement) {
 
 const localRefs = new Map<string, unknown>();
 const localSetters = new Map<string, (instance: unknown) => void>();
+function isMounted(instance: unknown) {
+  return instance instanceof Element
+    ? instance.isConnected
+    : !(instance as ComponentPublicInstance).$.isUnmounted;
+}
+// A child remounted under a new key (e.g. a lyric that moved to an earlier
+// line) can be mounted before its old instance is unmounted, and both share
+// its name. A null ref is then for the old instance, so entries are dropped
+// after the update, and only if the stored instance is really gone.
+const clearedRefs = new Set<string>();
+function dropUnmountedRefs() {
+  for (const name of clearedRefs) {
+    const stored = localRefs.get(name);
+    if (stored !== undefined && !isMounted(stored)) {
+      localRefs.delete(name);
+    }
+  }
+  clearedRefs.clear();
+}
 function setTemplateRef(name: string) {
   let setter = localSetters.get(name);
   if (setter == null) {
     setter = (instance) => {
-      if (instance == null) {
-        localRefs.delete(name);
-      } else {
+      if (instance != null) {
         localRefs.set(name, instance);
+        return;
       }
+      if (clearedRefs.size === 0) {
+        nextTick(dropUnmountedRefs);
+      }
+      clearedRefs.add(name);
     };
     localSetters.set(name, setter);
   }
   return setter;
 }
+function getLocalRef(name: string) {
+  const instance = localRefs.get(name);
+  return instance !== undefined && isMounted(instance) ? instance : undefined;
+}
 // Ref keys stay private to the page. Callers identify a child by its model
 // object, or by its header/footer region on this page.
 function getElementRef<T = unknown>(element: ScoreElement): T | undefined {
-  return localRefs.get(`element-${getElementKey(element)}`) as T | undefined;
+  return getLocalRef(`element-${getElementKey(element)}`) as T | undefined;
 }
 function getLyricsRef(element: ScoreElement) {
-  return localRefs.get(`lyrics-${getElementKey(element)}`) as
+  return getLocalRef(`lyrics-${getElementKey(element)}`) as
     InstanceType<typeof ContentEditable> | undefined;
 }
 function getAnnotationRef(parent: ScoreElement, annotationIndex: number) {
-  return localRefs.get(
+  return getLocalRef(
     `annotation-${getElementKey(parent)}-${annotationIndex}`,
   ) as InstanceType<typeof Annotation> | undefined;
 }
 function getHeaderFooterRef<T = unknown>(
   region: 'header' | 'footer',
 ): T | undefined {
-  return localRefs.get(`${region}-${props.pageIndex}`) as T | undefined;
+  return getLocalRef(`${region}-${props.pageIndex}`) as T | undefined;
 }
 function getPageIndex() {
   return props.pageIndex;
@@ -1522,7 +1548,7 @@ function getPageIndex() {
 async function whenReady() {
   await nextTick();
   await Promise.all(
-    [...localRefs.values()].map((instance) => {
+    [...localRefs.values()].filter(isMounted).map((instance) => {
       if (
         instance != null &&
         typeof instance === 'object' &&
@@ -1569,7 +1595,7 @@ async function measureTextBoxes(
           resizable.has(element as MeasuredTextBox) && shouldRender(element),
       )
       .map(async ({ name }) => {
-        const component = localRefs.get(name) as
+        const component = getLocalRef(name) as
           InstanceType<typeof TextBox | typeof TextBoxRich> | undefined;
         if (component == null) {
           throw new Error('TEXT_BOX_MEASUREMENT_FAILED');

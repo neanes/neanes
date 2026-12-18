@@ -5011,6 +5011,25 @@ function onKeydownLyrics(event: KeyboardEvent) {
       }
       handled = true;
       break;
+    case 'Tab':
+      // The browser's Tab picks its target before the blur commits the
+      // lyric, and the resulting layout can remount that target, which
+      // drops focus. Move like the arrow keys instead, which commit first
+      // in both directions. Past the first or last lyric, Tab keeps its
+      // default and leaves the score.
+      if (event.ctrlKey || event.metaKey || event.altKey) {
+        return;
+      }
+      if (event.shiftKey) {
+        if (getPreviousLyricBoxIndex() >= 0) {
+          throttled.moveToPreviousLyricBox();
+          handled = true;
+        }
+      } else if (getNextLyricBoxIndex() >= 0) {
+        throttled.moveToNextLyricBox();
+        handled = true;
+      }
+      break;
     case 'Minus': {
       if (event.shiftKey) {
         document.execCommand('insertText', false, '_');
@@ -5943,6 +5962,21 @@ function getNextLyricBoxIndex() {
   return -1;
 }
 
+function getPreviousLyricBoxIndex() {
+  if (selectedLyrics.value) {
+    const currentIndex = activeElements.value.indexOf(selectedLyrics.value);
+
+    // Find the index of the previous note
+    for (let i = currentIndex - 1; i >= 0; i--) {
+      if (activeElements.value[i].elementType === ElementType.Note) {
+        return i;
+      }
+    }
+  }
+
+  return -1;
+}
+
 function moveToNextLyricBox(clearMelisma: boolean = false) {
   const current = selectedLyrics.value;
   const nextIndex = getNextLyricBoxIndex();
@@ -6013,20 +6047,12 @@ function moveToPreviousLyricBox() {
     return false;
   }
 
-  const currentIndex = activeElements.value.indexOf(current);
-  for (let i = currentIndex - 1; i >= 0; i--) {
-    const destination = activeElements.value[i];
-    if (destination.elementType === ElementType.Note) {
-      const component = getLyricsComponentForElement(destination);
-      if (component !== undefined) {
-        component.focus(true);
-        return true;
-      }
-      return moveToLyricBox(current, destination);
-    }
+  const previousIndex = getPreviousLyricBoxIndex();
+  if (previousIndex < 0) {
+    return false;
   }
 
-  return false;
+  return moveToLyricBox(current, activeElements.value[previousIndex]);
 }
 
 function calculatePageNumber() {

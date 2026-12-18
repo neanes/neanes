@@ -811,7 +811,7 @@ import {
   resolveParagraphStyle,
 } from '@/models/ParagraphStyle';
 import type { Score } from '@/models/Score';
-import { getBarAt } from '@/services/BarEditing';
+import { getBarAt, holdsBars } from '@/services/BarEditing';
 import type { BeatBoundary } from '@/services/BeatCounting';
 import {
   FOOTNOTE_OVERFLOW_NOTICE_HEIGHT,
@@ -828,7 +828,6 @@ import {
   getBarTicks,
   getDerivedMeasureEnd,
   getMeasureBand,
-  isTintedElement,
 } from '@/services/MeasureFeedback';
 import type {
   MeasuredTextBox,
@@ -1511,7 +1510,7 @@ function getMeasureBands(line: Line) {
     return [];
   }
 
-  const neumes = line.elements.filter(isTintedElement);
+  const neumes = line.elements.filter(holdsBars);
   if (neumes.length === 0) {
     return [];
   }
@@ -1572,9 +1571,7 @@ function getLineBarTicks(line: Line) {
 
   const { elements } = line;
   const tickElements = elements.map((element) => {
-    const { x, width } = isTintedElement(element)
-      ? getNeumeExtent(element)
-      : element;
+    const { x, width } = holdsBars(element) ? getNeumeExtent(element) : element;
     return { element, left: x, right: x + width };
   });
   // A line's first element can start a measure.
@@ -1583,7 +1580,7 @@ function getLineBarTicks(line: Line) {
     staff === undefined
       ? null
       : getBarAt(staff, { index: elements[0].index - 1, position: 'after' });
-  const neumes = elements.filter(isTintedElement);
+  const neumes = elements.filter(holdsBars);
   const top = Math.min(
     ...(neumes.length > 0 ? neumes : elements).map((element) => element.y),
   );

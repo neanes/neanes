@@ -134,7 +134,7 @@ export function getDrawnMeasureNumbers(
 }
 
 /** A typed number to write on a note (null removes it), with its offsets. */
-export interface PlacedNumberChange extends MeasureNumberChange {
+interface PlacedNumberChange extends MeasureNumberChange {
   offsetX: number | null;
   offsetY: number | null;
 }

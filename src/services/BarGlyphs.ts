@@ -1,5 +1,11 @@
 import type { Bar } from '@/models/Bar';
-import { BarHeight, BarRole, barTypesAreChosen } from '@/models/Bar';
+import {
+  BarHeight,
+  BarRole,
+  barTypesAreChosen,
+  doubleGlyphs,
+  theseosGlyphs,
+} from '@/models/Bar';
 import { toInlineMeasureBar } from '@/models/NeumeReplacements';
 import { MeasureBar } from '@/models/Neumes';
 import type { PageSetup } from '@/models/PageSetup';
@@ -44,25 +50,12 @@ const THESEOS = {
   [BarHeight.Half]: MeasureBar.MeasureBarShortTheseos,
 };
 
-const doubles = new Set<MeasureBar>([
-  MeasureBar.MeasureBarDouble,
-  MeasureBar.MeasureBarShortDouble,
-]);
-const theseis = new Set<MeasureBar>([
-  MeasureBar.MeasureBarTheseos,
-  MeasureBar.MeasureBarShortTheseos,
-]);
-
 /**
  * The glyph a bar draws without a glyph override where there are no measures,
  * as in Bars Only: a theseos for a subdivision, else a single bar.
  */
 export function getPlainGlyph(role: BarRole, height: BarHeight) {
   return role === BarRole.Subdivision ? THESEOS[height] : SINGLE[height];
-}
-
-export function isDoubleGlyph(glyph: MeasureBar | null) {
-  return glyph != null && doubles.has(glyph);
 }
 
 /** The glyph of the same shape at `height`. */
@@ -86,10 +79,10 @@ function glyphRank(glyph: MeasureBar | null) {
   if (glyph == null) {
     return -1;
   }
-  if (doubles.has(glyph)) {
+  if (doubleGlyphs.has(glyph)) {
     return 2;
   }
-  return theseis.has(glyph) ? 0 : 1;
+  return theseosGlyphs.has(glyph) ? 0 : 1;
 }
 
 export function strongerGlyph(a: MeasureBar | null, b: MeasureBar | null) {
@@ -102,7 +95,7 @@ export function strongerGlyph(a: MeasureBar | null, b: MeasureBar | null) {
  * subdivisions, so it gets single bars. A bar typed as a double keeps its
  * glyph as an override.
  */
-export function hasDoubleOuterBars(measure: Measure) {
+function hasDoubleOuterBars(measure: Measure) {
   return measure.subdivisions.length > 0;
 }
 
@@ -111,7 +104,7 @@ export function hasDoubleOuterBars(measure: Measure) {
  * without overrides): double if the measure has double outer bars, else
  * single, at the style's bar height.
  */
-export function getMeasureEdgeGlyph(
+function getMeasureEdgeGlyph(
   measure: Measure,
   style: Pick<BarGlyphStyle, 'barHeight'>,
 ) {

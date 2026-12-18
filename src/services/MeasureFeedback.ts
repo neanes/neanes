@@ -2,7 +2,7 @@ import type { Bar } from '@/models/Bar';
 import type { NoteElement, ScoreElement } from '@/models/Element';
 import { ElementType } from '@/models/Element';
 
-import { findNote, isMeasureEdge } from './BarEditing';
+import { findNote, holdsBars, isMeasureEdge } from './BarEditing';
 import type { BeatBoundary, Beats, ElementBeatCount } from './BeatCounting';
 import { beatsBetween, knownBeatsUpTo } from './BeatCounting';
 import { isOpenMeasure } from './ImplicitMeasures';
@@ -71,7 +71,7 @@ export function findMeasuresAroundBar(
 }
 
 /** The measures around a focus: one or both sides of a bar. */
-export interface FocusedMeasures {
+interface FocusedMeasures {
   /** The measure an element is in, or the one a bar ends. */
   before: Measure | null;
   /** The measure a bar starts. */
@@ -110,7 +110,7 @@ export function getBeatsLabel(measure: Measure) {
     : formatBeats(measure.beats);
 }
 
-export type MeasureStatus =
+type MeasureStatus =
   /**
    * `Measure 12 of 40 . beat 3 of 4`, or `Measure . beat 2 of 3` when
    * measures are not numbered (Simonos Petras). `of` is the typed number if
@@ -196,7 +196,7 @@ export function getMeasureStatus(
  * takes no time reports the beat it follows. Null when uncountable, or past
  * MAX_MEASURE_BEATS known beats into a long measure.
  */
-export function getBeatNumber(
+function getBeatNumber(
   measure: Measure,
   counts: readonly ElementBeatCount[],
   index: number,
@@ -220,15 +220,7 @@ export function getBeatNumber(
   return Math.floor(elapsed) + 1;
 }
 
-export type MeasureSpanKind = 'current' | 'even' | 'odd';
-
-/** Whether the measure tint covers an element: neumes and martyriae. */
-export function isTintedElement(element: ScoreElement) {
-  return (
-    element.elementType === ElementType.Note ||
-    element.elementType === ElementType.Martyria
-  );
-}
+type MeasureSpanKind = 'current' | 'even' | 'odd';
 
 /** A measure to tint, from its start boundary to its end boundary. */
 export interface MeasureSpan {
@@ -254,14 +246,14 @@ function toSpan(
       : measure.start.index + 1;
   // From each end, so that a long measure is not walked.
   let first = from;
-  while (first <= measure.end.index && !isTintedElement(elements[first])) {
+  while (first <= measure.end.index && !holdsBars(elements[first])) {
     first++;
   }
   if (first > measure.end.index) {
     return null;
   }
   let last = measure.end.index;
-  while (!isTintedElement(elements[last])) {
+  while (!holdsBars(elements[last])) {
     last--;
   }
   return { start: measure.start, end: measure.end, first, last, kind, open };
@@ -341,14 +333,14 @@ export function findMeasureSpans(
 }
 
 /** An element on a line, for tint geometry. */
-export interface BandElement {
+interface BandElement {
   index: number;
   x: number;
   width: number;
 }
 
 /** A span's tint on one line, in the line's x coordinates. */
-export interface MeasureBand {
+interface MeasureBand {
   left: number;
   right: number;
   /** The measure continues from the previous line: square start. */
@@ -392,7 +384,7 @@ export function getMeasureBand(
 }
 
 /** An element on a line with the edges of what it draws, for bar ticks. */
-export interface TickElement {
+interface TickElement {
   element: ScoreElement;
   left: number;
   right: number;
@@ -431,7 +423,7 @@ export function getDerivedMeasureEnd(
 }
 
 /** A bar that is not printed, as the editor marks it on a line. */
-export interface BarTick {
+interface BarTick {
   bar: Bar;
   /** Which end of a marked measure it is, or what else. */
   kind: MeasureEnd | 'other';
@@ -521,7 +513,7 @@ export function getBarTicks(
 }
 
 /** A warning as the user reads it (see getWarningMessages). */
-export type MeasureWarningMessage = MeasureWarning | 'beatsMismatchLong';
+type MeasureWarningMessage = MeasureWarning | 'beatsMismatchLong';
 
 /**
  * What to say about a measure's warnings. A long measure has no counted beats
@@ -551,7 +543,7 @@ export function getWarningMessages(measure: Measure): MeasureWarningMessage[] {
 }
 
 /** Where a measure's warning marker is drawn. */
-export interface MeasureWarningAnchor {
+interface MeasureWarningAnchor {
   measure: Measure;
   /** A note: the marker is drawn on it. */
   index: number;
@@ -613,7 +605,7 @@ export function getWarningAnchors(
  * Positions for navigation: element i at i, the bar after it at i + 0.5 (as
  * Ctrl/Cmd+Left/Right count them).
  */
-export function getAnchorNavigationPosition(anchor: MeasureWarningAnchor) {
+function getAnchorNavigationPosition(anchor: MeasureWarningAnchor) {
   return anchor.onBar && anchor.position === 'after'
     ? anchor.index + 0.5
     : anchor.index;

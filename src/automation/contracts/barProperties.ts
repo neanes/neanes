@@ -10,7 +10,7 @@ import { MeasureBar } from '@/models/Neumes';
 // exposes each as flat scalar fields, like other signs and their offsets.
 
 export const barSlots = ['barAfter', 'barInside'] as const;
-export type BarSlot = (typeof barSlots)[number];
+type BarSlot = (typeof barSlots)[number];
 
 export const barFields = [
   'Role',

@@ -12,18 +12,14 @@ import { AnalysisService, NodeType } from './audio/AnalysisService';
 export type Beats = number | null;
 
 /**
- * Why an element's beats cannot be counted.
+ * The beats of an element. They cannot be counted:
  *
- * - `approximateGorgon`: playback only approximates the gorgon touching this
- *   note (the dotted trigorgons), or the gorgon needs more notes than the
- *   score has left.
- * - `nonPositiveDuration`: after gorgons are applied a note atom lasts zero or
- *   fewer beats (or a rest lasts fewer than zero), for example gorgons on two
- *   neighboring notes. Playback's arithmetic gives no meaningful count here.
+ * - where playback only approximates the gorgon touching a note (the dotted
+ *   trigorgons), or the gorgon needs more notes than the score has left;
+ * - where, after gorgons are applied, a note atom lasts zero or fewer beats (or
+ *   a rest fewer than zero), for example gorgons on two neighboring notes.
+ *   Playback's arithmetic gives no meaningful count there.
  */
-export type BeatCountUnknownReason =
-  'approximateGorgon' | 'nonPositiveDuration';
-
 export interface ElementBeatCount {
   /** Total beats of the element. Zero for elements that take no time. */
   duration: Beats;
@@ -38,8 +34,6 @@ export interface ElementBeatCount {
    * element's start to the split point. Undefined for other elements.
    */
   splitOffset?: Beats;
-  /** Empty when every atom is known. */
-  unknownReasons: BeatCountUnknownReason[];
 }
 
 /**
@@ -90,11 +84,9 @@ export function countBeats(
 
   elements.forEach((element, position) => {
     const nodes = temporalNodes[position];
-    const unknownReasons = new Set<BeatCountUnknownReason>();
 
     const atoms: Beats[] = nodes.map((node) => {
       if (node.approximate) {
-        unknownReasons.add('approximateGorgon');
         return null;
       }
       // Snap first: gorgons can leave a note a rounding error above zero.
@@ -104,11 +96,7 @@ export function countBeats(
           ? node.duration
           : node.duration - (node as NoteAtomNode).koronisDuration,
       );
-      if (isRest ? duration < 0 : duration <= 0) {
-        unknownReasons.add('nonPositiveDuration');
-        return null;
-      }
-      return duration;
+      return (isRest ? duration < 0 : duration <= 0) ? null : duration;
     });
 
     const duration = sum(atoms);
@@ -116,7 +104,6 @@ export function countBeats(
     const count: ElementBeatCount = {
       duration,
       atoms,
-      unknownReasons: [...unknownReasons],
     };
 
     if (
@@ -252,7 +239,7 @@ export function beatsBetween(
  * - `unknown`: past an atom that cannot be counted.
  * - `short`: there are fewer beats.
  */
-export type BeatsEnd =
+type BeatsEnd =
   | { kind: 'boundary'; position: BeatBoundary }
   | { kind: 'insideNeume' | 'unknown'; index: number }
   | { kind: 'short' };
@@ -507,7 +494,7 @@ export function sameBeatCount(a: ElementBeatCount, b: ElementBeatCount) {
 const GORGON_REACH_ATOMS = 8;
 
 /** Counts after an edit, and the elements whose counts may differ. */
-export interface Recount {
+interface Recount {
   counts: ElementBeatCount[];
   /** Counts differ from the previous ones only within [from, to). */
   from: number;

@@ -323,7 +323,6 @@ import {
   MAX_MEASURE_BEATS,
   measuresAreGrouped,
   subdivisionBarsAreAllowed,
-  subdivisionsAreOffered,
 } from '@/services/MeasureDerivation';
 import type { MeasureFocus } from '@/services/MeasureFeedback';
 import {
@@ -1191,7 +1190,7 @@ const canInsertBarBefore = computed(
 );
 
 const canInsertSubdivision = computed(() =>
-  subdivisionsAreOffered(score.value.pageSetup),
+  beatNumbersAreCounted(score.value.pageSetup),
 );
 
 const selectedElementForNeumeToolbar = computed(() => {

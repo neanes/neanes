@@ -59,14 +59,14 @@ export function cloneBar(bar: Bar | null): Bar | null {
   return bar == null ? null : { ...bar };
 }
 
-const theseosGlyphs: ReadonlySet<MeasureBar> = new Set([
+export const theseosGlyphs: ReadonlySet<MeasureBar> = new Set([
   MeasureBar.MeasureBarTheseos,
   MeasureBar.MeasureBarShortTheseos,
   MeasureBar.MeasureBarTheseosAbove,
   MeasureBar.MeasureBarShortTheseosAbove,
 ]);
 
-const doubleGlyphs: ReadonlySet<MeasureBar> = new Set([
+export const doubleGlyphs: ReadonlySet<MeasureBar> = new Set([
   MeasureBar.MeasureBarDouble,
   MeasureBar.MeasureBarShortDouble,
   MeasureBar.MeasureBarDoubleAbove,

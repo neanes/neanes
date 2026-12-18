@@ -19,10 +19,10 @@ import {
 import type { BeatBoundary } from './BeatCounting';
 import type { BarStyle } from './MeasureDerivation';
 import {
+  beatNumbersAreCounted,
   deriveMeasures,
   getMeasureNumber,
   getSectionMeasureCount,
-  subdivisionsAreOffered,
 } from './MeasureDerivation';
 
 const KARAS: BarStyle = {
@@ -37,17 +37,17 @@ const NONE: BarStyle = {
   barStylePreset: BarStylePreset.None,
 };
 
-describe('subdivision commands', () => {
-  it('offers subdivision commands only in Karas among the presets', () => {
-    expect(subdivisionsAreOffered(KARAS)).toBe(true);
+describe('beatNumbersAreCounted', () => {
+  it('is only true of Karas among the presets', () => {
+    expect(beatNumbersAreCounted(KARAS)).toBe(true);
     expect(
-      subdivisionsAreOffered({
+      beatNumbersAreCounted({
         ...SIMONOS_PETRAS,
         barStylePreset: BarStylePreset.NotPrinted,
       }),
     ).toBe(false);
-    expect(subdivisionsAreOffered(SIMONOS_PETRAS)).toBe(false);
-    expect(subdivisionsAreOffered(NONE)).toBe(false);
+    expect(beatNumbersAreCounted(SIMONOS_PETRAS)).toBe(false);
+    expect(beatNumbersAreCounted(NONE)).toBe(false);
   });
 });
 

@@ -355,22 +355,17 @@ export function getMeasureSource(style: BarStyle) {
 /**
  * Whether beat numbers are counted from the bars in this style: every
  * stretch between bars is a measure (as in Karas). Otherwise a number is
- * drawn as typed.
+ * drawn as typed. The editor offers subdivisions only where numbers are
+ * counted.
  */
 export function beatNumbersAreCounted(style: BarStyle) {
   return getMeasureSource(style) === 'everyStretch';
 }
 
-/**
- * Whether the editor offers the measure subdivision commands: only where
- * every stretch between bars is a measure, as beat numbers are counted.
- */
-export const subdivisionsAreOffered = beatNumbersAreCounted;
-
 /** Bars Only also allows manually placed theseos glyphs. */
 export function subdivisionBarsAreAllowed(style: BarStyle) {
   return (
-    barTypesAreChosen(style.barStylePreset) || subdivisionsAreOffered(style)
+    barTypesAreChosen(style.barStylePreset) || beatNumbersAreCounted(style)
   );
 }
 
@@ -910,7 +905,7 @@ function deriveOpen(
  * elements in [from, to) may differ, the elements before `from` are
  * unchanged, and those from `to` on are unchanged and moved by `shift`.
  */
-export interface StaffEdit {
+interface StaffEdit {
   from: number;
   to: number;
   shift: number;
@@ -927,7 +922,7 @@ export interface Rederivation {
 }
 
 /** The sections derived again after an edit, in positions after it. */
-export interface RederivedRange {
+interface RederivedRange {
   /** The bars of elements outside [first, end) are unchanged. */
   first: number;
   end: number;

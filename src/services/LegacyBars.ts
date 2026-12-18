@@ -420,7 +420,7 @@ function getBarLists(score: Score) {
 
 // The lists that hold a staff's bars: the staff itself and the alternate
 // lines of its notes.
-export function withAlternateLines(staff: BarList): BarList[] {
+function withAlternateLines(staff: BarList): BarList[] {
   return [
     staff,
     ...toRaw(staff.elements)

@@ -95,7 +95,6 @@ describe('countBeats plain neumes', () => {
     expect(counts.map((_, i) => startOf(counts, i))).toEqual([0, 1, 2]);
     expect(counts.map((c) => c.duration)).toEqual([1, 1, 1]);
     expect(counts.map((c) => c.atoms)).toEqual([[1], [1], [1]]);
-    expect(counts.every((c) => c.unknownReasons.length === 0)).toBe(true);
     expect(counts.every((c) => c.splitOffset === undefined)).toBe(true);
   });
 
@@ -300,7 +299,6 @@ describe('countBeats with a koronis', () => {
     ]);
 
     expect(counts.map((c) => c.duration)).toEqual([1, 2, 0.5, 0.5]);
-    expect(counts.every((c) => c.unknownReasons.length === 0)).toBe(true);
   });
 
   it('keeps the split offset of a split-point neume', () => {
@@ -323,7 +321,6 @@ describe('countBeats unknown cases', () => {
     expect(counts[1]).toMatchObject({
       duration: null,
       atoms: [null],
-      unknownReasons: ['nonPositiveDuration'],
     });
     expect(startOf(counts, 2)).toBeNull();
     expect(beatsBetween(counts, START, after(1))).toBeNull();
@@ -339,13 +336,7 @@ describe('countBeats unknown cases', () => {
       note(Ison),
     ]);
 
-    expect(counts.slice(0, 4).map((c) => c.unknownReasons)).toEqual([
-      ['approximateGorgon'],
-      ['approximateGorgon'],
-      ['approximateGorgon'],
-      ['approximateGorgon'],
-    ]);
-    expect(counts[4].duration).toBe(1);
+    expect(counts.map((c) => c.duration)).toEqual([null, null, null, null, 1]);
   });
 
   it('treats a gorgon that runs past the last note as unknown', () => {
@@ -356,7 +347,6 @@ describe('countBeats unknown cases', () => {
     ]);
 
     expect(counts.map((c) => c.duration)).toEqual([null, null, 0]);
-    expect(counts[0].unknownReasons).toEqual(['approximateGorgon']);
   });
 
   it('treats a gorgon taking time from a breath mark as unknown', () => {
@@ -368,7 +358,6 @@ describe('countBeats unknown cases', () => {
 
     expect(counts[1]).toMatchObject({
       duration: null,
-      unknownReasons: ['nonPositiveDuration'],
     });
     expect(counts[2].duration).toBe(0.5);
   });
@@ -383,7 +372,6 @@ describe('countBeats unknown cases', () => {
 
     expect(counts[1]).toMatchObject({
       atoms: [null],
-      unknownReasons: ['nonPositiveDuration'],
     });
   });
 
@@ -394,7 +382,7 @@ describe('countBeats unknown cases', () => {
       note(Apostrophos, { gorgon: GorgonNeume.Gorgon_Top }),
     ]);
 
-    expect(counts[1].unknownReasons).toEqual(['nonPositiveDuration']);
+    expect(counts[1].duration).toBeNull();
   });
 });
 

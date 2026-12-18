@@ -41,7 +41,7 @@ export type BarChange =
   | { list: BarList; key: 'startBar'; value: Bar | null };
 
 /** The change that puts `value` after or inside an element. */
-export function toElementBarChange(
+function toElementBarChange(
   element: ScoreElement,
   position: BeatBoundary['position'],
   value: Bar | null,
@@ -63,7 +63,7 @@ export function toBarChange(
 }
 
 /** The bar after or inside an element. */
-export function getElementBar(
+function getElementBar(
   element: ScoreElement,
   position: BeatBoundary['position'],
 ): Bar | null {
@@ -157,7 +157,7 @@ export function isMeasureEdge(bar: Bar | null): bar is Bar {
 }
 
 /** The measure edge to store where `bar` is, or where there is no bar. */
-export function toMeasureEdge(bar: Bar | null): Bar {
+function toMeasureEdge(bar: Bar | null): Bar {
   return bar === null
     ? createBar(BarRole.MeasureEdge)
     : withRole(bar, BarRole.MeasureEdge);
@@ -211,7 +211,7 @@ function withGlyph(bar: Bar, glyph: MeasureBar): Bar {
  * choose in Bars Only, where the user decides how each bar looks. `barHeight`
  * is the score's, at which Bars Only draws bars without a glyph override.
  */
-export interface BarType {
+interface BarType {
   glyph: MeasureBar;
   barHeight: BarHeight;
 }
@@ -324,7 +324,7 @@ function positionBefore(
  * Where Bar Before puts a bar on an element: before a neume or martyria, and
  * else just before the next one. Null when it could not be drawn.
  */
-export function getBarBeforePosition(
+function getBarBeforePosition(
   list: BarList,
   element: ScoreElement,
   barHeight: BarHeight,
@@ -338,7 +338,7 @@ export function getBarBeforePosition(
 
 // Where the bar after an element goes, or null when it could not be drawn.
 // A bar already stored there stays where it is.
-export function positionAfter(
+function positionAfter(
   list: BarList,
   index: number,
   half: boolean,

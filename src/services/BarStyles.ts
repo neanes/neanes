@@ -50,7 +50,7 @@ type MeasureOption = 'barMeasureSides' | 'barPrintBeatNumbers';
  * placement. Not Printed draws nothing. Simonos Petras and Karas follow the
  * conventions in neanes/neanes#151.
  */
-export const barStylePresets: Record<
+const barStylePresets: Record<
   BarStylePreset.SimonosPetras | BarStylePreset.Karas,
   BarStyleOptions
 > &

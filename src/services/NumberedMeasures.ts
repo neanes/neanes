@@ -60,7 +60,7 @@ export interface NumberedMeasureEdit {
 }
 
 /** The beats and measures of a list, from its last layout. */
-export interface MeasureAnalysis {
+interface MeasureAnalysis {
   counts: readonly ElementBeatCount[];
   derivation: MeasureDerivation;
 }
@@ -370,7 +370,7 @@ export type MeasureFix = 'bar' | 'number' | 'held';
  * beat as a pick-up ('pickUp') or a 1-beat measure ('oneBeat'), or number up
  * to the held neume ('held').
  */
-export type MeasureFixKind =
+type MeasureFixKind =
   'fitBar' | 'fitNumber' | 'number' | 'pickUp' | 'oneBeat' | 'held';
 
 /** A fix that applies to a measure, with the beats it gives it. */

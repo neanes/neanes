@@ -100,7 +100,7 @@ With **Not Printed**, only the stretches you mark are measures: select the neume
 
 **Bars Only** has one option, where a bar at a line break is drawn, since line breaks can move as you edit. You choose everything else for each bar. A bar beside a martyria is drawn on the side where you put it, except that a half-height bar before the martyria goes above it.
 
-In **Karas**, a measure with a subdivision gets double bars around it, unless it is longer than 12 beats. If your scores use single bars only, mark two measures instead of a subdivided one. The options in **Simonos Petras** and **Karas** choose the bar height, whether bars go at the end or on both sides of a measure, where a bar beside a martyria goes, and where a bar at a line break is drawn.
+In **Karas**, a measure with a subdivision gets double bars around it, unless it is longer than 12 beats. If your scores use single bars only, mark two measures instead of a subdivided one. The options in **Simonos Petras** and **Karas** choose the bar height, where a bar beside a martyria goes, and where a bar at a line break is drawn. **Simonos Petras** also lets you choose whether bars go at the end or on both sides of a measure.
 
 Switching to **Not Printed** or **Simonos Petras** removes subdivisions. Undo restores them along with the previous style. Neanes also drops subdivisions when you paste a passage into a score using one of these styles.
 

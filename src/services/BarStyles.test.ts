@@ -156,6 +156,14 @@ describe('barStyleOptionKeys', () => {
       );
     }
   });
+
+  it('offers the sides of a measure only in Simonos Petras', () => {
+    const offering = Object.values(BarStylePreset).filter((preset) =>
+      barStyleOptionKeys[preset].includes('barMeasureSides'),
+    );
+
+    expect(offering).toEqual([BarStylePreset.SimonosPetras]);
+  });
 });
 
 describe('rememberBarStyleOptions', () => {

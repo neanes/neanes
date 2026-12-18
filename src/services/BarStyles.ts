@@ -94,7 +94,9 @@ export const barStylePresets: Record<
 /**
  * The options the user can choose in each style (see PageSetupDialog). Beat
  * numbers can be hidden only where typed numbers start measures
- * (numbersStartMeasures); elsewhere they always draw.
+ * (numbersStartMeasures); elsewhere they always draw. Karas does not offer
+ * the sides of a measure: every stretch is a measure there, so each bar both
+ * ends and starts one.
  */
 export const barStyleOptionKeys: Record<
   BarStylePreset,
@@ -109,12 +111,7 @@ export const barStyleOptionKeys: Record<
     'barMartyriaPlacement',
     'barLineBreak',
   ],
-  [BarStylePreset.Karas]: [
-    'barMeasureSides',
-    'barHeight',
-    'barMartyriaPlacement',
-    'barLineBreak',
-  ],
+  [BarStylePreset.Karas]: ['barHeight', 'barMartyriaPlacement', 'barLineBreak'],
 };
 
 // The local storage key of the options last chosen in each style.

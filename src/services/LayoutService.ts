@@ -421,10 +421,12 @@ interface LayoutWorkspace {
 
   // When an eligible hyphenated note is followed immediately by a note with
   // lyrics, the previous note's post-break glue is reduced by any extra leading
-  // room needed to render a line-start lyric hyphen before the next lyric.
-  // An anonymous spacer box of the same width is inserted before the next
-  // note so same-line positions cancel while a broken line keeps the room.
-  pendingLeadingLyricHyphenReservationWidth: number;
+  // room (width) needed to render a line-start lyric hyphen before the next
+  // lyric. The hyphen is drawn at offset from the next note. An anonymous
+  // spacer box of the same width is inserted before the next note so
+  // same-line positions cancel while a broken line keeps the room. Null when
+  // no hyphen can show.
+  pendingLeadingLyricHyphen: LeadingHyphen | null;
 
   diagnostics: LayoutDiagnosticsCollector | null;
 
@@ -1991,26 +1993,11 @@ export class LayoutService {
           element.elementType === ElementType.Note &&
           (element as NoteElement).computedLineStartBarReduction !== 0
         ) {
-          // Phase 1 pulled the note left over the room its left bar does not
-          // need at a line start (see getLineStartBarReduction). Draw the
-          // start-of-line glyph, or nothing, and move the note's left edge
-          // to where that bar begins.
-          const noteElement = element as NoteElement;
-          const reduction = noteElement.computedLineStartBarReduction;
-          const start = noteElement.lineBreakBarStart;
-          noteElement.computedMeasureBarLeft = start;
-          noteElement.computedMeasureBarLeftAtLineStart = true;
-          noteElement.computedMeasureBarLeftLeadingSpacing =
-            start == null
-              ? 0
-              : this.getMeasureBarLeftLeadingSpacingForMeasureBar(
-                  noteElement,
-                  start,
-                  pageSetup,
-                  measureBarWidthMap,
-                );
-          noteElement.neumeWidth -= reduction;
-          noteElement.lyricsHorizontalOffset -= reduction;
+          const reduction = this.applyLineStartBarReduction(
+            element as NoteElement,
+            pageSetup,
+            measureBarWidthMap,
+          );
           element.x += reduction;
           reservation = -reduction;
         } else if (
@@ -2157,7 +2144,7 @@ export class LayoutService {
       pendingDropCapWidthPx: 0,
       pendingDropCapContinuationLines: 0,
       pendingMartyriaBarTransferWidth: 0,
-      pendingLeadingLyricHyphenReservationWidth: 0,
+      pendingLeadingLyricHyphen: null,
       diagnostics:
         options?.collectDiagnostics === true
           ? { currentOwner: null, items: [] }
@@ -2499,58 +2486,10 @@ export class LayoutService {
           const martyriaBarTransferWidth =
             layoutWorkspace.pendingMartyriaBarTransferWidth;
           layoutWorkspace.pendingMartyriaBarTransferWidth = 0;
-          const leadingLyricHyphenReservationWidth =
-            layoutWorkspace.pendingLeadingLyricHyphenReservationWidth;
-          layoutWorkspace.pendingLeadingLyricHyphenReservationWidth = 0;
-
-          // Insert the anonymous spacer box immediately so that neumesEndPx
-          // includes any pending break-only leading reservation before lyric
-          // or projection math. On the same line these spacers cancel equal
-          // reductions in the previous boundary's post-break glue, leaving the
-          // note's position unchanged. At a break the spacer remains at the
-          // start of the next line and reserves real room.
-          const startsParagraph = layoutWorkspace.pendingParagraph.length === 0;
+          const leadingLyricHyphen = layoutWorkspace.pendingLeadingLyricHyphen;
+          layoutWorkspace.pendingLeadingLyricHyphen = null;
           const lineStartReservationWidth =
-            martyriaBarTransferWidth + leadingLyricHyphenReservationWidth;
-          if (lineStartReservationWidth > 0) {
-            this.addAnonymousBox(
-              lineStartReservationWidth,
-              layoutWorkspace,
-              'line-start-reservation',
-            );
-          }
-
-          // A left bar at a break draws its start-of-line glyph, or nothing
-          // unless bars repeat, so the line start needs less room than the
-          // bar takes mid-line. Glue of that width vanishes at a break, and
-          // a box of the negative width, the first box of the next line,
-          // pulls the note left over the unused room. On one line they
-          // cancel. The glue must follow glue, so it is no break of its own.
-          // A paragraph always starts a line, so there only the box is needed.
-          const lineStartBarReduction =
-            startsParagraph ||
-            layoutWorkspace.pendingParagraph.at(-1)?.type === 'glue'
-              ? this.getLineStartBarReduction(
-                  noteElement,
-                  pageSetup,
-                  measureBarWidthMap,
-                )
-              : 0;
-          noteElement.computedLineStartBarReduction = lineStartBarReduction;
-          if (lineStartBarReduction !== 0) {
-            if (!startsParagraph) {
-              this.addGlue(
-                this.fixedGlue(lineStartBarReduction),
-                layoutWorkspace,
-                'line-start-bar',
-              );
-            }
-            this.addAnonymousBox(
-              -lineStartBarReduction,
-              layoutWorkspace,
-              'line-start-bar',
-            );
-          }
+            martyriaBarTransferWidth + (leadingLyricHyphen?.width ?? 0);
 
           // Knuth-Plass encoding for notes with lyrics.
           //
@@ -2635,6 +2574,24 @@ export class LayoutService {
             -(generatedBounds?.left ?? 0),
           );
           const rightProjection = projections.rightProjection;
+
+          // What the note needs at the start of a line, before lyric or
+          // projection math reads neumesEndPx.
+          this.addNoteLineStartItems(
+            noteElement,
+            layoutWorkspace,
+            lineStartReservationWidth,
+            leftProjection,
+            Math.min(
+              noteElement.lyricsWidth > 0
+                ? this.getLyricTextLeft(noteElement)
+                : Infinity,
+              generatedBounds?.left ?? Infinity,
+              leadingLyricHyphen?.offset ?? Infinity,
+            ),
+            pageSetup,
+            measureBarWidthMap,
+          );
 
           // Left projection (protected by infinity penalty)
           if (leftProjection > 0) {
@@ -2770,9 +2727,11 @@ export class LayoutService {
               leadingLyricHyphenGeometry.reservationWidth;
             nextLeadingLyricHyphenReservation =
               leadingLyricHyphenGeometry.reservationWidth;
+            layoutWorkspace.pendingLeadingLyricHyphen = {
+              offset: leadingLyricHyphenGeometry.hyphenOffset,
+              width: leadingLyricHyphenGeometry.reservationWidth,
+            };
           }
-          layoutWorkspace.pendingLeadingLyricHyphenReservationWidth =
-            nextLeadingLyricHyphenReservation;
           showPreviousLineHyphen =
             !noteElement.pageBreak &&
             !blockedMelismaNotes.has(noteElement) &&
@@ -6850,6 +6809,96 @@ export class LayoutService {
     );
   }
 
+  // Encode what a note needs when it starts a line, before its own items.
+  //
+  // A left bar at a break draws its start-of-line glyph, or nothing unless
+  // bars repeat, so the line start needs less room than the bar takes
+  // mid-line. Glue of that width vanishes at a break, and a box of the
+  // negative width, the first box of the next line, pulls the note left over
+  // the unused room. On one line they cancel. The glue must follow glue, so
+  // it is no break of its own. A paragraph always starts a line, so there
+  // only the box is needed.
+  //
+  // The pull stops where the lyric, or the leading hyphen before it, would
+  // cross the line start: contentLeft is the leftmost of them relative to the
+  // note's left edge (Infinity when there are none), and the note's left
+  // projection glue follows these items.
+  //
+  // reservationWidth is break-only leading room (a leading lyric hyphen or a
+  // bar transferred from a martyria). The previous boundary's post-break glue
+  // was reduced by the same width, so on one line the spacer cancels it. It
+  // goes after the glue, which must still follow the previous glue.
+  private static addNoteLineStartItems(
+    noteElement: NoteElement,
+    workspace: LayoutWorkspace,
+    reservationWidth: number,
+    leftProjection: number,
+    contentLeft: number,
+    pageSetup: PageSetup,
+    measureBarWidthMap: Map<MeasureBar, number>,
+  ) {
+    const startsParagraph = workspace.pendingParagraph.length === 0;
+    const reduction =
+      startsParagraph || workspace.pendingParagraph.at(-1)?.type === 'glue'
+        ? this.getLineStartBarReduction(
+            noteElement,
+            pageSetup,
+            measureBarWidthMap,
+          )
+        : 0;
+    noteElement.computedLineStartBarReduction = reduction;
+    const pull =
+      reduction > 0
+        ? Math.min(
+            reduction,
+            Math.max(0, reservationWidth + leftProjection + contentLeft),
+          )
+        : reduction;
+    if (pull !== 0) {
+      if (!startsParagraph) {
+        this.addGlue(this.fixedGlue(pull), workspace, 'line-start-bar');
+      }
+      this.addAnonymousBox(-pull, workspace, 'line-start-bar');
+    }
+
+    if (reservationWidth > 0) {
+      this.addAnonymousBox(
+        reservationWidth,
+        workspace,
+        'line-start-reservation',
+      );
+    }
+  }
+
+  // Draw the start-of-line glyph, or nothing, for a note whose left bar
+  // Phase 1 reduced at a line start (see addNoteLineStartItems), and move the
+  // note's left edge to where that bar begins. The lyric and its leading
+  // hyphen stay where they were on the page. Returns how far the note's left
+  // edge moved right.
+  private static applyLineStartBarReduction(
+    noteElement: NoteElement,
+    pageSetup: PageSetup,
+    measureBarWidthMap: Map<MeasureBar, number>,
+  ) {
+    const reduction = noteElement.computedLineStartBarReduction;
+    const start = noteElement.lineBreakBarStart;
+    noteElement.computedMeasureBarLeft = start;
+    noteElement.computedMeasureBarLeftAtLineStart = true;
+    noteElement.computedMeasureBarLeftLeadingSpacing =
+      start == null
+        ? 0
+        : this.getMeasureBarLeftLeadingSpacingForMeasureBar(
+            noteElement,
+            start,
+            pageSetup,
+            measureBarWidthMap,
+          );
+    noteElement.neumeWidth -= reduction;
+    noteElement.lyricsHorizontalOffset -= reduction;
+    noteElement.leadingLyricHyphenOffset -= reduction;
+    return reduction;
+  }
+
   // The glyph drawn at the end of the previous line when a line starts with
   // this element (see applyLegacyBarFields).
   private static getLineBreakBarEnd(element: ScoreElement | null) {
@@ -7372,7 +7421,7 @@ export class LayoutService {
     workspace.pendingDropCapWidthPx = 0;
     workspace.pendingDropCapContinuationLines = 0;
     workspace.pendingMartyriaBarTransferWidth = 0;
-    workspace.pendingLeadingLyricHyphenReservationWidth = 0;
+    workspace.pendingLeadingLyricHyphen = null;
     if (workspace.diagnostics != null) {
       workspace.diagnostics.items = [];
       workspace.diagnostics.currentOwner = null;

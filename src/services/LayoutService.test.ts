@@ -17,10 +17,10 @@ import {
   TempoElement,
   TextBoxElement,
 } from '../models/Element';
-import type { MeasureBar } from '../models/Neumes';
 import {
   Fthora,
   GorgonNeume,
+  MeasureBar,
   Note,
   QuantitativeNeume,
   restNeumes,
@@ -845,6 +845,195 @@ describe('LayoutService.applyRuntPenalty', () => {
     // would strand the trailing rest.
     expect(terminalBreakPenalty!.cost).toBe(0);
   });
+});
+
+describe('a note that starts a line at a reduced left bar', () => {
+  // The inline double takes 8 px plus 2 px of leading spacing. Karas starts a
+  // line with a single; a style that does not repeat bars starts it with none.
+  const bars = new Map<MeasureBar, number>([
+    [MeasureBar.MeasureBarDouble, 8],
+    [MeasureBar.MeasureBarRight, 3],
+  ]);
+  const previousNoteWidth = 40;
+  const previousPostBreakGlue = 12;
+  const hyphenWidth = 4;
+
+  type Workspace = Parameters<
+    (typeof LayoutService)['addNoteLineStartItems']
+  >[1];
+
+  function barredNote(lyricsWidth: number, start: MeasureBar | null) {
+    const note = new NoteElement();
+    note.measureBarLeft = MeasureBar.MeasureBarDouble;
+    note.computedMeasureBarLeftLeadingSpacing = 2;
+    note.lineBreakBarEnd = MeasureBar.MeasureBarDouble;
+    note.lineBreakBarStart = start;
+    // A 20 px body after the 10 px bar, with the lyric centered under it.
+    note.neumeWidth = 30;
+    note.lyricsHorizontalOffset = 10;
+    note.lyricsWidth = lyricsWidth;
+    return note;
+  }
+
+  // Encode the note as Phase 1 does after a previous note, or at the start of
+  // a paragraph, then position it the way positionLine does. Positions are
+  // relative to the start of the note's line.
+  function layOut(
+    note: NoteElement,
+    {
+      hyphen = false,
+      lineBreak = true,
+      startsParagraph = false,
+      setup = new PageSetup(),
+    } = {},
+  ) {
+    const geometry = hyphen
+      ? LayoutService['getLeadingLyricHyphenGeometry'](note, setup, hyphenWidth)
+      : null;
+    note.leadingLyricHyphenOffset = geometry?.hyphenOffset ?? 0;
+    const reservation = geometry?.reservationWidth ?? 0;
+    const workspace: Workspace = {
+      pageSetup: setup,
+      pendingParagraph: [],
+      neumesEndPx: 0,
+      lyricsEndPx: 0,
+      melismaLyricsEndPx: null,
+      completedParagraphs: [],
+      pendingDropCapWidthPx: 0,
+      pendingDropCapContinuationLines: 0,
+      pendingMartyriaBarTransferWidth: 0,
+      pendingLeadingLyricHyphen: null,
+      diagnostics: null,
+      loggingEnabled: false,
+    };
+    const items = workspace.pendingParagraph;
+    if (!startsParagraph) {
+      // The previous note, its breakpoint, and its post-break glue, which
+      // gives up the room the spacer reserves.
+      items.push(
+        { type: 'box', width: previousNoteWidth },
+        penaltyItem(0),
+        glueItem(previousPostBreakGlue - reservation, 0, 0),
+      );
+    }
+    const leftProjection = LayoutService['getLyricProjections'](
+      note,
+      note.alignLeft,
+    ).leftProjection;
+    LayoutService['addNoteLineStartItems'](
+      note,
+      workspace,
+      reservation,
+      leftProjection,
+      Math.min(
+        LayoutService['getLyricTextLeft'](note),
+        geometry?.hyphenOffset ?? Infinity,
+      ),
+      setup,
+      bars,
+    );
+    if (leftProjection > 0) {
+      items.push(penaltyItem(MAX_COST), glueItem(leftProjection, 0, 0));
+    }
+    const noteItem = items.length;
+    items.push(
+      { type: 'box', width: note.neumeWidth },
+      penaltyItem(MAX_COST),
+      glueItem(0, MAX_COST, 0),
+      penaltyItem(-MAX_COST),
+    );
+    const breakpoints =
+      lineBreak && !startsParagraph
+        ? [0, 1, items.length - 1]
+        : [0, items.length - 1];
+    const position = positionItems(items, [1000], breakpoints).find(
+      (p) => p.item === noteItem,
+    )!;
+    let x = position.xOffset;
+    const startsLine = startsParagraph || lineBreak;
+    if (startsLine && note.computedLineStartBarReduction !== 0) {
+      x += LayoutService['applyLineStartBarReduction'](note, setup, bars);
+    }
+    const lyricLeft = x + LayoutService['getLyricTextLeft'](note);
+    return {
+      x,
+      lyricLeft,
+      hyphenLeft: x + note.leadingLyricHyphenOffset,
+      hyphenGap: lyricLeft - (x + note.leadingLyricHyphenOffset + hyphenWidth),
+      reservation,
+      setup,
+    };
+  }
+
+  it.each([MeasureBar.MeasureBarRight, null])(
+    'draws the start-of-line bar after a leading hyphen (start bar %s)',
+    (start) => {
+      // The hyphen needs room before the note, so a spacer precedes it.
+      const note = barredNote(24, start);
+      const { lyricLeft, hyphenLeft, hyphenGap, reservation, setup } = layOut(
+        note,
+        { hyphen: true },
+      );
+
+      expect(reservation).toBeGreaterThan(0);
+      expect(note.drawnMeasureBarLeft).toBe(start);
+      expect(hyphenLeft).toBeGreaterThanOrEqual(-1e-6);
+      expect(hyphenGap).toBeCloseTo(setup.lyricsMinimumSpacing, 6);
+      expect(lyricLeft).toBeGreaterThan(hyphenLeft);
+    },
+  );
+
+  it('draws the start-of-line bar without a leading hyphen', () => {
+    const note = barredNote(12, MeasureBar.MeasureBarRight);
+    layOut(note);
+
+    expect(note.drawnMeasureBarLeft).toBe(MeasureBar.MeasureBarRight);
+  });
+
+  it('pulls a note as far left with a hyphen as without when the hyphen fits', () => {
+    const withHyphen = layOut(barredNote(6, MeasureBar.MeasureBarRight), {
+      hyphen: true,
+    });
+    const without = layOut(barredNote(6, MeasureBar.MeasureBarRight));
+
+    expect(withHyphen.hyphenLeft).toBeGreaterThanOrEqual(0);
+    expect(withHyphen.x).toBeCloseTo(without.x, 6);
+  });
+
+  it.each([MeasureBar.MeasureBarRight, null])(
+    'keeps a wide lyric inside the line (start bar %s)',
+    (start) => {
+      for (const lyricsWidth of [24, 30, 50]) {
+        const { lyricLeft } = layOut(barredNote(lyricsWidth, start));
+        expect(lyricLeft).toBeGreaterThanOrEqual(-1e-6);
+      }
+    },
+  );
+
+  it('keeps a wide lyric inside the line at the start of a paragraph', () => {
+    const { lyricLeft } = layOut(barredNote(30, null), {
+      startsParagraph: true,
+    });
+
+    expect(lyricLeft).toBeGreaterThanOrEqual(-1e-6);
+  });
+
+  it.each([false, true])(
+    'leaves a note where it was when no line starts there (hyphen=%s)',
+    (hyphen) => {
+      for (const lyricsWidth of [6, 12, 50]) {
+        const note = barredNote(lyricsWidth, MeasureBar.MeasureBarRight);
+        const leftProjection = Math.max(0, (lyricsWidth - 30 - 10) / 2);
+        const { x } = layOut(note, { hyphen, lineBreak: false });
+
+        expect(x).toBeCloseTo(
+          previousNoteWidth + previousPostBreakGlue + leftProjection,
+          6,
+        );
+        expect(note.drawnMeasureBarLeft).toBe(MeasureBar.MeasureBarDouble);
+      }
+    },
+  );
 });
 
 describe('LayoutService.mayShowLeadingLyricHyphen', () => {

@@ -71,21 +71,20 @@ and copied.
 Bars are boundaries, not glyph slots: `barAfter` on any staff element (a bar
 after it) and `barInside` on a neume with a split point such as Running
 Elaphron. MCP exposes each as flat fields: `barAfterRole` (`MeasureEdge` or
-`Subdivision`; null removes the bar), `barAfterGlyph` (a glyph that
-differs from the bar style; it can be set only in Bars Only, where
-`barStylePreset` is `None`, and must fit the role: a theseos for a
-`Subdivision`, any other for a `MeasureEdge`; other styles can only clear it),
+`Subdivision`; null removes the bar), `barAfterGlyph` (the bar's type in Bars
+Only, the one style where it can be set, with `barStylePreset` `None`; it must
+fit the role: a theseos for a `Subdivision`, any other for a `MeasureEdge`; null
+draws a plain bar of the role at `barHeight`),
 `barAfterOffsetX` and `barAfterOffsetY`, and the
 same with `barInside`. The other fields need a bar; changing the role drops the
-saved glyph. A page setup change to a style that draws the saved glyph clears
-it in the same undo step (see `getOverrideClears` in
-`src/services/LegacyBars.ts`), so it can be gone without being edited.
-Changing `barHeight` switches saved glyphs at the old height to the same shape
-at the new one, and changing to Bars Only saves a double glyph on every bar the
-old style drew as a double, and moves bars to the side of an inline martyria
-where the old style drew them. Copying elements into a Bars Only score changes
-the copies the same way, except that a bar after a martyria that starts the
-passage stays after it. Bars Only ignores `barMartyriaPlacement`: a bar
+saved glyph. A page setup change from Bars Only to another style removes every
+saved glyph in the same undo step, because that style decides how bars look.
+Changing to Bars Only saves a double glyph on every bar the old style drew as a
+double, and moves bars to the side of an inline martyria where the old style
+drew them (see `getBarTypeChanges` in `src/services/LegacyBars.ts`). In Bars
+Only, changing `barHeight` affects only bars without a saved glyph. Copying
+elements between scores changes the copies the same way as a style change,
+except that a bar after a martyria that starts the passage stays after it. Bars Only ignores `barMartyriaPlacement`: a bar
 is drawn on the side where it is stored, except that a half-height bar before an
 inline martyria goes above it.
 
@@ -95,8 +94,7 @@ where every stretch between bars is a measure. Other
 styles discard subdivisions on paste and page setup changes.
 
 Bars are not drawn or exported while `barStylePreset` is `NotPrinted`
-(classical scores), and saved glyphs are kept for a style that draws them.
-There, the only measures are those the user marks: `barAfterStartsMeasure`
+(classical scores). There, the only measures are those the user marks: `barAfterStartsMeasure`
 (also on `barInside` and `startBar`) is true on the `MeasureEdge` at the start
 of one, which runs to the next `MeasureEdge`. Removing elements keeps what is
 left of such a measure, and copying drops bars that mark no whole measure (see

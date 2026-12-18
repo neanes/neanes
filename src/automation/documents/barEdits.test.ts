@@ -239,7 +239,7 @@ describe('MCP bar edits', () => {
   });
 
   it('sets a glyph that fits the role in Bars Only', () => {
-    const { discovery, notes, update, workspace } = document([
+    const { discovery, update, workspace } = document([
       'RunningElaphron',
       'Ison',
     ]);
@@ -261,10 +261,6 @@ describe('MCP bar edits', () => {
       barAfterGlyph: 'MeasureBarDouble',
       barInsideGlyph: 'MeasureBarTheseos',
     });
-
-    // Bars Only draws a half single itself, so no glyph is kept.
-    update(0, { barAfterGlyph: 'MeasureBarTop' });
-    expect(notes()[0].barAfter).toEqual(createBar(BarRole.MeasureEdge));
 
     expect(() => update(0, { barAfterGlyph: 'MeasureBarTheseos' })).toThrow(
       'needs barAfterRole Subdivision',
@@ -295,26 +291,6 @@ describe('MCP bar edits', () => {
     update(0, { barAfterGlyph: null }, ['barInsideGlyph']);
     expect(notes()[0].barAfter).toEqual(createBar(BarRole.MeasureEdge));
     expect(notes()[0].barInside).toEqual(createBar(BarRole.MeasureEdge));
-  });
-
-  it('drops a saved glyph once the style draws it, in one undo step', () => {
-    const { notes, update, workspace } = document(
-      Array.from({ length: 5 }, () => 'Ison'),
-    );
-    Object.assign(workspace.score.pageSetup, {
-      barStylePreset: BarStylePreset.Karas,
-    });
-    const double = createBar(BarRole.MeasureEdge, {
-      glyph: MeasureBar.MeasureBarShortDouble,
-    });
-    notes()[3].barAfter = double;
-
-    update(1, { barAfterRole: 'Subdivision' });
-    expect(notes()[3].barAfter).toEqual(createBar(BarRole.MeasureEdge));
-
-    workspace.commandService.undo();
-    expect(notes()[1].barAfter).toBeNull();
-    expect(notes()[3].barAfter).toEqual(double);
   });
 
   it('puts a bar inside a neume only at a split point', () => {

@@ -256,12 +256,12 @@ describe('applyLegacyBarFields', () => {
 
   it('merges bars on both sides of a martyria into the stronger', () => {
     const elements = [note(), martyria(), note()];
-    elements[0].barAfter = bar(MeasureBarShortTheseos);
-    elements[1].barAfter = bar(MeasureBarShortDouble);
+    elements[0].barAfter = createBar(BarRole.Subdivision);
+    elements[1].barAfter = createBar(BarRole.MeasureEdge);
 
     applyLegacyBarFields(elements, placingStyle(BarMartyriaPlacement.Above));
 
-    expect(slots(elements)[1]).toEqual([MeasureBarShortDoubleAbove, null]);
+    expect(slots(elements)[1]).toEqual([MeasureBarTopAbove, null]);
   });
 
   it.each(Object.values(BarMartyriaPlacement))(
@@ -306,7 +306,7 @@ describe('applyLegacyBarFields', () => {
 
   it('draws bars on either side of a martyria after it when asked', () => {
     const elements = [note(), martyria(), note()];
-    elements[0].barAfter = bar(MeasureBarTop);
+    elements[0].barAfter = createBar(BarRole.Subdivision);
     const pageSetup = placingStyle(BarMartyriaPlacement.After);
 
     applyLegacyBarFields(elements, pageSetup);
@@ -314,14 +314,14 @@ describe('applyLegacyBarFields', () => {
     expect(slots(elements)).toEqual([
       [null, null],
       [null, null],
-      [MeasureBarTop, null],
+      [MeasureBarShortTheseos, null],
     ]);
 
     // Bars on both sides merge after the martyria, keeping the stronger.
-    elements[1].barAfter = bar(MeasureBarShortDouble);
+    elements[1].barAfter = createBar(BarRole.MeasureEdge);
     applyLegacyBarFields(elements, pageSetup);
 
-    expect(slots(elements)[2]).toEqual([MeasureBarShortDouble, null]);
+    expect(slots(elements)[2]).toEqual([MeasureBarTop, null]);
   });
 
   it('draws a bar after a martyria at the end of a staff on its right', () => {
@@ -340,19 +340,20 @@ describe('applyLegacyBarFields', () => {
   it('draws bars beside a right-aligned martyria, not above it', () => {
     const elements = [note(), martyria(), note()];
     (elements[1] as MartyriaElement).alignRight = true;
-    elements[0].barAfter = bar(MeasureBarTop);
-    elements[1].barAfter = bar(MeasureBarShortDouble);
+    elements[0].barAfter = createBar(BarRole.Subdivision);
+    elements[1].barAfter = createBar(BarRole.MeasureEdge);
 
     applyLegacyBarFields(elements, placingStyle(BarMartyriaPlacement.Above));
 
     // The stronger of the two ends the line.
     expect(slots(elements)).toEqual([
-      [null, MeasureBarShortDouble],
+      [null, MeasureBarTop],
       [null, null],
       [null, null],
     ]);
 
     // In Bars Only, the one before the martyria still goes after the neume.
+    elements[0].barAfter = createBar(BarRole.MeasureEdge);
     elements[1].barAfter = null;
     applyLegacyBarFields(elements, style(BarHeight.Half));
     expect(slots(elements)).toEqual([
@@ -678,10 +679,7 @@ describe('bar serialization', () => {
     const loaded = SaveService.LoadScoreFromJson(JSON.parse(text));
     const elements = loaded.staff.elements;
     expect(elements[0].barAfter).toEqual(first.barAfter);
-    // The style draws this glyph anyway, so it goes.
-    expect((elements[1] as NoteElement).barInside).toEqual(
-      createBar(BarRole.Subdivision),
-    );
+    expect((elements[1] as NoteElement).barInside).toEqual(second.barInside);
     expect(elements[2].barAfter).toEqual(third.barAfter);
   });
 

@@ -106,13 +106,11 @@ import {
 } from '@/models/save/v1/Style';
 import { DocumentProperties, Score } from '@/models/Score';
 import { Staff } from '@/models/Staff';
-import { applyBarChanges } from '@/services/BarEditing';
 import { isEnumValue } from '@/services/BarStyles';
 import { fontCatalog } from '@/services/FontCatalog';
 import { repairFootnoteReferences } from '@/services/FootnoteReferences';
 import {
   barStyleKeys,
-  getOverrideClears,
   migrateLegacyBars,
   settleMigratedBars,
 } from '@/services/LegacyBars';
@@ -2148,8 +2146,6 @@ export class SaveService {
     );
     if (!this.hasStoredBars_v1(s)) {
       settleMigratedBars(score);
-    } else {
-      applyBarChanges(getOverrideClears(score));
     }
 
     return score;

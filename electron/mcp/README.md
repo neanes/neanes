@@ -619,7 +619,9 @@ destination's, the copies get the bars of their numbered measures as stored
 bars and lose hidden beat numbers, as a bar style change does. When only the
 destination's style is Bars Only (`None`), the copied bars also keep the glyphs
 and places that the source's style draws. A bar after a martyria that starts the
-passage stays after it.
+passage stays after it. When only the source's style is Bars Only, the copied
+bars lose their saved glyphs, because the destination's style decides how bars
+look.
 
 Copies have fresh identities and include lyrics and their flags, break state,
 annotations, alternate lines and their notes, text-box panels, and embedded

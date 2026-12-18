@@ -202,7 +202,7 @@ export function withoutEnd(bar: Bar | null): Bar | null {
 }
 
 // A bar with another glyph override and the role it implies.
-export function withGlyph(bar: Bar, glyph: MeasureBar): Bar {
+function withGlyph(bar: Bar, glyph: MeasureBar): Bar {
   return { ...withRole(bar, getBarRoleForGlyph(glyph)), glyph };
 }
 
@@ -223,8 +223,10 @@ function isBarType(bar: Bar, { glyph, barHeight }: BarType) {
   );
 }
 
-// A bar changed to a type.
-function withType(bar: Bar, { glyph, barHeight }: BarType): Bar {
+/**
+ * A bar changed to a type. A glyph that Bars Only draws anyway is not stored.
+ */
+export function withType(bar: Bar, { glyph, barHeight }: BarType): Bar {
   const typed = withGlyph(bar, glyph);
   return glyph === getPlainGlyph(typed.role, barHeight)
     ? { ...typed, glyph: null }

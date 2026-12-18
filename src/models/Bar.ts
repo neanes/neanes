@@ -21,9 +21,10 @@ export enum BarRole {
 export interface Bar {
   role: BarRole;
   /**
-   * Glyph override, or null to use the score's bar style. Always an inline
-   * glyph, never an "Above" variant: the boundary's position says whether it
-   * sits inside a neume.
+   * Glyph override, or null for a plain bar of the role at the score's bar
+   * height. Only Bars Only uses it; a style change to another style removes it.
+   * Always an inline glyph, never an "Above" variant: the boundary's position
+   * says whether it sits inside a neume.
    */
   glyph: MeasureBar | null;
   /**
@@ -118,7 +119,7 @@ export function measuresAreMarked(preset: BarStylePreset) {
 
 /**
  * Whether the user chooses the glyph of each bar, as in Bars Only. In the
- * other styles the style decides, and a glyph override can only be cleared.
+ * other styles the style decides, and glyph overrides are ignored.
  */
 export function barTypesAreChosen(preset: BarStylePreset) {
   return preset === BarStylePreset.None;

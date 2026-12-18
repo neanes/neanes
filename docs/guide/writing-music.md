@@ -140,7 +140,7 @@ In a classical score, which prints no bars, choose the **Not Printed** bar style
 
 To hide the brackets, turn off `View > Show Unprinted Bars`; a selected one always shows. Copying neumes copies the measures that are wholly among them, with the neume before each one.
 
-In a score from an earlier version, where you chose each bar's glyph, a bar keeps its old glyph wherever the bar style would draw a different one, so the score looks the same when you open it. Once an edit or a new bar style draws the same glyph, the bar follows the style from then on. To fix a bar that still looks different, choose its type in **Bars Only**; in the other styles, delete it and add it again. In **Karas**, add a subdivision to a measure to give it double bars.
+To change how a bar looks, choose its type in **Bars Only**. The other styles decide this themselves: in **Karas**, add a subdivision to a measure to give it double bars.
 
 On a selected quantitative neume, the **Measure Number** control adds a number above the music; choose the same number again to remove it. What the number means depends on the bar style:
 

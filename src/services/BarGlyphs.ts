@@ -128,8 +128,9 @@ function positionKey({ index, position }: BeatBoundary) {
  * Resolves the glyphs of every merged boundary from its bars' overrides, the
  * measures on each side, and the score's bar style.
  *
- * - A bar with a glyph override draws that glyph. Where bars were merged, the
- *   end side uses the first bar's override and the start side the last's.
+ * - Where the user chooses the types of bars (see barTypesAreChosen), each bar
+ *   draws its own. Where bars were merged, the end side draws the first bar and
+ *   the start side the last. The other styles ignore glyph overrides.
  * - A subdivision draws a theseos.
  * - A measure edge draws, on each side, a double bar if the measure on that
  *   side has double outer bars (see hasDoubleOuterBars), otherwise a single
@@ -144,6 +145,7 @@ export function resolveBarGlyphs(
 ): Map<MeasureBoundary, BoundaryGlyphs> {
   const result = new Map<MeasureBoundary, BoundaryGlyphs>();
   const height = style.barHeight;
+  const typesAreChosen = barTypesAreChosen(style.barStylePreset);
 
   // The first measure ending and starting at each position.
   const measuresEnding = new Map<string, Measure>();
@@ -160,34 +162,32 @@ export function resolveBarGlyphs(
   }
 
   for (const boundary of derivation.boundaries) {
-    // Each side takes its override from the bar on that side: a bar written
-    // at the end of one line and again at the start of the next keeps both.
-    const sorted = [...boundary.bars].sort((a, b) =>
-      compare(a.position, b.position),
-    );
-    const endOverride = sorted[0].bar.glyph;
-    const startOverride = sorted[sorted.length - 1].bar.glyph;
-
-    const styleGlyph = (measure: Measure | undefined) =>
-      measure != null && boundary.role === BarRole.MeasureEdge
-        ? getMeasureEdgeGlyph(measure, style)
-        : getPlainGlyph(boundary.role, height);
-
-    const key = positionKey(boundary.position);
-    const end =
-      endOverride != null
-        ? toInlineMeasureBar(endOverride)
-        : styleGlyph(measuresEnding.get(key));
-    const start =
-      startOverride != null
-        ? toInlineMeasureBar(startOverride)
-        : styleGlyph(measuresStarting.get(key));
+    let end: MeasureBar;
+    let start: MeasureBar;
+    if (typesAreChosen) {
+      // A bar written at the end of one line and again at the start of the
+      // next keeps both types.
+      const sorted = [...boundary.bars].sort((a, b) =>
+        compare(a.position, b.position),
+      );
+      const typeGlyph = ({ role, glyph }: Bar) =>
+        glyph != null ? toInlineMeasureBar(glyph) : getPlainGlyph(role, height);
+      end = typeGlyph(sorted[0].bar);
+      start = typeGlyph(sorted[sorted.length - 1].bar);
+    } else {
+      const styleGlyph = (measure: Measure | undefined) =>
+        measure != null && boundary.role === BarRole.MeasureEdge
+          ? getMeasureEdgeGlyph(measure, style)
+          : getPlainGlyph(boundary.role, height);
+      const key = positionKey(boundary.position);
+      end = styleGlyph(measuresEnding.get(key));
+      start = styleGlyph(measuresStarting.get(key));
+    }
 
     const glyphs = { inline: strongerGlyph(end, start), end, start };
     result.set(
       boundary,
-      boundary.position.position === 'inside' &&
-        !barTypesAreChosen(style.barStylePreset)
+      boundary.position.position === 'inside' && !typesAreChosen
         ? {
             inline: withGlyphHeight(glyphs.inline!, BarHeight.Half),
             end: withGlyphHeight(end, BarHeight.Half),
@@ -220,63 +220,18 @@ export function getGlyphAtBar(
         : inline;
 }
 
-/**
- * The bars whose glyph override is what the style would draw there anyway on
- * one line, so that dropping the override changes nothing on that line. At a
- * line break, each side then follows the measure on that side.
- */
-export function findMatchingOverrides(
+/** Every bar with the glyph that the style draws for it on one line. */
+export function getGlyphsOnOneLine(
   derivation: Pick<MeasureDerivation, 'boundaries' | 'measures'>,
   style: BarGlyphStyle,
-): { position: BeatBoundary; bar: Bar }[] {
-  const boundaries = derivation.boundaries.filter((boundary) =>
-    boundary.bars.some(({ bar }) => bar.glyph != null),
-  );
-  return getGlyphsOnOneLine(
-    { boundaries, measures: derivation.measures },
-    style,
-    (bar) => ({ ...bar, glyph: null }),
-  ).filter(
-    ({ bar, glyph }) =>
-      bar.glyph != null && toInlineMeasureBar(bar.glyph) === glyph,
-  );
-}
-
-/**
- * The bars without a glyph override that the style draws as doubles on one
- * line.
- */
-export function findStyleDoubles(
-  derivation: Pick<MeasureDerivation, 'boundaries' | 'measures'>,
-  style: BarGlyphStyle,
-): { position: BeatBoundary; bar: Bar }[] {
-  return getGlyphsOnOneLine(derivation, style).filter(
-    ({ bar, glyph }) =>
-      bar.glyph == null && glyph != null && doubles.has(glyph),
-  );
-}
-
-// Every bar with the glyph it would draw on one line if it and the other bars
-// at its boundary were as `change` makes them.
-function getGlyphsOnOneLine(
-  { boundaries, measures }: Pick<MeasureDerivation, 'boundaries' | 'measures'>,
-  style: BarGlyphStyle,
-  change: (bar: Bar) => Bar = (bar) => bar,
-) {
-  const changed = boundaries.map((boundary) => ({
-    ...boundary,
-    bars: boundary.bars.map(({ position, bar }) => ({
-      position,
-      bar: change(bar),
-    })),
-  }));
-  const resolved = resolveBarGlyphs({ boundaries: changed, measures }, style);
-  return boundaries.flatMap(({ bars }, b) => {
-    const glyphs = resolved.get(changed[b])!;
-    return bars.map(({ position, bar }, i) => ({
+): { position: BeatBoundary; bar: Bar; glyph: MeasureBar }[] {
+  const resolved = resolveBarGlyphs(derivation, style);
+  return derivation.boundaries.flatMap((boundary) => {
+    const glyphs = resolved.get(boundary)!;
+    return boundary.bars.map(({ position, bar }, i) => ({
       position,
       bar,
-      glyph: getGlyphAtBar(glyphs, i, bars.length),
+      glyph: getGlyphAtBar(glyphs, i, boundary.bars.length)!,
     }));
   });
 }

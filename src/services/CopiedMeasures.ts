@@ -8,9 +8,11 @@ import { cloneFootnote } from './FootnoteService';
 import type { LegacyBarStyle } from './LegacyBars';
 import type { pickBarStyle } from './LegacyBars';
 import {
+  dropOverrides,
   dropSubdivisions,
   getCopiedBarChanges,
   startsChoosingBarTypes,
+  stopsChoosingBarTypes,
 } from './LegacyBars';
 import { dropPartialMeasures } from './MarkedMeasures';
 import { subdivisionBarsAreAllowed } from './MeasureDerivation';
@@ -36,6 +38,8 @@ function fitCopiedBars(
 ): Footnote[] {
   const convertToBarsOnly =
     previous !== null && startsChoosingBarTypes(previous, next);
+  const dropsOverrides =
+    previous !== null && stopsChoosingBarTypes(previous, next);
   const changesNumbers =
     previous !== null && styleChangesNumbers(previous, next);
   // A passage from a style without subdivisions has none to drop.
@@ -43,7 +47,12 @@ function fitCopiedBars(
     previous !== null &&
     subdivisionBarsAreAllowed(previous) &&
     !subdivisionBarsAreAllowed(next);
-  if (!convertToBarsOnly && !changesNumbers && !dropsSubdivisions) {
+  if (
+    !convertToBarsOnly &&
+    !dropsOverrides &&
+    !changesNumbers &&
+    !dropsSubdivisions
+  ) {
     return footnotes;
   }
   const bodies = footnotes.map((footnote) =>
@@ -63,6 +72,9 @@ function fitCopiedBars(
       Object.assign(change.note, getNumberValues(change));
     }
     applyBarChanges(barChanges);
+    if (dropsOverrides) {
+      dropOverrides(list);
+    }
     if (dropsSubdivisions) {
       dropSubdivisions(list);
     }

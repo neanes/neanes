@@ -110,7 +110,7 @@ With **After the martyria**, a martyria never ends a line with a bar to its righ
 
 In every style, a bar before a right-aligned martyria is drawn after the last neume before it, never above the martyria.
 
-A score from an earlier version opens with **Bars Only** and the bar height that most of its bars have. Single bars at that height follow the bar style you choose. Subdivisions at that height follow the style when every stretch between bars is a measure. Double bars and bars of the other height keep their old glyphs until the style draws the same ones. When you change the bar height in a style that offers it, old glyphs at the previous height change with it.
+A score from an earlier version opens with **Bars Only** and looks the same as before. If you then choose another style, that style decides how every bar looks: bars lose the types you chose for them, such as double bars or bars of a different height. Keep a copy of the score if you may want those back. When you switch to **Bars Only** from a style that prints bars, the double bars that the style drew stay double.
 
 In **Simonos Petras**, turn off **Print beat numbers** to leave the numbers out of the printed score and every export. They still place the bars, and show faintly while you edit. If you then choose a style in which numbers do not start measures, the hidden numbers are removed. In such a style, the bars that ended the numbered measures stay where they were as ordinary bars. If every stretch between bars is a measure there, as in **Karas**, each numbered measure also gets a bar at its start, so it keeps its length. The same happens when you paste numbered measures into a score with such a style.
 

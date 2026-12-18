@@ -31,7 +31,7 @@ function checkGlyph(
 ) {
   if (!barTypesAreChosen(barStylePreset)) {
     throw new Error(
-      `INVALID_ELEMENT_EDIT: ${name} can be set only when barStylePreset is None; in other styles the style chooses the glyph, and ${name} can only be cleared.`,
+      `INVALID_ELEMENT_EDIT: ${name} can be set only when barStylePreset is None; in other styles the style chooses the glyph.`,
     );
   }
   const role = getBarRoleForGlyph(glyph);

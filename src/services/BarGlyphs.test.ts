@@ -30,6 +30,8 @@ function glyphStyle(overrides: Partial<BarGlyphStyle> = {}): BarGlyphStyle {
   };
 }
 
+const BARS_ONLY = glyphStyle({ barStylePreset: BarStylePreset.None });
+
 /** Ison notes and bars, e.g. "x x | x : x |" ('|' edge, ':' subdivision). */
 function score(pattern: string) {
   const elements: ScoreElement[] = [];
@@ -118,7 +120,7 @@ describe('resolveBarGlyphs', () => {
     });
     elements.forEach((element, index) => (element.index = index));
 
-    expect(glyphs(elements)).toEqual([
+    expect(glyphs(elements, BARS_ONLY)).toEqual([
       {
         inline: MeasureBarShortDouble,
         end: MeasureBarShortDouble,
@@ -127,16 +129,21 @@ describe('resolveBarGlyphs', () => {
     ]);
   });
 
-  it('draws a glyph override everywhere', () => {
+  it('draws a glyph override only in Bars Only', () => {
     const elements = score('x x | x x : x x | x x');
     elements[1].barAfter = createBar(BarRole.MeasureEdge, {
       glyph: MeasureBarRight,
     });
 
-    expect(glyphs(elements)[0]).toEqual({
+    expect(glyphs(elements, BARS_ONLY)[0]).toEqual({
       inline: MeasureBarRight,
       end: MeasureBarRight,
       start: MeasureBarRight,
+    });
+    expect(glyphs(elements)[0]).toEqual({
+      inline: MeasureBarShortDouble,
+      end: MeasureBarTop,
+      start: MeasureBarShortDouble,
     });
   });
 });

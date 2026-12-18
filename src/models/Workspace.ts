@@ -12,7 +12,6 @@ import {
 import {
   getBarSettlements,
   getNumberBars,
-  getOverrideClears,
   recordBarEdits,
 } from '@/services/LegacyBars';
 
@@ -87,9 +86,6 @@ export class Workspace {
       () => createBarChangeCommands(getBarSettlements(this._score)),
       // A number gets its bars once its beats are there.
       () => createBarChangeCommands(getNumberBars(this._score)),
-      // After a style change, a bar's glyph override goes if the new style
-      // draws the same glyph.
-      () => createBarChangeCommands(getOverrideClears(this._score)),
     ],
   );
   public selectedElement: ScoreElement | null = null;

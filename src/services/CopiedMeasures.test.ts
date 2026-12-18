@@ -172,6 +172,36 @@ describe('fitCopiedMeasures', () => {
     );
   });
 
+  it('drops saved glyphs from Bars Only, but not from the source', () => {
+    const double = createBar(BarRole.MeasureEdge, {
+      glyph: MeasureBar.MeasureBarDouble,
+      offsetX: 1,
+    });
+    const plain = { ...double, glyph: null };
+    const line = new AlternateLineElement();
+    line.elements = [new NoteElement()];
+    line.elements[0].barAfter = double;
+    const owner = new NoteElement();
+    owner.alternateLines = [line];
+    owner.barAfter = double;
+    const footnote = new Footnote();
+    footnote.staff.elements = [new NoteElement()];
+    footnote.staff.elements[0].barAfter = double;
+
+    const [body] = fitCopiedMeasures(
+      [owner],
+      [footnote],
+      style(BarStylePreset.None),
+      style(BarStylePreset.Karas),
+      end,
+    );
+
+    expect(owner.barAfter).toEqual(plain);
+    expect(line.elements[0].barAfter).toEqual(plain);
+    expect(body.staff.elements[0].barAfter).toEqual(plain);
+    expect(footnote.staff.elements[0].barAfter).toEqual(double);
+  });
+
   describe('into Bars Only', () => {
     const { None, Karas, SimonosPetras, NotPrinted } = BarStylePreset;
     const edge = () => createBar(BarRole.MeasureEdge);
@@ -198,9 +228,7 @@ describe('fitCopiedMeasures', () => {
       const above = [note(), new MartyriaElement(), note()];
       above[1].barAfter = edge();
       fit(above, Karas);
-      expect(above[0].barAfter).toMatchObject({
-        glyph: MeasureBar.MeasureBarTop,
-      });
+      expect(above[0].barAfter).toEqual(edge());
       expect(above[1].barAfter).toBeNull();
     });
 
@@ -208,10 +236,7 @@ describe('fitCopiedMeasures', () => {
       const elements = [new MartyriaElement(), note()];
       elements[0].barAfter = edge();
       fit(elements, Karas);
-      expect(elements[0].barAfter).toMatchObject({
-        role: BarRole.MeasureEdge,
-        glyph: MeasureBar.MeasureBarTop,
-      });
+      expect(elements[0].barAfter).toEqual(edge());
     });
 
     it('saves the double bars of a subdivided measure', () => {

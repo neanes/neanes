@@ -28,7 +28,7 @@ import {
   toAboveMeasureBar,
   toInlineMeasureBar,
 } from '@/models/NeumeReplacements';
-import { MeasureBar } from '@/models/Neumes';
+import type { MeasureBar } from '@/models/Neumes';
 import type { PageSetup } from '@/models/PageSetup';
 import type { Score } from '@/models/Score';
 import { isSectionMarker } from '@/utils/runningMarkers';
@@ -37,7 +37,6 @@ import type { BarChange, BarHolder, BarList } from './BarEditing';
 import {
   applyBarChanges,
   getBarAt,
-  getBarTypeGlyph,
   getDrawnPosition,
   getSettledPosition,
   holdsBars,
@@ -46,14 +45,13 @@ import {
   mergeBars,
   recordHiddenBar,
   toBarChange,
-  withGlyph,
+  withType,
 } from './BarEditing';
 import type { BarGlyphStyle, BoundaryGlyphs } from './BarGlyphs';
 import {
-  findMatchingOverrides,
-  findStyleDoubles,
   getGlyphAtBar,
   getGlyphHeight,
+  getGlyphsOnOneLine,
   resolveBarGlyphs,
   strongerGlyph,
   withGlyphHeight,
@@ -95,10 +93,9 @@ import { getNumberedMeasureBars } from './NumberedMeasures';
 //   from the boundaries, so that layout keeps working until it reads
 //   boundaries directly. It is temporary and goes away with that change.
 //
-// It also keeps saved glyph overrides in line with the bar style
-// (getOverrideClears, getBarHeightChanges, getBarsOnlyChanges). Those rules
-// are permanent; they are here because getOverrideClears reuses the last pass's
-// measures and the others share its helpers.
+// Only Bars Only uses saved glyph overrides. getBarTypeChanges removes them when
+// a score leaves that style, and saves what the old style drew when it changes
+// to it. Those rules are permanent.
 
 function barFromLegacyGlyph(
   glyph: MeasureBar,
@@ -198,8 +195,8 @@ export function migrateLegacyBars(list: BarList) {
  * Finishes loading a score whose bars all came from migrateLegacyBars: each
  * has its old glyph as an override. Sets the score's bar height to that of
  * most of its bars (half on a tie or without bars), then drops the overrides
- * the score's style (Bars Only, the default) draws anyway at that height. No
- * drawn glyph changes.
+ * Bars Only, the style of such a score, draws anyway at that height. No drawn
+ * glyph changes.
  *
  * Runs once per score, after loading: the height covers the main staff,
  * footnotes and alternate lines together.
@@ -212,76 +209,67 @@ export function settleMigratedBars(score: Score) {
   const full = overrides.filter(
     ({ bar }) => getGlyphHeight(bar.glyph) === BarHeight.Full,
   ).length;
-  score.pageSetup.barHeight =
+  const barHeight =
     full > overrides.length / 2 ? BarHeight.Full : BarHeight.Half;
-  applyBarChanges(getOverrideClears(score));
-}
-
-/**
- * The changes that keep saved glyphs at the score's bar height when it
- * changes to `height`: each glyph override at the current height switches to
- * the same shape at the new one. Overrides already at the other height stay.
- */
-export function getBarHeightChanges(
-  score: Score,
-  height: BarHeight,
-): BarChange[] {
-  const current = score.pageSetup.barHeight;
-  if (height === current) {
-    return [];
-  }
-  return getBarLists(score).flatMap((list) =>
-    getHeightChangesInList(list, current, height),
+  score.pageSetup.barHeight = barHeight;
+  applyBarChanges(
+    getBarLists(score).flatMap((list) =>
+      getOverrides(list).map(({ position, bar }) =>
+        toBarChange(
+          list,
+          position,
+          withType(bar, { glyph: bar.glyph, barHeight }),
+        ),
+      ),
+    ),
   );
 }
 
-function getHeightChangesInList(
-  list: BarList,
-  current: BarHeight,
-  height: BarHeight,
-): BarChange[] {
-  return getOverrides(list)
-    .filter(({ bar }) => getGlyphHeight(bar.glyph) === current)
-    .map(({ position, bar }) =>
-      toBarChange(list, position, atHeight(bar, current, height)),
-    );
-}
-
-// A bar after the score's bar height changes: a glyph override at the old
-// height switches to the same shape at the new one.
-function atHeight(bar: Bar, current: BarHeight, height: BarHeight): Bar {
-  return bar.glyph != null && getGlyphHeight(bar.glyph) === current
-    ? { ...bar, glyph: withGlyphHeight(bar.glyph, height) }
-    : bar;
-}
-
 /**
- * The changes that keep the look of bars when the score's style changes to
- * Bars Only, which has no measures and draws each bar at its own height. Put
- * these after getBarHeightChanges, which can change the same bars.
- *
- * - A bar above a neume or martyria (see resolveBarGlyphs and
- *   isDrawnAboveMartyria) gets an override of the short glyph it draws.
- * - Any other bar that the current style draws as a double on one line gets a
- *   double override at the new bar height. Bars with an override keep it.
- * - A bar that the current style draws on the other side of an inline martyria
- *   moves there, because Bars Only draws each bar on its own side (see
- *   getPositionBesideMartyria). Bars that meet there merge.
- *
- * A subdivision drawn as a double, because it shares a boundary with a measure
- * edge (across a martyria, say), becomes a measure edge too. Bars that were not
- * printed have no glyph to keep.
+ * The changes to the types of bars when the score's style changes: to Bars Only
+ * they keep the look of the bars (see getBarsOnlyChanges), and from Bars Only
+ * they remove the glyph overrides, because the new style decides how bars look.
  */
-export function getBarsOnlyChanges(
+export function getBarTypeChanges(
   score: Score,
   next: Pick<PageSetup, 'barStylePreset' | 'barHeight'>,
 ): BarChange[] {
   const { pageSetup } = toRaw(score);
-  return startsChoosingBarTypes(pageSetup, next)
-    ? getBarLists(score).flatMap((list) =>
-        getBarsOnlyChangesInList(list, pageSetup, next),
-      )
+  if (startsChoosingBarTypes(pageSetup, next)) {
+    return getBarLists(score).flatMap((list) =>
+      getBarsOnlyChanges(list, pageSetup, next),
+    );
+  }
+  return stopsChoosingBarTypes(pageSetup, next)
+    ? getBarLists(score).flatMap(getOverrideRemovals)
     : [];
+}
+
+/** Whether a change of style is from Bars Only, so that glyph overrides go. */
+export function stopsChoosingBarTypes(
+  previous: Pick<PageSetup, 'barStylePreset'>,
+  next: Pick<PageSetup, 'barStylePreset'>,
+) {
+  return (
+    barTypesAreChosen(previous.barStylePreset) &&
+    !barTypesAreChosen(next.barStylePreset)
+  );
+}
+
+// The changes that remove the glyph overrides of one list, not of its alternate
+// lines.
+function getOverrideRemovals(list: BarList): BarChange[] {
+  return getOverrides(list).map(({ position, bar }) =>
+    toBarChange(list, position, { ...bar, glyph: null }),
+  );
+}
+
+/**
+ * Removes the glyph overrides of a staff or passage, including its alternate
+ * lines.
+ */
+export function dropOverrides(list: BarList) {
+  applyBarChanges(withAlternateLines(list).flatMap(getOverrideRemovals));
 }
 
 /**
@@ -300,10 +288,10 @@ export function startsChoosingBarTypes(
 }
 
 /**
- * The changes that keep the look of copied bars in a score in Bars Only: those
- * of getBarHeightChanges and getBarsOnlyChanges, for a list and the alternate
- * lines of its notes. A passage has no start bar, so a bar that would move
- * before its first element stays after it.
+ * The changes that keep the look of copied bars in a score in Bars Only (see
+ * getBarsOnlyChanges), for a list and the alternate lines of its notes. A
+ * passage has no start bar, so a bar that would move before its first element
+ * stays after it.
  */
 export function getCopiedBarChanges(
   list: BarList,
@@ -311,48 +299,50 @@ export function getCopiedBarChanges(
   next: Pick<PageSetup, 'barHeight'>,
   { isPassage }: { isPassage: boolean },
 ): BarChange[] {
-  return withAlternateLines(list).flatMap((line) => [
-    ...(previous.barHeight === next.barHeight
-      ? []
-      : getHeightChangesInList(line, previous.barHeight, next.barHeight)),
-    ...getBarsOnlyChangesInList(line, previous, next, {
+  return withAlternateLines(list).flatMap((line) =>
+    getBarsOnlyChanges(line, previous, next, {
       hasStartBar: !isPassage || line !== list,
     }),
-  ]);
+  );
 }
 
-function getBarsOnlyChangesInList(
+/**
+ * The changes that keep the look of a list's bars when the style changes to
+ * Bars Only, which has no measures and draws each bar as its own type.
+ *
+ * - Each bar gets the type that the current style draws on one line, at the new
+ *   bar height, or short if it is drawn above a neume or martyria. So a double
+ *   stays double, and a subdivision drawn as a bar, because it shares a
+ *   boundary with a measure edge (across a martyria, say), becomes one.
+ * - A bar that the current style draws on the other side of an inline martyria
+ *   moves there, because Bars Only draws each bar on its own side (see
+ *   getPositionBesideMartyria). Bars that meet there merge.
+ */
+function getBarsOnlyChanges(
   list: BarList,
   previous: LegacyBarStyle,
   next: Pick<PageSetup, 'barHeight'>,
   { hasStartBar = true } = {},
 ): BarChange[] {
-  const derivation = deriveList(list, previous);
-  const doubles = new Set(
-    findStyleDoubles(derivation, previous).map(({ bar }) => bar),
-  );
-  const bars = derivation.boundaries.flatMap((boundary) => boundary.bars);
-  const glyphChanges = bars.flatMap(({ position, bar }) => {
+  const { barHeight } = next;
+  const bars = getGlyphsOnOneLine(deriveList(list, previous), previous);
+  const typeChanges = bars.flatMap(({ position, bar, glyph }) => {
     const isAbove =
       position.position === 'inside' ||
       isDrawnAboveMartyria(list.elements, position.index, previous);
-    const isDouble = doubles.has(bar);
-    if (!isAbove && !isDouble) {
-      return [];
-    }
-    const glyph = withGlyphHeight(
-      isDouble
-        ? MeasureBar.MeasureBarDouble
-        : getBarTypeGlyph(bar, previous.barHeight),
-      isAbove ? BarHeight.Half : next.barHeight,
-    );
-    return [{ position, bar: withGlyph(bar, glyph) }];
+    const typed = withType(bar, {
+      glyph: withGlyphHeight(glyph, isAbove ? BarHeight.Half : barHeight),
+      barHeight,
+    });
+    return typed.role === bar.role && typed.glyph === bar.glyph
+      ? []
+      : [{ position, bar: typed }];
   });
 
   // The bars after elements, keyed by index, once changed and moved.
   const barsAfter = new Map<number, Bar | null>();
   const inside: BarChange[] = [];
-  for (const { position, bar } of glyphChanges) {
+  for (const { position, bar } of typeChanges) {
     if (position.position === 'inside') {
       inside.push(toBarChange(list, position, bar));
     } else {
@@ -361,11 +351,7 @@ function getBarsOnlyChangesInList(
   }
   const getAfter = (index: number) => {
     const changed = barsAfter.get(index);
-    if (changed !== undefined) {
-      return changed;
-    }
-    const bar = getBarAt(list, after(index));
-    return bar && atHeight(bar, previous.barHeight, next.barHeight);
+    return changed !== undefined ? changed : getBarAt(list, after(index));
   };
   const moves = bars
     .filter(
@@ -1208,30 +1194,6 @@ export function getNumberBars(score: Score): BarChange[] {
   });
 }
 
-/**
- * The changes that drop every glyph override the style now draws anyway (see
- * findMatchingOverrides), in the staves and the alternate lines of their
- * notes. Only for a score that has had no pass yet or whose bar style changed
- * since: edits leave overrides alone.
- *
- * Where bars are not printed, the style draws none, so overrides stay for a
- * style that does.
- */
-export function getOverrideClears(score: Score): BarChange[] {
-  const { staves, pageSetup } = toRaw(score);
-  if (!barsArePrinted(pageSetup.barStylePreset)) {
-    return [];
-  }
-  return staves.map(toRaw).flatMap((staff) => {
-    const cache = caches.get(toRaw(staff.elements));
-    return cache !== undefined && hasStyle(cache, pageSetup)
-      ? []
-      : withAlternateLines(staff).flatMap((list) =>
-          getAllOverrideClears(list, pageSetup),
-        );
-  });
-}
-
 // The alternate lines of a staff's notes that the edits reach.
 function getEditedAlternateLines(
   elements: readonly ScoreElement[],
@@ -1257,18 +1219,6 @@ function getEditedAlternateLines(
     );
     return lines.length > 0 && elements.includes(note) ? lines : [];
   });
-}
-
-function getAllOverrideClears(
-  list: BarList,
-  style: BarStyle & BarGlyphStyle,
-): BarChange[] {
-  if (getOverrides(list).length === 0) {
-    return [];
-  }
-  return findMatchingOverrides(deriveList(list, style), style).map(
-    ({ position, bar }) => toBarChange(list, position, { ...bar, glyph: null }),
-  );
 }
 
 function deriveList(list: BarList, style: BarStyle) {

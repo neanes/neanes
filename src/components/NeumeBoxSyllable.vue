@@ -112,19 +112,13 @@
       <PopoverContent class="flex w-72 flex-col items-start gap-2 text-sm">
         <p>{{ barWarning.message }}</p>
         <Button
-          v-if="barWarning.fitLabel != null"
+          v-for="(action, i) in barWarning.actions"
+          :key="action.change"
           size="sm"
-          @click="emit('fit-measure', barWarning.measure, 'bar')"
+          :variant="i === 0 ? 'default' : 'outline'"
+          @click="emit('fit-measure', barWarning.measure, action.change)"
         >
-          {{ barWarning.fitLabel }}
-        </Button>
-        <Button
-          v-if="barWarning.renumberLabel != null"
-          size="sm"
-          variant="outline"
-          @click="emit('fit-measure', barWarning.measure, 'number')"
-        >
-          {{ barWarning.renumberLabel }}
+          {{ action.label }}
         </Button>
       </PopoverContent>
     </Popover>
@@ -168,6 +162,7 @@ import {
 import type { PageSetup } from '@/models/PageSetup';
 import type { Measure } from '@/services/MeasureDerivation';
 import { numbersAreHidden } from '@/services/MeasureNumbers';
+import type { MeasureFix } from '@/services/NumberedMeasures';
 import { withZoom } from '@/utils/withZoom';
 
 const props = defineProps({
@@ -205,7 +200,7 @@ const emit = defineEmits<{
   'select-single': [];
   'select-range': [];
   'select-bar': [bar: Bar];
-  'fit-measure': [measure: Measure, change: 'bar' | 'number'];
+  'fit-measure': [measure: Measure, change: MeasureFix];
 }>();
 
 // The bars drawn in each slot, for selecting a bar from its glyph. A bar the

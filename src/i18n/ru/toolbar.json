@@ -106,12 +106,25 @@
     "noNumber": "Число долей должно быть целым от 2 до 8, а в этом такте долей: {{beats}}.",
     "notWhole": "Сумма долей этого такта не целая: {{beats}}.",
     "oddBeats": "В тактах без числа 2 доли, а здесь всего {{beats}}.",
+    "heldOverBar": "В тактах без числа 2 доли, но здесь невма тянется через место черты, и всего выходит {{beats}}.",
     "fitBar": "Подогнать черту к {{count}} долям",
     "fitBar_one": "Подогнать черту к {{count}} доле",
     "fitBar_few": "Подогнать черту к {{count}} долям",
     "fitBar_many": "Подогнать черту к {{count}} долям",
     "fitBar_other": "Подогнать черту к {{count}} долям",
-    "fitNumber": "Изменить число на {{number}}"
+    "fitNumber": "Изменить число на {{number}}",
+    "markPickUp": "Сделать затактом",
+    "markOneBeat": "Отметить как такт в 1 долю",
+    "numberMeasure": "Пронумеровать такт в {{count}} доли",
+    "numberMeasure_one": "Пронумеровать такт в {{count}} долю",
+    "numberMeasure_few": "Пронумеровать такт в {{count}} доли",
+    "numberMeasure_many": "Пронумеровать такт в {{count}} долей",
+    "numberMeasure_other": "Пронумеровать такт в {{count}} доли",
+    "numberHeld": "Пронумеровать первые {{count}} доли",
+    "numberHeld_one": "Пронумеровать первую {{count}} долю",
+    "numberHeld_few": "Пронумеровать первые {{count}} доли",
+    "numberHeld_many": "Пронумеровать первые {{count}} долей",
+    "numberHeld_other": "Пронумеровать первые {{count}} доли"
   },
   "dropCap": {
     "lineSpan": "Количество строк для буквицы"

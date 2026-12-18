@@ -34,13 +34,12 @@ import {
   getNumberBars,
 } from './LegacyBars';
 import { getWarningAnchors } from './MeasureFeedback';
-import type { NumberedMeasureEdit } from './NumberedMeasures';
+import type { MeasureFix, NumberedMeasureEdit } from './NumberedMeasures';
 import {
-  canFitBar,
-  canFitNumber,
   deleteNumberedBar,
   fitNumberedMeasure,
   fitPastedMeasures,
+  getMeasureFixes,
   getNumberedInsertionChanges,
   insertsBeforeBar,
   toggleNumberedMeasure,
@@ -158,15 +157,9 @@ function document(elements: ScoreElement[]) {
       apply(toggleNumberedMeasure(list, analysis(), index, index)),
     remove: (position: BeatBoundary) =>
       apply(deleteNumberedBar(list, position, pageSetup)),
-    fit: (change: 'bar' | 'number') =>
-      apply(
-        fitNumberedMeasure(
-          list,
-          analysis(),
-          analysis().derivation.measures[0],
-          change,
-        ),
-      ),
+    /** Presses a fix on a measure's warning, the first marked one by default. */
+    fit: (change: MeasureFix, measure = analysis().derivation.measures[0]) =>
+      apply(fitNumberedMeasure(list, analysis(), measure, change)),
     insert,
     /** Types a neume after the selected one at `index`. */
     typeAfter: (index: number) =>
@@ -416,6 +409,43 @@ describe('a pick-up', () => {
     expect(score.warnings()).toEqual([]);
   });
 
+  it('is marked by the fix on its warning, as Bar would', () => {
+    const score = document([n({ bar: true }), n(), n()]);
+    const [measure] = score.analysis().measures;
+    expect(
+      getMeasureFixes(score.analysis(), measure).map(({ kind }) => kind),
+    ).toEqual(['pickUp']);
+    score.fit('number', measure);
+    expect(score.text()).toBe('^x| x x');
+    expect(score.warnings()).toEqual([]);
+  });
+
+  it('stays a measure when the score is saved and opened again', () => {
+    const score = document([new ModeKeyElement(), ...isons(4)]);
+    score.bar(1);
+    const loaded = SaveService.LoadScoreFromJson(
+      JSON.parse(
+        JSON.stringify(SaveService.SaveScoreToJson(score.workspace.score)),
+      ),
+    );
+    expect(document(loaded.staff.elements).warnings()).toEqual([]);
+  });
+});
+
+describe('beats left over before a bar', () => {
+  it('are numbered by the fix on their warning', () => {
+    const score = document([
+      n(),
+      n({ time: TimeNeume.Klasma_Top, bar: true }),
+      ...isons(2),
+    ]);
+    const [measure] = score.analysis().measures;
+    expect(measure.warnings).toEqual(['oddBeats']);
+    score.fit('number', measure);
+    expect(score.text()).toBe('^3x x| x x');
+    expect(score.warnings()).toEqual([]);
+  });
+
   it('can be any beat, and leaves a warning on a beat left before it', () => {
     const score = document(isons(6));
     score.bar(1);
@@ -506,6 +536,63 @@ describe('a numbered measure that grows past 12 beats', () => {
   });
 });
 
+describe('a two-beat measure held over its bar', () => {
+  const held = () => n({ time: TimeNeume.Klasma_Top });
+  const heldMeasure = (score: ReturnType<typeof document>) =>
+    score
+      .analysis()
+      .measures.find((measure) => measure.warnings.includes('heldOverBar'))!;
+
+  it('is numbered as it is, as Bar on its neumes would', () => {
+    const score = document([n(), held(), ...isons(3)]);
+    score.fit('number', heldMeasure(score));
+    expect(score.text()).toBe('^4x x x| x x');
+    expect(score.warnings()).toEqual([]);
+    score.undo();
+    expect(score.text()).toBe('x x x x x');
+  });
+
+  it('is numbered only up to the held neume', () => {
+    const score = document([n(), held(), ...isons(3)]);
+    score.fit('held', heldMeasure(score));
+    expect(score.text()).toBe('^3x x| x x x');
+    expect(score.warnings()).toEqual([]);
+  });
+
+  it('stores its bar before a martyria after it, as Bar does', () => {
+    const elements = () => [n(), held(), n(), new MartyriaElement(), n(), n()];
+    const fixed = document(elements());
+    fixed.fit('number', heldMeasure(fixed));
+    const marked = document(elements());
+    marked.mark(0, 2);
+    expect(fixed.text()).toBe('^4x x x| m x x');
+    expect(marked.text()).toBe(fixed.text());
+  });
+
+  it('keeps a bar already after a martyria, as Bar does', () => {
+    const elements = () => {
+      const martyria = new MartyriaElement();
+      martyria.barAfter = createBar(MeasureEdge);
+      return [n(), held(), n(), martyria, n(), n()];
+    };
+    const fixed = document(elements());
+    fixed.fit('number', heldMeasure(fixed));
+    const marked = document(elements());
+    marked.mark(0, 2);
+    expect(fixed.text()).toBe('^4x x x m| x x');
+    expect(marked.text()).toBe(fixed.text());
+  });
+
+  it('offers no number with no glyph for its beats', () => {
+    const score = document([n(), ...Array.from({ length: 5 }, held), n()]);
+    const measure = heldMeasure(score);
+    expect(measure.beats).toBe(12);
+    expect(
+      getMeasureFixes(score.analysis(), measure).map(({ change }) => change),
+    ).toEqual(['held']);
+  });
+});
+
 describe('beats that do not agree with the number', () => {
   it('can give way to the number, or the number to them', () => {
     const score = document([
@@ -515,7 +602,9 @@ describe('beats that do not agree with the number', () => {
       ...isons(3),
     ]);
     const [measure] = score.measures();
-    expect([canFitBar(measure), canFitNumber(measure)]).toEqual([true, true]);
+    expect(
+      getMeasureFixes(score.analysis(), measure).map(({ change }) => change),
+    ).toEqual(['bar', 'number']);
 
     score.fit('bar');
     expect(score.text()).toBe('^4x x x x| x x');

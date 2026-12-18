@@ -20,10 +20,12 @@ import {
 } from './BarEditing';
 import type { BeatBoundary, ElementBeatCount } from './BeatCounting';
 import { beatsBetween, findBeatsEnd, isZeroBeatsBetween } from './BeatCounting';
+import { findHeldEnd, startsStretch } from './ImplicitMeasures';
 import {
   BarChangeSet,
   deleteMarkedBar,
   dropPastedBars,
+  edgeBeside,
   endsMeasureAt,
   findLastEdge,
   getMeasureExtent,
@@ -38,6 +40,7 @@ import {
   findBoundaryAt,
   findFirstNote,
   hidesMeasureStarts,
+  isMarkedMeasureSpan,
   isMeasureBreak,
   lowerBound,
 } from './MeasureDerivation';
@@ -263,6 +266,25 @@ export function toggleNumberedMeasure(
     return removeMeasure(list, analysis, current);
   }
 
+  return markNumberedMeasure(
+    list,
+    analysis,
+    extent,
+    elements[first] as NoteElement,
+  );
+}
+
+// Makes `extent` a marked measure, numbered on `note`, its first, with the
+// count of its beats if that is a whole 2 to 8. The measures it overlaps lose
+// their numbers.
+function markNumberedMeasure(
+  list: BarList,
+  analysis: MeasureAnalysis,
+  extent: { start: BeatBoundary; end: BeatBoundary },
+  note: NoteElement,
+): NumberedMeasureEdit {
+  const { elements } = list;
+  const { counts, derivation } = analysis;
   const numbers = new Map<NoteElement, MeasureNumberChange>();
   for (const measure of derivation.measures) {
     if (
@@ -271,13 +293,12 @@ export function toggleNumberedMeasure(
       (compare(measure.start, extent.start) >= 0 ||
         isMarked(list, analysis, measure))
     ) {
-      const note = getFirstNote(elements, measure.start, measure.end);
-      if (note?.measureNumber != null) {
-        numbers.set(note, clearNumber(note));
+      const first = getFirstNote(elements, measure.start, measure.end);
+      if (first?.measureNumber != null) {
+        numbers.set(first, clearNumber(first));
       }
     }
   }
-  const note = elements[first] as NoteElement;
   const measureNumber = getNumberForBeats(
     beatsBetween(counts, extent.start, extent.end),
   );
@@ -333,46 +354,146 @@ export function deleteNumberedBar(
 }
 
 /**
- * Corrects a measure with other beats than its number: either its end moves
- * to where the number says ('bar'), or the number becomes the counted beats
- * ('number').
+ * A fix offered on a measure warning: for a numbered measure with other beats
+ * than its number, its end moves to where the number says ('bar'), or the
+ * number becomes the counted beats ('number'). An implicit measure held over
+ * its bar, or with beats left over (see ImplicitMeasures), is marked as it is
+ * ('number'): numbered, or without a number for one beat, such as a pick-up.
+ * One held over its bar can instead be numbered only up to the held neume
+ * ('held'). Both are what Bar (Ctrl/Cmd+B) on those neumes would do.
  */
+export type MeasureFix = 'bar' | 'number' | 'held';
+
+/**
+ * How a fix offered on a measure warning reads: fit the bar ('fitBar'), change
+ * the number ('fitNumber'), number an implicit measure ('number'), mark one
+ * beat as a pick-up ('pickUp') or a 1-beat measure ('oneBeat'), or number up
+ * to the held neume ('held').
+ */
+export type MeasureFixKind =
+  'fitBar' | 'fitNumber' | 'number' | 'pickUp' | 'oneBeat' | 'held';
+
+/** A fix that applies to a measure, with the beats it gives it. */
+export interface MeasureFixOption {
+  change: MeasureFix;
+  kind: MeasureFixKind;
+  beats: number;
+}
+
+/** Applies a fix that getMeasureFixes offers. */
 export function fitNumberedMeasure(
   list: BarList,
   analysis: MeasureAnalysis,
   measure: Measure,
-  change: 'bar' | 'number',
+  change: MeasureFix,
 ): NumberedMeasureEdit {
+  const fix = findFix(analysis.counts, measure, change);
+  if (fix === null) {
+    return noEdit;
+  }
   if (change === 'bar') {
-    return canFitBar(measure)
-      ? {
-          bars: moveEnd(list, analysis, measure, measure.fitPosition!),
-          numbers: [],
-        }
-      : noEdit;
+    return { bars: moveEnd(list, analysis, measure, fix.end), numbers: [] };
   }
   const note = getFirstNote(list.elements, measure.start, measure.end);
-  return note === null || !canFitNumber(measure)
-    ? noEdit
-    : {
-        bars: [],
-        numbers: [{ note, measureNumber: getNumberForBeats(measure.beats) }],
-      };
+  if (note === null) {
+    return noEdit;
+  }
+  if (measure.implicit) {
+    return markNumberedMeasure(
+      list,
+      analysis,
+      { start: measure.start, end: endBesideLastNote(list, fix.end) },
+      note,
+    );
+  }
+  return {
+    bars: [],
+    numbers: [{ note, measureNumber: getNumberForBeats(fix.beats) }],
+  };
 }
 
-/** Whether a measure's bar can go where its number says. */
-export function canFitBar(measure: Measure) {
-  return (
-    measure.warnings.includes('beatsMismatch') && measure.fitPosition != null
-  );
+// An implicit measure ends after the martyriae and the like that follow its
+// last neume. Bar (see getMeasureExtent) ends it right after the neume, or at
+// a bar already beyond them, so a fix stores its bar there too.
+function endBesideLastNote(list: BarList, end: BeatBoundary): BeatBoundary {
+  if (end.position === 'inside' || isNote(list.elements[end.index])) {
+    return end;
+  }
+  const last = findNote(list.elements, end.index, 0, -1);
+  return last === null ? end : (edgeBeside(list, last, 1) ?? after(last));
 }
 
-/** Whether a measure's number can be what its bars say. */
-export function canFitNumber(measure: Measure) {
-  return (
-    measure.warnings.includes('beatsMismatch') &&
-    getNumberForBeats(measure.beats) !== null
-  );
+/** The fixes offered on a measure's warning, the main one first. */
+export function getMeasureFixes(
+  { counts, measures }: Pick<BarAnalysis, 'counts' | 'measures'>,
+  measure: Measure,
+): MeasureFixOption[] {
+  const order: MeasureFix[] = measure.implicit
+    ? ['number', 'held']
+    : ['bar', 'number'];
+  return order.flatMap((change) => {
+    const fix = findFix(counts, measure, change);
+    if (fix === null) {
+      return [];
+    }
+    const kind: MeasureFixKind =
+      change !== 'number'
+        ? change === 'bar'
+          ? 'fitBar'
+          : 'held'
+        : !measure.implicit
+          ? 'fitNumber'
+          : fix.beats !== 1
+            ? 'number'
+            : startsStretch(measures, measure)
+              ? 'pickUp'
+              : 'oneBeat';
+    return [{ change, kind, beats: fix.beats }];
+  });
+}
+
+// Where a fix ends a measure, with the beats it gives it, or null if it does
+// not apply (see MeasureFix).
+function findFix(
+  counts: readonly ElementBeatCount[],
+  measure: Measure,
+  change: MeasureFix,
+): { end: BeatBoundary; beats: number } | null {
+  const isHeld = measure.warnings.includes('heldOverBar');
+  if (isHeld || measure.warnings.includes('oddBeats')) {
+    // A measure that starts inside a neume would be numbered on the neume
+    // after, which Bar never does.
+    if (measure.start.position === 'inside' || measure.beats === null) {
+      return null;
+    }
+    const fixed =
+      change === 'number'
+        ? { end: measure.end, beats: measure.beats }
+        : change === 'held' && isHeld
+          ? findHeldEnd(counts, measure)
+          : null;
+    // One beat needs no number: a pick-up, say.
+    return fixed !== null &&
+      (fixed.beats === 1 || getNumberForBeats(fixed.beats) !== null) &&
+      isMarkedMeasureSpan(fixed.beats, measure.start, fixed.end)
+      ? fixed
+      : null;
+  }
+  if (!measure.warnings.includes('beatsMismatch')) {
+    return null;
+  }
+  switch (change) {
+    case 'bar':
+      return measure.fitPosition !== null && measure.expectedBeats !== null
+        ? { end: measure.fitPosition, beats: measure.expectedBeats }
+        : null;
+    case 'number':
+      return measure.beats !== null && getNumberForBeats(measure.beats) !== null
+        ? { end: measure.end, beats: measure.beats }
+        : null;
+    case 'held':
+      return null;
+  }
 }
 
 /**

@@ -106,12 +106,25 @@
     "noNumber": "A beat number must be a whole number from 2 to 8, but this measure has {{beats}} beats.",
     "notWhole": "The beats of this measure do not add up to a whole number: {{beats}}.",
     "oddBeats": "Measures without a number have 2 beats, but here the total is {{beats}}.",
+    "heldOverBar": "Measures without a number have 2 beats, but a neume is held over where the bar would go, making {{beats}}.",
     "fitBar": "Fit bar to {{count}} beats",
     "fitBar_one": "Fit bar to {{count}} beat",
     "fitBar_few": "Fit bar to {{count}} beats",
     "fitBar_many": "Fit bar to {{count}} beats",
     "fitBar_other": "Fit bar to {{count}} beats",
-    "fitNumber": "Change number to {{number}}"
+    "fitNumber": "Change number to {{number}}",
+    "markPickUp": "Make it a pick-up",
+    "markOneBeat": "Mark as a 1-beat measure",
+    "numberMeasure": "Number as {{count}} beats",
+    "numberMeasure_one": "Number as {{count}} beat",
+    "numberMeasure_few": "Number as {{count}} beats",
+    "numberMeasure_many": "Number as {{count}} beats",
+    "numberMeasure_other": "Number as {{count}} beats",
+    "numberHeld": "Number the first {{count}} beats",
+    "numberHeld_one": "Number the first {{count}} beat",
+    "numberHeld_few": "Number the first {{count}} beats",
+    "numberHeld_many": "Number the first {{count}} beats",
+    "numberHeld_other": "Number the first {{count}} beats"
   },
   "dropCap": {
     "lineSpan": "Lines to Drop"

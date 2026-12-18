@@ -12,6 +12,7 @@ import type {
 } from '@/models/Element';
 import type { Measure } from '@/services/MeasureDerivation';
 import type { MeasureSpanIndex } from '@/services/MeasureFeedback';
+import type { MeasureFix } from '@/services/NumberedMeasures';
 
 // The caret is anchored to an element, the start of a page, or an empty footnote.
 export type InsertionCaret =
@@ -39,10 +40,9 @@ export interface ScorePageInteraction {
 export interface BarWarningView {
   inside: boolean;
   message: string;
-  // The "Fit bar to N beats" action, or null when it does not apply.
-  fitLabel: string | null;
-  // The "Change the number to N" action, or null.
-  renumberLabel: string | null;
+  // The fixes that apply, such as "Fit bar to N beats"; the first is the main
+  // one.
+  actions: { label: string; change: MeasureFix }[];
   measure: Measure;
 }
 
@@ -65,8 +65,8 @@ export interface ScorePageEvents {
   pressNeume: [element: ScoreElement];
   pressNeumeRange: [element: ScoreElement];
   selectBar: [bar: Bar];
-  // Makes the bar or the number of a numbered measure fit the other.
-  fitMeasure: [measure: Measure, change: 'bar' | 'number'];
+  // Applies a fix offered on a measure warning.
+  fitMeasure: [measure: Measure, change: MeasureFix];
   returnToFootnoteReference: [element: ScoreElement];
   activateFootnote: [id: string];
   selectLyrics: [element: NoteElement];

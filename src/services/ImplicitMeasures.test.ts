@@ -20,7 +20,7 @@ import { Staff } from '@/models/Staff';
 
 import { applyBarChanges } from './BarEditing';
 import { applyBarStylePreset } from './BarStyles';
-import { isOpenMeasure } from './ImplicitMeasures';
+import { isOpenMeasure, startsStretch } from './ImplicitMeasures';
 import {
   applyStaffBarFields,
   getLastBarAnalysis,
@@ -102,11 +102,21 @@ function derive(pattern: string, preset = BarStylePreset.SimonosPetras) {
   return { elements, ...getLastBarAnalysis(elements)! };
 }
 
-// Each measure as the elements [first, last] it holds, a star for a marked one.
+// Marks for the warnings of implicit measures: ! for beats left over, ? for
+// a neume held over a bar, + for a long measure.
+const warningMarks = (warnings: readonly string[]) =>
+  [
+    warnings.includes('oddBeats') ? '!' : '',
+    warnings.includes('heldOverBar') ? '?' : '',
+    warnings.includes('tooLong') ? '+' : '',
+  ].join('');
+
+// Each measure as the elements [first, last] it holds, a star for a marked one,
+// and its warning marks.
 function listMeasures(measures: readonly Measure[]) {
   return measures.map(
     ({ start, end, implicit, warnings }) =>
-      `${start.index + 1}-${end.index}${implicit ? '' : '*'}${warnings.includes('oddBeats') ? '!' : ''}`,
+      `${start.index + 1}-${end.index}${implicit ? '' : '*'}${warningMarks(warnings)}`,
   );
 }
 
@@ -148,8 +158,28 @@ describe('getShownMeasures', () => {
     expect(measuresOf('x x martyria x x')).toEqual(['0-2', '3-4']);
   });
 
-  it('joins the measures that a held neume covers', () => {
-    expect(measuresOf('x X x x x')).toEqual(['0-2', '3-4']);
+  it('joins the measures that a held neume covers, and flags them', () => {
+    expect(measuresOf('x X x x x')).toEqual(['0-2?', '3-4']);
+    expect(measuresOf('x X X x x x')).toEqual(['0-3?', '4-5']);
+  });
+
+  it('does not flag a held neume on the beat', () => {
+    expect(measuresOf('X x x X')).toEqual(['0-0', '1-2', '3-3']);
+  });
+
+  it('knows which measures start where counting starts again', () => {
+    const { measures } = derive('x x x | x x 3 x x x x');
+    expect(
+      measures
+        .filter(({ implicit }) => implicit)
+        .map((measure) => startsStretch(measures, measure)),
+    ).toEqual([true, false, true, true]);
+  });
+
+  it('flags a joined measure past 12 beats as long', () => {
+    const { measures } = derive(`x ${'X '.repeat(6)}x x x`);
+    expect(listMeasures(measures)).toEqual(['0-7+', '8-9']);
+    expect(measures[0].beats).toBeNull();
   });
 
   it('warns about a beat left before a number', () => {

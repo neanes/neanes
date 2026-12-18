@@ -79,7 +79,12 @@ export type MeasureWarning =
   /** A closed measure, or a part of one, has a fraction of a beat. */
   | 'notWhole'
   /** Beats left over from implicit measures (see ImplicitMeasures). */
-  | 'oddBeats';
+  | 'oddBeats'
+  /**
+   * An implicit measure of more than two beats, as a neume is held over
+   * where its bar would go (see ImplicitMeasures).
+   */
+  | 'heldOverBar';
 
 /**
  * A boundary after merging: bars with exactly zero beats between them (a bar

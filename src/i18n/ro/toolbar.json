@@ -106,12 +106,25 @@
     "noNumber": "Numărul de timpi trebuie să fie întreg, de la 2 la 8, dar această măsură are {{beats}} timpi.",
     "notWhole": "Timpii acestei măsuri nu dau un număr întreg: {{beats}}.",
     "oddBeats": "Măsurile fără număr au 2 timpi, dar aici totalul este {{beats}}.",
+    "heldOverBar": "Măsurile fără număr au 2 timpi, dar un neum este ținut peste locul barei, iar totalul devine {{beats}}.",
     "fitBar": "Potrivește bara la {{count}} timpi",
     "fitBar_one": "Potrivește bara la {{count}} timp",
     "fitBar_few": "Potrivește bara la {{count}} timpi",
     "fitBar_many": "Potrivește bara la {{count}} de timpi",
     "fitBar_other": "Potrivește bara la {{count}} de timpi",
-    "fitNumber": "Schimbă numărul în {{number}}"
+    "fitNumber": "Schimbă numărul în {{number}}",
+    "markPickUp": "Fă-o anacruză",
+    "markOneBeat": "Marchează ca măsură de 1 timp",
+    "numberMeasure": "Numerotează ca {{count}} timpi",
+    "numberMeasure_one": "Numerotează ca {{count}} timp",
+    "numberMeasure_few": "Numerotează ca {{count}} timpi",
+    "numberMeasure_many": "Numerotează ca {{count}} de timpi",
+    "numberMeasure_other": "Numerotează ca {{count}} de timpi",
+    "numberHeld": "Numerotează primii {{count}} timpi",
+    "numberHeld_one": "Numerotează primul {{count}} timp",
+    "numberHeld_few": "Numerotează primii {{count}} timpi",
+    "numberHeld_many": "Numerotează primii {{count}} de timpi",
+    "numberHeld_other": "Numerotează primii {{count}} de timpi"
   },
   "dropCap": {
     "lineSpan": "Linii de coborâre"

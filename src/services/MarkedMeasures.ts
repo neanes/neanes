@@ -282,9 +282,11 @@ export class BarChangeSet {
   }
 }
 
-// The measure edge nearest to a neume on one side, with no other neume
-// between: what lies there takes no beats.
-function edgeBeside(list: BarList, note: number, step: -1 | 1) {
+/**
+ * The measure edge nearest to a neume on one side, with no other neume
+ * between: what lies there takes no beats.
+ */
+export function edgeBeside(list: BarList, note: number, step: -1 | 1) {
   const { elements } = list;
   for (let index = step < 0 ? note - 1 : note; ; index += step) {
     if (isMeasureEdge(getBarAt(list, after(index)))) {

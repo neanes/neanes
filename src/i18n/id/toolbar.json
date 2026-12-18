@@ -106,12 +106,25 @@
     "noNumber": "Angka ketukan harus bilangan bulat dari 2 sampai 8, tetapi birama ini memiliki {{beats}} ketukan.",
     "notWhole": "Jumlah ketukan birama ini bukan bilangan bulat: {{beats}}.",
     "oddBeats": "Birama tanpa angka memiliki 2 ketukan, tetapi jumlahnya di sini {{beats}}.",
+    "heldOverBar": "Birama tanpa angka memiliki 2 ketukan, tetapi sebuah neume ditahan melewati tempat garis birama, sehingga jumlahnya menjadi {{beats}}.",
     "fitBar": "Sesuaikan garis birama ke {{count}} ketukan",
     "fitBar_one": "Sesuaikan garis birama ke {{count}} ketukan",
     "fitBar_few": "Sesuaikan garis birama ke {{count}} ketukan",
     "fitBar_many": "Sesuaikan garis birama ke {{count}} ketukan",
     "fitBar_other": "Sesuaikan garis birama ke {{count}} ketukan",
-    "fitNumber": "Ubah angka menjadi {{number}}"
+    "fitNumber": "Ubah angka menjadi {{number}}",
+    "markPickUp": "Jadikan birama gantung",
+    "markOneBeat": "Tandai sebagai birama 1 ketukan",
+    "numberMeasure": "Beri angka {{count}} ketukan",
+    "numberMeasure_one": "Beri angka {{count}} ketukan",
+    "numberMeasure_few": "Beri angka {{count}} ketukan",
+    "numberMeasure_many": "Beri angka {{count}} ketukan",
+    "numberMeasure_other": "Beri angka {{count}} ketukan",
+    "numberHeld": "Beri angka pada {{count}} ketukan pertama",
+    "numberHeld_one": "Beri angka pada {{count}} ketukan pertama",
+    "numberHeld_few": "Beri angka pada {{count}} ketukan pertama",
+    "numberHeld_many": "Beri angka pada {{count}} ketukan pertama",
+    "numberHeld_other": "Beri angka pada {{count}} ketukan pertama"
   },
   "dropCap": {
     "lineSpan": "Baris untuk Turun"

@@ -340,13 +340,14 @@ import {
 import { numbersStartMeasures } from '@/services/MeasureNumbers';
 import type {
   BarAnalysis,
+  MeasureFix,
+  MeasureFixOption,
   NumberedMeasureEdit,
 } from '@/services/NumberedMeasures';
 import {
-  canFitBar,
-  canFitNumber,
   deleteNumberedBar,
   fitNumberedMeasure,
+  getMeasureFixes,
   insertsBeforeBar,
   toggleNumberedMeasure,
   toggleTypedNumber,
@@ -1893,9 +1894,44 @@ function getMeasureWarningMessage(measure: Measure) {
             ns: 'toolbar',
             beats: getBeatsLabel(measure),
           });
+        case 'heldOverBar':
+          return t(($) => $.toolbar.measureFeedback.heldOverBar, {
+            ns: 'toolbar',
+            beats: getBeatsLabel(measure),
+          });
       }
     })
     .join(' ');
+}
+
+// The label of a fix offered on a measure warning.
+function getMeasureFixLabel({ kind, beats: count }: MeasureFixOption) {
+  switch (kind) {
+    case 'fitBar':
+      return t(($) => $.toolbar.measureFeedback.fitBar, {
+        ns: 'toolbar',
+        count,
+      });
+    case 'fitNumber':
+      return t(($) => $.toolbar.measureFeedback.fitNumber, {
+        ns: 'toolbar',
+        number: formatBeats(count),
+      });
+    case 'number':
+      return t(($) => $.toolbar.measureFeedback.numberMeasure, {
+        ns: 'toolbar',
+        count,
+      });
+    case 'pickUp':
+      return t(($) => $.toolbar.measureFeedback.markPickUp, { ns: 'toolbar' });
+    case 'oneBeat':
+      return t(($) => $.toolbar.measureFeedback.markOneBeat, { ns: 'toolbar' });
+    case 'held':
+      return t(($) => $.toolbar.measureFeedback.numberHeld, {
+        ns: 'toolbar',
+        count,
+      });
+  }
 }
 
 // Warnings depend only on the layout, not the selection, so they keep their
@@ -1908,18 +1944,10 @@ const measureWarnings = computed(() => {
     warnings.set(elements[anchor.index], {
       inside: anchor.position === 'inside',
       message: getMeasureWarningMessage(measure),
-      fitLabel: canFitBar(measure)
-        ? t(($) => $.toolbar.measureFeedback.fitBar, {
-            ns: 'toolbar',
-            count: measure.expectedBeats!,
-          })
-        : null,
-      renumberLabel: canFitNumber(measure)
-        ? t(($) => $.toolbar.measureFeedback.fitNumber, {
-            ns: 'toolbar',
-            number: formatBeats(measure.beats),
-          })
-        : null,
+      actions: getMeasureFixes(measureAnalysis.value, measure).map((fix) => ({
+        label: getMeasureFixLabel(fix),
+        change: fix.change,
+      })),
       measure,
     });
   }
@@ -1957,9 +1985,8 @@ const measureFeedback = computed((): MeasureFeedbackView => {
   };
 });
 
-// Drops a bar that closes a numbered measure at another number of beats, or
-// changes the number to the beats. One undo step.
-function fitMeasure(measure: Measure, change: 'bar' | 'number') {
+// Applies a fix offered on a measure warning. One undo step.
+function fitMeasure(measure: Measure, change: MeasureFix) {
   const analysis = measureAnalysis.value;
   applyMeasureEdit(
     fitNumberedMeasure(score.value.staff, analysis, measure, change),

@@ -138,6 +138,29 @@ function createDriver(socket, main) {
     });
   }
 
+  // Start composing text as an input method does, then press a key that the
+  // input method handles itself.
+  async function composeAndPress(text, code) {
+    await send('Input.imeSetComposition', {
+      text,
+      selectionStart: text.length,
+      selectionEnd: text.length,
+    });
+    await send('Input.dispatchKeyEvent', {
+      type: 'rawKeyDown',
+      code,
+      key: code,
+      // The code browsers report for a key handled by an input method.
+      windowsVirtualKeyCode: 229,
+    });
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', code, key: code });
+  }
+
+  // Commit text, ending any composition.
+  async function insertText(text) {
+    await send('Input.insertText', { text });
+  }
+
   async function clickAt(point, clickCount = 1) {
     await send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...point });
     for (const type of ['mousePressed', 'mouseReleased']) {
@@ -273,6 +296,8 @@ function createDriver(socket, main) {
     evaluate,
     editor,
     key,
+    composeAndPress,
+    insertText,
     click,
     clickAt,
     frame,
@@ -302,8 +327,17 @@ const keyCodes = {
 
 async function runEdits(driver, rtl) {
   const lyric = rtl ? 'آمين' : 'καλλιφωνότατα';
-  const { editor, key, click, edit, select, setInsertMode, elementCount } =
-    driver;
+  const {
+    editor,
+    key,
+    composeAndPress,
+    insertText,
+    click,
+    edit,
+    select,
+    setInsertMode,
+    elementCount,
+  } = driver;
   const noteIndex = (which) => `(() => {
     const elements = e.elements.value;
     const notes = elements.map((x, i) => [x, i]).filter(([x]) => x.elementType === 'Note');
@@ -487,6 +521,84 @@ async function runEdits(driver, rtl) {
       'Markup in lyrics was not shown as typed',
     );
   }
+
+  // Text typed right after a quick second Tab goes to the lyric it moved to.
+  // Nothing is edited before the first Tab, so that no layout delays the
+  // second.
+  const [skippedNote, typedNote] = await editor(`
+    const notes = e.elements.value.filter((x) => x.elementType === 'Note');
+    const index = notes.findIndex((x) => x.id === ${lyricNoteId});
+    return notes.slice(index + 1, index + 3).map(({ id, lyrics }) => ({ id, lyrics }));
+  `);
+  const lyricsOf = (id) =>
+    editor(`return e.elements.value.find((x) => x.id === ${id}).lyrics;`);
+  const quickLyric = rtl ? 'س' : 'ξ';
+  await click(lyricBox, 'lyrics of a note');
+  await assertLyricFocus(lyricNoteId, 'Lyrics did not take focus');
+  await edit('type after a quick second Tab', async () => {
+    await key('Tab', { key: 'Tab' });
+    await key('Tab', { key: 'Tab' });
+    await key('KeyA', { key: quickLyric, text: quickLyric });
+    await assertLyricFocus(
+      typedNote.id,
+      'Focus did not move two lyrics after a quick second Tab',
+    );
+    await key('Tab', { key: 'Tab' });
+  });
+  assert.equal(
+    await lyricsOf(skippedNote.id),
+    skippedNote.lyrics,
+    'Typing after a quick second Tab changed the skipped lyric',
+  );
+  assert.equal(
+    (await lyricsOf(typedNote.id)).replaceAll('ـ', ''),
+    quickLyric,
+    'Typing after a quick second Tab did not reach the lyric',
+  );
+
+  // Shift+Tab from the first lyric moves to the drop cap before it. The lyric
+  // stays selected, but Tab must return to it, not to the one after it.
+  const firstNoteId = await editor(`
+    const elements = e.elements.value;
+    const index = elements.findIndex((x) => x.elementType === 'Note');
+    return elements[index - 1]?.elementType === 'DropCap' ? elements[index].id : null;
+  `);
+  if (firstNoteId !== null) {
+    await driver.evaluate(
+      `document.querySelector('#element-${firstNoteId} .lyrics').focus()`,
+    );
+    await assertLyricFocus(firstNoteId, 'The first lyric did not take focus');
+    await key('Tab', { key: 'Tab', modifiers: SHIFT });
+    assert.ok(
+      await driver.evaluate(`document.activeElement.matches('.drop-cap')`),
+      'Shift+Tab from the first lyric did not move to the drop cap',
+    );
+    await key('Tab', { key: 'Tab' });
+    await driver.frame();
+    await assertLyricFocus(
+      firstNoteId,
+      'Tab from the drop cap did not return to the first lyric',
+    );
+    console.log('  ok Tab from a drop cap');
+  }
+
+  // Tab belongs to the input method while it is composing.
+  const lyricBeforeComposing = await committedLyric();
+  await click(lyricBox, 'lyrics of a note');
+  await assertLyricFocus(lyricNoteId, 'Lyrics did not take focus');
+  await composeAndPress(quickLyric, 'Tab');
+  await driver.frame();
+  assert.equal(
+    await committedLyric(),
+    lyricBeforeComposing,
+    'Tab committed lyrics while an input method was composing',
+  );
+  await assertLyricFocus(
+    lyricNoteId,
+    'Tab left the lyric while an input method was composing',
+  );
+  await insertText(quickLyric);
+  console.log('  ok Tab while an input method is composing');
 
   const neumeId = await editor(
     `return e.elements.value[${noteIndex('() => 0')}].id;`,

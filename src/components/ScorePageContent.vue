@@ -268,7 +268,7 @@
       class="bar-tick"
       :class="tick.classes"
       :style="tick.style"
-      @click.exact.stop="emit('selectBar', tick.bar)"
+      @mousedown.left.exact.stop="emit('selectBar', tick.bar)"
     />
     <div
       v-for="element in elementsToRender(line.elements)"

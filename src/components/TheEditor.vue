@@ -2952,10 +2952,12 @@ const pageHandlers: ScorePageHandlers = {
   },
   fitMeasure,
   selectBar: (bar) => {
-    // A bar inside a neume is not a stop; clicking it selects the neume.
+    // A bar inside a neume is not a stop; pressing it selects the neume. Find
+    // the bar before the blur, as its layout can replace the bar.
     const raw = toRaw(bar);
     for (const staff of score.value.staves) {
       if (toRaw(staff.startBar) === raw) {
+        blurActiveElement();
         selectBar(staff);
         return;
       }
@@ -2968,7 +2970,9 @@ const pageHandlers: ScorePageHandlers = {
       );
       if (index >= 0) {
         const element = staff.elements[index];
-        if (elements[index].barAfter === raw) {
+        const isStop = elements[index].barAfter === raw;
+        blurActiveElement();
+        if (isStop) {
           selectBar(element);
         } else {
           selectedElement.value = element;

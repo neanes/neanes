@@ -13,7 +13,7 @@
         :style="measureBarLeftStyle"
         class="measure-bar"
         :class="{ 'selected-bar': isSameBar(neume.measureBarLeftSource) }"
-        @click.exact="onClickBar($event, neume.measureBarLeftSource)"
+        @mousedown.left.exact="onPressBar($event, neume.measureBarLeftSource)"
       />
       <Neume
         v-if="hasTempoLeft"
@@ -29,7 +29,7 @@
         :neume="neume.drawnMeasureBarLeft!"
         :style="measureBarStyle"
         :class="{ 'selected-bar': isSameBar(neume.measureBarLeftSource) }"
-        @click.exact="onClickBar($event, neume.measureBarLeftSource)"
+        @mousedown.left.exact="onPressBar($event, neume.measureBarLeftSource)"
       />
       <Neume
         v-if="hasQuantitativeNeume"
@@ -52,7 +52,7 @@
         :style="measureBarRightStyle"
         class="measure-bar"
         :class="{ 'selected-bar': isSameBar(neume.measureBarRightSource) }"
-        @click.exact="onClickBar($event, neume.measureBarRightSource)"
+        @mousedown.left.exact="onPressBar($event, neume.measureBarRightSource)"
       />
     </template>
   </div>
@@ -95,7 +95,7 @@ function isSameBar(bar: Bar | null) {
   return bar != null && toRaw(bar) === toRaw(props.selectedBar);
 }
 
-function onClickBar(event: MouseEvent, bar: Bar | null) {
+function onPressBar(event: MouseEvent, bar: Bar | null) {
   if (bar != null) {
     event.stopPropagation();
     emit('select-bar', bar);

@@ -11,7 +11,7 @@
       :style="measureBarLeftStyle"
       class="measure-bar"
       :class="{ 'selected-bar': isLeftBarSelected }"
-      @click.exact="onClickBar($event, measureBarLeftSource)"
+      @mousedown.left.exact="onPressBar($event, measureBarLeftSource)"
     />
     <Neume
       v-if="note.vareia && !pageSetup.melkiteRtl"
@@ -94,7 +94,7 @@
       :neume="getMeasureBarLeft!"
       :style="measureBarLeftStyle"
       :class="{ 'selected-bar': isLeftBarSelected }"
-      @click.exact="onClickBar($event, measureBarLeftSource)"
+      @mousedown.left.exact="onPressBar($event, measureBarLeftSource)"
     />
     <Popover v-if="barWarning != null">
       <PopoverTrigger as-child>
@@ -104,6 +104,7 @@
           :class="{ inside: barWarning.inside }"
           :aria-label="barWarning.message"
           :title="barWarning.message"
+          @mousedown.stop
           @click.stop
         >
           <PhWarning weight="fill" size="100%" />
@@ -128,7 +129,7 @@
       :style="measureBarRightStyle"
       class="measure-bar"
       :class="{ 'selected-bar': isRightBarSelected }"
-      @click.exact="onClickBar($event, measureBarRightSource)"
+      @mousedown.left.exact="onPressBar($event, measureBarRightSource)"
     />
     <Neume v-if="hasTie" :neume="note.tie!" :style="tieStyle" />
     <Neume
@@ -221,7 +222,7 @@ const isRightBarSelected = computed(() =>
   isSameBar(measureBarRightSource.value),
 );
 
-function onClickBar(event: MouseEvent, bar: Bar | null) {
+function onPressBar(event: MouseEvent, bar: Bar | null) {
   if (bar != null) {
     event.stopPropagation();
     emit('select-bar', bar);

@@ -1,3 +1,8 @@
+import { migrateLegacyBars } from '@/services/BarMigration';
+import type { pickBarStyle } from '@/services/BarPass';
+
+import type { Bar } from './Bar';
+import { cloneBar } from './Bar';
 import { AcceptsLyricsOption, NoteElement } from './Element';
 import type {
   Accidental,
@@ -23,6 +28,8 @@ export interface NeumeCombination {
   description?: string;
 
   elements: NoteElement[];
+  /** The bar style it was saved from. Absent from older combinations. */
+  barStyle?: ReturnType<typeof pickBarStyle> | null;
 }
 
 export type NeumeCombinationSource = 'built-in' | 'user';
@@ -44,8 +51,11 @@ export interface NeumeCombinationNotePayload {
   accidental: Accidental | null;
   secondaryAccidental: Accidental | null;
   tertiaryAccidental: Accidental | null;
-  measureBarLeft: MeasureBar | null;
-  measureBarRight: MeasureBar | null;
+  // Absent from older combinations, which have the legacy slots below.
+  barAfter?: Bar | null;
+  barInside?: Bar | null;
+  measureBarLeft?: MeasureBar | null;
+  measureBarRight?: MeasureBar | null;
   measureNumber: MeasureNumber | null;
   noteIndicator: boolean;
   ison: Ison | null;
@@ -62,10 +72,10 @@ export interface NeumeCombinationNotePayload {
   isonOffsetY: number | null;
   koronisOffsetX: number | null;
   koronisOffsetY: number | null;
-  measureBarLeftOffsetX: number | null;
-  measureBarLeftOffsetY: number | null;
-  measureBarRightOffsetX: number | null;
-  measureBarRightOffsetY: number | null;
+  measureBarLeftOffsetX?: number | null;
+  measureBarLeftOffsetY?: number | null;
+  measureBarRightOffsetX?: number | null;
+  measureBarRightOffsetY?: number | null;
   measureNumberOffsetX: number | null;
   measureNumberOffsetY: number | null;
   noteIndicatorOffsetX: number | null;
@@ -238,8 +248,8 @@ export function serializeNeumeCombinationNote(
     accidental: note.accidental,
     secondaryAccidental: note.secondaryAccidental,
     tertiaryAccidental: note.tertiaryAccidental,
-    measureBarLeft: note.measureBarLeft,
-    measureBarRight: note.measureBarRight,
+    barAfter: cloneBar(note.barAfter),
+    barInside: cloneBar(note.barInside),
     measureNumber: note.measureNumber,
     noteIndicator: note.noteIndicator,
     ison: note.ison,
@@ -256,10 +266,6 @@ export function serializeNeumeCombinationNote(
     isonOffsetY: note.isonOffsetY,
     koronisOffsetX: note.koronisOffsetX,
     koronisOffsetY: note.koronisOffsetY,
-    measureBarLeftOffsetX: note.measureBarLeftOffsetX,
-    measureBarLeftOffsetY: note.measureBarLeftOffsetY,
-    measureBarRightOffsetX: note.measureBarRightOffsetX,
-    measureBarRightOffsetY: note.measureBarRightOffsetY,
     measureNumberOffsetX: note.measureNumberOffsetX,
     measureNumberOffsetY: note.measureNumberOffsetY,
     noteIndicatorOffsetX: note.noteIndicatorOffsetX,
@@ -293,7 +299,21 @@ export function hydrateNeumeCombinationNote(
   const note = new NoteElement();
   Object.assign(note, payload);
   note.acceptsLyrics = payload.acceptsLyrics ?? AcceptsLyricsOption.Default;
+  note.barAfter = cloneBar(payload.barAfter ?? null);
+  note.barInside = cloneBar(payload.barInside ?? null);
   return note as NoteElement;
+}
+
+/**
+ * The neumes of a combination from storage. Bars in the legacy slots of older
+ * combinations become bars between and inside the neumes.
+ */
+export function hydrateNeumeCombination(
+  payloads: readonly NeumeCombinationNotePayload[],
+): NoteElement[] {
+  const elements = payloads.map(hydrateNeumeCombinationNote);
+  migrateLegacyBars({ elements, startBar: null });
+  return elements;
 }
 
 export const NeumeCommonCombinations = {

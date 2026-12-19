@@ -203,6 +203,34 @@ export class BarChangeSet {
     this.set(end, withoutEnd(getBarAt(this.list, end)));
   }
 
+  /**
+   * Removes every measure with a part between `from` and `to` (see
+   * removeMeasure), and returns where they were.
+   */
+  public removeMeasuresBetween(from: BeatBoundary, to: BeatBoundary) {
+    const removed: { start: BeatBoundary; end: BeatBoundary }[] = [];
+    const remove = (placed: PlacedBar | null) => {
+      const end = placed === null ? null : measureEndAfter(this.list, placed);
+      if (end !== null && compare(end, from) > 0) {
+        removed.push({ start: placed!.position, end });
+      }
+    };
+    remove(edgeBefore(this.list, from));
+    for (const position of [
+      from,
+      ...everyPosition(this.list.elements, from.index + 1, to.index + 1),
+    ]) {
+      const bar = getBarAt(this.list, position);
+      if (isMeasureEdge(bar) && compare(position, to) < 0) {
+        remove({ position, bar });
+      }
+    }
+    for (const { start, end } of removed) {
+      this.removeMeasure(start, end);
+    }
+    return removed;
+  }
+
   /** Puts the bars of a measure at `start` and `end`, keeping edges there. */
   public markMeasure(start: BeatBoundary, end: BeatBoundary) {
     const startBar = this.edgeAt(start);

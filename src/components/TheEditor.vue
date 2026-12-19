@@ -280,6 +280,7 @@ import {
   getMartyriaAlignmentChange,
 } from '@/services/elementEditing';
 import { getInsertionChanges } from '@/services/elementInsertion';
+import { getOverwriteChanges } from '@/services/elementOverwrite';
 import { getRemovalChanges } from '@/services/elementRemoval';
 import { fontCatalog } from '@/services/FontCatalog';
 import {
@@ -3282,6 +3283,13 @@ function setSelectionRange(element: ScoreElement) {
     selectedElement.value = null;
   } else if (selectionRange.value != null) {
     selectionRange.value.end = elementIndex;
+  } else if (selectedBarOwner.value != null) {
+    // From a bar, the range starts at the element on that side of it.
+    const before = indexOfSelectedBar();
+    selectionRange.value = {
+      start: elementIndex > before ? before + 1 : before,
+      end: elementIndex,
+    };
   } else if (isNothingSelected()) {
     // From the insertion slot, the range starts at the nearest element, as
     // with Shift+Arrow.
@@ -4002,7 +4010,7 @@ function addNeumeCombination(combo: NeumeCombination) {
     initialMartyriaStyles: clipboard.value.initialMartyriaStyles.slice(),
   };
   clipboard.value = {
-    barStyle: null,
+    barStyle: combo.barStyle ?? null,
     footnotes: [],
     elements: combo.elements,
     paragraphStyleIds: [],
@@ -5788,7 +5796,14 @@ function onCutScoreElements() {
 
     clipboard.value = createClipboardState([selectedElement.value]);
 
-    removeScoreElement(selectedElement.value);
+    // The number goes with the neume, as when cutting a range.
+    commandService.value.executeAsBatch(
+      removalCommands([selectedElement.value], activeStaff.value, {
+        moveMeasureNumbers: false,
+      }),
+    );
+
+    refreshStaffLyrics();
 
     selectedElement.value = activeElements.value[currentIndex] ?? null;
 
@@ -5807,6 +5822,7 @@ function onCopyScoreElements() {
 function cloneClipboardForPaste(
   includeLyrics: boolean,
   importedStyles: ImportedClipboardStyles,
+  overwrites: boolean,
 ) {
   const elements = clipboard.value.elements.map((element) => {
     const clone = element.clone({ includeLyrics });
@@ -5819,11 +5835,19 @@ function cloneClipboardForPaste(
     clipboard.value.footnotes,
     clipboard.value.barStyle,
     score.value.pageSetup,
-    {
-      destination: activeStaff.value,
-      index,
-      beforeBar: insertsBeforeSelectedBar(index),
-    },
+    // Elements pasted over others replace the measures there, rather than
+    // joining them (see getOverwriteChanges).
+    overwrites && insertionIndexOrSelection() < activeElements.value.length
+      ? {
+          destination: { elements: [], startBar: null },
+          index: 0,
+          beforeBar: false,
+        }
+      : {
+          destination: activeStaff.value,
+          index,
+          beforeBar: insertsBeforeSelectedBar(index),
+        },
   );
   const footnotes = prepareFootnotePaste(elements, capturedFootnotes);
   for (const footnote of footnotes) {
@@ -5846,7 +5870,10 @@ function collectClipboardParagraphStylesForPaste(includeLyrics: boolean) {
 
 // Resolves every style the clipboard carries against the score, and clones
 // the clipboard content with its references rewritten to match.
-function resolveClipboardStylesForPaste(includeLyrics: boolean) {
+function resolveClipboardStylesForPaste(
+  includeLyrics: boolean,
+  overwrites = false,
+) {
   const importedStyles = importClipboardStyles(
     {
       paragraphStyles: collectClipboardParagraphStylesForPaste(includeLyrics),
@@ -5858,7 +5885,11 @@ function resolveClipboardStylesForPaste(includeLyrics: boolean) {
 
   return {
     importedStylesCommand: createImportedStylesCommand(importedStyles.imported),
-    pastedElements: cloneClipboardForPaste(includeLyrics, importedStyles),
+    pastedElements: cloneClipboardForPaste(
+      includeLyrics,
+      importedStyles,
+      overwrites,
+    ),
   };
 }
 
@@ -5949,6 +5980,14 @@ function onPasteScoreElementsInsert(includeLyrics: boolean) {
   save();
 }
 
+// Layout derives the drawn bars from the stored ones (see BarPass), so a paste
+// must not write them.
+function withoutBarSlots<T extends object>(properties: T) {
+  return Object.fromEntries(
+    Object.entries(properties).filter(([key]) => !/^measureBar/.test(key)),
+  ) as Partial<T>;
+}
+
 function onPasteScoreElementsEdit(includeLyrics: boolean) {
   if (clipboard.value.elements.length === 0) {
     return;
@@ -5958,7 +5997,7 @@ function onPasteScoreElementsEdit(includeLyrics: boolean) {
   const {
     importedStylesCommand,
     pastedElements: { elements: pastedElements, footnotes },
-  } = resolveClipboardStylesForPaste(includeLyrics);
+  } = resolveClipboardStylesForPaste(includeLyrics, true);
   commands.push(...footnotePasteCommands(footnotes));
 
   if (importedStylesCommand != null) {
@@ -5966,6 +6005,14 @@ function onPasteScoreElementsEdit(includeLyrics: boolean) {
   }
 
   let currentIndex = insertionIndexOrSelection();
+
+  const { bars, numbers } = getOverwriteChanges(
+    toRaw(activeStaff.value),
+    currentIndex,
+    pastedElements,
+    score.value.pageSetup,
+  );
+  commands.push(...createNumberedMeasureCommands({ bars, numbers }));
 
   for (const clipboardElement of pastedElements) {
     const currentElement = activeElements.value[currentIndex];
@@ -5990,27 +6037,31 @@ function onPasteScoreElementsEdit(includeLyrics: boolean) {
     } else {
       if (currentElement.elementType === clipboardElement.elementType) {
         switch (currentElement.elementType) {
-          case ElementType.Note:
+          case ElementType.Note: {
+            const newValues = withoutBarSlots(
+              (clipboardElement as NoteElement).getClipboardProperties(
+                includeLyrics,
+              ),
+            );
             if (
               !shallowEquals(
-                (currentElement as NoteElement).getClipboardProperties(
-                  includeLyrics,
+                withoutBarSlots(
+                  (currentElement as NoteElement).getClipboardProperties(
+                    includeLyrics,
+                  ),
                 ),
-                (clipboardElement as NoteElement).getClipboardProperties(
-                  includeLyrics,
-                ),
+                newValues,
               )
             ) {
               commands.push(
                 noteElementCommandFactory.create('update-properties', {
                   target: currentElement as NoteElement,
-                  newValues: (
-                    clipboardElement as NoteElement
-                  ).getClipboardProperties(includeLyrics),
+                  newValues,
                 }),
               );
             }
             break;
+          }
           case ElementType.Tempo:
             if (
               !shallowEquals(
@@ -6028,23 +6079,27 @@ function onPasteScoreElementsEdit(includeLyrics: boolean) {
               );
             }
             break;
-          case ElementType.Martyria:
+          case ElementType.Martyria: {
+            const newValues = withoutBarSlots(
+              (clipboardElement as MartyriaElement).getClipboardProperties(),
+            );
             if (
               !shallowEquals(
-                (currentElement as MartyriaElement).getClipboardProperties(),
-                (clipboardElement as MartyriaElement).getClipboardProperties(),
+                withoutBarSlots(
+                  (currentElement as MartyriaElement).getClipboardProperties(),
+                ),
+                newValues,
               )
             ) {
               commands.push(
                 martyriaCommandFactory.create('update-properties', {
                   target: currentElement as MartyriaElement,
-                  newValues: (
-                    clipboardElement as MartyriaElement
-                  ).getClipboardProperties(),
+                  newValues,
                 }),
               );
             }
             break;
+          }
           case ElementType.DropCap:
             if (
               !shallowEquals(
@@ -6217,7 +6272,7 @@ function moveLeft() {
   // then the start of the staff.
   if (index === 0 && selectedElement.value != null) {
     blurSelectedTextElement(index);
-    if (activeStaff.value.startBar != null) {
+    if (getOwnedBar(activeStaff.value) != null) {
       selectBar(activeStaff.value);
     } else {
       goToStartOfStaff();
@@ -6278,7 +6333,7 @@ function moveForward() {
     return;
   }
 
-  if (activeStaff.value.startBar != null) {
+  if (getOwnedBar(activeStaff.value) != null) {
     selectBar(activeStaff.value);
     return;
   }
@@ -6380,6 +6435,8 @@ function moveSelectionLeft() {
     )
   ) {
     setSelectionRange(activeElements.value[selectedElementIndex.value - 1]);
+  } else if (selectedBarOwner.value != null) {
+    startSelectionRangeAt(indexOfSelectedBar());
   } else if (isNothingSelected() && !selectedWorkspace.value.insertAtStart) {
     // From the end of the staff, start the range on the last element.
     startSelectionRangeAt(activeElements.value.length - 1);
@@ -6404,6 +6461,8 @@ function moveSelectionRight() {
     )
   ) {
     setSelectionRange(activeElements.value[selectedElementIndex.value + 1]);
+  } else if (selectedBarOwner.value != null) {
+    startSelectionRangeAt(indexOfSelectedBar() + 1);
   } else if (selectedWorkspace.value.insertAtStart) {
     // From the start of the staff, start the range on the first element.
     startSelectionRangeAt(0);
@@ -11709,7 +11768,10 @@ function saveContextMenuSelectionAsCombo() {
     return;
   }
 
-  addUserNeumeCombination(selectedElements);
+  addUserNeumeCombination(
+    selectedElements,
+    pickBarStyle(score.value.pageSetup),
+  );
 }
 
 function openContextMenuChangeKey(element: ModeKeyElement) {

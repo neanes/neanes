@@ -2,12 +2,14 @@ import { computed, ref } from 'vue';
 
 import { NoteElement } from '@/models/Element';
 import {
-  hydrateNeumeCombinationNote,
+  hydrateNeumeCombination,
   type NeumeCombination,
   type NeumeCombinationNotePayload,
   NeumeCommonCombinations,
   serializeNeumeCombinationNote,
 } from '@/models/NeumeCommonCombinations';
+import type { pickBarStyle } from '@/services/BarPass';
+import { parseBarStyle } from '@/services/BarStyles';
 
 import {
   loadNeumeCombinationOrderIds,
@@ -21,6 +23,7 @@ const USER_NEUME_COMBINATIONS_STORAGE_KEY = 'neanes.userNeumeCombinations.v1';
 interface StoredUserNeumeCombination {
   id: string;
   elements: NeumeCombinationNotePayload[];
+  barStyle?: unknown;
 }
 
 const builtInNeumeCombinations: NeumeCombination[] = [
@@ -40,9 +43,8 @@ function hydrateUserCombination(
   return {
     id: combination.id,
     source: 'user',
-    elements: combination.elements.map(
-      (element) => hydrateNeumeCombinationNote(element) as NoteElement,
-    ),
+    elements: hydrateNeumeCombination(combination.elements),
+    barStyle: parseBarStyle(combination.barStyle),
   };
 }
 
@@ -89,6 +91,7 @@ function saveUserNeumeCombinations(combinations: NeumeCombination[]) {
     .map((combination) => ({
       id: combination.id,
       elements: combination.elements.map(serializeNeumeCombinationNote),
+      barStyle: combination.barStyle,
     }));
 
   localStorage.setItem(
@@ -125,24 +128,29 @@ export function useNeumeCombinations() {
       );
   });
 
-  function addUserNeumeCombination(elements: NoteElement[]) {
+  function addUserNeumeCombination(
+    elements: NoteElement[],
+    barStyle: ReturnType<typeof pickBarStyle>,
+  ) {
     const noteElements = elements.filter(isNoteElement);
 
     if (noteElements.length < 2) {
       return;
     }
 
+    const saved = hydrateNeumeCombination(
+      noteElements.map(serializeNeumeCombinationNote),
+    );
+    // As with a copied passage, the bar after the last neume is not part of it.
+    saved[saved.length - 1].barAfter = null;
+
     userNeumeCombinations.value = [
       ...userNeumeCombinations.value,
       {
         id: crypto.randomUUID?.() ?? `user-${Date.now()}`,
         source: 'user',
-        elements: noteElements.map(
-          (note) =>
-            hydrateNeumeCombinationNote(
-              serializeNeumeCombinationNote(note),
-            ) as NoteElement,
-        ),
+        elements: saved,
+        barStyle,
       },
     ];
 

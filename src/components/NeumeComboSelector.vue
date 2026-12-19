@@ -129,6 +129,7 @@ import { AcceptsLyricsOption, type NoteElement } from '@/models/Element';
 import type { NeumeCombination } from '@/models/NeumeCommonCombinations';
 import { VocalExpressionNeume } from '@/models/Neumes';
 import type { PageSetup } from '@/models/PageSetup';
+import { applyBarSlots } from '@/services/BarPass';
 import { fontService } from '@/services/FontService';
 import { NeumeMappingService } from '@/services/NeumeMappingService';
 
@@ -158,16 +159,21 @@ const { t } = useTranslation();
 
 const { lyricService } = useEditorServices();
 const displayCombos = computed(() =>
-  allNeumeCombinations.value.map((combo) => ({
-    ...combo,
-    previewNotes: combo.elements.map((note, index) => ({
-      note,
-      acceptsLyrics: lyricService.getEffectiveAcceptsLyrics(
+  allNeumeCombinations.value.map((combo) => {
+    // Copies, with the bars drawn as the score's style draws them.
+    const notes = combo.elements.map((note) => note.clone());
+    applyBarSlots(notes, props.pageSetup);
+    return {
+      ...combo,
+      previewNotes: notes.map((note, index) => ({
         note,
-        combo.elements[index - 1] ?? null,
-      ),
-    })),
-  })),
+        acceptsLyrics: lyricService.getEffectiveAcceptsLyrics(
+          note,
+          notes[index - 1] ?? null,
+        ),
+      })),
+    };
+  }),
 );
 
 function getLyricsPreviewStyle(note: NoteElement) {

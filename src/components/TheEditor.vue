@@ -297,7 +297,6 @@ import { getLastBarAnalysis } from '@/services/LegacyBars';
 import type { Measure } from '@/services/MeasureDerivation';
 import {
   deriveMeasures,
-  isLongMeasure,
   MAX_MEASURE_BEATS,
 } from '@/services/MeasureDerivation';
 import type { MeasureFocus } from '@/services/MeasureFeedback';
@@ -1739,11 +1738,7 @@ const measureWarningAnchors = computed(() => {
 });
 
 function getMeasureWarningMessage(measure: Measure) {
-  // A long measure's beats are not counted, so it only says it is long.
-  const warnings = isLongMeasure(measure)
-    ? measure.warnings.filter((warning) => warning !== 'beatsMismatch')
-    : measure.warnings;
-  return warnings
+  return measure.warnings
     .map((warning) => {
       switch (warning) {
         case 'tooLong':

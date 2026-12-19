@@ -73,6 +73,8 @@ node tests/integration/layout/verify-edits.mjs --list
 node tests/integration/layout/verify-edits.mjs --skip-build --only verify-layout
 ```
 
+Pass `--background` to keep the app from taking focus while the check runs.
+
 The check uses the dev-only oracle, so it is slow on long scores. With the
 flag on, a difference is also logged in the renderer with `console.error`.
 

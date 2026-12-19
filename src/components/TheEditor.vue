@@ -5020,13 +5020,12 @@ function onKeydownLyrics(event: KeyboardEvent) {
       if (event.ctrlKey || event.metaKey || event.altKey) {
         return;
       }
-      if (event.shiftKey) {
-        if (getPreviousLyricBoxIndex() >= 0) {
+      if (getAdjacentLyricBoxIndex(event.shiftKey ? -1 : 1) >= 0) {
+        if (event.shiftKey) {
           throttled.moveToPreviousLyricBox();
-          handled = true;
+        } else {
+          throttled.moveToNextLyricBox();
         }
-      } else if (getNextLyricBoxIndex() >= 0) {
-        throttled.moveToNextLyricBox();
         handled = true;
       }
       break;
@@ -5046,7 +5045,7 @@ function onKeydownLyrics(event: KeyboardEvent) {
         !overridden &&
         getCursorPosition() === getLyricLength(selectedLyrics.value!)
       ) {
-        if (getNextLyricBoxIndex() >= 0) {
+        if (getAdjacentLyricBoxIndex(1) >= 0) {
           throttled.moveToNextLyricBox();
         } else {
           // If this is the last lyric box, blur
@@ -5080,7 +5079,7 @@ function onKeydownLyrics(event: KeyboardEvent) {
         !overridden &&
         getCursorPosition() === getLyricLength(selectedLyrics.value!)
       ) {
-        if (getNextLyricBoxIndex() >= 0) {
+        if (getAdjacentLyricBoxIndex(1) >= 0) {
           throttled.moveToNextLyricBox();
         } else {
           // If this is the last lyric box, blur
@@ -5947,13 +5946,18 @@ function startSelectionRangeAt(index: number) {
   void revealElement(element);
 }
 
-function getNextLyricBoxIndex() {
+function getAdjacentLyricBoxIndex(step: 1 | -1) {
   if (selectedLyrics.value) {
-    const currentIndex = activeElements.value.indexOf(selectedLyrics.value);
+    const elements = activeElements.value;
+    const currentIndex = elements.indexOf(selectedLyrics.value);
 
-    // Find the index of the next note
-    for (let i = currentIndex + 1; i < activeElements.value.length; i++) {
-      if (activeElements.value[i].elementType === ElementType.Note) {
+    // Find the index of the nearest note in this direction
+    for (
+      let i = currentIndex + step;
+      i >= 0 && i < elements.length;
+      i += step
+    ) {
+      if (elements[i].elementType === ElementType.Note) {
         return i;
       }
     }
@@ -5962,28 +5966,21 @@ function getNextLyricBoxIndex() {
   return -1;
 }
 
-function getPreviousLyricBoxIndex() {
-  if (selectedLyrics.value) {
-    const currentIndex = activeElements.value.indexOf(selectedLyrics.value);
-
-    // Find the index of the previous note
-    for (let i = currentIndex - 1; i >= 0; i--) {
-      if (activeElements.value[i].elementType === ElementType.Note) {
-        return i;
-      }
-    }
+function moveToAdjacentLyricBox(step: 1 | -1, clearMelisma = false) {
+  const current = selectedLyrics.value;
+  const index = getAdjacentLyricBoxIndex(step);
+  if (current === null || index < 0) {
+    return false;
   }
-
-  return -1;
+  return moveToLyricBox(current, activeElements.value[index], clearMelisma);
 }
 
 function moveToNextLyricBox(clearMelisma: boolean = false) {
-  const current = selectedLyrics.value;
-  const nextIndex = getNextLyricBoxIndex();
-  if (current === null || nextIndex < 0) {
-    return false;
-  }
-  return moveToLyricBox(current, activeElements.value[nextIndex], clearMelisma);
+  return moveToAdjacentLyricBox(1, clearMelisma);
+}
+
+function moveToPreviousLyricBox() {
+  return moveToAdjacentLyricBox(-1);
 }
 
 function moveToLyricBox(
@@ -6039,20 +6036,6 @@ function moveToLyricBox(
   });
 
   return true;
-}
-
-function moveToPreviousLyricBox() {
-  const current = selectedLyrics.value;
-  if (current === null) {
-    return false;
-  }
-
-  const previousIndex = getPreviousLyricBoxIndex();
-  if (previousIndex < 0) {
-    return false;
-  }
-
-  return moveToLyricBox(current, activeElements.value[previousIndex]);
 }
 
 function calculatePageNumber() {

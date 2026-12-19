@@ -2,7 +2,7 @@
 // fails if any interactive layout differs from a fresh full layout.
 //
 // Usage: node tests/integration/layout/verify-edits.mjs [--skip-build]
-//        [--only <fixture name>] [--list]
+//        [--only <fixture name>] [--background] [--list]
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -375,12 +375,12 @@ async function runEdits(driver, rtl) {
 
   // Commit lyrics on a visible note, first with Tab and then by clicking away.
   // A note with a lyric: an empty lyric box has no size, and a neighbor's
-  // long lyric can cover it (the Random fixture's are uuids).
+  // long lyric can cover it (the Random fixture's are uuids). It needs a note
+  // on each side for Tab and Shift+Tab to move to.
   const lyricIndex = await editor(`
     const elements = e.elements.value;
     const notes = elements.map((x, i) => [x, i]).filter(([x]) => x.elementType === 'Note');
-    const withLyric = notes.slice(1).find(([x]) => x.lyrics !== '');
-    return (withLyric ?? notes[Math.min(1, notes.length - 1)] ?? [null, 0])[1];
+    return (notes.slice(1, -1).find(([x]) => x.lyrics !== '') ?? notes[1])[1];
   `);
   await select(String(lyricIndex));
   const lyricNoteId = await editor(`
@@ -412,35 +412,37 @@ async function runEdits(driver, rtl) {
     editor(`return e.elements.value.find((x) => x.id === ${lyricNoteId})
       ?.lyrics.replaceAll('ـ', '');`);
 
+  const { previousNoteId, nextNoteId } = await editor(`
+    const notes = e.elements.value.filter((x) => x.elementType === 'Note');
+    const index = notes.findIndex((x) => x.id === ${lyricNoteId});
+    return { previousNoteId: notes[index - 1].id, nextNoteId: notes[index + 1].id };
+  `);
+  // The re-layout can remount a lyric, so compare owners rather than nodes.
+  // Focus moves once the layout is published, which on a large score can come
+  // after the verified layout.
+  const assertLyricFocus = (noteId, message) =>
+    eventually(async () =>
+      assert.equal(
+        await driver.evaluate(
+          `document.activeElement.matches('.lyrics') ? document.activeElement.closest('[id^=element-]')?.id : null`,
+        ),
+        `element-${noteId}`,
+        message,
+      ),
+    );
+
   const tabLyric = rtl ? 'سلام' : 'δοκιμή';
   await edit('commit lyrics with Tab', async () => {
     await typeLyric(tabLyric);
-    await driver.evaluate(`document.activeElement.addEventListener('blur', (event) => {
-      window.__layoutVerifyTabTarget = event.relatedTarget;
-    }, { capture: true, once: true })`);
     await key('Tab', { key: 'Tab' });
   });
   assert.equal(await committedLyric(), tabLyric, 'Tab did not commit lyrics');
-  // Focus returns to the Tab target once the layout is published, which on
-  // a large score can come after the verified layout.
-  await eventually(async () =>
-    assert.ok(
-      await driver.evaluate(`(() => {
-        const target = window.__layoutVerifyTabTarget;
-        return target != null && document.activeElement === target;
-      })()`),
-      'Focus did not stay on the next Tab stop after committing lyrics',
-    ),
+  await assertLyricFocus(
+    nextNoteId,
+    'Focus did not move to the next lyric after Tab',
   );
-  await driver.evaluate('delete window.__layoutVerifyTabTarget');
 
-  // Shift+Tab commits and moves back. The re-layout can remount the previous
-  // lyric, so compare owners rather than nodes.
-  const previousNoteId = await editor(`
-    const elements = e.elements.value;
-    const index = elements.findIndex((x) => x.id === ${lyricNoteId});
-    return elements.slice(0, index).findLast((x) => x.elementType === 'Note').id;
-  `);
+  // Shift+Tab commits and moves back.
   const shiftTabLyric = rtl ? 'نور' : 'ἀμήν';
   await edit('commit lyrics with Shift+Tab', async () => {
     await typeLyric(shiftTabLyric);
@@ -451,14 +453,9 @@ async function runEdits(driver, rtl) {
     shiftTabLyric,
     'Shift+Tab did not commit lyrics',
   );
-  await eventually(async () =>
-    assert.equal(
-      await driver.evaluate(
-        `document.activeElement.matches('.lyrics') ? document.activeElement.closest('[id^=element-]')?.id : null`,
-      ),
-      `element-${previousNoteId}`,
-      'Focus did not move to the previous lyric after Shift+Tab',
-    ),
+  await assertLyricFocus(
+    previousNoteId,
+    'Focus did not move to the previous lyric after Shift+Tab',
   );
 
   const neumeId = await editor(

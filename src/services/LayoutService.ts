@@ -112,6 +112,7 @@ import {
 import type { Score } from '@/models/Score';
 import type { Workspace } from '@/models/Workspace';
 import { assignMissingElementIds } from '@/models/Workspace';
+import { applyStaffBarFields, getBarGeneration } from '@/services/BarPass';
 import {
   FOOTNOTE_OVERFLOW_BOTTOM_PADDING,
   FOOTNOTE_OVERFLOW_NOTICE_HEIGHT,
@@ -128,7 +129,6 @@ import {
   elementFootnoteIds,
   orderedFootnotes,
 } from '@/services/FootnoteService';
-import { applyStaffBarFields, getBarGeneration } from '@/services/LegacyBars';
 import {
   NeumeMappingService,
   type SbmuflGlyphName,

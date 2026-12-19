@@ -16,7 +16,7 @@ import {
   ScaleNote,
 } from '@/models/Scales';
 import type { Score } from '@/models/Score';
-import { applyLegacyBarFields } from '@/services/LegacyBars';
+import { applyLegacyBarFields } from '@/services/BarPass';
 import { getLastEmbeddedModeKey } from '@/utils/richTextModeKeys';
 
 import type {

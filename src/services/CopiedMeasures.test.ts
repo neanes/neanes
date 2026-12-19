@@ -12,9 +12,9 @@ import { MeasureBar, MeasureNumber, QuantitativeNeume } from '@/models/Neumes';
 import { PageSetup } from '@/models/PageSetup';
 
 import { applyBarChanges } from './BarEditing';
+import { getNumberBarsInList } from './BarSettlement';
 import { applyBarStylePreset } from './BarStyles';
 import { fitCopiedFootnote, fitCopiedMeasures } from './CopiedMeasures';
-import { getNumberBarsInList } from './LegacyBars';
 
 const { Three } = MeasureNumber;
 

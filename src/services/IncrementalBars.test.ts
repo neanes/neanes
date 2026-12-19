@@ -29,17 +29,16 @@ import { PageSetup } from '@/models/PageSetup';
 import { Score } from '@/models/Score';
 
 import { applyBarChanges, visibleBar } from './BarEditing';
-import { countBeats, recountBeats } from './BeatCounting';
-import type { BarChanges } from './LegacyBars';
+import type { BarChanges } from './BarPass';
 import {
   applyLegacyBarFields,
   applyStaffBarFields,
   getBarGeneration,
-  getBarSettlements,
   getLastBarAnalysis,
-  getNumberBars,
   recordBarEdits,
-} from './LegacyBars';
+} from './BarPass';
+import { getBarSettlements, getNumberBars } from './BarSettlement';
+import { countBeats, recountBeats } from './BeatCounting';
 import type { BarStyle } from './MeasureDerivation';
 import { isLongMeasure } from './MeasureDerivation';
 

@@ -23,11 +23,11 @@ import { Score } from '@/models/Score';
 import { Workspace } from '@/models/Workspace';
 
 import { cycleBarType } from './BarEditing';
+import { applyStaffBarFields } from './BarPass';
 import { applyBarStylePreset, getBarStyle } from './BarStyles';
 import { updatePageSetup } from './documents/pageSetup';
 import { createBarChangeCommands } from './elementEditing';
 import { createFootnote } from './FootnoteService';
-import { applyStaffBarFields } from './LegacyBars';
 import { deriveMeasures } from './MeasureDerivation';
 import { SaveService } from './SaveService';
 

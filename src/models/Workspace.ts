@@ -3,17 +3,14 @@ import { toRaw } from 'vue';
 
 import { EntryMode } from '@/models/EntryMode';
 import { getOwnedBar } from '@/services/BarEditing';
+import { recordBarEdits } from '@/services/BarPass';
+import { getBarSettlements, getNumberBars } from '@/services/BarSettlement';
 import { ContentChangeTracker } from '@/services/ContentChangeTracker';
 import { createBarChangeCommands } from '@/services/elementEditing';
 import {
   CommandFactory,
   CommandService,
 } from '@/services/history/CommandService';
-import {
-  getBarSettlements,
-  getNumberBars,
-  recordBarEdits,
-} from '@/services/LegacyBars';
 
 import type {
   AlternateLineElement,

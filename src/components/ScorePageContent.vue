@@ -812,6 +812,7 @@ import {
 } from '@/models/ParagraphStyle';
 import type { Score } from '@/models/Score';
 import { getBarAt, holdsBars } from '@/services/BarEditing';
+import { getLastBarAnalysis } from '@/services/BarPass';
 import type { BeatBoundary } from '@/services/BeatCounting';
 import {
   FOOTNOTE_OVERFLOW_NOTICE_HEIGHT,
@@ -820,7 +821,6 @@ import {
   footnoteMarkerText,
 } from '@/services/FootnoteLayout';
 import { LayoutService } from '@/services/LayoutService';
-import { getLastBarAnalysis } from '@/services/LegacyBars';
 import { getLyricsBaseline } from '@/services/LyricsLayout';
 import { getMeasureEnd } from '@/services/MarkedMeasures';
 import {

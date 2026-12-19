@@ -4,6 +4,7 @@ import { ElementType, type ScoreElement } from '@/models/Element';
 import type { Footnote } from '@/models/Footnote';
 import type { Score } from '@/models/Score';
 import type { Workspace } from '@/models/Workspace';
+import { pickBarStyle } from '@/services/BarPass';
 import { fitCopiedMeasures } from '@/services/CopiedMeasures';
 import { createBarChangeCommands } from '@/services/elementEditing';
 import { getInsertionChanges } from '@/services/elementInsertion';
@@ -12,7 +13,6 @@ import {
   prepareFootnotePaste,
 } from '@/services/FootnoteService';
 import { CommandFactory } from '@/services/history/CommandService';
-import { pickBarStyle } from '@/services/LegacyBars';
 import { collectClipboardInitialMartyriaStylesFromElements } from '@/utils/clipboardInitialMartyriaStyles';
 import {
   collectClipboardParagraphStyleIdsFromElements,

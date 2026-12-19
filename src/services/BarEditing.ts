@@ -1,3 +1,5 @@
+import { toRaw } from 'vue';
+
 import type { Bar } from '@/models/Bar';
 import {
   BarHeight,
@@ -10,6 +12,7 @@ import type { MartyriaElement, ScoreElement } from '@/models/Element';
 import { ElementType, isInlineMartyria, NoteElement } from '@/models/Element';
 import { isMeasureBarAbove } from '@/models/NeumeReplacements';
 import type { MeasureBar, QuantitativeNeume } from '@/models/Neumes';
+import type { Score } from '@/models/Score';
 import { Staff } from '@/models/Staff';
 
 import { getGlyphHeight, getPlainGlyph } from './BarGlyphs';
@@ -713,5 +716,62 @@ export function getBarChangesForReplacement(
     list,
     list.elements.indexOf(replaced),
     replaced.barInside,
+  );
+}
+
+// Every list that holds bars in the score, as raw objects.
+export function getBarLists(score: Score) {
+  return toRaw(score).staves.flatMap((staff) =>
+    withAlternateLines(toRaw(staff)),
+  );
+}
+
+// The lists that hold a staff's bars: the staff itself and the alternate
+// lines of its notes.
+export function withAlternateLines(staff: BarList): BarList[] {
+  return [
+    staff,
+    ...toRaw(staff.elements)
+      .filter(hasAlternateLines)
+      .flatMap((note) => note.alternateLines),
+  ];
+}
+
+interface BarOverride {
+  position: BeatBoundary;
+  bar: Bar & { glyph: MeasureBar };
+}
+
+// A list's bars that have a glyph override.
+export function getOverrides({ elements, startBar }: BarList) {
+  const overrides: BarOverride[] = [];
+  const add = (
+    index: number,
+    position: BeatBoundary['position'],
+    bar: Bar | null,
+  ) => {
+    if (bar?.glyph != null) {
+      overrides.push({
+        position: { index, position },
+        bar: { ...bar, glyph: bar.glyph },
+      });
+    }
+  };
+  add(-1, 'after', startBar);
+  toRaw(elements).forEach((element, index) => {
+    add(index, 'after', element.barAfter);
+    if (element.elementType === ElementType.Note) {
+      add(index, 'inside', (element as NoteElement).barInside);
+    }
+  });
+  return overrides;
+}
+
+export function hasAlternateLines(
+  element: ScoreElement,
+): element is NoteElement {
+  return (
+    element.elementType === ElementType.Note &&
+    (element as NoteElement).alternateLines.length > 0
   );
 }

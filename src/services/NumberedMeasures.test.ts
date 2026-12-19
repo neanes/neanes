@@ -21,6 +21,8 @@ import { Workspace } from '@/models/Workspace';
 import { updatePageSetup } from '@/services/documents/pageSetup';
 
 import { applyBarChanges, getOwnedBar } from './BarEditing';
+import { applyStaffBarFields, getLastBarAnalysis } from './BarPass';
+import { getNumberBars } from './BarSettlement';
 import type { BeatBoundary } from './BeatCounting';
 import {
   createBarChangeCommands,
@@ -28,11 +30,6 @@ import {
 } from './elementEditing';
 import { getRemovalChanges } from './elementRemoval';
 import { CommandFactory } from './history/CommandService';
-import {
-  applyStaffBarFields,
-  getLastBarAnalysis,
-  getNumberBars,
-} from './LegacyBars';
 import { getWarningAnchors } from './MeasureFeedback';
 import type { MeasureFix, NumberedMeasureEdit } from './NumberedMeasures';
 import {

@@ -16,7 +16,7 @@ import {
 import { MeasureBar, MeasureNumber, QuantitativeNeume } from '@/models/Neumes';
 import { PageSetup } from '@/models/PageSetup';
 
-import { applyLegacyBarFields } from './LegacyBars';
+import { applyLegacyBarFields } from './BarPass';
 import { deriveMeasures } from './MeasureDerivation';
 import type { MeasureNumberStyle } from './MeasureNumbers';
 import {

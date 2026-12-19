@@ -259,6 +259,7 @@ import {
   toBarChange,
   toggleBarBefore,
 } from '@/services/BarEditing';
+import { getLastBarAnalysis, pickBarStyle } from '@/services/BarPass';
 import {
   getBarStyle,
   loadLastUsedBarStyle,
@@ -311,7 +312,6 @@ import {
   LayoutService,
   type OverlayDiagnosticsContext,
 } from '@/services/LayoutService';
-import { getLastBarAnalysis, pickBarStyle } from '@/services/LegacyBars';
 import {
   deleteMarkedBar,
   toggleMarkedMeasure,

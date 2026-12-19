@@ -19,13 +19,10 @@ import { PageSetup } from '@/models/PageSetup';
 import { Staff } from '@/models/Staff';
 
 import { applyBarChanges } from './BarEditing';
+import { applyStaffBarFields, getLastBarAnalysis } from './BarPass';
+import { getNumberBarsInList } from './BarSettlement';
 import { applyBarStylePreset } from './BarStyles';
 import { isOpenMeasure, startsStretch } from './ImplicitMeasures';
-import {
-  applyStaffBarFields,
-  getLastBarAnalysis,
-  getNumberBarsInList,
-} from './LegacyBars';
 import type { Measure } from './MeasureDerivation';
 import { deriveMeasures, getMeasureNumber } from './MeasureDerivation';
 import type { MeasureFocus } from './MeasureFeedback';

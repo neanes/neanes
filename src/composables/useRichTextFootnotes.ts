@@ -12,6 +12,7 @@ import {
 } from '@/models/ParagraphStyle';
 import type { Score } from '@/models/Score';
 import type { Workspace } from '@/models/Workspace';
+import { pickBarStyle } from '@/services/BarPass';
 import { parseBarStyle } from '@/services/BarStyles';
 import { fitCopiedFootnote } from '@/services/CopiedMeasures';
 import {
@@ -22,7 +23,6 @@ import {
   planRichTextFootnoteUpdate,
 } from '@/services/FootnoteService';
 import { CommandFactory } from '@/services/history/CommandService';
-import { pickBarStyle } from '@/services/LegacyBars';
 import { needsFootnoteSettlement } from '@/services/rendering/workspaceLayoutSettlement';
 import {
   activeRichTextContentKeys,

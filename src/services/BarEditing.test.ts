@@ -23,11 +23,11 @@ import {
   toggleBarBefore,
 } from './BarEditing';
 import { getGlyphHeight } from './BarGlyphs';
+import { applyStaffBarFields } from './BarPass';
 import { updatePageSetup } from './documents/pageSetup';
 import { createNoteUpdateCommand } from './elementEditing';
 import type { Command } from './history/CommandService';
 import { CommandFactory } from './history/CommandService';
-import { applyStaffBarFields } from './LegacyBars';
 
 const { MeasureEdge, Subdivision } = BarRole;
 
@@ -644,5 +644,32 @@ describe('getBarChangesForReplacement', () => {
     );
 
     expect(elements[0].barAfter).toEqual(sub());
+  });
+});
+
+describe('element bars', () => {
+  it('clones bars without sharing them', () => {
+    const original = note(QuantitativeNeume.Hyporoe);
+    original.barAfter = edge({ glyph: MeasureBar.MeasureBarTop });
+    original.barInside = createBar(Subdivision, {
+      glyph: MeasureBar.MeasureBarShortTheseos,
+    });
+
+    const clone = original.clone();
+
+    expect(clone.barAfter).toEqual(original.barAfter);
+    expect(clone.barAfter).not.toBe(original.barAfter);
+    expect(clone.barInside).toEqual(original.barInside);
+    expect(clone.barInside).not.toBe(original.barInside);
+  });
+
+  it('keeps the bar after a position when an element replaces another', () => {
+    const original = note();
+    original.barAfter = edge({ glyph: MeasureBar.MeasureBarTop });
+    const replacement = new MartyriaElement();
+
+    replacement.copyBreakStateFrom(original);
+
+    expect(replacement.barAfter).toEqual(original.barAfter);
   });
 });

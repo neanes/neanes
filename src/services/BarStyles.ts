@@ -19,7 +19,8 @@ import {
 import type { PageSetup } from '@/models/PageSetup';
 
 import { applyBarChanges } from './BarEditing';
-import { applyLegacyBarFields, getNumberBarsInList } from './LegacyBars';
+import { applyLegacyBarFields } from './BarPass';
+import { getNumberBarsInList } from './BarSettlement';
 import { beatNumbersAreCounted } from './MeasureDerivation';
 import { numbersStartMeasures } from './MeasureNumbers';
 

@@ -4,16 +4,16 @@ import type { Footnote } from '@/models/Footnote';
 
 import type { BarList } from './BarEditing';
 import { applyBarChanges } from './BarEditing';
-import { cloneFootnote } from './FootnoteService';
-import type { LegacyBarStyle } from './LegacyBars';
-import type { pickBarStyle } from './LegacyBars';
+import type { pickBarStyle } from './BarPass';
+import type { LegacyBarStyle } from './BarSlots';
 import {
   dropOverrides,
   dropSubdivisions,
   getCopiedBarChanges,
   startsChoosingBarTypes,
   stopsChoosingBarTypes,
-} from './LegacyBars';
+} from './BarStyleChanges';
+import { cloneFootnote } from './FootnoteService';
 import { dropPartialMeasures } from './MarkedMeasures';
 import { subdivisionBarsAreAllowed } from './MeasureDerivation';
 import {

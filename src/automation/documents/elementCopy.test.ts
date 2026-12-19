@@ -19,8 +19,8 @@ import { MeasureNumber, QuantitativeNeume, TempoSign } from '@/models/Neumes';
 import { ParagraphStyle } from '@/models/ParagraphStyle';
 import { Workspace } from '@/models/Workspace';
 import { applyBarChanges } from '@/services/BarEditing';
+import { getNumberBars } from '@/services/BarSettlement';
 import { applyBarStylePreset } from '@/services/BarStyles';
-import { getNumberBars } from '@/services/LegacyBars';
 import { SaveService } from '@/services/SaveService';
 
 import { planElementCopy } from './elementCopy';

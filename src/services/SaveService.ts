@@ -106,14 +106,11 @@ import {
 } from '@/models/save/v1/Style';
 import { DocumentProperties, Score } from '@/models/Score';
 import { Staff } from '@/models/Staff';
+import { migrateLegacyBars, settleMigratedBars } from '@/services/BarMigration';
+import { barStyleKeys } from '@/services/BarPass';
 import { isEnumValue } from '@/services/BarStyles';
 import { fontCatalog } from '@/services/FontCatalog';
 import { repairFootnoteReferences } from '@/services/FootnoteReferences';
-import {
-  barStyleKeys,
-  migrateLegacyBars,
-  settleMigratedBars,
-} from '@/services/LegacyBars';
 import { removeRichTextFootnoteFillers } from '@/services/RichTextFootnotes';
 import { DEFAULT_FONT_STYLE } from '@/utils/fontConstants';
 import { applyLegacyStyle, normalizeFontStyle } from '@/utils/fontStyle';

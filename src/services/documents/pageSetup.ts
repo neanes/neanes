@@ -5,16 +5,16 @@ import type { NoteElement } from '@/models/Element';
 import { type PageSetup, resolvePageDimensions } from '@/models/PageSetup';
 import type { Score } from '@/models/Score';
 import type { Workspace } from '@/models/Workspace';
+import {
+  getBarTypeChanges,
+  getSubdivisionChanges,
+} from '@/services/BarStyleChanges';
 import type { BarStyleSettings } from '@/services/BarStyles';
 import { applyBarStylePreset, getBarStyle } from '@/services/BarStyles';
 import { createBarChangeCommands } from '@/services/elementEditing';
 import { isValidFootnoteStart } from '@/services/FootnoteMarker';
 import type { Command } from '@/services/history/CommandService';
 import { CommandFactory } from '@/services/history/CommandService';
-import {
-  getBarTypeChanges,
-  getSubdivisionChanges,
-} from '@/services/LegacyBars';
 import type { BarStyle } from '@/services/MeasureDerivation';
 import {
   getNumberChangesForStyle,

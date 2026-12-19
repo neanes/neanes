@@ -70,9 +70,7 @@ import PropertiesPane from '@/components/properties/PropertiesPane.vue';
 import RecoveryDialog from '@/components/RecoveryDialog.vue';
 import RichTextToolbar from '@/components/RichTextToolbar.vue';
 import type {
-  BarWarningView,
   InsertionCaret,
-  MeasureFeedbackView,
   ScorePageHandlers,
 } from '@/components/ScorePageContent.types';
 import ScorePageContent from '@/components/ScorePageContent.vue';
@@ -103,6 +101,7 @@ import {
   type LiveLayoutTrial,
   useLiveWorkspaceLayout,
 } from '@/composables/useLiveWorkspaceLayout';
+import { useMeasureFeedback } from '@/composables/useMeasureFeedback';
 import { useNeumeCombinations } from '@/composables/useNeumeCombinations';
 import { useResizeObserver } from '@/composables/useResizeObserver';
 import {
@@ -141,12 +140,7 @@ import {
   IpcMainChannels,
   IpcRendererChannels,
 } from '@/ipc/ipcChannels';
-import {
-  BarRole,
-  barsArePrinted,
-  barTypesAreChosen,
-  measuresAreMarked,
-} from '@/models/Bar';
+import { BarRole, barTypesAreChosen, measuresAreMarked } from '@/models/Bar';
 import type { EditorPaneLayout } from '@/models/EditorEnvironment';
 import {
   DEFAULT_PANE_ACCORDION_STATE,
@@ -266,7 +260,6 @@ import {
   saveBarStyleChoice,
 } from '@/services/BarStyles';
 import type { BeatBoundary } from '@/services/BeatCounting';
-import { countBeats } from '@/services/BeatCounting';
 import type { CopiedStyle } from '@/services/CopiedMeasures';
 import { fitCopiedMeasures } from '@/services/CopiedMeasures';
 import {
@@ -319,34 +312,17 @@ import {
 import type { Measure } from '@/services/MeasureDerivation';
 import {
   beatNumbersAreCounted,
-  deriveMeasures,
-  MAX_MEASURE_BEATS,
   measuresAreGrouped,
   subdivisionBarsAreAllowed,
 } from '@/services/MeasureDerivation';
-import type { MeasureFocus } from '@/services/MeasureFeedback';
-import {
-  findFocusedMeasures,
-  findNextWarning,
-  formatBeats,
-  getBeatsLabel,
-  getMeasureSpans,
-  getMeasureStatus,
-  getWarningAnchors,
-  getWarningMessages,
-  indexMeasureSpans,
-} from '@/services/MeasureFeedback';
 import { numbersStartMeasures } from '@/services/MeasureNumbers';
 import type {
-  BarAnalysis,
   MeasureFix,
-  MeasureFixOption,
   NumberedMeasureEdit,
 } from '@/services/NumberedMeasures';
 import {
   deleteNumberedBar,
   fitNumberedMeasure,
-  getMeasureFixes,
   insertsBeforeBar,
   toggleNumberedMeasure,
   toggleTypedNumber,
@@ -1687,296 +1663,23 @@ const statusNeumeNoteDisplay = computed(() => {
     .join(' - ');
 });
 
-interface EditorBarAnalysis extends BarAnalysis {
-  elements: ScoreElement[];
-  /** What the last layout derived, if there was one. */
-  analysis: BarAnalysis | null;
-}
-
-// Measure feedback (editor only, never printed or exported). Measures come
-// from the main staff once per published layout, which replaces `pages`.
-// Layout has just derived them for its bars, so reuse that.
-const measureAnalysis = computed((previous?: EditorBarAnalysis) => {
-  void pages.value;
-  const elements = toRaw(score.value.staff.elements);
-  const analysis = getLastBarAnalysis(elements);
-  if (analysis != null) {
-    // A layout that changes no measure keeps its analysis, and then nothing
-    // computed from this needs to be computed again.
-    return previous?.elements === elements && previous.analysis === analysis
-      ? previous
-      : { elements, analysis, ...analysis };
-  }
-  // Before the first layout, indices are not yet assigned, and beat
-  // counting identifies elements by index.
-  elements.forEach((element, index) => (element.index = index));
-  const counts = countBeats(elements);
-  const derivation = deriveMeasures(
-    { elements, startBar: toRaw(score.value.staff.startBar) },
-    toRaw(score.value.pageSetup),
-    counts,
-  );
-  return {
-    elements,
-    analysis: null,
-    counts,
-    derivation,
-    measures: derivation.measures,
-  };
-});
-
 const measuresAreVisible = ref(editorEnvironment.value.measuresAreVisible);
 const unprintedBarsAreVisible = ref(
   editorEnvironment.value.unprintedBarsAreVisible,
 );
-const showCurrentMeasure = computed(
-  () => editorPreferences.value.showCurrentMeasure,
+const {
+  measureAnalysis,
+  statusMeasureLabel,
+  measureWarningAnchors,
+  measureFeedback,
+  findNextMeasureWarning,
+} = useMeasureFeedback(
+  selectedWorkspace,
+  pages,
+  editorPreferences,
+  measuresAreVisible,
+  unprintedBarsAreVisible,
 );
-const showMeasureWarnings = computed(
-  () => editorPreferences.value.showMeasureWarnings,
-);
-
-// The selected neume or bar in the main staff, for the current measure.
-const measureFocus = computed((): MeasureFocus | null => {
-  if (!isMainStaff.value) {
-    return null;
-  }
-  const { elements } = measureAnalysis.value;
-  if (selectedBarOwner.value != null) {
-    return { kind: 'bar', index: indexOfSelectedBar() };
-  }
-  const element = selectedElement.value;
-  if (element != null) {
-    const index = elements.indexOf(toRaw(element));
-    return index < 0 ? null : { kind: 'element', index };
-  }
-  return null;
-});
-
-const focusedMeasures = computed(() => {
-  const focus = measureFocus.value;
-  if (focus == null) {
-    return null;
-  }
-  const { derivation, measures } = measureAnalysis.value;
-  return findFocusedMeasures(derivation, measures, focus);
-});
-
-const currentMeasures = computed((): Measure[] =>
-  focusedMeasures.value == null
-    ? []
-    : [focusedMeasures.value.before, focusedMeasures.value.after].filter(
-        (measure) => measure != null,
-      ),
-);
-
-const statusMeasureLabel = computed(() => {
-  const focus = measureFocus.value;
-  const measures = focusedMeasures.value;
-  if (focus == null || measures == null) {
-    return null;
-  }
-  const { derivation, counts } = measureAnalysis.value;
-  const status = getMeasureStatus(derivation, counts, focus, measures);
-  if (status == null) {
-    return null;
-  }
-
-  switch (status.kind) {
-    case 'bar':
-      return status.before == null && status.after == null
-        ? t(($) => $.toolbar.status.barUnnumbered, { ns: 'toolbar' })
-        : t(($) => $.toolbar.status.bar, {
-            ns: 'toolbar',
-            before: status.before ?? '-',
-            after: status.after ?? '-',
-          });
-    case 'long':
-      return status.number == null
-        ? t(($) => $.toolbar.status.measureLongUnnumbered, {
-            ns: 'toolbar',
-            max: MAX_MEASURE_BEATS,
-          })
-        : t(($) => $.toolbar.status.measureLong, {
-            ns: 'toolbar',
-            number: status.number,
-            total: status.count ?? '?',
-            max: MAX_MEASURE_BEATS,
-          });
-    case 'inProgress':
-      return t(($) => $.toolbar.status.measureInProgress, {
-        ns: 'toolbar',
-        number: status.number ?? '',
-        beats: formatBeats(status.beats),
-        // Plural form; unknown beats use the general form.
-        count: status.beats ?? Number.NaN,
-      });
-  }
-
-  const beat = status.beat ?? '?';
-  return status.number == null
-    ? t(($) => $.toolbar.status.measureUnnumbered, {
-        ns: 'toolbar',
-        beat,
-        of: status.of,
-      })
-    : t(($) => $.toolbar.status.measure, {
-        ns: 'toolbar',
-        number: status.number,
-        total: status.count ?? '?',
-        beat,
-        of: status.of,
-      });
-});
-
-const measureWarningAnchors = computed(() => {
-  if (!showMeasureWarnings.value) {
-    return [];
-  }
-  const { elements, measures, derivation } = measureAnalysis.value;
-  // One call, so that navigation finds them in score order.
-  return getWarningAnchors(elements, [...measures, ...derivation.longMarks]);
-});
-
-function getMeasureWarningMessage(measure: Measure) {
-  return getWarningMessages(measure)
-    .map((warning) => {
-      switch (warning) {
-        case 'tooLong':
-          return t(($) => $.toolbar.measureFeedback.tooLong, {
-            ns: 'toolbar',
-            max: MAX_MEASURE_BEATS,
-          });
-        case 'marksTooLong':
-          return t(($) => $.toolbar.measureFeedback.marksTooLong, {
-            ns: 'toolbar',
-            max: MAX_MEASURE_BEATS,
-          });
-        case 'beatsMismatch':
-          return t(($) => $.toolbar.measureFeedback.beatsMismatch, {
-            ns: 'toolbar',
-            beats: formatBeats(measure.beats),
-            expected: measure.expectedBeats,
-          });
-        case 'beatsEndInsideNeume':
-          return t(($) => $.toolbar.measureFeedback.beatsEndInsideNeume, {
-            ns: 'toolbar',
-            count: measure.expectedBeats!,
-          });
-        case 'beatsUnknown':
-          return t(($) => $.toolbar.measureFeedback.beatsUnknown, {
-            ns: 'toolbar',
-          });
-        case 'numberCutShort':
-          return t(($) => $.toolbar.measureFeedback.numberCutShort, {
-            ns: 'toolbar',
-            count: measure.expectedBeats!,
-          });
-        case 'noNumber':
-          return t(($) => $.toolbar.measureFeedback.noNumber, {
-            ns: 'toolbar',
-            beats: getBeatsLabel(measure),
-          });
-        case 'oddBeats':
-          return t(($) => $.toolbar.measureFeedback.oddBeats, {
-            ns: 'toolbar',
-            beats: getBeatsLabel(measure),
-          });
-        case 'notWhole':
-          return t(($) => $.toolbar.measureFeedback.notWhole, {
-            ns: 'toolbar',
-            beats: getBeatsLabel(measure),
-          });
-        case 'heldOverBar':
-          return t(($) => $.toolbar.measureFeedback.heldOverBar, {
-            ns: 'toolbar',
-            beats: getBeatsLabel(measure),
-          });
-      }
-    })
-    .join(' ');
-}
-
-// The label of a fix offered on a measure warning.
-function getMeasureFixLabel({ kind, beats: count }: MeasureFixOption) {
-  switch (kind) {
-    case 'fitBar':
-      return t(($) => $.toolbar.measureFeedback.fitBar, {
-        ns: 'toolbar',
-        count,
-      });
-    case 'fitNumber':
-      return t(($) => $.toolbar.measureFeedback.fitNumber, {
-        ns: 'toolbar',
-        number: formatBeats(count),
-      });
-    case 'number':
-      return t(($) => $.toolbar.measureFeedback.numberMeasure, {
-        ns: 'toolbar',
-        count,
-      });
-    case 'pickUp':
-      return t(($) => $.toolbar.measureFeedback.markPickUp, { ns: 'toolbar' });
-    case 'oneBeat':
-      return t(($) => $.toolbar.measureFeedback.markOneBeat, { ns: 'toolbar' });
-    case 'held':
-      return t(($) => $.toolbar.measureFeedback.numberHeld, {
-        ns: 'toolbar',
-        count,
-      });
-  }
-}
-
-// Warnings depend only on the layout, not the selection, so they keep their
-// identity while the selection moves.
-const measureWarnings = computed(() => {
-  const { elements } = measureAnalysis.value;
-  const warnings = new Map<ScoreElement, BarWarningView>();
-  for (const anchor of measureWarningAnchors.value) {
-    const { measure } = anchor;
-    warnings.set(elements[anchor.index], {
-      inside: anchor.position === 'inside',
-      message: getMeasureWarningMessage(measure),
-      actions: getMeasureFixes(measureAnalysis.value, measure).map((fix) => ({
-        label: getMeasureFixLabel(fix),
-        change: fix.change,
-      })),
-      measure,
-    });
-  }
-
-  return warnings;
-});
-
-// The spans of every measure can be many, so they too stay the same while the
-// selection moves.
-const allMeasureSpans = computed(() => {
-  const { elements, measures } = measureAnalysis.value;
-  return indexMeasureSpans(
-    getMeasureSpans(elements, measures, [], measuresAreVisible.value),
-  );
-});
-
-const measureFeedback = computed((): MeasureFeedbackView => {
-  const { elements, measures } = measureAnalysis.value;
-  return {
-    spans: allMeasureSpans.value,
-    currentSpans: indexMeasureSpans(
-      getMeasureSpans(
-        elements,
-        measures,
-        showCurrentMeasure.value ? currentMeasures.value : [],
-        false,
-      ),
-    ),
-    warnings: measureWarnings.value,
-    barTicks: barsArePrinted(score.value.pageSetup.barStylePreset)
-      ? null
-      : unprintedBarsAreVisible.value
-        ? 'all'
-        : 'selected',
-  };
-});
 
 // Applies a fix offered on a measure warning. One undo step.
 function fitMeasure(measure: Measure, change: MeasureFix) {
@@ -1988,22 +1691,13 @@ function fitMeasure(measure: Measure, change: MeasureFix) {
 
 // Selects the next measure warning after the selection, wrapping around.
 function goToNextMeasureWarning() {
-  const { elements } = measureAnalysis.value;
-  let position: number;
-  const focus = measureFocus.value;
-  if (focus != null) {
-    position = focus.kind === 'bar' ? focus.index + 0.5 : focus.index;
-  } else {
-    position = selectedWorkspace.value.insertAtStart ? -1 : elements.length;
-  }
-
-  const anchor = findNextWarning(measureWarningAnchors.value, position);
-  if (anchor == null) {
+  const warning = findNextMeasureWarning();
+  if (warning == null) {
     return;
   }
-  const element = elements[anchor.index];
+  const { element, isOnBar } = warning;
   blurSelectedTextElement(selectedElementIndex.value);
-  if (anchor.onBar && anchor.position === 'after') {
+  if (isOnBar) {
     selectBar(element);
   } else {
     selectedElement.value = element;

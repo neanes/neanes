@@ -1537,9 +1537,14 @@ const statusScrollPageNumber = computed(() =>
   clamp(currentPageNumber.value, 1, statusPageCount.value),
 );
 
-const statusActiveElement = computed(
-  () => selectedLyrics.value ?? selectedElement.value,
-);
+const statusActiveElement = computed(() => {
+  const barOwner = selectedBarOwner.value;
+  return (
+    selectedLyrics.value ??
+    selectedElement.value ??
+    (barOwner instanceof Staff ? barOwner.elements[0] : barOwner)
+  );
+});
 
 const statusPositionElement = computed(
   () =>

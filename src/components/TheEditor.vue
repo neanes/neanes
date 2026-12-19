@@ -2365,6 +2365,16 @@ const pageHandlers: ScorePageHandlers = {
   selectElement: (element) => {
     selectedElement.value = element;
   },
+  // Neumes are selected on mouse press, before the browser moves focus. Blur
+  // first, so that a focused field commits to the element it was editing.
+  pressNeume: (element) => {
+    blurActiveElement();
+    selectedElement.value = element;
+  },
+  pressNeumeRange: (element) => {
+    blurActiveElement();
+    setSelectionRange(element);
+  },
   activateFootnote: (id) => activateFootnote(id),
   returnToFootnoteReference: (element) => {
     selectedElement.value = element;
@@ -2380,7 +2390,6 @@ const pageHandlers: ScorePageHandlers = {
   selectFooterRichTextBox,
   showPropertiesPaneForRichTextNeume,
   onScoreElementContextMenu,
-  setSelectionRange,
   openSyllablePositioningDialog,
   openModeKeyDialog,
   editModeKey: openRichTextModeKeyEditDialog,
@@ -4548,10 +4557,22 @@ function resumeTextEditing() {
   return false;
 }
 
+// The browser also clicks the page when a press on an element is released on
+// blank space, so remember whether the press itself was on blank space.
+let pageBackgroundPressed = false;
+
+function onPageMouseDown(event: MouseEvent) {
+  pageBackgroundPressed = event.target === event.currentTarget;
+}
+
 // Clicking blank page space reaches the end of the main staff. A drag that
 // selects text and ends on blank space also clicks the page, so skip it.
 function onPageBackgroundClick() {
-  if (printMode.value || !(window.getSelection()?.isCollapsed ?? true)) {
+  if (
+    printMode.value ||
+    !pageBackgroundPressed ||
+    !(window.getSelection()?.isCollapsed ?? true)
+  ) {
     return;
   }
   activateFootnote(null);
@@ -11230,6 +11251,7 @@ function renderTabLabel(tab: Tab) {
                     class="page"
                     :style="getPageStyle(page)"
                     :class="{ print: printMode }"
+                    @mousedown.capture="onPageMouseDown"
                     @click.self="onPageBackgroundClick"
                   >
                     <ScorePageContent

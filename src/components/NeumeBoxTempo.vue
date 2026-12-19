@@ -2,8 +2,8 @@
   <div
     class="neume"
     :style="style"
-    @click.exact="$emit('select-single')"
-    @click.shift.exact="$emit('select-range')"
+    @mousedown.left.exact="$emit('select-single')"
+    @mousedown.left.shift.exact="$emit('select-range')"
   >
     <Neume
       :neume="neume.neume"
@@ -32,6 +32,8 @@ const props = defineProps({
   },
 });
 
+// Emitted on mouse press, not click: the press blurs an edited lyric, and the
+// layout that follows can replace this element, so a click may never arrive.
 defineEmits(['select-single', 'select-range']);
 
 const style = computed(() => {

@@ -676,7 +676,7 @@ async function checkSelectionDuringPagination(evaluate) {
       throw new Error('The note must be inserted');
     }
     workspace.entryMode = entryMode;
-    laterBox.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
+    laterBox.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, shiftKey: true }));
     return { inserted: inserted.id, later: later.id };
   })()`);
   await eventually(async () => {

@@ -356,8 +356,8 @@
                 'audio-selected': isAudioSelected(element),
               },
             ]"
-            @select-single="emit('selectElement', element)"
-            @select-range="emit('setSelectionRange', element)"
+            @select-single="emit('pressNeume', element)"
+            @select-range="emit('pressNeumeRange', element)"
             @dblclick="emit('openSyllablePositioningDialog')"
           />
           <span
@@ -489,8 +489,8 @@
                 selected: isSelected(element),
               },
             ]"
-            @select-single="emit('selectElement', element)"
-            @select-range="emit('setSelectionRange', element)"
+            @select-single="emit('pressNeume', element)"
+            @select-range="emit('pressNeumeRange', element)"
           />
           <div class="lyrics"></div>
         </div>
@@ -509,8 +509,8 @@
             :neume="element as TempoElement"
             :page-setup="score.pageSetup"
             :class="[{ selected: isSelected(element) }]"
-            @select-single="emit('selectElement', element)"
-            @select-range="emit('setSelectionRange', element)"
+            @select-single="emit('pressNeume', element)"
+            @select-range="emit('pressNeumeRange', element)"
           />
           <div class="lyrics"></div>
         </div>

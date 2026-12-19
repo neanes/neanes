@@ -161,21 +161,35 @@ function createDriver(socket, main) {
     await send('Input.insertText', { text });
   }
 
-  async function clickAt(point, clickCount = 1) {
+  // afterPress runs while the button is held. It can return another point to
+  // release the button there.
+  async function clickAt(point, afterPress) {
     await send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...point });
-    for (const type of ['mousePressed', 'mouseReleased']) {
+    const button = { ...point, button: 'left', clickCount: 1 };
+    await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...button });
+    let releasePoint;
+    try {
+      releasePoint = await afterPress?.();
+      if (releasePoint) {
+        await send('Input.dispatchMouseEvent', {
+          type: 'mouseMoved',
+          ...releasePoint,
+          button: 'left',
+          buttons: 1,
+        });
+      }
+    } finally {
       await send('Input.dispatchMouseEvent', {
-        type,
-        ...point,
-        button: 'left',
-        clickCount,
+        type: 'mouseReleased',
+        ...button,
+        ...releasePoint,
       });
     }
   }
 
   // Click the center of the first element matching an expression that
   // returns a DOM element.
-  async function click(elementExpression, label) {
+  async function click(elementExpression, label, afterPress) {
     const point = await eventually(async () => {
       const result = await evaluate(`(() => {
         const node = ${elementExpression};
@@ -205,7 +219,7 @@ function createDriver(socket, main) {
       }
       return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
     })()`);
-    await clickAt(settled ?? point);
+    await clickAt(settled ?? point, afterPress);
   }
 
   async function verifyState() {
@@ -324,6 +338,176 @@ const keyCodes = {
   // Without an entry, '.' would send 46, the code for Delete.
   Period: 190,
 };
+
+async function verifyBarNeumeClick({
+  click,
+  edit,
+  editor,
+  evaluate,
+  insertText,
+}) {
+  // The second and fourth notes in verify-layout.byzx start on the same line.
+  // Edit before the general scenario moves them.
+  const { lyricId, barId, sameLine, hasBar } = await editor(`
+    const notes = e.elements.value.filter((x) => x.elementType === 'Note');
+    const lyric = notes[1];
+    const bar = notes[3];
+    return {
+      lyricId: lyric.id,
+      barId: bar.id,
+      sameLine: lyric.page === bar.page && lyric.line === bar.line,
+      hasBar: bar.measureBarRight != null,
+    };
+  `);
+  assert.ok(
+    sameLine && hasBar,
+    'Expected the edited lyric and bar to share a line',
+  );
+  const lyricBox = `document.querySelector('#element-${lyricId} .lyrics')`;
+  const barNeume = `document.querySelector('#element-${barId} .syllable-box')`;
+  const lyric = 'καλλιφωνότατα';
+
+  await edit('commit lyrics by clicking a neume with a bar', async () => {
+    await click(lyricBox, 'lyric before a bar');
+    await evaluate(`(() => {
+      const lyric = ${lyricBox};
+      if (document.activeElement !== lyric) {
+        throw new Error('Lyrics did not take focus');
+      }
+      const range = document.createRange();
+      range.selectNodeContents(lyric);
+      getSelection().removeAllRanges();
+      getSelection().addRange(range);
+      ${barNeume}.addEventListener('mousedown', (event) => {
+        window.__layoutVerifyPressedNeume = event.currentTarget;
+      }, { once: true });
+    })()`);
+    await insertText(lyric);
+    await click(barNeume, 'neume with a bar', async () => {
+      // Hold the button until the lyric's blur has replaced the pressed node.
+      await eventually(async () =>
+        assert.ok(
+          await evaluate(`(() => {
+            const pressed = window.__layoutVerifyPressedNeume;
+            return pressed && !pressed.isConnected && ${barNeume} !== null;
+          })()`),
+          'Layout did not replace the pressed neume before mouse release',
+        ),
+      );
+      await evaluate('delete window.__layoutVerifyPressedNeume');
+    });
+    assert.equal(
+      await editor(
+        `return e.elements.value.find((x) => x.id === ${lyricId}).lyrics;`,
+      ),
+      lyric,
+      'The lyric did not commit when the bar neume was pressed',
+    );
+    assert.equal(
+      await editor('return e.selectedElement.value?.id;'),
+      barId,
+      'The bar neume was not selected after its node was replaced',
+    );
+  });
+}
+
+// A layout can slide a pressed neume away from the pointer, so that the button
+// is released over blank page space.
+async function verifyReleaseOnBlankPage({
+  click,
+  clickAt,
+  editor,
+  evaluate,
+  frame,
+}) {
+  const noteId = await editor(
+    "return e.elements.value.find((x) => x.elementType === 'Note').id;",
+  );
+  const neume = `document.querySelector('#element-${noteId} .syllable-box')`;
+  const selectedId = () =>
+    editor('return e.selectedElement.value?.id ?? null;');
+  let blankPoint;
+  await click(neume, 'neume to release on blank space', async () => {
+    blankPoint = await evaluate(`(() => {
+      const page = ${neume}.closest('.page');
+      const r = page.getBoundingClientRect();
+      for (let y = Math.max(r.top, 0) + 5; y < Math.min(r.bottom, innerHeight); y += 10) {
+        for (let x = Math.max(r.left, 0) + 5; x < Math.min(r.right, innerWidth); x += 10) {
+          if (document.elementFromPoint(x, y) === page) {
+            return { x, y };
+          }
+        }
+      }
+      return null;
+    })()`);
+    assert.ok(blankPoint, 'Could not find blank page space');
+    return blankPoint;
+  });
+  await frame();
+  assert.equal(
+    await selectedId(),
+    noteId,
+    'Releasing the button on blank page space cleared the selection',
+  );
+
+  // A click that starts on blank space still clears the selection.
+  await evaluate('getSelection().removeAllRanges()');
+  await clickAt(blankPoint);
+  await frame();
+  assert.equal(
+    await selectedId(),
+    null,
+    'Clicking blank page space did not clear the selection',
+  );
+  console.log('  ok release on blank page space');
+}
+
+// A value typed in the Properties pane belongs to the note it was typed for,
+// even when the next click selects another note.
+async function verifyPendingPropertyValue({
+  click,
+  edit,
+  editor,
+  evaluate,
+  insertText,
+  select,
+}) {
+  const notes = await editor(`
+    return e.elements.value
+      .map((x, index) => ({ type: x.elementType, id: x.id, index, spaceAfter: x.spaceAfter }))
+      .filter((x) => x.type === 'Note')
+      .slice(0, 2);
+  `);
+  const [first, second] = notes;
+  const spaceAfter = (id) =>
+    editor(`return e.elements.value.find((x) => x.id === ${id}).spaceAfter;`);
+  const input = "document.querySelector('#properties-neume-space-after')";
+  await select(String(first.index));
+  await edit('commit a property by clicking a neume', async () => {
+    await click(input, 'space after input');
+    await evaluate(`${input}.select()`);
+    await insertText('5');
+    await click(
+      `document.querySelector('#element-${second.id} .syllable-box')`,
+      'neume after a property edit',
+    );
+  });
+  assert.notEqual(
+    await spaceAfter(first.id),
+    first.spaceAfter,
+    'The typed value was lost',
+  );
+  assert.equal(
+    await spaceAfter(second.id),
+    second.spaceAfter,
+    'The typed value was applied to the clicked neume',
+  );
+  assert.equal(
+    await editor('return e.selectedElement.value?.id;'),
+    second.id,
+    'The clicked neume was not selected',
+  );
+}
 
 async function runEdits(driver, rtl) {
   const lyric = rtl ? 'آمين' : 'καλλιφωνότατα';
@@ -769,6 +953,14 @@ try {
       if (initial?.failures) {
         throw new Error(
           `initial layout differs from a full layout: ${JSON.stringify(initial.firstDifference)}`,
+        );
+      }
+      if (fixture.name === 'verify-layout') {
+        await verifyBarNeumeClick(driver);
+        await verifyReleaseOnBlankPage(driver);
+        await verifyPendingPropertyValue(driver);
+        await driver.edit('undo the property', () =>
+          driver.key('KeyZ', { modifiers: CTRL }),
         );
       }
       await runEdits(driver, fixture.rtl === true);

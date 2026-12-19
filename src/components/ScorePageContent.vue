@@ -2225,11 +2225,11 @@ defineExpose({
 }
 
 .neume-box .selected {
-  background-color: rgb(238, 232, 170, 0.7);
+  background-color: var(--chrome-paper-selection);
 }
 
 .neume-box .audio-selected {
-  background-color: rgba(152, 251, 152, 0.5);
+  background-color: var(--chrome-paper-playback);
 }
 
 .selectedTextbox {

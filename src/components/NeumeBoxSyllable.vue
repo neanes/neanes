@@ -615,7 +615,7 @@ const tieStyle = computed(() => {
 }
 
 .selected-bar {
-  background-color: rgb(238, 232, 170, 0.7);
+  background-color: var(--chrome-paper-selection);
 }
 
 .neume {

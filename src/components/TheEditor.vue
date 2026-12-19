@@ -12069,6 +12069,7 @@ function renderTabLabel(tab: Tab) {
                 <div
                   ref="pageBackgroundRef"
                   class="page-background chrome-paper-canvas"
+                  :class="{ 'shows-measures': measuresAreVisible }"
                   @scroll="throttled.onScroll"
                   @wheel="onPageBackgroundWheel"
                 >

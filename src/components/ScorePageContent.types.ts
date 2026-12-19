@@ -32,6 +32,8 @@ export interface ScorePageInteraction {
 // Explicit events preserve the editor's existing mutation and focus operations.
 export interface ScorePageEvents {
   selectElement: [element: ScoreElement];
+  pressNeume: [element: ScoreElement];
+  pressNeumeRange: [element: ScoreElement];
   returnToFootnoteReference: [element: ScoreElement];
   activateFootnote: [id: string];
   selectLyrics: [element: NoteElement];
@@ -40,7 +42,6 @@ export interface ScorePageEvents {
   selectFooterRichTextBox: [pageIndex: number];
   showPropertiesPaneForRichTextNeume: [];
   onScoreElementContextMenu: [element: ScoreElement];
-  setSelectionRange: [element: ScoreElement];
   openSyllablePositioningDialog: [];
   openModeKeyDialog: [];
   editModeKey: [editor: InlineEditor, modeKey: ModeKeyElement];

@@ -161,16 +161,28 @@ function createDriver(socket, main) {
     await send('Input.insertText', { text });
   }
 
+  // afterPress runs while the button is held. It can return another point to
+  // release the button there.
   async function clickAt(point, afterPress) {
     await send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...point });
     const button = { ...point, button: 'left', clickCount: 1 };
     await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...button });
+    let releasePoint;
     try {
-      await afterPress?.();
+      releasePoint = await afterPress?.();
+      if (releasePoint) {
+        await send('Input.dispatchMouseEvent', {
+          type: 'mouseMoved',
+          ...releasePoint,
+          button: 'left',
+          buttons: 1,
+        });
+      }
     } finally {
       await send('Input.dispatchMouseEvent', {
         type: 'mouseReleased',
         ...button,
+        ...releasePoint,
       });
     }
   }
@@ -301,6 +313,7 @@ function createDriver(socket, main) {
     composeAndPress,
     insertText,
     click,
+    clickAt,
     frame,
     edit,
     select,
@@ -396,6 +409,104 @@ async function verifyBarNeumeClick({
       'The bar neume was not selected after its node was replaced',
     );
   });
+}
+
+// A layout can slide a pressed neume away from the pointer, so that the button
+// is released over blank page space.
+async function verifyReleaseOnBlankPage({
+  click,
+  clickAt,
+  editor,
+  evaluate,
+  frame,
+}) {
+  const noteId = await editor(
+    "return e.elements.value.find((x) => x.elementType === 'Note').id;",
+  );
+  const neume = `document.querySelector('#element-${noteId} .syllable-box')`;
+  const selectedId = () =>
+    editor('return e.selectedElement.value?.id ?? null;');
+  let blankPoint;
+  await click(neume, 'neume to release on blank space', async () => {
+    blankPoint = await evaluate(`(() => {
+      const page = ${neume}.closest('.page');
+      const r = page.getBoundingClientRect();
+      for (let y = Math.max(r.top, 0) + 5; y < Math.min(r.bottom, innerHeight); y += 10) {
+        for (let x = Math.max(r.left, 0) + 5; x < Math.min(r.right, innerWidth); x += 10) {
+          if (document.elementFromPoint(x, y) === page) {
+            return { x, y };
+          }
+        }
+      }
+      return null;
+    })()`);
+    assert.ok(blankPoint, 'Could not find blank page space');
+    return blankPoint;
+  });
+  await frame();
+  assert.equal(
+    await selectedId(),
+    noteId,
+    'Releasing the button on blank page space cleared the selection',
+  );
+
+  // A click that starts on blank space still clears the selection.
+  await evaluate('getSelection().removeAllRanges()');
+  await clickAt(blankPoint);
+  await frame();
+  assert.equal(
+    await selectedId(),
+    null,
+    'Clicking blank page space did not clear the selection',
+  );
+  console.log('  ok release on blank page space');
+}
+
+// A value typed in the Properties pane belongs to the note it was typed for,
+// even when the next click selects another note.
+async function verifyPendingPropertyValue({
+  click,
+  edit,
+  editor,
+  evaluate,
+  insertText,
+  select,
+}) {
+  const notes = await editor(`
+    return e.elements.value
+      .map((x, index) => ({ type: x.elementType, id: x.id, index, spaceAfter: x.spaceAfter }))
+      .filter((x) => x.type === 'Note')
+      .slice(0, 2);
+  `);
+  const [first, second] = notes;
+  const spaceAfter = (id) =>
+    editor(`return e.elements.value.find((x) => x.id === ${id}).spaceAfter;`);
+  const input = "document.querySelector('#properties-neume-space-after')";
+  await select(String(first.index));
+  await edit('commit a property by clicking a neume', async () => {
+    await click(input, 'space after input');
+    await evaluate(`${input}.select()`);
+    await insertText('5');
+    await click(
+      `document.querySelector('#element-${second.id} .syllable-box')`,
+      'neume after a property edit',
+    );
+  });
+  assert.notEqual(
+    await spaceAfter(first.id),
+    first.spaceAfter,
+    'The typed value was lost',
+  );
+  assert.equal(
+    await spaceAfter(second.id),
+    second.spaceAfter,
+    'The typed value was applied to the clicked neume',
+  );
+  assert.equal(
+    await editor('return e.selectedElement.value?.id;'),
+    second.id,
+    'The clicked neume was not selected',
+  );
 }
 
 async function runEdits(driver, rtl) {
@@ -846,6 +957,11 @@ try {
       }
       if (fixture.name === 'verify-layout') {
         await verifyBarNeumeClick(driver);
+        await verifyReleaseOnBlankPage(driver);
+        await verifyPendingPropertyValue(driver);
+        await driver.edit('undo the property', () =>
+          driver.key('KeyZ', { modifiers: CTRL }),
+        );
       }
       await runEdits(driver, fixture.rtl === true);
       const final = await driver.verifyState();

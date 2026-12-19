@@ -2158,7 +2158,9 @@ export class SaveService {
         element.barAfter != null ||
         barInside != null ||
         (alternateLines ?? []).some(
-          (line) => line.startBar != null || line.elements.some(hasBar),
+          // A malformed line has no elements.
+          (line: Partial<AlternateLineElement_v1>) =>
+            line.startBar != null || line.elements?.some(hasBar) === true,
         )
       );
     };

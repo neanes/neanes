@@ -2521,3 +2521,20 @@ describe('ison indicator serialization', () => {
     expect((loaded.staff.elements[0] as NoteElement).ison).toBe(Ison.GaLow);
   });
 });
+
+describe('malformed alternate lines', () => {
+  it('opens a score with an alternate line that has no elements', () => {
+    (globalThis as { APP_VERSION?: string }).APP_VERSION = 'test';
+    const score = new Score();
+    score.staff.elements = [new NoteElement()];
+    const saved = SaveService.SaveScoreToJson(score);
+    Object.assign(saved.staff.elements[0], {
+      alternateLines: [{ x: 0, y: 0 }],
+    });
+
+    const loaded = SaveService.LoadScoreFromJson(saved);
+    expect((loaded.staff.elements[0] as NoteElement).alternateLines).toEqual(
+      [],
+    );
+  });
+});

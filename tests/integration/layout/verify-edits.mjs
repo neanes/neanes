@@ -2,7 +2,7 @@
 // fails if any interactive layout differs from a fresh full layout.
 //
 // Usage: node tests/integration/layout/verify-edits.mjs [--skip-build]
-//        [--only <fixture name>] [--list]
+//        [--only <fixture name>] [--background] [--list]
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -34,6 +34,27 @@ const generatedTypes = [
 
 const argv = process.argv.slice(2);
 const only = argv.includes('--only') ? argv[argv.indexOf('--only') + 1] : null;
+// Keep the app from taking focus, so typing elsewhere does not reach it.
+// The edits are sent through the debugger with focus emulated, so the window
+// need not be active; it keeps rendering while other windows cover it.
+const background = argv.includes('--background');
+
+// Run in the main process before the window opens: show windows without
+// activating them, never focus them, and keep covered windows rendering.
+const backgroundScript = `(() => {
+  const { app, BrowserWindow } = process
+    .getBuiltinModule('module')
+    .createRequire(process.cwd() + '/package.json')('electron');
+  BrowserWindow.prototype.show = function () {
+    this.showInactive();
+  };
+  BrowserWindow.prototype.focus = function () {};
+  app.focus = () => {};
+  const keepRendering = (window) =>
+    window.webContents.setBackgroundThrottling(false);
+  BrowserWindow.getAllWindows().forEach(keepRendering);
+  app.on('browser-window-created', (_, window) => keepRendering(window));
+})()`;
 
 const fixtures = [
   { name: 'scroll-test', file: scrollTest, copy: true },
@@ -93,23 +114,51 @@ function createDriver(socket, main) {
   async function key(code, { key: keyName, text, modifiers = 0 } = {}) {
     const keyValue =
       keyName ?? (code.startsWith('Key') ? code.slice(3).toLowerCase() : code);
+    // A letter key's code comes from the key, not the typed character: '&'
+    // would send 38, the code for ArrowUp.
+    const windowsVirtualKeyCode =
+      keyCodes[code] ??
+      (code.startsWith('Key')
+        ? code.charCodeAt(3)
+        : keyValue.toUpperCase().charCodeAt(0));
     await send('Input.dispatchKeyEvent', {
       type: text ? 'keyDown' : 'rawKeyDown',
       code,
       key: keyValue,
       text,
       modifiers,
-      windowsVirtualKeyCode:
-        keyCodes[code] ?? keyValue.toUpperCase().charCodeAt(0),
+      windowsVirtualKeyCode,
     });
     await send('Input.dispatchKeyEvent', {
       type: 'keyUp',
       code,
       key: keyValue,
       modifiers,
-      windowsVirtualKeyCode:
-        keyCodes[code] ?? keyValue.toUpperCase().charCodeAt(0),
+      windowsVirtualKeyCode,
     });
+  }
+
+  // Start composing text as an input method does, then press a key that the
+  // input method handles itself.
+  async function composeAndPress(text, code) {
+    await send('Input.imeSetComposition', {
+      text,
+      selectionStart: text.length,
+      selectionEnd: text.length,
+    });
+    await send('Input.dispatchKeyEvent', {
+      type: 'rawKeyDown',
+      code,
+      key: code,
+      // The code browsers report for a key handled by an input method.
+      windowsVirtualKeyCode: 229,
+    });
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', code, key: code });
+  }
+
+  // Commit text, ending any composition.
+  async function insertText(text) {
+    await send('Input.insertText', { text });
   }
 
   async function clickAt(point, clickCount = 1) {
@@ -139,9 +188,21 @@ function createDriver(socket, main) {
       return result;
     });
     await frame();
-    // Measure again after scrolling settles.
+    // Measure again after scrolling settles, and aim at a point where the
+    // element is on top: neighbors can overlap it (long lyrics, say).
     const settled = await evaluate(`(() => {
-      const r = (${elementExpression}).getBoundingClientRect();
+      const node = ${elementExpression};
+      const r = node.getBoundingClientRect();
+      for (const fy of [0.5, 0.25, 0.75]) {
+        for (const fx of [0.5, 0.25, 0.75, 0.1, 0.9]) {
+          const x = r.x + r.width * fx;
+          const y = r.y + r.height * fy;
+          const hit = document.elementFromPoint(x, y);
+          if (hit !== null && node.contains(hit)) {
+            return { x, y };
+          }
+        }
+      }
       return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
     })()`);
     await clickAt(settled ?? point);
@@ -235,6 +296,8 @@ function createDriver(socket, main) {
     evaluate,
     editor,
     key,
+    composeAndPress,
+    insertText,
     click,
     clickAt,
     frame,
@@ -258,12 +321,23 @@ const keyCodes = {
   Enter: 13,
   Escape: 27,
   Delete: 46,
+  // Without an entry, '.' would send 46, the code for Delete.
+  Period: 190,
 };
 
 async function runEdits(driver, rtl) {
   const lyric = rtl ? 'آمين' : 'καλλιφωνότατα';
-  const { editor, key, click, edit, select, setInsertMode, elementCount } =
-    driver;
+  const {
+    editor,
+    key,
+    composeAndPress,
+    insertText,
+    click,
+    edit,
+    select,
+    setInsertMode,
+    elementCount,
+  } = driver;
   const noteIndex = (which) => `(() => {
     const elements = e.elements.value;
     const notes = elements.map((x, i) => [x, i]).filter(([x]) => x.elementType === 'Note');
@@ -339,7 +413,14 @@ async function runEdits(driver, rtl) {
   );
 
   // Commit lyrics on a visible note, first with Tab and then by clicking away.
-  const lyricIndex = await editor(`return ${noteIndex('() => 1')};`);
+  // A note with a lyric: an empty lyric box has no size, and a neighbor's
+  // long lyric can cover it (the Random fixture's are uuids). It needs a note
+  // on each side for Tab and Shift+Tab to move to.
+  const lyricIndex = await editor(`
+    const elements = e.elements.value;
+    const notes = elements.map((x, i) => [x, i]).filter(([x]) => x.elementType === 'Note');
+    return (notes.slice(1, -1).find(([x]) => x.lyrics !== '') ?? notes[1])[1];
+  `);
   await select(String(lyricIndex));
   const lyricNoteId = await editor(`
     const { id, page } = e.selectedElement.value;
@@ -348,7 +429,7 @@ async function runEdits(driver, rtl) {
   `);
   const lyricBox = `document.querySelector('#element-${lyricNoteId} .lyrics')`;
   async function typeLyric(text) {
-    await click(lyricBox, 'lyrics of the second note');
+    await click(lyricBox, 'lyrics of a note');
     await eventually(async () =>
       assert.ok(
         await driver.evaluate(`document.activeElement === ${lyricBox}`),
@@ -370,23 +451,154 @@ async function runEdits(driver, rtl) {
     editor(`return e.elements.value.find((x) => x.id === ${lyricNoteId})
       ?.lyrics.replaceAll('ـ', '');`);
 
+  const { previousNoteId, nextNoteId } = await editor(`
+    const notes = e.elements.value.filter((x) => x.elementType === 'Note');
+    const index = notes.findIndex((x) => x.id === ${lyricNoteId});
+    return { previousNoteId: notes[index - 1].id, nextNoteId: notes[index + 1].id };
+  `);
+  // The re-layout can remount a lyric, so compare owners rather than nodes.
+  // Focus moves once the layout is published, which on a large score can come
+  // after the verified layout.
+  const assertLyricFocus = (noteId, message) =>
+    eventually(async () =>
+      assert.equal(
+        await driver.evaluate(
+          `document.activeElement.matches('.lyrics') ? document.activeElement.closest('[id^=element-]')?.id : null`,
+        ),
+        `element-${noteId}`,
+        message,
+      ),
+    );
+
   const tabLyric = rtl ? 'سلام' : 'δοκιμή';
   await edit('commit lyrics with Tab', async () => {
     await typeLyric(tabLyric);
-    await driver.evaluate(`document.activeElement.addEventListener('blur', (event) => {
-      window.__layoutVerifyTabTarget = event.relatedTarget;
-    }, { capture: true, once: true })`);
     await key('Tab', { key: 'Tab' });
   });
   assert.equal(await committedLyric(), tabLyric, 'Tab did not commit lyrics');
-  assert.ok(
-    await driver.evaluate(`(() => {
-      const target = window.__layoutVerifyTabTarget;
-      delete window.__layoutVerifyTabTarget;
-      return target != null && document.activeElement === target;
-    })()`),
-    'Focus did not stay on the next Tab stop after committing lyrics',
+  await assertLyricFocus(
+    nextNoteId,
+    'Focus did not move to the next lyric after Tab',
   );
+
+  // Shift+Tab commits and moves back.
+  const shiftTabLyric = rtl ? 'نور' : 'ἀμήν';
+  await edit('commit lyrics with Shift+Tab', async () => {
+    await typeLyric(shiftTabLyric);
+    await key('Tab', { key: 'Tab', modifiers: SHIFT });
+  });
+  assert.equal(
+    await committedLyric(),
+    shiftTabLyric,
+    'Shift+Tab did not commit lyrics',
+  );
+  await assertLyricFocus(
+    previousNoteId,
+    'Focus did not move to the previous lyric after Shift+Tab',
+  );
+
+  // Markup typed as a lyric is literal text: it is saved escaped and shown as
+  // typed. Starting a melisma saves the same text, which must not be escaped
+  // again. An RTL lyric keeps its melisma suffix, so skip that step there.
+  const markup = '<b>&amp;</b>';
+  for (const suffix of rtl ? [''] : ['', '_']) {
+    await edit(`commit markup${suffix} in lyrics with Tab`, async () => {
+      await typeLyric(markup + suffix);
+      await key('Tab', { key: 'Tab' });
+    });
+    await assertLyricFocus(
+      nextNoteId,
+      'Focus did not move to the next lyric after typing markup',
+    );
+    assert.equal(
+      await committedLyric(),
+      '&lt;b&gt;&amp;amp;&lt;/b&gt;',
+      'Markup in lyrics was not saved as escaped text',
+    );
+    assert.equal(
+      await driver.evaluate(`${lyricBox}.textContent.replaceAll('ـ', '')`),
+      markup,
+      'Markup in lyrics was not shown as typed',
+    );
+  }
+
+  // Text typed right after a quick second Tab goes to the lyric it moved to.
+  // Nothing is edited before the first Tab, so that no layout delays the
+  // second.
+  const [skippedNote, typedNote] = await editor(`
+    const notes = e.elements.value.filter((x) => x.elementType === 'Note');
+    const index = notes.findIndex((x) => x.id === ${lyricNoteId});
+    return notes.slice(index + 1, index + 3).map(({ id, lyrics }) => ({ id, lyrics }));
+  `);
+  const lyricsOf = (id) =>
+    editor(`return e.elements.value.find((x) => x.id === ${id}).lyrics;`);
+  const quickLyric = rtl ? 'س' : 'ξ';
+  await click(lyricBox, 'lyrics of a note');
+  await assertLyricFocus(lyricNoteId, 'Lyrics did not take focus');
+  await edit('type after a quick second Tab', async () => {
+    await key('Tab', { key: 'Tab' });
+    await key('Tab', { key: 'Tab' });
+    await key('KeyA', { key: quickLyric, text: quickLyric });
+    await assertLyricFocus(
+      typedNote.id,
+      'Focus did not move two lyrics after a quick second Tab',
+    );
+    await key('Tab', { key: 'Tab' });
+  });
+  assert.equal(
+    await lyricsOf(skippedNote.id),
+    skippedNote.lyrics,
+    'Typing after a quick second Tab changed the skipped lyric',
+  );
+  assert.equal(
+    (await lyricsOf(typedNote.id)).replaceAll('ـ', ''),
+    quickLyric,
+    'Typing after a quick second Tab did not reach the lyric',
+  );
+
+  // Shift+Tab from the first lyric moves to the drop cap before it. The lyric
+  // stays selected, but Tab must return to it, not to the one after it.
+  const firstNoteId = await editor(`
+    const elements = e.elements.value;
+    const index = elements.findIndex((x) => x.elementType === 'Note');
+    return elements[index - 1]?.elementType === 'DropCap' ? elements[index].id : null;
+  `);
+  if (firstNoteId !== null) {
+    await driver.evaluate(
+      `document.querySelector('#element-${firstNoteId} .lyrics').focus()`,
+    );
+    await assertLyricFocus(firstNoteId, 'The first lyric did not take focus');
+    await key('Tab', { key: 'Tab', modifiers: SHIFT });
+    assert.ok(
+      await driver.evaluate(`document.activeElement.matches('.drop-cap')`),
+      'Shift+Tab from the first lyric did not move to the drop cap',
+    );
+    await key('Tab', { key: 'Tab' });
+    await driver.frame();
+    await assertLyricFocus(
+      firstNoteId,
+      'Tab from the drop cap did not return to the first lyric',
+    );
+    console.log('  ok Tab from a drop cap');
+  }
+
+  // Tab belongs to the input method while it is composing.
+  const lyricBeforeComposing = await committedLyric();
+  await click(lyricBox, 'lyrics of a note');
+  await assertLyricFocus(lyricNoteId, 'Lyrics did not take focus');
+  await composeAndPress(quickLyric, 'Tab');
+  await driver.frame();
+  assert.equal(
+    await committedLyric(),
+    lyricBeforeComposing,
+    'Tab committed lyrics while an input method was composing',
+  );
+  await assertLyricFocus(
+    lyricNoteId,
+    'Tab left the lyric while an input method was composing',
+  );
+  await insertText(quickLyric);
+  console.log('  ok Tab while an input method is composing');
 
   const neumeId = await editor(
     `return e.elements.value[${noteIndex('() => 0')}].id;`,
@@ -521,6 +733,9 @@ try {
       });
       const socket = await app.debugger('renderer');
       const { evaluate: main } = await app.debugger('main');
+      if (background) {
+        await main(backgroundScript);
+      }
       await app.ready();
       await socket.send('Emulation.setFocusEmulationEnabled', {
         enabled: true,

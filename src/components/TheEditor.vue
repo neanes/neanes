@@ -5011,6 +5011,40 @@ function onKeydownLyrics(event: KeyboardEvent) {
       }
       handled = true;
       break;
+    case 'Tab':
+      // The browser's Tab picks its target before the blur commits the
+      // lyric, and the resulting layout can remount that target, which
+      // drops focus. Move like the arrow keys instead, which commit first
+      // in both directions. Past the first or last lyric, Tab keeps its
+      // default and leaves the score.
+      if (event.ctrlKey || event.metaKey || event.altKey) {
+        return;
+      }
+      // An input method can use Tab itself, e.g. to step through candidates.
+      if (event.isComposing) {
+        return;
+      }
+      // The lyric stays selected after focus leaves it, e.g. for a drop cap.
+      if (
+        getLyricsComponentForElement(selectedLyrics.value!)?.htmlElement !==
+        document.activeElement
+      ) {
+        return;
+      }
+      if (getAdjacentLyricBoxIndex(event.shiftKey ? -1 : 1) >= 0) {
+        // Throttle only a held key. Delaying a separate press would send
+        // text typed right after it to the lyric being left.
+        const move = event.repeat
+          ? throttled
+          : { moveToPreviousLyricBox, moveToNextLyricBox };
+        if (event.shiftKey) {
+          move.moveToPreviousLyricBox();
+        } else {
+          move.moveToNextLyricBox();
+        }
+        handled = true;
+      }
+      break;
     case 'Minus': {
       if (event.shiftKey) {
         document.execCommand('insertText', false, '_');
@@ -5027,7 +5061,7 @@ function onKeydownLyrics(event: KeyboardEvent) {
         !overridden &&
         getCursorPosition() === getLyricLength(selectedLyrics.value!)
       ) {
-        if (getNextLyricBoxIndex() >= 0) {
+        if (getAdjacentLyricBoxIndex(1) >= 0) {
           throttled.moveToNextLyricBox();
         } else {
           // If this is the last lyric box, blur
@@ -5061,7 +5095,7 @@ function onKeydownLyrics(event: KeyboardEvent) {
         !overridden &&
         getCursorPosition() === getLyricLength(selectedLyrics.value!)
       ) {
-        if (getNextLyricBoxIndex() >= 0) {
+        if (getAdjacentLyricBoxIndex(1) >= 0) {
           throttled.moveToNextLyricBox();
         } else {
           // If this is the last lyric box, blur
@@ -5928,13 +5962,18 @@ function startSelectionRangeAt(index: number) {
   void revealElement(element);
 }
 
-function getNextLyricBoxIndex() {
+function getAdjacentLyricBoxIndex(step: 1 | -1) {
   if (selectedLyrics.value) {
-    const currentIndex = activeElements.value.indexOf(selectedLyrics.value);
+    const elements = activeElements.value;
+    const currentIndex = elements.indexOf(selectedLyrics.value);
 
-    // Find the index of the next note
-    for (let i = currentIndex + 1; i < activeElements.value.length; i++) {
-      if (activeElements.value[i].elementType === ElementType.Note) {
+    // Find the index of the nearest note in this direction
+    for (
+      let i = currentIndex + step;
+      i >= 0 && i < elements.length;
+      i += step
+    ) {
+      if (elements[i].elementType === ElementType.Note) {
         return i;
       }
     }
@@ -5943,13 +5982,21 @@ function getNextLyricBoxIndex() {
   return -1;
 }
 
-function moveToNextLyricBox(clearMelisma: boolean = false) {
+function moveToAdjacentLyricBox(step: 1 | -1, clearMelisma = false) {
   const current = selectedLyrics.value;
-  const nextIndex = getNextLyricBoxIndex();
-  if (current === null || nextIndex < 0) {
+  const index = getAdjacentLyricBoxIndex(step);
+  if (current === null || index < 0) {
     return false;
   }
-  return moveToLyricBox(current, activeElements.value[nextIndex], clearMelisma);
+  return moveToLyricBox(current, activeElements.value[index], clearMelisma);
+}
+
+function moveToNextLyricBox(clearMelisma: boolean = false) {
+  return moveToAdjacentLyricBox(1, clearMelisma);
+}
+
+function moveToPreviousLyricBox() {
+  return moveToAdjacentLyricBox(-1);
 }
 
 function moveToLyricBox(
@@ -5966,7 +6013,7 @@ function moveToLyricBox(
   const workspace = selectedWorkspace.value;
   const source = currentBox.htmlElement;
   const initialFocus = document.activeElement;
-  updateLyrics(current, currentBox.getInnerText(), clearMelisma);
+  updateLyrics(current, currentBox.getContent(), clearMelisma);
 
   const isCurrent = () =>
     workspace === selectedWorkspace.value &&
@@ -6005,28 +6052,6 @@ function moveToLyricBox(
   });
 
   return true;
-}
-
-function moveToPreviousLyricBox() {
-  const current = selectedLyrics.value;
-  if (current === null) {
-    return false;
-  }
-
-  const currentIndex = activeElements.value.indexOf(current);
-  for (let i = currentIndex - 1; i >= 0; i--) {
-    const destination = activeElements.value[i];
-    if (destination.elementType === ElementType.Note) {
-      const component = getLyricsComponentForElement(destination);
-      if (component !== undefined) {
-        component.focus(true);
-        return true;
-      }
-      return moveToLyricBox(current, destination);
-    }
-  }
-
-  return false;
 }
 
 function calculatePageNumber() {
@@ -7336,7 +7361,7 @@ function updateLyrics(
     lyrics,
     staff.elements,
     rtl.value,
-    (note, lyrics) => getLyricsComponentForElement(note)?.setInnerText(lyrics),
+    (note, lyrics) => getLyricsComponentForElement(note)?.setContent(lyrics),
     clearMelisma,
   );
 

@@ -1481,20 +1481,20 @@ function hasActiveKeepWithNext(element: ScoreElement) {
 }
 
 const localRefs = new Map<string, unknown>();
-const localSetters = new Map<string, (instance: unknown) => void>();
+// A child remounted under a new key (e.g. a lyric that moved to an earlier
+// line) can be mounted before its old instance is unmounted, and both share
+// its name. Each callback therefore clears only the instance it set, so
+// callbacks must not be cached by name.
 function setTemplateRef(name: string) {
-  let setter = localSetters.get(name);
-  if (setter == null) {
-    setter = (instance) => {
-      if (instance == null) {
-        localRefs.delete(name);
-      } else {
-        localRefs.set(name, instance);
-      }
-    };
-    localSetters.set(name, setter);
-  }
-  return setter;
+  let current: unknown;
+  return (instance: unknown) => {
+    if (instance != null) {
+      current = instance;
+      localRefs.set(name, instance);
+    } else if (localRefs.get(name) === current) {
+      localRefs.delete(name);
+    }
+  };
 }
 // Ref keys stay private to the page. Callers identify a child by its model
 // object, or by its header/footer region on this page.

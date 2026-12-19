@@ -161,21 +161,23 @@ function createDriver(socket, main) {
     await send('Input.insertText', { text });
   }
 
-  async function clickAt(point, clickCount = 1) {
+  async function clickAt(point, afterPress) {
     await send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...point });
-    for (const type of ['mousePressed', 'mouseReleased']) {
+    const button = { ...point, button: 'left', clickCount: 1 };
+    await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...button });
+    try {
+      await afterPress?.();
+    } finally {
       await send('Input.dispatchMouseEvent', {
-        type,
-        ...point,
-        button: 'left',
-        clickCount,
+        type: 'mouseReleased',
+        ...button,
       });
     }
   }
 
   // Click the center of the first element matching an expression that
   // returns a DOM element.
-  async function click(elementExpression, label) {
+  async function click(elementExpression, label, afterPress) {
     const point = await eventually(async () => {
       const result = await evaluate(`(() => {
         const node = ${elementExpression};
@@ -205,7 +207,7 @@ function createDriver(socket, main) {
       }
       return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
     })()`);
-    await clickAt(settled ?? point);
+    await clickAt(settled ?? point, afterPress);
   }
 
   async function verifyState() {
@@ -299,7 +301,6 @@ function createDriver(socket, main) {
     composeAndPress,
     insertText,
     click,
-    clickAt,
     frame,
     edit,
     select,
@@ -324,6 +325,78 @@ const keyCodes = {
   // Without an entry, '.' would send 46, the code for Delete.
   Period: 190,
 };
+
+async function verifyBarNeumeClick({
+  click,
+  edit,
+  editor,
+  evaluate,
+  insertText,
+}) {
+  // The second and fourth notes in verify-layout.byzx start on the same line.
+  // Edit before the general scenario moves them.
+  const { lyricId, barId, sameLine, hasBar } = await editor(`
+    const notes = e.elements.value.filter((x) => x.elementType === 'Note');
+    const lyric = notes[1];
+    const bar = notes[3];
+    return {
+      lyricId: lyric.id,
+      barId: bar.id,
+      sameLine: lyric.page === bar.page && lyric.line === bar.line,
+      hasBar: bar.measureBarRight != null,
+    };
+  `);
+  assert.ok(
+    sameLine && hasBar,
+    'Expected the edited lyric and bar to share a line',
+  );
+  const lyricBox = `document.querySelector('#element-${lyricId} .lyrics')`;
+  const barNeume = `document.querySelector('#element-${barId} .syllable-box')`;
+  const lyric = 'καλλιφωνότατα';
+
+  await edit('commit lyrics by clicking a neume with a bar', async () => {
+    await click(lyricBox, 'lyric before a bar');
+    await evaluate(`(() => {
+      const lyric = ${lyricBox};
+      if (document.activeElement !== lyric) {
+        throw new Error('Lyrics did not take focus');
+      }
+      const range = document.createRange();
+      range.selectNodeContents(lyric);
+      getSelection().removeAllRanges();
+      getSelection().addRange(range);
+      ${barNeume}.addEventListener('mousedown', (event) => {
+        window.__layoutVerifyPressedNeume = event.currentTarget;
+      }, { once: true });
+    })()`);
+    await insertText(lyric);
+    await click(barNeume, 'neume with a bar', async () => {
+      // Hold the button until the lyric's blur has replaced the pressed node.
+      await eventually(async () =>
+        assert.ok(
+          await evaluate(`(() => {
+            const pressed = window.__layoutVerifyPressedNeume;
+            return pressed && !pressed.isConnected && ${barNeume} !== null;
+          })()`),
+          'Layout did not replace the pressed neume before mouse release',
+        ),
+      );
+      await evaluate('delete window.__layoutVerifyPressedNeume');
+    });
+    assert.equal(
+      await editor(
+        `return e.elements.value.find((x) => x.id === ${lyricId}).lyrics;`,
+      ),
+      lyric,
+      'The lyric did not commit when the bar neume was pressed',
+    );
+    assert.equal(
+      await editor('return e.selectedElement.value?.id;'),
+      barId,
+      'The bar neume was not selected after its node was replaced',
+    );
+  });
+}
 
 async function runEdits(driver, rtl) {
   const lyric = rtl ? 'آمين' : 'καλλιφωνότατα';
@@ -770,6 +843,9 @@ try {
         throw new Error(
           `initial layout differs from a full layout: ${JSON.stringify(initial.firstDifference)}`,
         );
+      }
+      if (fixture.name === 'verify-layout') {
+        await verifyBarNeumeClick(driver);
       }
       await runEdits(driver, fixture.rtl === true);
       const final = await driver.verifyState();

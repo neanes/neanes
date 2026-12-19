@@ -5,11 +5,12 @@ import type {
   NoteElement,
   RichTextBoxElement,
   TempoElement,
-  TextBoxAlignment,
   TextBoxElement,
 } from '@/models/Element';
-import { ElementType } from '@/models/Element';
+import { ElementType, TextBoxAlignment } from '@/models/Element';
 import { resolveScoreInitialMartyriaStyle } from '@/models/InitialMartyriaResolver';
+import type { InitialMartyriaAppearance } from '@/models/InitialMartyriaStyle';
+import { getInitialMartyriaNoteAppearance } from '@/models/InitialMartyriaStyle';
 import type { Neume } from '@/models/Neumes';
 import { TimeNeume, VocalExpressionNeume } from '@/models/Neumes';
 import type { Page } from '@/models/Page';
@@ -127,27 +128,39 @@ export class LatexFontFaceResolutionError extends Error {
 export function convertResolvedTextStyle(
   style: ResolvedParagraphStyle,
 ): LatexTextStyle {
-  const face = fontCatalog.resolveExportFace(style.fontFamily, style.fontStyle);
+  return convertTextAppearance(style, style);
+}
+
+function convertTextAppearance(
+  appearance: InitialMartyriaAppearance | ResolvedParagraphStyle,
+  paragraphStyle?: ResolvedParagraphStyle,
+): LatexTextStyle {
+  const face = fontCatalog.resolveExportFace(
+    appearance.fontFamily,
+    appearance.fontStyle,
+  );
 
   if (face.postscriptName == null) {
-    throw new LatexFontFaceResolutionError(style.fontFamily, style.fontStyle);
+    throw new LatexFontFaceResolutionError(
+      appearance.fontFamily,
+      appearance.fontStyle,
+    );
   }
 
   return {
-    alignment: style.alignment,
-    fontFamily: convertFontName(style.fontFamily),
-    fontSize: toPt(style.fontSize),
+    alignment: paragraphStyle?.alignment ?? TextBoxAlignment.Left,
+    fontFamily: convertFontName(appearance.fontFamily),
+    fontSize: toPt(appearance.fontSize),
     fontStyle: face.style,
     postscriptName: face.postscriptName,
     syntheticBold: face.syntheticBold,
     syntheticItalic: face.syntheticItalic,
-    color: convertColor(style.color),
-    strokeWidth: toPt(style.strokeWidth),
-    strokeColor: convertColor(style.strokeColor),
-    lineHeight: style.lineHeight === null ? 'normal' : style.lineHeight,
-    textDecoration:
-      style.textDecoration === null ? 'none' : style.textDecoration,
-    fontFeatures: resolveOpenTypeFeatures(style),
+    color: convertColor(appearance.color),
+    strokeWidth: toPt(appearance.strokeWidth),
+    strokeColor: convertColor(appearance.strokeColor),
+    lineHeight: paragraphStyle?.lineHeight ?? 'normal',
+    textDecoration: paragraphStyle?.textDecoration ?? 'none',
+    fontFeatures: resolveOpenTypeFeatures(appearance),
   };
 }
 
@@ -183,14 +196,24 @@ export class LatexTextStyleRegistry {
     const style = convertResolvedTextStyle(
       resolveParagraphStyle(this.paragraphStyles, paragraphStyleId, overrides),
     );
+    const styleId = this.registerStyle(style, paragraphStyleId);
+    this.styleIdBySource.set(source, styleId);
+    return styleId;
+  }
+
+  getAppearanceStyleId(appearance: InitialMartyriaAppearance) {
+    return this.registerStyle(convertTextAppearance(appearance));
+  }
+
+  private registerStyle(style: LatexTextStyle, paragraphStyleId?: string) {
     const value = JSON.stringify(style);
     const existingStyleId = this.styleIdByValue.get(value);
     if (existingStyleId != null) {
-      this.styleIdBySource.set(source, existingStyleId);
       return existingStyleId;
     }
 
     const styleId =
+      paragraphStyleId != null &&
       this.paragraphStyleIds.has(paragraphStyleId) &&
       value === this.baseStyleValue(paragraphStyleId)
         ? paragraphStyleId
@@ -199,7 +222,6 @@ export class LatexTextStyleRegistry {
     this.styles.push({ id: styleId, ...style });
     this.usedStyleIds.add(styleId);
     this.styleIdByValue.set(value, styleId);
-    this.styleIdBySource.set(source, styleId);
 
     return styleId;
   }
@@ -255,9 +277,10 @@ export class LatexExporter {
     martyriaStyles: ScoreInitialMartyriaStyles,
     options: LatexExporterOptions,
   ) {
-    const neumeDescent = TextMeasurementService.getFontBoundingBoxDescent(
-      pageSetup.neumeDefaultFontCss,
-    );
+    const { ascent: neumeAscent, descent: neumeDescent } =
+      TextMeasurementService.getFontVerticalMetrics(
+        pageSetup.neumeDefaultFontCss,
+      );
 
     /* 
 **Calculating Lyrics Vertical Offset**
@@ -365,6 +388,12 @@ Distance Between Baselines = Lyrics Vertical Offset + Neume Descent + Lyrics Asc
     let section: LatexSection = { default: true, lines: [] };
     let pendingSectionName: string | null = null;
     let lastExportedLine: LatexLine | null = null;
+    // Laid-out baselines of exported mode keys and music elements, used to
+    // resolve the distance from a key to the music row that follows it.
+    const laidOutBaselines = new WeakMap<
+      LatexElement,
+      { page: Page; y: number }
+    >();
 
     for (const page of pages) {
       const resolvedMargins = resolvePageMargins(
@@ -396,13 +425,19 @@ Distance Between Baselines = Lyrics Vertical Offset + Neume Descent + Lyrics Asc
           section = { name, lines: [] };
         };
 
-        const pushExportedElement = (latexElement: LatexElement) => {
+        const pushExportedElement = (
+          latexElement: LatexElement,
+          baselineY?: number,
+        ) => {
           if (pendingSectionName != null) {
             startSection(pendingSectionName);
             pendingSectionName = null;
           }
 
           resultLine.elements.push(latexElement);
+          if (baselineY != null) {
+            laidOutBaselines.set(latexElement, { page, y: baselineY });
+          }
         };
 
         for (const element of line.elements) {
@@ -606,11 +641,11 @@ Distance Between Baselines = Lyrics Vertical Offset + Neume Descent + Lyrics Asc
               );
             }
 
-            pushExportedElement(noteInfo);
+            pushExportedElement(noteInfo, element.y + neumeAscent);
           } else if (element.elementType === ElementType.Martyria) {
             const martyria = element as MartyriaElement;
 
-            pushExportedElement({
+            const martyriaInfo = {
               type: 'martyria',
               x: toPt(element.x - resolvedMargins.left),
               width: toPt(
@@ -671,15 +706,19 @@ Distance Between Baselines = Lyrics Vertical Offset + Neume Descent + Lyrics Asc
                 martyria.quantitativeNeumeSpacing != 0
                   ? toPt(martyria.quantitativeNeumeSpacing)
                   : undefined,
-            } as LatexMartyriaElement);
+            } as LatexMartyriaElement;
+
+            pushExportedElement(martyriaInfo, element.y + neumeAscent);
           } else if (element.elementType === ElementType.Tempo) {
             const tempo = element as TempoElement;
-            pushExportedElement({
+            const tempoInfo = {
               type: 'tempo',
               x: toPt(element.x - resolvedMargins.left),
               width: toPt(tempo.neumeWidth),
               neume: glyphName(tempo.neume),
-            } as LatexTempoElement);
+            } as LatexTempoElement;
+
+            pushExportedElement(tempoInfo, element.y + neumeAscent);
           } else if (element.elementType === ElementType.DropCap) {
             const dropCap = element as DropCapElement;
             const dropCapOverrides = dropCap.getParagraphStyleOverrides();
@@ -720,10 +759,15 @@ Distance Between Baselines = Lyrics Vertical Offset + Neume Descent + Lyrics Asc
             options.includeModeKeys
           ) {
             const modeKey = element as ModeKeyElement;
-            pushExportedElement({
+            const modeKeyInfo = {
               type: 'modekey',
               width: toPt(modeKey.width),
               height: toPt(modeKey.height),
+              rendering: exportModeKeyRendering(
+                modeKey,
+                pageSetup,
+                textStyleRegistry,
+              ),
               marginTop:
                 modeKey.marginTop != 0 ? toPt(modeKey.marginTop) : undefined,
               marginBottom:
@@ -780,7 +824,9 @@ Distance Between Baselines = Lyrics Vertical Offset + Neume Descent + Lyrics Asc
               ambitusLowRootSign: modeKey.showAmbitus
                 ? glyphName(modeKey.ambitusLowRootSign)
                 : undefined,
-            } as LatexModeKeyElement);
+            } as LatexModeKeyElement;
+
+            pushExportedElement(modeKeyInfo, modeKey.y - modeKey.computedTop);
           } else if (
             element.elementType === ElementType.TextBox &&
             options.includeTextBoxes
@@ -831,6 +877,41 @@ Distance Between Baselines = Lyrics Vertical Offset + Neume Descent + Lyrics Asc
     // Add the last section
     if (section.lines.length > 0) {
       result.sections.push(section);
+    }
+
+    // Resolve the distance from each standalone mode key's baseline to the
+    // music baseline of the row after it, as the layout placed them. The
+    // full score can be included in neanestex, so adjacent rows may straddle
+    // a section boundary when the section marker was omitted.
+    const lines = result.sections.flatMap((section) => section.lines);
+    for (let i = 1; i < lines.length; i++) {
+      const previous = lines[i - 1];
+      const [element] = previous.elements;
+      if (previous.elements.length !== 1 || element.type !== 'modekey') {
+        continue;
+      }
+
+      const modeKey = element as LatexModeKeyElement;
+      const keyBaseline = laidOutBaselines.get(modeKey);
+      const music = lines[i].elements.find(
+        ({ type }) =>
+          type === 'note' || type === 'martyria' || type === 'tempo',
+      );
+      const musicBaseline =
+        music != null ? laidOutBaselines.get(music) : undefined;
+
+      // Positions on different pages say nothing about the distance between
+      // them, so the key then keeps its bottom margin.
+      if (
+        modeKey.rendering != null &&
+        keyBaseline != null &&
+        musicBaseline != null &&
+        keyBaseline.page === musicBaseline.page
+      ) {
+        modeKey.nextLineBaselineGap = Number(
+          toPt(musicBaseline.y - keyBaseline.y).toFixed(4),
+        );
+      }
     }
 
     result.sectionNames = result.sections
@@ -1049,10 +1130,227 @@ export interface LatexTextStyleDefinition extends LatexTextStyle {
   id: string;
 }
 
+// Dimensions in bp. A fixed-width group overlays children relative to its
+// left edge. An unmeasured group lays them out in sequence, in its direction.
+type LatexModeKeyPart =
+  | { gap: number }
+  | ((
+      | { text: string; styleId: string; languageTag?: string }
+      | {
+          glyphs: string[];
+          fontSize: number;
+          color: string;
+          strokeWidth: number;
+          strokeColor: string;
+        }
+      | { parts: LatexModeKeyPart[]; width?: number }
+    ) & {
+      direction?: 'ltr' | 'rtl';
+      x?: number;
+      y?: number;
+      center?: boolean;
+    });
+
+interface LatexModeKeyRendering {
+  ascent: number;
+  descent: number;
+  signature: LatexModeKeyPart;
+  accessories: LatexModeKeyPart[];
+}
+
+function exportModeKeyRendering(
+  element: ModeKeyElement,
+  pageSetup: PageSetup,
+  styles: LatexTextStyleRegistry,
+): LatexModeKeyRendering | undefined {
+  const layout = element.computedInitialMartyriaLayout;
+  if (layout == null) {
+    return undefined;
+  }
+
+  const { resolution, accessory, ambitus, primaryAppearance } = layout;
+  const parts: LatexModeKeyPart[] = [];
+  const accessories: LatexModeKeyPart[] = [];
+  const gap = (width: number) => ({ gap: toPt(width) });
+  const text = (
+    content: string,
+    appearance: InitialMartyriaAppearance,
+    direction: 'ltr' | 'rtl' = 'ltr',
+    languageTag?: string,
+  ) => ({
+    text: content,
+    styleId: styles.getAppearanceStyleId(appearance),
+    direction,
+    languageTag,
+  });
+  const glyphs = (
+    neumes: Neume[],
+    fontSize: number,
+    paint: Pick<
+      InitialMartyriaAppearance,
+      'color' | 'strokeWidth' | 'strokeColor'
+    >,
+  ) => ({
+    glyphs: neumes.map((neume) => glyphName(neume)!),
+    fontSize: toPt(fontSize),
+    color: convertColor(paint.color),
+    strokeWidth: toPt(paint.strokeWidth),
+    strokeColor: convertColor(paint.strokeColor),
+  });
+
+  for (const [index, run] of resolution.runs.entries()) {
+    const runLayout = layout.runs[index];
+    parts.push(gap(runLayout.separatorBefore.width));
+
+    if (run.kind === 'glyph') {
+      parts.push({
+        ...glyphs(run.glyphs, runLayout.fontSize, run.appearance),
+        y: toPt(-runLayout.baselineShift),
+      });
+    } else if (run.kind === 'text') {
+      const textPart = (content: string) =>
+        text(content, run.appearance, run.direction, run.languageTag);
+      if (run.content.layout === 'inline') {
+        parts.push(textPart(run.content.text));
+      } else {
+        const { geometry } = runLayout.stackedCharacters!;
+        parts.push({
+          width: toPt(geometry.width),
+          parts: [
+            {
+              ...textPart(run.content.topCharacter),
+              y: toPt(geometry.topRow.baseline),
+              center: true,
+            },
+            {
+              ...textPart(run.content.bottomCharacter),
+              y: toPt(geometry.bottomRow.baseline),
+              center: true,
+            },
+          ],
+        });
+      }
+    } else {
+      const pitch = runLayout.pitch!;
+      const pitchParts: LatexModeKeyPart[] = [];
+      const pitchGlyphs = (neumes: Neume[]) =>
+        glyphs(neumes, runLayout.fontSize, run.appearance);
+      for (const role of ['primary', 'secondary'] as const) {
+        const note = run.cluster[role];
+        if (note == null) {
+          continue;
+        }
+        if (pitchParts.length > 0) {
+          pitchParts.push(gap(pitch.clusterSeparatorWidth));
+        }
+        const geometry = pitch[role]!;
+        const cell: LatexModeKeyPart[] = [];
+        for (const [neume, placement] of [
+          [note.fthoraAbove, geometry.fthora],
+          [note.quantitativeNeumeAbove, geometry.quantitative],
+        ] as const) {
+          if (neume != null && placement != null) {
+            cell.push({
+              ...pitchGlyphs([neume]),
+              x: toPt(placement.left),
+              y: toPt(placement.baseline),
+            });
+          }
+        }
+        const notePart =
+          run.noteText == null
+            ? pitchGlyphs([note.note])
+            : text(
+                run.noteText.names[note.note],
+                getInitialMartyriaNoteAppearance(run),
+                run.noteText.direction,
+                run.noteText.languageTag,
+              );
+        cell.push({ ...notePart, x: toPt(geometry.text.left) });
+        pitchParts.push({
+          parts: cell,
+          width: toPt(geometry.width),
+          y: toPt(-pitch.noteBaselineShift),
+        });
+      }
+      if (run.cluster.trailingGlyphGroups.length > 0) {
+        if (pitchParts.length > 0) {
+          pitchParts.push(gap(pitch.noteToTrailingWidth));
+        }
+        const trailing: LatexModeKeyPart[] = [];
+        for (const [i, group] of run.cluster.trailingGlyphGroups.entries()) {
+          if (i > 0) {
+            trailing.push(gap(pitch.trailingGlueWidth));
+          }
+          trailing.push({
+            ...pitchGlyphs(group),
+            y: toPt(pitch.trailingGlyphTopOffsets[i]),
+          });
+        }
+        pitchParts.push({ parts: trailing });
+      }
+      parts.push({ parts: pitchParts, direction: run.direction });
+    }
+  }
+  parts.push(gap(layout.trailingSeparator.width));
+  const signature: LatexModeKeyPart[] = [
+    { parts, direction: resolution.flowDirection },
+  ];
+
+  if (ambitus != null) {
+    const ambitusGlyphs = (neumes: Neume[]) => ({
+      ...glyphs(neumes, accessory.fontSize, {
+        color: pageSetup.martyriaDefaultColor,
+        strokeWidth: pageSetup.martyriaDefaultStrokeWidth,
+        strokeColor: 'currentcolor',
+      }),
+      y: toPt(accessory.baselineOffset),
+    });
+    accessories.push(
+      text('(', primaryAppearance),
+      gap(ambitus.lowMarginLeft),
+      ambitusGlyphs([element.ambitusLowNote, element.ambitusLowRootSign]),
+      gap(10),
+      text('-', primaryAppearance),
+      gap(10),
+      ambitusGlyphs([element.ambitusHighNote, element.ambitusHighRootSign]),
+      gap(ambitus.highMarginRight),
+      text(')', primaryAppearance),
+    );
+  }
+  if (element.tempo != null) {
+    (element.tempoAlignRight ? accessories : signature).push(
+      gap(accessory.tempoMarginLeft),
+      {
+        ...glyphs([element.tempo], accessory.fontSize, {
+          color: pageSetup.tempoDefaultColor,
+          strokeWidth: pageSetup.tempoDefaultStrokeWidth,
+          strokeColor: 'currentcolor',
+        }),
+        y: toPt(accessory.baselineOffset),
+      },
+    );
+  }
+
+  return {
+    ascent: toPt(-element.computedTop),
+    descent: toPt(element.height + element.computedTop),
+    signature: { parts: signature },
+    accessories,
+  };
+}
+
 interface LatexModeKeyElement extends LatexBaseElement {
   height: number;
+  rendering?: LatexModeKeyRendering;
   marginTop?: number;
   marginBottom?: number;
+  /**
+   * Distance in bp from the key's baseline to the next exported row's music
+   * baseline, as laid out. Present only when that row contains music on the
+   * same page.
+   */
+  nextLineBaselineGap?: number;
   alignment: TextBoxAlignment;
   color?: string;
   fontSize?: number;

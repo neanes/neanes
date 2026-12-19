@@ -10,8 +10,8 @@ export interface InitialMartyriaStackedCharactersGeometry {
   width: number;
   top: number;
   bottom: number;
-  topRow: { top: number };
-  bottomRow: { top: number };
+  topRow: { top: number; baseline: number };
+  bottomRow: { top: number; baseline: number };
 }
 
 export function getInitialMartyriaStackedCharactersGeometry(
@@ -59,9 +59,11 @@ export function getInitialMartyriaStackedCharactersGeometry(
     bottom,
     topRow: {
       top: topBaseline - topRow.lineAscent - top,
+      baseline: topBaseline,
     },
     bottomRow: {
       top: bottomBaseline - bottomRow.lineAscent - top,
+      baseline: bottomBaseline,
     },
   };
 }

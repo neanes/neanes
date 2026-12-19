@@ -51,7 +51,7 @@
     "@ckeditor/ckeditor5-vue": "^9.0.1",
     "@csstools/css-parser-algorithms": "^4.0.3",
     "@csstools/css-tokenizer": "^4.0.2",
-    "@fontsource-variable/inter": "^5.3.1",
+    "@fontsource-variable/inter": "^5.3.2",
     "@nabla/vite-plugin-eslint": "^3.0.1",
     "@phosphor-icons/vue": "^2.2.1",
     "@tailwindcss/vite": "^4.3.5",

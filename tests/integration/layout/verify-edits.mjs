@@ -114,22 +114,27 @@ function createDriver(socket, main) {
   async function key(code, { key: keyName, text, modifiers = 0 } = {}) {
     const keyValue =
       keyName ?? (code.startsWith('Key') ? code.slice(3).toLowerCase() : code);
+    // A letter key's code comes from the key, not the typed character: '&'
+    // would send 38, the code for ArrowUp.
+    const windowsVirtualKeyCode =
+      keyCodes[code] ??
+      (code.startsWith('Key')
+        ? code.charCodeAt(3)
+        : keyValue.toUpperCase().charCodeAt(0));
     await send('Input.dispatchKeyEvent', {
       type: text ? 'keyDown' : 'rawKeyDown',
       code,
       key: keyValue,
       text,
       modifiers,
-      windowsVirtualKeyCode:
-        keyCodes[code] ?? keyValue.toUpperCase().charCodeAt(0),
+      windowsVirtualKeyCode,
     });
     await send('Input.dispatchKeyEvent', {
       type: 'keyUp',
       code,
       key: keyValue,
       modifiers,
-      windowsVirtualKeyCode:
-        keyCodes[code] ?? keyValue.toUpperCase().charCodeAt(0),
+      windowsVirtualKeyCode,
     });
   }
 
@@ -457,6 +462,31 @@ async function runEdits(driver, rtl) {
     previousNoteId,
     'Focus did not move to the previous lyric after Shift+Tab',
   );
+
+  // Markup typed as a lyric is literal text: it is saved escaped and shown as
+  // typed. Starting a melisma saves the same text, which must not be escaped
+  // again. An RTL lyric keeps its melisma suffix, so skip that step there.
+  const markup = '<b>&amp;</b>';
+  for (const suffix of rtl ? [''] : ['', '_']) {
+    await edit(`commit markup${suffix} in lyrics with Tab`, async () => {
+      await typeLyric(markup + suffix);
+      await key('Tab', { key: 'Tab' });
+    });
+    await assertLyricFocus(
+      nextNoteId,
+      'Focus did not move to the next lyric after typing markup',
+    );
+    assert.equal(
+      await committedLyric(),
+      '&lt;b&gt;&amp;amp;&lt;/b&gt;',
+      'Markup in lyrics was not saved as escaped text',
+    );
+    assert.equal(
+      await driver.evaluate(`${lyricBox}.textContent.replaceAll('ـ', '')`),
+      markup,
+      'Markup in lyrics was not shown as typed',
+    );
+  }
 
   const neumeId = await editor(
     `return e.elements.value[${noteIndex('() => 0')}].id;`,

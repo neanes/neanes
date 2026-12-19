@@ -5020,11 +5020,27 @@ function onKeydownLyrics(event: KeyboardEvent) {
       if (event.ctrlKey || event.metaKey || event.altKey) {
         return;
       }
+      // An input method can use Tab itself, e.g. to step through candidates.
+      if (event.isComposing) {
+        return;
+      }
+      // The lyric stays selected after focus leaves it, e.g. for a drop cap.
+      if (
+        getLyricsComponentForElement(selectedLyrics.value!)?.htmlElement !==
+        document.activeElement
+      ) {
+        return;
+      }
       if (getAdjacentLyricBoxIndex(event.shiftKey ? -1 : 1) >= 0) {
+        // Throttle only a held key. Delaying a separate press would send
+        // text typed right after it to the lyric being left.
+        const move = event.repeat
+          ? throttled
+          : { moveToPreviousLyricBox, moveToNextLyricBox };
         if (event.shiftKey) {
-          throttled.moveToPreviousLyricBox();
+          move.moveToPreviousLyricBox();
         } else {
-          throttled.moveToNextLyricBox();
+          move.moveToNextLyricBox();
         }
         handled = true;
       }
@@ -5997,7 +6013,7 @@ function moveToLyricBox(
   const workspace = selectedWorkspace.value;
   const source = currentBox.htmlElement;
   const initialFocus = document.activeElement;
-  updateLyrics(current, currentBox.getInnerText(), clearMelisma);
+  updateLyrics(current, currentBox.getContent(), clearMelisma);
 
   const isCurrent = () =>
     workspace === selectedWorkspace.value &&
@@ -7345,7 +7361,7 @@ function updateLyrics(
     lyrics,
     staff.elements,
     rtl.value,
-    (note, lyrics) => getLyricsComponentForElement(note)?.setInnerText(lyrics),
+    (note, lyrics) => getLyricsComponentForElement(note)?.setContent(lyrics),
     clearMelisma,
   );
 

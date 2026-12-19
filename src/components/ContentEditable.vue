@@ -95,6 +95,11 @@ function setInnerText(text: string) {
   htmlElement.value.innerText = text;
 }
 
+// Takes escaped text, as returned by getContent.
+function setContent(content: string) {
+  htmlElement.value.innerHTML = content;
+}
+
 function escapeHtml(text: string) {
   const p = document.createElement('p');
   p.appendChild(document.createTextNode(text));
@@ -107,6 +112,7 @@ defineExpose({
   getContent,
   getInnerText,
   htmlElement,
+  setContent,
   setInnerText,
 });
 </script>

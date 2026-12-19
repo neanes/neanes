@@ -31,8 +31,8 @@ import { Score } from '@/models/Score';
 import { applyBarChanges, visibleBar } from './BarEditing';
 import type { BarChanges } from './BarPass';
 import {
-  applyLegacyBarFields,
-  applyStaffBarFields,
+  applyBarSlots,
+  applyStaffBarSlots,
   getBarGeneration,
   getLastBarAnalysis,
   recordBarEdits,
@@ -282,7 +282,7 @@ describe('incremental bar passes', () => {
         // A bar before the first element comes and goes.
         let startBar = seed % 2 === 0 ? randomBar(rand) : null;
         const pass = (changes?: BarChanges) =>
-          applyLegacyBarFields(elements, style, changes, startBar);
+          applyBarSlots(elements, style, changes, startBar);
         pass();
 
         for (let step = 0; step < 60; step++) {
@@ -323,10 +323,10 @@ describe('incremental bar passes', () => {
   it('redoes only the start of the staff when the start bar changes', () => {
     const style = pageSetup(styles[0]);
     const elements = Array.from({ length: 100 }, () => new NoteElement());
-    applyLegacyBarFields(elements, style);
+    applyBarSlots(elements, style);
     const { counts } = getLastBarAnalysis(elements)!;
 
-    const changed = applyLegacyBarFields(
+    const changed = applyBarSlots(
       elements,
       style,
       { generation: getBarGeneration(elements)!, objects: [] },
@@ -342,10 +342,10 @@ describe('incremental bar passes', () => {
   it('does nothing when nothing changed', () => {
     const style = pageSetup(styles[0]);
     const elements = randomScore(random(5), 300);
-    applyLegacyBarFields(elements, style);
+    applyBarSlots(elements, style);
     const analysis = getLastBarAnalysis(elements);
 
-    const changed = applyLegacyBarFields(elements, style, {
+    const changed = applyBarSlots(elements, style, {
       generation: getBarGeneration(elements)!,
       objects: [],
     });
@@ -357,15 +357,15 @@ describe('incremental bar passes', () => {
   it('redoes everything after a pass the changes do not follow', () => {
     const style = pageSetup(styles[0]);
     const elements = randomScore(random(6), 300);
-    applyLegacyBarFields(elements, style);
+    applyBarSlots(elements, style);
     const generation = getBarGeneration(elements)!;
-    applyLegacyBarFields(elements, style);
+    applyBarSlots(elements, style);
 
     // An edit the changes leave out is still drawn.
     elements[10].barAfter = createBar(BarRole.MeasureEdge);
-    applyLegacyBarFields(elements, style, { generation, objects: [] });
+    applyBarSlots(elements, style, { generation, objects: [] });
     const incremental = drawn(elements);
-    applyLegacyBarFields(elements, style);
+    applyBarSlots(elements, style);
 
     expect(drawn(elements)).toEqual(incremental);
   });
@@ -373,10 +373,10 @@ describe('incremental bar passes', () => {
   it('gives every pass a new generation, even one that changes nothing', () => {
     const style = pageSetup(styles[0]);
     const elements = randomScore(random(7), 300);
-    applyLegacyBarFields(elements, style);
+    applyBarSlots(elements, style);
     const generation = getBarGeneration(elements)!;
 
-    applyLegacyBarFields(elements, style, { generation, objects: [] });
+    applyBarSlots(elements, style, { generation, objects: [] });
 
     expect(getBarGeneration(elements)).not.toBe(generation);
   });
@@ -384,7 +384,7 @@ describe('incremental bar passes', () => {
   it("draws the bars of a note's first alternate line", () => {
     const style = pageSetup(styles[0]);
     const elements = randomScore(random(8), 300);
-    applyStaffBarFields({ elements, startBar: null }, style);
+    applyStaffBarSlots({ elements, startBar: null }, style);
     const note = elements.find(
       (element) =>
         element instanceof NoteElement && element.alternateLines.length === 0,
@@ -396,7 +396,7 @@ describe('incremental bar passes', () => {
     alternateLine.elements = [new NoteElement(), new NoteElement()];
     alternateLine.elements[0].barAfter = createBar(BarRole.MeasureEdge);
     note.alternateLines.push(alternateLine);
-    const changed = applyStaffBarFields({ elements, startBar: null }, style, {
+    const changed = applyStaffBarSlots({ elements, startBar: null }, style, {
       generation: getBarGeneration(elements)!,
       objects: [note.alternateLines, alternateLine],
     });
@@ -406,7 +406,7 @@ describe('incremental bar passes', () => {
     expect(
       (alternateLine.elements[1] as NoteElement).measureBarLeft,
     ).not.toBeNull();
-    applyStaffBarFields({ elements, startBar: null }, style);
+    applyStaffBarSlots({ elements, startBar: null }, style);
     expect(drawn(alternateLine.elements)).toEqual(incremental);
   });
 });
@@ -423,14 +423,14 @@ describe('edits beside a mode key', () => {
     // The notes under it reach past the mode key once the neume is gone.
     (elements[0] as NoteElement).gorgonNeume = GorgonNeume.Trigorgon;
     const style = pageSetup(styles[3]);
-    applyLegacyBarFields(elements, style);
+    applyBarSlots(elements, style);
 
     const generation = getBarGeneration(elements)!;
     elements.splice(2, 1);
-    applyLegacyBarFields(elements, style, { generation, objects: [] });
+    applyBarSlots(elements, style, { generation, objects: [] });
 
     const incremental = drawn(elements);
-    expect(applyLegacyBarFields(elements, style).size).toBe(0);
+    expect(applyBarSlots(elements, style).size).toBe(0);
     expect(drawn(elements)).toEqual(incremental);
   });
 });
@@ -634,7 +634,7 @@ describe('incremental bar passes on sparse scores', () => {
         const style = pageSetup(overrides);
         const rand = random(scenarioIndex * 101 + styleIndex + 1);
         const elements = sparseScore(rand, 800, scenario);
-        applyLegacyBarFields(elements, style);
+        applyBarSlots(elements, style);
 
         for (let step = 0; step < 40; step++) {
           const generation = getBarGeneration(elements)!;
@@ -650,11 +650,11 @@ describe('incremental bar passes on sparse scores', () => {
               objects = [...objects, modeKey];
             }
           }
-          applyLegacyBarFields(elements, style, { generation, objects });
+          applyBarSlots(elements, style, { generation, objects });
           const incremental = drawn(elements);
           const analysis = JSON.stringify(getLastBarAnalysis(elements));
 
-          applyLegacyBarFields(elements, style);
+          applyBarSlots(elements, style);
           expect(drawn(elements), `step ${step}`).toEqual(incremental);
           expect(JSON.stringify(getLastBarAnalysis(elements))).toBe(analysis);
         }
@@ -677,7 +677,7 @@ describe('long measures', () => {
       }
       elements.push(note);
     }
-    applyLegacyBarFields(elements, style);
+    applyBarSlots(elements, style);
     const [, long] = getLastBarAnalysis(elements)!.derivation.measures;
     expect(isLongMeasure(long)).toBe(true);
     expect(long).toMatchObject({ beats: null, subdivisions: [] });
@@ -694,28 +694,28 @@ describe('long measures', () => {
     // Shorten it to 12 beats: it counts again and gets double outer bars.
     const generation = getBarGeneration(elements)!;
     const removed = elements.splice(17, 395 - 17);
-    applyLegacyBarFields(elements, style, { generation, objects: removed });
+    applyBarSlots(elements, style, { generation, objects: removed });
     const [, short] = getLastBarAnalysis(elements)!.derivation.measures;
     expect(short).toMatchObject({ beats: 12, warnings: [] });
     expect((elements[6] as NoteElement).measureBarLeft).toBe(
       MeasureBar.MeasureBarDouble,
     );
     const incremental = drawn(elements);
-    applyLegacyBarFields(elements, style);
+    applyBarSlots(elements, style);
     expect(drawn(elements)).toEqual(incremental);
   });
 
   it('skips a pass for edits that change no bar input', () => {
     const style = pageSetup(styles[0]);
     const elements = randomScore(random(9), 300);
-    applyLegacyBarFields(elements, style);
+    applyBarSlots(elements, style);
     const analysis = getLastBarAnalysis(elements);
 
     const lyric = elements.find(
       (element) => element instanceof NoteElement,
     ) as NoteElement;
     lyric.lyrics = 'changed';
-    applyLegacyBarFields(elements, style, {
+    applyBarSlots(elements, style, {
       generation: getBarGeneration(elements)!,
       objects: [lyric],
     });
@@ -734,7 +734,7 @@ describe('settling bars after an edit', () => {
 
     let moved = 0;
     for (let step = 0; step < 400; step++) {
-      applyStaffBarFields(staff, score.pageSetup);
+      applyStaffBarSlots(staff, score.pageSetup);
       for (let edit = rand(3); edit >= 0; edit--) {
         if (rand(5) === 0) {
           staff.startBar = staff.startBar == null ? randomBar(rand) : null;
@@ -776,7 +776,7 @@ describe('storing the bars of numbers after an edit', () => {
       for (let step = 0; step < 300; step++) {
         // Edits before the next layout add up.
         if (rand(4) !== 0) {
-          applyStaffBarFields(score.staff, score.pageSetup);
+          applyStaffBarSlots(score.staff, score.pageSetup);
         }
         // Commands that add or remove elements report the list too.
         recordBarEdits(score, [...randomEdit(rand, elements), elements]);

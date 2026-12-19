@@ -605,23 +605,23 @@ export class NoteElement extends FootnoteAnchorElement {
   public noteIndicatorNeume: NoteIndicator | null = null;
   public scaleNotes: ScaleNote[] = [];
   public scaleNotesVirtual: ScaleNote[] = [];
-  // The bars drawn in the legacy slots (set by applyLegacyBarFields), so the
+  // The bars drawn in the left and right slots (set by applyBarSlots), so the
   // editor can select and highlight a bar from its glyph.
   public measureBarLeftSource: Bar | null = null;
   public measureBarRightSource: Bar | null = null;
   // Barlines v2: the glyphs drawn at a line break at the bar in the left
   // slot, at the end of the previous line and at the start of this one
   // (null when the style draws bars at a break only at the end of the
-  // line). Set by applyLegacyBarFields.
+  // line). Set by applyBarSlots.
   public lineBreakBarEnd: MeasureBar | null = null;
   public lineBreakBarStart: MeasureBar | null = null;
   // Whether the editor shows that a number is missing here: the marked measure
   // this note starts needs one that its beats do not give (see
   // Measure.needsNumber), or the note's counted number has no glyph or no
-  // measure. Set by applyLegacyBarFields.
+  // measure. Set by applyBarSlots.
   public needsMeasureNumber: boolean = false;
   // The measure number drawn above the note: typed or counted, by the bar
-  // style (set by applyLegacyBarFields; see getDrawnMeasureNumbers).
+  // style (set by applyBarSlots; see getDrawnMeasureNumbers).
   // Undefined until set: notes that layout never sees (previews) draw their
   // typed number.
   public computedMeasureNumber: MeasureNumber | null | undefined = undefined;
@@ -967,14 +967,14 @@ export class MartyriaElement extends FootnoteAnchorElement {
   // drawnMeasureBarLeft).
   public computedMeasureBarLeftAtLineStart: boolean = false;
   public computedMeasureBarLeftAtLineStartPrevious: boolean = false;
-  // The bars drawn in the legacy slots (set by applyLegacyBarFields), so the
+  // The bars drawn in the left and right slots (set by applyBarSlots), so the
   // editor can select and highlight a bar from its glyph.
   public measureBarLeftSource: Bar | null = null;
   public measureBarRightSource: Bar | null = null;
   // Barlines v2: the glyphs drawn at a line break at the bar in the left
   // slot, at the end of the previous line and at the start of this one
   // (null when the style draws bars at a break only at the end of the
-  // line). Set by applyLegacyBarFields.
+  // line). Set by applyBarSlots.
   public lineBreakBarEnd: MeasureBar | null = null;
   public lineBreakBarStart: MeasureBar | null = null;
   public computedMeasureBarLeftOffsetX: number = 0;

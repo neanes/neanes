@@ -12,7 +12,7 @@ import { isSectionMarker } from '@/utils/runningMarkers';
 
 import type { BarList } from './BarEditing';
 import { hasAlternateLines } from './BarEditing';
-import type { LegacyBarStyle } from './BarSlots';
+import type { BarDrawingStyle } from './BarSlots';
 import { placeSlots, resolveGlyphs } from './BarSlots';
 import type { ElementBeatCount } from './BeatCounting';
 import { countBeats, recountBeats, sameBeatCount } from './BeatCounting';
@@ -33,28 +33,10 @@ import type { BarAnalysis } from './NumberedMeasures';
 // the last pass over each element list, to redo only what an edit affects.
 
 /**
- * Derives the legacy left and right bar slots of every note and martyria from
- * the boundaries, with glyphs resolved from the measures and the score's bar
- * style (see resolveBarGlyphs). Layout, rendering and export draw these slots.
- *
- * A boundary after element K goes to
- * 1. the "Above" slot of K if K is a martyria and the glyph is short: a bar
- *    next to a martyria, on either side, is drawn above it, and two such bars
- *    merge into the stronger;
- * 2. the left slot of K + 1 if K + 1 is a note, or a martyria (where a short
- *    glyph is drawn above it);
- * A right-aligned martyria takes neither: a bar before it is drawn after the
- * last neume (rule 3), and a bar after it on the next element (rule 2).
- * 3. otherwise the right slot of K, if K is a note or martyria;
- * 4. otherwise nowhere: there is no slot to draw it in (for example a bar
- *    after a drop cap followed by a text box).
- * The start bar of the list is a boundary before its first element.
- * A boundary inside a neume goes to its left slot as the "Above" glyph and
- * takes precedence over a boundary before the neume, which then falls back to
- * the right slot of the element before it.
- *
- * A bar that only starts a measure (see Bar.startOnly) is not drawn where
- * bars are only at the end of measures, nor at the start of a section.
+ * Derives the left and right bar slots of every note and martyria from the
+ * boundaries (see placeSlots), with glyphs resolved from the measures and the
+ * score's bar style (see resolveBarGlyphs). Layout, rendering and export draw
+ * these slots.
  *
  * Also sets each element's line-break glyphs and drawn measure number (see
  * getDrawnMeasureNumbers) and returns the elements whose drawn bars or
@@ -63,9 +45,9 @@ import type { BarAnalysis } from './NumberedMeasures';
  * Pass `changes` (see BarChanges) to redo only what an edit affects; a pass
  * without them redoes everything.
  */
-export function applyLegacyBarFields(
+export function applyBarSlots(
   elements: readonly ScoreElement[],
-  style: LegacyBarStyle,
+  style: BarDrawingStyle,
   changes?: BarChanges,
   startBar: Bar | null = null,
 ): Set<ScoreElement> {
@@ -130,9 +112,9 @@ export const barStyleKeys = [
   'barLineBreak',
   'barMartyriaPlacement',
   'barMeasureSides',
-] as const satisfies readonly (keyof LegacyBarStyle)[];
+] as const satisfies readonly (keyof BarDrawingStyle)[];
 
-type BarStyleValues = Pick<LegacyBarStyle, (typeof barStyleKeys)[number]>;
+type BarStyleValues = Pick<BarDrawingStyle, (typeof barStyleKeys)[number]>;
 
 /**
  * What changed since the pass that `generation` names (see
@@ -153,19 +135,19 @@ interface BarState {
 }
 
 /**
- * applyLegacyBarFields for a staff and the alternate lines of its notes.
+ * applyBarSlots for a staff and the alternate lines of its notes.
  * Returns the staff's elements whose drawn bars changed, counting a note
  * whose alternate line changed.
  */
-export function applyStaffBarFields(
+export function applyStaffBarSlots(
   { elements, startBar }: BarList,
-  style: LegacyBarStyle,
+  style: BarDrawingStyle,
   changes?: BarChanges,
 ): Set<ScoreElement> {
-  const changed = applyLegacyBarFields(elements, style, changes, startBar);
+  const changed = applyBarSlots(elements, style, changes, startBar);
   for (const note of caches.get(elements)!.alternateNotes) {
     for (const alternateLine of note.alternateLines) {
-      const lineChanged = applyLegacyBarFields(
+      const lineChanged = applyBarSlots(
         alternateLine.elements,
         style,
         undefined,
@@ -193,19 +175,24 @@ interface BarCache extends BarState {
   pending: Set<object> | null;
 }
 
-export const caches = new WeakMap<readonly ScoreElement[], BarCache>();
+const caches = new WeakMap<readonly ScoreElement[], BarCache>();
 
 let nextGeneration = 1;
 
 /** Only the style fields that the pass reads. */
-export function pickBarStyle(style: LegacyBarStyle) {
+export function pickBarStyle(style: BarDrawingStyle) {
   return Object.fromEntries(
     barStyleKeys.map((key) => [key, style[key]]),
   ) as BarStyleValues;
 }
 
-export function hasStyle(cache: BarCache, style: LegacyBarStyle) {
+export function hasStyle(cache: BarCache, style: BarDrawingStyle) {
   return barStyleKeys.every((key) => cache.style[key] === style[key]);
+}
+
+/** The last pass over `elements`, or undefined if none ran. */
+export function getLastPass(elements: readonly ScoreElement[]) {
+  return caches.get(elements);
 }
 
 /** The generation of the last pass over `elements`, or null if none ran. */
@@ -214,7 +201,7 @@ export function getBarGeneration(elements: readonly ScoreElement[]) {
 }
 
 /**
- * The beat counts and measures from the last applyLegacyBarFields pass over
+ * The beat counts and measures from the last applyBarSlots pass over
  * `elements` (null if none ran). Valid while the elements are unchanged since
  * that pass, as they are right after a layout.
  */
@@ -232,7 +219,7 @@ interface PassResult {
 function applyAll(
   elements: readonly ScoreElement[],
   startBar: Bar | null,
-  style: LegacyBarStyle,
+  style: BarDrawingStyle,
 ): PassResult {
   // Beat counting identifies elements by index.
   elements.forEach((element, index) => (element.index = index));
@@ -435,7 +422,7 @@ export function deriveEdit(
 function applyEdit(
   elements: readonly ScoreElement[],
   startBar: Bar | null,
-  style: LegacyBarStyle,
+  style: BarDrawingStyle,
   cache: BarCache,
   objects: Iterable<object>,
 ): PassResult {

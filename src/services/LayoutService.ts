@@ -112,7 +112,7 @@ import {
 import type { Score } from '@/models/Score';
 import type { Workspace } from '@/models/Workspace';
 import { assignMissingElementIds } from '@/models/Workspace';
-import { applyStaffBarFields, getBarGeneration } from '@/services/BarPass';
+import { applyStaffBarSlots, getBarGeneration } from '@/services/BarPass';
 import {
   FOOTNOTE_OVERFLOW_BOTTOM_PADDING,
   FOOTNOTE_OVERFLOW_NOTICE_HEIGHT,
@@ -983,7 +983,7 @@ export class LayoutService {
 
     let endPhase = startSpan('processPages.saveElementState');
     assignMissingElementIds(workspace);
-    // Barlines v2: layout draws the legacy bar slots, so derive them from the
+    // Layout draws bars from each element's bar slots, so derive them from the
     // boundaries, measures and bar style first.
     // A bar's glyph depends on the measures around it, so an edit can change
     // bars on elements it did not touch; lay those out again too.
@@ -994,7 +994,7 @@ export class LayoutService {
     const barChanges = new Set<ScoreElement>();
     score.staves.forEach((staff) => {
       const generation = previous?.barGenerations.get(staff.elements);
-      for (const element of applyStaffBarFields(
+      for (const element of applyStaffBarSlots(
         staff,
         pageSetup,
         generation == null || barChangeObjects == null
@@ -6913,7 +6913,7 @@ export class LayoutService {
   }
 
   // The glyph drawn at the end of the previous line when a line starts with
-  // this element (see applyLegacyBarFields).
+  // this element (see applyBarSlots).
   private static getLineBreakBarEnd(element: ScoreElement | null) {
     return element?.elementType === ElementType.Note ||
       element?.elementType === ElementType.Martyria

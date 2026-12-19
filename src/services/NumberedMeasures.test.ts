@@ -21,7 +21,7 @@ import { Workspace } from '@/models/Workspace';
 import { updatePageSetup } from '@/services/documents/pageSetup';
 
 import { applyBarChanges, getOwnedBar } from './BarEditing';
-import { applyStaffBarFields, getLastBarAnalysis } from './BarPass';
+import { applyStaffBarSlots, getLastBarAnalysis } from './BarPass';
 import { getNumberBars } from './BarSettlement';
 import type { BeatBoundary } from './BeatCounting';
 import {
@@ -98,7 +98,7 @@ function document(elements: ScoreElement[]) {
   const raw = () => toRaw(list.elements);
   const layout = () => {
     raw().forEach((element, index) => (element.index = index));
-    applyStaffBarFields(list, toRaw(pageSetup));
+    applyStaffBarSlots(list, toRaw(pageSetup));
   };
   applyBarChanges(getNumberBars(workspace.score));
   layout();

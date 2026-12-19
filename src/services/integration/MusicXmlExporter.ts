@@ -16,7 +16,7 @@ import {
   ScaleNote,
 } from '@/models/Scales';
 import type { Score } from '@/models/Score';
-import { applyLegacyBarFields } from '@/services/BarPass';
+import { applyBarSlots } from '@/services/BarPass';
 import { getLastEmbeddedModeKey } from '@/utils/richTextModeKeys';
 
 import type {
@@ -227,7 +227,7 @@ export class MusicXmlExporter {
     // Measures follow the bars layout draws (measureBarLeft/Right), which
     // derive from the stored boundaries and the bar style. Derive them here
     // too, so the export does not depend on a layout having run.
-    applyLegacyBarFields(
+    applyBarSlots(
       score.staff.elements,
       score.pageSetup,
       undefined,

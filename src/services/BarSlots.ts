@@ -58,14 +58,14 @@ export function isDrawnAboveMartyria(
   );
 }
 
-interface LegacySlots {
+interface ElementSlots {
   left: MeasureBar | null;
   right: MeasureBar | null;
   leftBar: Bar | null;
   rightBar: Bar | null;
 }
 
-export type LegacyBarStyle = BarStyle &
+export type BarDrawingStyle = BarStyle &
   BarGlyphStyle &
   MeasureNumberStyle &
   Pick<PageSetup, 'barLineBreak' | 'barMartyriaPlacement' | 'barMeasureSides'>;
@@ -86,7 +86,7 @@ const noGlyphs: BoundaryGlyphs = { inline: null, end: null, start: null };
 // sides. Bars that are not printed have none.
 export function resolveGlyphs(
   derivation: Pick<MeasureDerivation, 'boundaries' | 'measures'>,
-  style: LegacyBarStyle,
+  style: BarDrawingStyle,
 ) {
   const printed = barsArePrinted(style.barStylePreset);
   const hidesStarts = hidesMeasureStarts(style);
@@ -118,6 +118,25 @@ export function resolveGlyphs(
   }
 }
 
+// A boundary after element K goes to
+// 1. the "Above" slot of K if K is a martyria and the glyph is short: a bar
+//    next to a martyria, on either side, is drawn above it, and two such bars
+//    merge into the stronger;
+// 2. the left slot of K + 1 if K + 1 is a note, or a martyria (where a short
+//    glyph is drawn above it);
+// A right-aligned martyria takes neither: a bar before it is drawn after the
+// last neume (rule 3), and a bar after it on the next element (rule 2).
+// 3. otherwise the right slot of K, if K is a note or martyria;
+// 4. otherwise nowhere: there is no slot to draw it in (for example a bar
+//    after a drop cap followed by a text box).
+// The start bar of the list is a boundary before its first element.
+// A boundary inside a neume goes to its left slot as the "Above" glyph and
+// takes precedence over a boundary before the neume, which then falls back to
+// the right slot of the element before it.
+//
+// A bar that only starts a measure (see Bar.startOnly) is not drawn where
+// bars are only at the end of measures, nor at the start of a section.
+//
 // Sets the slots of the bar holders in [from, to). A slot depends on the bars
 // of the two elements before it and the one after it, and on the two slots
 // after it, so those are worked out too but not set.
@@ -126,7 +145,7 @@ export function placeSlots(
   from: number,
   to: number,
   derivation: MeasureDerivation,
-  style: LegacyBarStyle,
+  style: BarDrawingStyle,
   startBar: Bar | null,
   changed: Set<ScoreElement>,
 ) {
@@ -135,7 +154,7 @@ export function placeSlots(
   const infoOf = (bar: Bar) => barGlyphs.get(bar);
   const glyphOf = (bar: Bar) => infoOf(bar)?.glyph ?? null;
 
-  const slots: (LegacySlots | null)[] = [];
+  const slots: (ElementSlots | null)[] = [];
   for (let index = sourceFrom; index < slotEnd; index++) {
     slots.push(
       holdsBars(elements[index])
@@ -305,8 +324,8 @@ export function placeSlots(
     holder.measureBarRightSource = rightSource;
 
     // The martyria setter draws a short left bar above the martyria, as
-    // legacy martyria bars were. Martyria bars carry no offsets.
-    setLegacySlots(holder, slot.left, slot.right);
+    // martyria bars in older files were. Martyria bars carry no offsets.
+    setBarSlots(holder, slot.left, slot.right);
     if (element.elementType === ElementType.Note) {
       const note = element as NoteElement;
       note.computedMeasureNumber = drawnNumbers.get(note) ?? null;
@@ -395,7 +414,7 @@ function sameBarState(a: DrawnBarState, b: DrawnBarState) {
 
 // Writes both slots without the note setter's normalization, which would
 // turn a short bar before a split-point neume into a bar inside it.
-export function setLegacySlots(
+export function setBarSlots(
   element: BarHolder,
   left: MeasureBar | null,
   right: MeasureBar | null,

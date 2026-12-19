@@ -29,7 +29,7 @@ import { Score } from '@/models/Score';
 
 import type { BarList } from './BarEditing';
 import { migrateLegacyBars } from './BarMigration';
-import { applyLegacyBarFields } from './BarPass';
+import { applyBarSlots } from './BarPass';
 import { SaveService } from './SaveService';
 
 const {
@@ -223,7 +223,7 @@ describe('migrateLegacyBars', () => {
     const elements = build();
 
     migrate(elements);
-    applyLegacyBarFields(elements, style(BarHeight.Half));
+    applyBarSlots(elements, style(BarHeight.Half));
 
     expect(slots(elements)).toEqual(slots(build()));
   });

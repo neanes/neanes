@@ -81,7 +81,7 @@ saved glyph. A page setup change from Bars Only to another style removes every
 saved glyph in the same undo step, because that style decides how bars look.
 Changing to Bars Only saves a double glyph on every bar the old style drew as a
 double, and moves bars to the side of an inline martyria where the old style
-drew them (see `getBarTypeChanges` in `src/services/LegacyBars.ts`). In Bars
+drew them (see `getBarTypeChanges` in `src/services/BarStyleChanges.ts`). In Bars
 Only, changing `barHeight` affects only bars without a saved glyph. Copying
 elements between scores changes the copies the same way as a style change,
 except that a bar after a martyria that starts the passage stays after it. Bars Only ignores `barMartyriaPlacement`: a bar
@@ -115,7 +115,7 @@ changing a neume to one without a split point moves the bar inside it to
 before it, a printed half-height bar directly before a neume with a split point goes
 inside it (except one on an inline martyria), a bar that could not be drawn
 where it is goes just before the next neume or martyria (see
-`getBarSettlements` in `src/services/LegacyBars.ts`), and in the Simonos Petras
+`getBarSettlements` in `src/services/BarSettlement.ts`), and in the Simonos Petras
 style a removed note's `measureNumber` moves to the next note. A `barInside` on
 a neume without a split point is rejected.
 

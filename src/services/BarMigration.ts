@@ -20,7 +20,7 @@ import {
   withType,
 } from './BarEditing';
 import { getGlyphHeight } from './BarGlyphs';
-import { setLegacySlots } from './BarSlots';
+import { setBarSlots } from './BarSlots';
 
 // Loading older files. They store bars in slots on each neume or martyria
 // (measureBarLeft / measureBarRight); this turns them into bars between
@@ -99,7 +99,7 @@ export function migrateLegacyBars(list: BarList) {
         );
       }
 
-      setLegacySlots(note, null, null);
+      setBarSlots(note, null, null);
       note.measureBarLeftOffsetX = null;
       note.measureBarLeftOffsetY = null;
       note.measureBarRightOffsetX = null;
@@ -115,7 +115,7 @@ export function migrateLegacyBars(list: BarList) {
         addAfter(index, barFromLegacyGlyph(martyria.measureBarRight));
       }
 
-      setLegacySlots(martyria, null, null);
+      setBarSlots(martyria, null, null);
     }
   });
 }

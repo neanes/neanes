@@ -19,7 +19,7 @@ import {
 import type { PageSetup } from '@/models/PageSetup';
 
 import { applyBarChanges } from './BarEditing';
-import { applyLegacyBarFields } from './BarPass';
+import { applyBarSlots } from './BarPass';
 import { getNumberBarsInList } from './BarSettlement';
 import { beatNumbersAreCounted } from './MeasureDerivation';
 import { numbersStartMeasures } from './MeasureNumbers';
@@ -378,6 +378,6 @@ export function getBarStyleSample(style: BarStyleSettings) {
   if (numbersStartMeasures(style)) {
     applyBarChanges(getNumberBarsInList({ elements, startBar: null }, style));
   }
-  applyLegacyBarFields(elements, style);
+  applyBarSlots(elements, style);
   return elements;
 }

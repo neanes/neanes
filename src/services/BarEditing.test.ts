@@ -23,7 +23,7 @@ import {
   toggleBarBefore,
 } from './BarEditing';
 import { getGlyphHeight } from './BarGlyphs';
-import { applyStaffBarFields } from './BarPass';
+import { applyStaffBarSlots } from './BarPass';
 import { updatePageSetup } from './documents/pageSetup';
 import { createNoteUpdateCommand } from './elementEditing';
 import type { Command } from './history/CommandService';
@@ -353,7 +353,7 @@ describe('settling bars after an edit', () => {
     Object.assign(staff, parse(before));
     pageSetup.barHeight = barHeight;
     pageSetup.barStylePreset = barStylePreset;
-    applyStaffBarFields(staff, pageSetup);
+    applyStaffBarSlots(staff, pageSetup);
     workspace.commandService.executeAsBatch(change(staff.elements, staff));
     const after = draw(staff);
     workspace.commandService.undo();
@@ -414,7 +414,7 @@ describe('settling bars after an edit', () => {
     const { staff, pageSetup } = workspace.score;
     Object.assign(staff, parse('x|ett|tx'));
     pageSetup.barHeight = BarHeight.Full;
-    applyStaffBarFields(staff, pageSetup);
+    applyStaffBarSlots(staff, pageSetup);
     updatePageSetup(workspace, { barHeight: BarHeight.Half }, 'page');
     expect(draw(staff)).toBe('x^ett|tx');
   });
@@ -446,7 +446,7 @@ describe('settling bars after an edit', () => {
     const workspace = new Workspace();
     const { staff, pageSetup } = workspace.score;
     pageSetup.barHeight = BarHeight.Half;
-    applyStaffBarFields(staff, pageSetup);
+    applyStaffBarSlots(staff, pageSetup);
     workspace.commandService.execute(
       factory.create('add-to-collection', {
         collection: staff.elements,
@@ -467,7 +467,7 @@ describe('settling bars after an edit', () => {
       const { staff, pageSetup } = workspace.score;
       Object.assign(staff, parse(before));
       pageSetup.barHeight = BarHeight.Full;
-      applyStaffBarFields(staff, pageSetup);
+      applyStaffBarSlots(staff, pageSetup);
       workspace.selectedBarOwner =
         staff.startBar == null ? staff.elements[0] : staff;
       updatePageSetup(workspace, { barHeight: BarHeight.Half }, 'page');

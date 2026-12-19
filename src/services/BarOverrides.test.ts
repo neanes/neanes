@@ -23,7 +23,7 @@ import { Score } from '@/models/Score';
 import { Workspace } from '@/models/Workspace';
 
 import { cycleBarType } from './BarEditing';
-import { applyStaffBarFields } from './BarPass';
+import { applyStaffBarSlots } from './BarPass';
 import { applyBarStylePreset, getBarStyle } from './BarStyles';
 import { updatePageSetup } from './documents/pageSetup';
 import { createBarChangeCommands } from './elementEditing';
@@ -231,7 +231,7 @@ describe('loading legacy bars', () => {
       null,
       null,
     ]);
-    applyStaffBarFields(loaded.staff, loaded.pageSetup);
+    applyStaffBarSlots(loaded.staff, loaded.pageSetup);
     expect([
       (elements[1] as MartyriaElement).measureBarLeft,
       (elements[3] as NoteElement).measureBarLeft,
@@ -298,7 +298,7 @@ describe('the start bar', () => {
     const loaded = SaveService.LoadScoreFromJson(json);
 
     expect(loaded.staff.startBar).toEqual(saved(MeasureBarDouble));
-    applyStaffBarFields(loaded.staff, loaded.pageSetup);
+    applyStaffBarSlots(loaded.staff, loaded.pageSetup);
     expect((loaded.staff.elements[0] as NoteElement).measureBarLeft).toBe(
       MeasureBarDouble,
     );
@@ -309,7 +309,7 @@ describe('the start bar', () => {
     staff.elements = notes(4);
     staff.startBar = edge();
     applyBarStylePreset(pageSetup, BarStylePreset.Karas);
-    applyStaffBarFields(staff, pageSetup);
+    applyStaffBarSlots(staff, pageSetup);
     const { measures } = deriveMeasures(staff, pageSetup);
     expect(measures).toMatchObject([
       { startBar: true, endBar: false, start: { index: -1 } },
@@ -328,7 +328,7 @@ describe('saved glyphs when the style changes', () => {
   // Layout's bar pass, which later edits start from.
   function layOut({ score }: Workspace) {
     for (const staff of score.staves) {
-      applyStaffBarFields(staff, score.pageSetup);
+      applyStaffBarSlots(staff, score.pageSetup);
     }
   }
 

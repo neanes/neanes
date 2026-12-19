@@ -16,15 +16,15 @@ import {
   withAlternateLines,
 } from './BarEditing';
 import {
-  caches,
   deriveEdit,
   deriveList,
   findEditedRange,
   getEditedAlternateLines,
+  getLastPass,
   hasStyle,
   isBoundaryUnchanged,
 } from './BarPass';
-import type { LegacyBarStyle } from './BarSlots';
+import type { BarDrawingStyle } from './BarSlots';
 import type { BeatBoundary } from './BeatCounting';
 import { endsMeasureAt } from './MarkedMeasures';
 import { numbersStartMeasures } from './MeasureNumbers';
@@ -58,7 +58,7 @@ export function getBarSettlements(score: Score): BarChange[] {
   const { barHeight } = toRaw(pageSetup);
   return staves.map(toRaw).flatMap((staff) => {
     const elements = toRaw(staff.elements);
-    const cache = caches.get(elements);
+    const cache = getLastPass(elements);
     if (!cache?.pending || cache.style.barHeight !== barHeight) {
       return withAlternateLines(staff).flatMap((list) =>
         getListSettlements(list, pageSetup),
@@ -87,13 +87,13 @@ function getListSettlements(
   {
     barStylePreset,
     barHeight,
-  }: Pick<LegacyBarStyle, 'barStylePreset' | 'barHeight'>,
+  }: Pick<BarDrawingStyle, 'barStylePreset' | 'barHeight'>,
   from = -1,
   to = Infinity,
 ): BarChange[] {
   const elements = toRaw(list.elements);
   const raw: BarList = { elements, startBar: list.startBar };
-  const cache = caches.get(elements);
+  const cache = getLastPass(elements);
   const heightChanged =
     cache !== undefined && cache.style.barHeight !== barHeight;
   const printed = barsArePrinted(barStylePreset);
@@ -162,7 +162,7 @@ function getListSettlements(
  */
 export function getNumberBarsInList(
   list: BarList,
-  style: LegacyBarStyle,
+  style: BarDrawingStyle,
 ): BarChange[] {
   return toRaw(list.elements).some(
     (element) => isNote(element) && element.measureNumber !== null,
@@ -185,7 +185,7 @@ export function getNumberBars(score: Score): BarChange[] {
   const inFull = (list: BarList) => getNumberBarsInList(list, pageSetup);
   return staves.map(toRaw).flatMap((staff) => {
     const elements = toRaw(staff.elements);
-    const cache = caches.get(elements);
+    const cache = getLastPass(elements);
     if (!cache?.pending || !hasStyle(cache, pageSetup)) {
       return withAlternateLines(staff).flatMap(inFull);
     }

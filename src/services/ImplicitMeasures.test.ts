@@ -19,7 +19,7 @@ import { PageSetup } from '@/models/PageSetup';
 import { Staff } from '@/models/Staff';
 
 import { applyBarChanges } from './BarEditing';
-import { applyStaffBarFields, getLastBarAnalysis } from './BarPass';
+import { applyStaffBarSlots, getLastBarAnalysis } from './BarPass';
 import { getNumberBarsInList } from './BarSettlement';
 import { applyBarStylePreset } from './BarStyles';
 import { isOpenMeasure, startsStretch } from './ImplicitMeasures';
@@ -95,7 +95,7 @@ function derive(pattern: string, preset = BarStylePreset.SimonosPetras) {
   if (numbersStartMeasures(pageSetup)) {
     applyBarChanges(getNumberBarsInList(staff, pageSetup));
   }
-  applyStaffBarFields(staff, pageSetup);
+  applyStaffBarSlots(staff, pageSetup);
   return { elements, ...getLastBarAnalysis(elements)! };
 }
 

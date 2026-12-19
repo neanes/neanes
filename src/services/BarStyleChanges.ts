@@ -27,7 +27,7 @@ import {
 } from './BarEditing';
 import { getGlyphsOnOneLine, withGlyphHeight } from './BarGlyphs';
 import { deriveList } from './BarPass';
-import type { LegacyBarStyle } from './BarSlots';
+import type { BarDrawingStyle } from './BarSlots';
 import { isDrawnAboveMartyria } from './BarSlots';
 import type { BarStyle } from './MeasureDerivation';
 import { after, subdivisionBarsAreAllowed } from './MeasureDerivation';
@@ -107,7 +107,7 @@ export function startsChoosingBarTypes(
  */
 export function getCopiedBarChanges(
   list: BarList,
-  previous: LegacyBarStyle,
+  previous: BarDrawingStyle,
   next: Pick<PageSetup, 'barHeight'>,
   { isPassage }: { isPassage: boolean },
 ): BarChange[] {
@@ -132,7 +132,7 @@ export function getCopiedBarChanges(
  */
 function getBarsOnlyChanges(
   list: BarList,
-  previous: LegacyBarStyle,
+  previous: BarDrawingStyle,
   next: Pick<PageSetup, 'barHeight'>,
   { hasStartBar = true } = {},
 ): BarChange[] {

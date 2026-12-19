@@ -5,7 +5,7 @@ import type { Footnote } from '@/models/Footnote';
 import type { BarList } from './BarEditing';
 import { applyBarChanges } from './BarEditing';
 import type { pickBarStyle } from './BarPass';
-import type { LegacyBarStyle } from './BarSlots';
+import type { BarDrawingStyle } from './BarSlots';
 import {
   dropOverrides,
   dropSubdivisions,
@@ -34,7 +34,7 @@ function fitCopiedBars(
   passage: BarList | null,
   footnotes: Footnote[],
   previous: CopiedStyle | null,
-  next: LegacyBarStyle,
+  next: BarDrawingStyle,
 ): Footnote[] {
   const convertToBarsOnly =
     previous !== null && startsChoosingBarTypes(previous, next);
@@ -92,7 +92,7 @@ export function fitCopiedMeasures(
   elements: readonly ScoreElement[],
   footnotes: Footnote[],
   previous: CopiedStyle | null,
-  next: LegacyBarStyle,
+  next: BarDrawingStyle,
   {
     destination,
     index,
@@ -121,7 +121,7 @@ export function fitCopiedMeasures(
 export function fitCopiedFootnote(
   footnote: Footnote,
   previous: CopiedStyle | null,
-  next: LegacyBarStyle,
+  next: BarDrawingStyle,
 ): Footnote {
   return fitCopiedBars(null, [footnote], previous, next)[0];
 }

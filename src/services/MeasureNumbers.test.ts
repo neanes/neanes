@@ -16,7 +16,7 @@ import {
 import { MeasureBar, MeasureNumber, QuantitativeNeume } from '@/models/Neumes';
 import { PageSetup } from '@/models/PageSetup';
 
-import { applyLegacyBarFields } from './BarPass';
+import { applyBarSlots } from './BarPass';
 import { deriveMeasures } from './MeasureDerivation';
 import type { MeasureNumberStyle } from './MeasureNumbers';
 import {
@@ -384,7 +384,7 @@ describe('bars on both sides of a typed measure', () => {
       barMeasureSides: BarMeasureSides.Both,
     });
 
-    applyLegacyBarFields(elements, style);
+    applyBarSlots(elements, style);
 
     expect(elements.map((note) => note.measureBarLeft)).toEqual([
       null,
@@ -396,7 +396,7 @@ describe('bars on both sides of a typed measure', () => {
     ]);
     expect(elements[2].computedMeasureNumber).toBe(MeasureNumber.Three);
 
-    applyLegacyBarFields(
+    applyBarSlots(
       elements,
       pageSetup({ ...style, barMeasureSides: BarMeasureSides.End }),
     );
@@ -406,10 +406,10 @@ describe('bars on both sides of a typed measure', () => {
 
   it('reports notes whose drawn number changed', () => {
     const elements = [n(), n(), n({ bar: true })];
-    applyLegacyBarFields(elements, pageSetup(KARAS));
+    applyBarSlots(elements, pageSetup(KARAS));
 
     elements[1].measureNumber = MeasureNumber.Two;
-    const changed = applyLegacyBarFields(elements, pageSetup(KARAS));
+    const changed = applyBarSlots(elements, pageSetup(KARAS));
 
     expect([...changed]).toEqual([elements[1]]);
     expect(elements[1].drawnMeasureNumber).toBe(MeasureNumber.Three);
@@ -424,11 +424,11 @@ describe('bars on both sides of a typed measure', () => {
     ];
     const marked = () => elements.map((note) => note.needsMeasureNumber);
 
-    applyLegacyBarFields(elements, pageSetup(KARAS));
+    applyBarSlots(elements, pageSetup(KARAS));
     expect(marked()).toEqual([false, false, true, false]);
 
     elements.forEach((note) => (note.barAfter = null));
-    applyLegacyBarFields(elements, pageSetup(KARAS));
+    applyBarSlots(elements, pageSetup(KARAS));
     expect(marked()).toEqual([true, true, true, false]);
   });
 

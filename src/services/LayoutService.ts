@@ -6887,16 +6887,17 @@ export class LayoutService {
 
   // The room a martyria needs after it when a line breaks after it: its right
   // ink, or its right bar, or the end-of-line glyph of a bar that starts the
-  // next line (see transferLineStartBar). Whether the martyria hides an Above
-  // bar at this break is not known yet, so it counts as drawn.
+  // next line (see transferLineStartBar), as Phase 2 places them. Whether the
+  // martyria hides an Above bar at this break is not known yet, so it counts
+  // as drawn.
   private static getMartyriaBreakPenaltyWidth(
     martyriaElement: MartyriaElement,
     nextElement: ScoreElement | null,
     pageSetup: PageSetup,
     measureBarWidthMap: Map<MeasureBar, number>,
   ) {
-    const moved = this.getMovedLineEndBar(martyriaElement, nextElement);
-    if (moved == null) {
+    const lineEndBar = this.getMartyriaLineEndBar(martyriaElement, nextElement);
+    if (lineEndBar == null) {
       return this.getTerminalMartyriaRightSpacing(
         martyriaElement,
         pageSetup,
@@ -6905,8 +6906,8 @@ export class LayoutService {
     }
     return this.getMartyriaLineEndBarSpacing(
       martyriaElement,
-      moved,
-      false,
+      lineEndBar.measureBar,
+      lineEndBar.owned,
       true,
       pageSetup,
       measureBarWidthMap,

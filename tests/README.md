@@ -103,7 +103,10 @@ must follow during a reused layout, custom and automatic markers, removal and
 undo; and bars after inline martyriae that end lines, for each Bar at a line
 break setting and on narrow lines (`martyria-bars-end`, `-both`, `-start`,
 `-end-narrow`), which also check that each such martyria draws the bar with
-at least the terminal spacing and is not followed by an empty line. Use `--facing` to exercise unequal inside and outside margins on the
+at least the terminal spacing and is not followed by an empty line; and
+martyriae with a fthora and their own right bar, before an inline text box,
+broken automatically (`martyria-own-bar-breaks`), which checks that each such
+bar ends inside the right margin. Use `--facing` to exercise unequal inside and outside margins on the
 bundled fixtures or on a supplied `.byzx` file. Repeat `--seed` and
 `--score` to run a matrix. Supplied `.byz` and
 `.byzx` scores are copied and used with their saved direction. The runner selects

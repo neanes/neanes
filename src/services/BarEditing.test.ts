@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { reactive } from 'vue';
 
 import type { Bar } from '@/models/Bar';
 import { BarHeight, BarRole, BarStylePreset, createBar } from '@/models/Bar';
@@ -19,8 +20,10 @@ import {
   getBarChangesForReplacement,
   groupAsMeasure,
   hasSplitPoint,
+  recordHiddenBar,
   switchBarRole,
   toggleBarBefore,
+  visibleBar,
 } from './BarEditing';
 import { getGlyphHeight } from './BarGlyphs';
 import { applyStaffBarSlots } from './BarPass';
@@ -671,5 +674,16 @@ describe('element bars', () => {
     replacement.copyBreakStateFrom(original);
 
     expect(replacement.barAfter).toEqual(original.barAfter);
+  });
+});
+
+describe('visibleBar', () => {
+  // Layout records the raw bar; the editor reads it through reactive state.
+  it('hides a hidden bar read through reactive state', () => {
+    const bar = createBar(BarRole.MeasureEdge, { startsMeasure: true });
+    recordHiddenBar(bar, true);
+    expect(visibleBar(reactive(bar))).toBeNull();
+    recordHiddenBar(bar, false);
+    expect(visibleBar(reactive(bar))).toEqual(bar);
   });
 });

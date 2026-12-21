@@ -90,15 +90,18 @@ const hiddenBars = new WeakSet<Bar>();
 /** Records whether the style hides a bar that only starts a measure. */
 export function recordHiddenBar(bar: Bar, hidden: boolean) {
   if (hidden) {
-    hiddenBars.add(bar);
+    hiddenBars.add(toRaw(bar));
   } else {
-    hiddenBars.delete(bar);
+    hiddenBars.delete(toRaw(bar));
   }
 }
 
-/** A bar as the user sees it: null for one that the style hides. */
+/**
+ * A bar as the user sees it: null for one that the style hides. Takes a bar
+ * read through reactive state too, as layout records the raw one.
+ */
 export function visibleBar(bar: Bar | null): Bar | null {
-  return bar != null && hiddenBars.has(bar) ? null : bar;
+  return bar != null && hiddenBars.has(toRaw(bar)) ? null : bar;
 }
 
 /**

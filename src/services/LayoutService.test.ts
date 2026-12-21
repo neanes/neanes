@@ -2224,3 +2224,68 @@ function getMockPageSetup() {
   pageSetup.neumeDefaultFontFamily = 'MockFont';
   return pageSetup;
 }
+
+describe('a line break after an inline martyria', () => {
+  function lines(martyria: MartyriaElement, note: NoteElement) {
+    const previous = new Line();
+    previous.elements = [new NoteElement(), martyria];
+    const line = new Line();
+    line.elements = [note];
+    return { previous, line };
+  }
+
+  it('draws the end-of-line glyph of the next bar after the martyria', () => {
+    const martyria = new MartyriaElement();
+    const note = new NoteElement();
+    note.measureBarLeft = MeasureBar.MeasureBarDouble;
+    note.lineBreakBarEnd = MeasureBar.MeasureBarTop;
+    const { previous, line } = lines(martyria, note);
+
+    LayoutService['transferLineStartBar'](previous, line);
+
+    expect(martyria.computedMeasureBarRight).toBe(MeasureBar.MeasureBarTop);
+    expect(martyria.drawnMeasureBarRight).toBe(MeasureBar.MeasureBarTop);
+
+    // Where bars are drawn only at the start of a line, nothing is added.
+    note.lineBreakBarEnd = null;
+    LayoutService['transferLineStartBar'](previous, line);
+
+    expect(martyria.drawnMeasureBarRight).toBeNull();
+  });
+
+  it('leaves the bar to the next line after a right-aligned martyria', () => {
+    const martyria = new MartyriaElement();
+    martyria.alignRight = true;
+    const note = new NoteElement();
+    note.measureBarLeft = MeasureBar.MeasureBarDouble;
+    note.lineBreakBarEnd = MeasureBar.MeasureBarTop;
+    const { previous, line } = lines(martyria, note);
+
+    LayoutService['transferLineStartBar'](previous, line);
+
+    expect(martyria.drawnMeasureBarRight).toBeNull();
+  });
+
+  it('hides a bar above it when bars at a break start the next line only', () => {
+    const martyria = new MartyriaElement();
+    martyria.measureBarLeft = MeasureBar.MeasureBarShortDouble;
+    martyria.lineBreakBarStart = MeasureBar.MeasureBarShortDouble;
+    const note = new NoteElement();
+    // Phase 2 moved the bar to the start of the next line.
+    note.computedMeasureBarLeft = MeasureBar.MeasureBarShortDouble;
+    const { previous, line } = lines(martyria, note);
+
+    LayoutService['transferLineStartBar'](previous, line);
+
+    expect(martyria.measureBarLeft).toBe(MeasureBar.MeasureBarShortDoubleAbove);
+    expect(martyria.drawnMeasureBarLeft).toBeNull();
+
+    // Drawn at the end of the line too, it stays above the martyria.
+    martyria.lineBreakBarEnd = MeasureBar.MeasureBarShortDouble;
+    LayoutService['transferLineStartBar'](previous, line);
+
+    expect(martyria.drawnMeasureBarLeft).toBe(
+      MeasureBar.MeasureBarShortDoubleAbove,
+    );
+  });
+});

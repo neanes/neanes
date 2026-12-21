@@ -435,7 +435,12 @@ describe('line-break glyphs', () => {
     expect(lineBreak(elements[2])).toEqual([null, MeasureBarShortDouble]);
   });
 
-  it('starts the next line with the bar after an inline martyria', () => {
+  it('draws a bar after an inline martyria at a break as after a neume', () => {
+    const expected = {
+      [BarLineBreak.End]: [MeasureBarTop, null],
+      [BarLineBreak.Start]: [null, MeasureBarShortDouble],
+      [BarLineBreak.Both]: [MeasureBarTop, MeasureBarShortDouble],
+    };
     for (const lineBreakMode of Object.values(BarLineBreak)) {
       const { elements: notes, pageSetup } = measures(lineBreakMode);
       pageSetup.barMartyriaPlacement = BarMartyriaPlacement.After;
@@ -443,12 +448,11 @@ describe('line-break glyphs', () => {
 
       applyBarSlots(elements, pageSetup);
 
-      // Nothing for the end of the line, so the bar stays on the note.
       expect((elements[3] as NoteElement).measureBarLeft).toBe(
         MeasureBarShortDouble,
       );
-      expect((elements[3] as NoteElement).lineBreakBarEnd).toBeNull();
       expect((elements[2] as MartyriaElement).measureBarRight).toBeNull();
+      expect(lineBreak(elements[3])).toEqual(expected[lineBreakMode]);
     }
   });
 

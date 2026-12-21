@@ -614,7 +614,9 @@ Distance Between Baselines = Lyrics Vertical Offset + Neume Descent + Lyrics Asc
               width: toPt(
                 martyria.neumeWidth +
                   martyria.computedMeasureBarLeftLeadingSpacing +
-                  martyria.computedMeasureBarRightTrailingSpacing +
+                  (martyria.measureBarRight == null
+                    ? 0
+                    : martyria.computedMeasureBarRightTrailingSpacing) +
                   martyria.quantitativeNeumeSpacing,
               ),
               verticalOffset:
@@ -625,7 +627,11 @@ Distance Between Baselines = Lyrics Vertical Offset + Neume Descent + Lyrics Asc
               rootSign: glyphName(martyria.rootSign),
               fthora: glyphName(martyria.fthora),
               measureBarLeft: glyphName(martyria.drawnMeasureBarLeft),
-              measureBarRight: glyphName(martyria.measureBarRight),
+              measureBarRight: glyphName(martyria.drawnMeasureBarRight),
+              measureBarRightIsTransferred:
+                (martyria.measureBarRight == null &&
+                  martyria.computedMeasureBarRight != null) ||
+                undefined,
               computedMeasureBarLeftOffsetX:
                 martyria.computedMeasureBarLeftOffsetX != 0
                   ? toPt(martyria.computedMeasureBarLeftOffsetX)
@@ -985,6 +991,9 @@ interface LatexMartyriaElement extends LatexBaseElement {
   fthora?: SbmuflGlyphName;
   measureBarLeft?: SbmuflGlyphName;
   measureBarRight?: SbmuflGlyphName;
+  // The end-of-line glyph of a bar that starts the next line, drawn past the
+  // box (which its width and trailing spacing are not part of).
+  measureBarRightIsTransferred?: boolean;
   computedMeasureBarLeftOffsetX?: number;
   computedMeasureBarRightOffsetX?: number;
   computedMeasureBarLeftLeadingSpacing?: number;

@@ -343,8 +343,9 @@ export function placeSlots(
     // The glyphs a line break before this element draws. A bar inside a
     // neume is not at a break. A boundary written as several bars draws each
     // on its own side, so only the start side's own glyph is left here. A line
-    // ends with a bar only after a neume: after an inline martyria, say, the
-    // bar starts the next line whatever the style.
+    // ends with a bar only after a neume or an inline martyria: after a text
+    // box, say, there is nothing to draw it on, so the bar starts the next
+    // line whatever the style.
     const lineBreak =
       slot.leftBar == null || insideBars.has(slot.leftBar)
         ? null
@@ -354,7 +355,8 @@ export function placeSlots(
       holder.lineBreakBarStart = null;
     } else if (
       element.elementType === ElementType.Martyria ||
-      (lineBreak.bars === 1 && isNote(elements[index - 1]))
+      (lineBreak.bars === 1 &&
+        (isNote(elements[index - 1]) || isInlineMartyria(elements[index - 1])))
     ) {
       holder.lineBreakBarEnd =
         style.barLineBreak === BarLineBreak.Start ? null : lineBreak.end;

@@ -24,6 +24,7 @@ import {
   FootnoteAnchorElement,
   isAutomaticBreakProhibited,
   isBlockElement,
+  isInlineMartyria,
   isKeepWithNextActive,
   isRightAlignedMartyria,
   isTieNeume,
@@ -884,10 +885,15 @@ export class LayoutService {
           this.isMelismaContinuationElement(before)) &&
         (following instanceof NoteElement ||
           oldFollowing instanceof NoteElement);
+      // A bar starting the paragraph draws its end-of-line glyph after the
+      // last neume or inline martyria of the previous one.
       const transfersLeftBar =
-        before instanceof NoteElement &&
-        (following?.elementType === ElementType.Martyria ||
-          oldFollowing.elementType === ElementType.Martyria);
+        (before instanceof NoteElement &&
+          (following?.elementType === ElementType.Martyria ||
+            oldFollowing.elementType === ElementType.Martyria)) ||
+        (isInlineMartyria(before) &&
+          (following instanceof NoteElement ||
+            oldFollowing instanceof NoteElement));
       if (
         !this.endsParagraph(before, following) ||
         crossesNoteBoundary ||
@@ -2084,18 +2090,34 @@ export class LayoutService {
   }
 
   // If a line starts at a bar, draw its end-of-line glyph at the end of the
-  // previous line.
+  // previous line, after its last neume or inline martyria.
   private static transferLineStartBar(previousLine: Line | null, line: Line) {
     const last = previousLine?.elements.at(-1);
-    if (last?.elementType === ElementType.Note) {
-      const first = line.elements[0] ?? null;
+    const first = line.elements[0] ?? null;
+    if (last?.elementType === ElementType.Note || isInlineMartyria(last)) {
+      const owner = last as NoteElement | MartyriaElement;
       const bar = this.getLineBreakBarEnd(first);
-      if (bar !== null) {
-        (last as NoteElement).computedMeasureBarRight = bar;
-        (last as NoteElement).computedMeasureBarRightSource = (
-          first as NoteElement | MartyriaElement
-        ).measureBarLeftSource;
-      }
+      owner.computedMeasureBarRight = bar;
+      owner.computedMeasureBarRightSource =
+        bar === null
+          ? null
+          : (first as NoteElement | MartyriaElement).measureBarLeftSource;
+    }
+
+    // A bar above a martyria that ends a line, where bars at a break are drawn
+    // only at the start of a line, is drawn only at the start of the next one
+    // (see the martyria transfer in Phase 2), as a martyria that starts a line
+    // hides it where they are drawn only at the end.
+    if (isInlineMartyria(last)) {
+      const martyria = last as MartyriaElement;
+      martyria.computedMeasureBarLeftAtLineEnd =
+        isMeasureBarAboveVariant(martyria.measureBarLeft) &&
+        martyria.lineBreakBarEnd == null &&
+        first?.elementType === ElementType.Note &&
+        (first as NoteElement).measureBarLeft == null &&
+        (first as NoteElement).computedMeasureBarLeft != null &&
+        (first as NoteElement).computedMeasureBarLeft ===
+          martyria.lineBreakBarStart;
     }
   }
 
@@ -3174,8 +3196,9 @@ export class LayoutService {
           // When the quantitative neume is present, the renderer keeps its
           // fixed spacing inside the box as marginLeft.
 
-          const breakPenaltyWidth = this.getTerminalMartyriaRightSpacing(
+          const breakPenaltyWidth = this.getMartyriaBreakPenaltyWidth(
             martyriaElement,
+            elements[i + 1] ?? null,
             pageSetup,
             measureBarWidthMap,
           );
@@ -6787,6 +6810,39 @@ export class LayoutService {
     return penaltyWidth;
   }
 
+  // The room a martyria needs after it when a line breaks after it: its right
+  // ink, or its right bar, and the end-of-line glyph of a bar that starts the
+  // next line (see transferLineStartBar).
+  private static getMartyriaBreakPenaltyWidth(
+    martyriaElement: MartyriaElement,
+    nextElement: ScoreElement | null,
+    pageSetup: PageSetup,
+    measureBarWidthMap: Map<MeasureBar, number>,
+  ) {
+    const terminalSpacing = this.getTerminalMartyriaRightSpacing(
+      martyriaElement,
+      pageSetup,
+      measureBarWidthMap,
+    );
+    const transferred = martyriaElement.alignRight
+      ? null
+      : this.getLineBreakBarEnd(nextElement);
+    if (transferred == null) {
+      return terminalSpacing;
+    }
+
+    const width = measureBarWidthMap.get(transferred) ?? 0;
+    return martyriaElement.measureBarRight != null
+      ? terminalSpacing + width
+      : width +
+          this.getTerminalMeasureBarRightSpacingForMeasureBar(
+            martyriaElement,
+            transferred,
+            pageSetup,
+            measureBarWidthMap,
+          );
+  }
+
   // How much less room a note's left bar takes when the note starts a line
   // at that bar (lineBreakBarStart, null when the style draws it only at the
   // line end) than it takes mid-line.
@@ -7699,6 +7755,10 @@ export class LayoutService {
         martyria.computedMeasureBarRightTrailingSpacing;
       martyria.computedMeasureBarLeftAtLineStartPrevious =
         martyria.computedMeasureBarLeftAtLineStart;
+      martyria.computedMeasureBarLeftAtLineEndPrevious =
+        martyria.computedMeasureBarLeftAtLineEnd;
+      martyria.computedMeasureBarRightPrevious =
+        martyria.computedMeasureBarRight;
     } else if (element.elementType === ElementType.Note) {
       const note = element as NoteElement;
       note.fthoraPrevious = note.fthora;
@@ -7794,7 +7854,11 @@ export class LayoutService {
         martyria.computedMeasureBarRightTrailingSpacingPrevious !==
           martyria.computedMeasureBarRightTrailingSpacing ||
         martyria.computedMeasureBarLeftAtLineStartPrevious !==
-          martyria.computedMeasureBarLeftAtLineStart;
+          martyria.computedMeasureBarLeftAtLineStart ||
+        martyria.computedMeasureBarLeftAtLineEndPrevious !==
+          martyria.computedMeasureBarLeftAtLineEnd ||
+        martyria.computedMeasureBarRightPrevious !==
+          martyria.computedMeasureBarRight;
     }
 
     if (!element.updated && element.elementType === ElementType.Note) {
@@ -8073,6 +8137,9 @@ export class LayoutService {
     martyriaElement.computedMeasureBarLeftLeadingSpacing =
       this.getMeasureBarBaseLeftLeadingSpacing(martyriaElement, pageSetup);
     martyriaElement.computedMeasureBarLeftAtLineStart = false;
+    martyriaElement.computedMeasureBarLeftAtLineEnd = false;
+    martyriaElement.computedMeasureBarRight = null;
+    martyriaElement.computedMeasureBarRightSource = null;
 
     if (martyriaElement.measureBarRight) {
       martyriaElement.neumeWidth += this.getNeumeWidthFromCache(
@@ -8687,6 +8754,43 @@ export class LayoutService {
                   pageSetup.pageWidth - resolvedMargins.right - barWidth;
                 owner.computedMeasureBarRightOffsetX = targetLeft - naturalLeft;
               }
+            }
+          } else if (
+            owner.elementType === ElementType.Martyria &&
+            nextElement == null &&
+            (owner as MartyriaElement).measureBarRight == null &&
+            (owner as MartyriaElement).computedMeasureBarRight != null
+          ) {
+            // The end-of-line glyph of a bar that starts the next line, drawn
+            // after the martyria like a neume's (see transferLineStartBar).
+            const martyria = owner as MartyriaElement;
+            const bar = martyria.computedMeasureBarRight!;
+            martyria.computedMeasureBarRightTrailingSpacing =
+              this.getTerminalMeasureBarRightSpacingForMeasureBar(
+                martyria,
+                bar,
+                pageSetup,
+                measureBarWidthMap,
+              );
+            const barWidth = measureBarWidthMap.get(bar) ?? 0;
+            if (
+              !pageSetup.melkiteRtl &&
+              !martyria.lineBreak &&
+              !martyria.pageBreak &&
+              barWidth > 0
+            ) {
+              const resolvedMargins = resolvePageMargins(
+                pageSetup,
+                page.physicalPageNumber,
+              );
+              const naturalLeft =
+                martyria.x +
+                this.getMeasureBarOwnerWidth(martyria) +
+                martyria.computedMeasureBarRightTrailingSpacing;
+              const targetLeft =
+                pageSetup.pageWidth - resolvedMargins.right - barWidth;
+              martyria.computedMeasureBarRightOffsetX =
+                targetLeft - naturalLeft;
             }
           }
         }

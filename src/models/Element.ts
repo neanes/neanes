@@ -951,10 +951,19 @@ export class MartyriaElement extends FootnoteAnchorElement {
 
   /**
    * The left bar as drawn: an Above bar is hidden when the martyria starts a
-   * line and the style draws bars at a break only at the end of the line.
+   * line and the style draws bars at a break only at the end of the line, or
+   * when it ends a line and the style draws them only at the start.
    */
   public get drawnMeasureBarLeft() {
-    return this.computedMeasureBarLeftAtLineStart ? null : this.measureBarLeft;
+    return this.computedMeasureBarLeftAtLineStart ||
+      this.computedMeasureBarLeftAtLineEnd
+      ? null
+      : this.measureBarLeft;
+  }
+
+  /** The right bar as drawn: its own, or the one layout adds at a line end. */
+  public get drawnMeasureBarRight() {
+    return this.measureBarRight ?? this.computedMeasureBarRight;
   }
 
   // Used for display
@@ -967,6 +976,17 @@ export class MartyriaElement extends FootnoteAnchorElement {
   // drawnMeasureBarLeft).
   public computedMeasureBarLeftAtLineStart: boolean = false;
   public computedMeasureBarLeftAtLineStartPrevious: boolean = false;
+  // Set by layout when an Above left bar is hidden at a line end because the
+  // next line starts with it (see drawnMeasureBarLeft).
+  public computedMeasureBarLeftAtLineEnd: boolean = false;
+  public computedMeasureBarLeftAtLineEndPrevious: boolean = false;
+  // The end-of-line glyph of the bar that starts the next line, when this
+  // martyria ends a line (set by layout; see drawnMeasureBarRight). It takes
+  // no room in the martyria's box.
+  public computedMeasureBarRight: MeasureBar | null = null;
+  public computedMeasureBarRightPrevious: MeasureBar | null = null;
+  // The bar computedMeasureBarRight draws for the line that follows.
+  public computedMeasureBarRightSource: Bar | null = null;
   // The bars drawn in the left and right slots (set by applyBarSlots), so the
   // editor can select and highlight a bar from its glyph.
   public measureBarLeftSource: Bar | null = null;

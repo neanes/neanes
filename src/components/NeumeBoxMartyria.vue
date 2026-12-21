@@ -48,11 +48,11 @@
       />
       <Neume
         v-if="hasMeasureBarRight"
-        :neume="neume.measureBarRight!"
+        :neume="neume.drawnMeasureBarRight!"
         :style="measureBarRightStyle"
         class="measure-bar"
-        :class="{ 'selected-bar': isSameBar(neume.measureBarRightSource) }"
-        @mousedown.left.exact="onPressBar($event, neume.measureBarRightSource)"
+        :class="{ 'selected-bar': isSameBar(measureBarRightSource) }"
+        @mousedown.left.exact="onPressBar($event, measureBarRightSource)"
       />
     </template>
   </div>
@@ -109,7 +109,21 @@ const hasTempoRight = computed(() => props.neume.tempoRight != null);
 const hasMeasureBarLeft = computed(
   () => props.neume.drawnMeasureBarLeft != null,
 );
-const hasMeasureBarRight = computed(() => props.neume.measureBarRight != null);
+const hasMeasureBarRight = computed(
+  () => props.neume.drawnMeasureBarRight != null,
+);
+// The end-of-line glyph of a bar that starts the next line takes no room in
+// the box, so it is drawn just past it.
+const hasTransferredMeasureBarRight = computed(
+  () =>
+    props.neume.measureBarRight == null &&
+    props.neume.computedMeasureBarRight != null,
+);
+const measureBarRightSource = computed(
+  () =>
+    props.neume.measureBarRightSource ??
+    props.neume.computedMeasureBarRightSource,
+);
 const hasQuantitativeNeume = computed(
   () => props.neume.quantitativeNeume != null && props.neume.alignRight,
 );
@@ -194,6 +208,19 @@ const measureBarLeftStyle = computed(() => {
 });
 
 const measureBarRightStyle = computed(() => {
+  if (hasTransferredMeasureBarRight.value) {
+    return {
+      ...getMeasureBarStyle(),
+      position: 'absolute',
+      insetInlineStart: `calc(100% + ${withZoom(
+        props.neume.computedMeasureBarRightTrailingSpacing,
+      )})`,
+      transform: `translateX(${withZoom(
+        props.neume.computedMeasureBarRightOffsetX,
+      )})`,
+    } as StyleValue;
+  }
+
   return {
     ...getMeasureBarStyle(),
     transform: `translateX(${withZoom(
@@ -212,6 +239,7 @@ const measureBarRightStyle = computed(() => {
 }
 
 .neume {
+  position: relative;
   cursor: default;
   user-select: none;
 }

@@ -106,7 +106,7 @@ Switching to **Not Printed** or **Simonos Petras** removes subdivisions. Undo re
 
 In these styles, a bar above a neume such as Running Elaphron, or above a martyria, is always at half height, even when the other bars are full height.
 
-With **After the martyria**, a martyria never ends a line with a bar to its right. If the line breaks there, the bar starts the next line instead, whatever you choose for **Bar at a line break**.
+A bar right after a martyria follows **Bar at a line break** when the line breaks there, as a bar after a neume does: at the end of the line it is drawn after the martyria. A bar above a martyria that ends a line counts as a bar at the break: it stays above the martyria when bars are drawn at the end of the line, and moves to the start of the next line when they are drawn only at the start.
 
 In every style, a bar before a right-aligned martyria is drawn after the last neume before it, never above the martyria.
 

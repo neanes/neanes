@@ -966,6 +966,19 @@ export class MartyriaElement extends FootnoteAnchorElement {
     return this.measureBarRight ?? this.computedMeasureBarRight;
   }
 
+  /** The bar drawnMeasureBarRight draws, for selecting it from its glyph. */
+  public get drawnMeasureBarRightSource() {
+    return this.measureBarRightSource ?? this.computedMeasureBarRightSource;
+  }
+
+  /**
+   * Whether the right bar drawn is the end-of-line glyph of a bar that starts
+   * the next line, which takes no room in the martyria's box.
+   */
+  public get isMeasureBarRightTransferred() {
+    return this.measureBarRight == null && this.computedMeasureBarRight != null;
+  }
+
   // Used for display
   public neumeWidth: number = 0;
   public quantitativeNeumeSpacing: number = 0;

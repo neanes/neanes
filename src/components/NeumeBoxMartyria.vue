@@ -51,8 +51,10 @@
         :neume="neume.drawnMeasureBarRight!"
         :style="measureBarRightStyle"
         class="measure-bar"
-        :class="{ 'selected-bar': isSameBar(measureBarRightSource) }"
-        @mousedown.left.exact="onPressBar($event, measureBarRightSource)"
+        :class="{ 'selected-bar': isSameBar(neume.drawnMeasureBarRightSource) }"
+        @mousedown.left.exact="
+          onPressBar($event, neume.drawnMeasureBarRightSource)
+        "
       />
     </template>
   </div>
@@ -111,18 +113,6 @@ const hasMeasureBarLeft = computed(
 );
 const hasMeasureBarRight = computed(
   () => props.neume.drawnMeasureBarRight != null,
-);
-// The end-of-line glyph of a bar that starts the next line takes no room in
-// the box, so it is drawn just past it.
-const hasTransferredMeasureBarRight = computed(
-  () =>
-    props.neume.measureBarRight == null &&
-    props.neume.computedMeasureBarRight != null,
-);
-const measureBarRightSource = computed(
-  () =>
-    props.neume.measureBarRightSource ??
-    props.neume.computedMeasureBarRightSource,
 );
 const hasQuantitativeNeume = computed(
   () => props.neume.quantitativeNeume != null && props.neume.alignRight,
@@ -208,7 +198,9 @@ const measureBarLeftStyle = computed(() => {
 });
 
 const measureBarRightStyle = computed(() => {
-  if (hasTransferredMeasureBarRight.value) {
+  // The end-of-line glyph of a bar that starts the next line takes no room in
+  // the box, so it is drawn just past it.
+  if (props.neume.isMeasureBarRightTransferred) {
     return {
       ...getMeasureBarStyle(),
       position: 'absolute',

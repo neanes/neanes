@@ -614,7 +614,7 @@ Distance Between Baselines = Lyrics Vertical Offset + Neume Descent + Lyrics Asc
               width: toPt(
                 martyria.neumeWidth +
                   martyria.computedMeasureBarLeftLeadingSpacing +
-                  (martyria.measureBarRight == null
+                  (martyria.isMeasureBarRightTransferred
                     ? 0
                     : martyria.computedMeasureBarRightTrailingSpacing) +
                   martyria.quantitativeNeumeSpacing,
@@ -629,9 +629,7 @@ Distance Between Baselines = Lyrics Vertical Offset + Neume Descent + Lyrics Asc
               measureBarLeft: glyphName(martyria.drawnMeasureBarLeft),
               measureBarRight: glyphName(martyria.drawnMeasureBarRight),
               measureBarRightIsTransferred:
-                (martyria.measureBarRight == null &&
-                  martyria.computedMeasureBarRight != null) ||
-                undefined,
+                martyria.isMeasureBarRightTransferred || undefined,
               computedMeasureBarLeftOffsetX:
                 martyria.computedMeasureBarLeftOffsetX != 0
                   ? toPt(martyria.computedMeasureBarLeftOffsetX)

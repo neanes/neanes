@@ -2289,3 +2289,120 @@ describe('a line break after an inline martyria', () => {
     );
   });
 });
+
+describe('the bar after an inline martyria that ends a line', () => {
+  // The glyphs a line break draws, per Bar at a line break, as the bar slots
+  // set them on the element that opens the next line.
+  const styles = {
+    end: { end: MeasureBar.MeasureBarTop, start: null },
+    both: {
+      end: MeasureBar.MeasureBarTop,
+      start: MeasureBar.MeasureBarShortDouble,
+    },
+    start: { end: null, start: MeasureBar.MeasureBarShortDouble },
+  } as const;
+  type Style = keyof typeof styles;
+
+  function opening(
+    kind: 'neume' | 'above martyria' | 'full-height martyria',
+    style: Style,
+  ) {
+    const element =
+      kind === 'neume' ? new NoteElement() : new MartyriaElement();
+    element.measureBarLeft =
+      kind === 'full-height martyria'
+        ? MeasureBar.MeasureBarDouble
+        : MeasureBar.MeasureBarShortDouble;
+    element.lineBreakBarEnd = styles[style].end;
+    element.lineBreakBarStart = styles[style].start;
+    return element;
+  }
+
+  const moved = (martyria: MartyriaElement, first: ScoreElement | null) =>
+    LayoutService['getMovedLineEndBar'](martyria, first);
+
+  it('is drawn where the opening element can drop its copy', () => {
+    const expected: Record<
+      Style,
+      Record<Parameters<typeof opening>[0], MeasureBar | null>
+    > = {
+      end: {
+        neume: MeasureBar.MeasureBarTop,
+        'above martyria': MeasureBar.MeasureBarTop,
+        // A full-height bar stays at the start of the next line alone.
+        'full-height martyria': null,
+      },
+      both: {
+        neume: MeasureBar.MeasureBarTop,
+        'above martyria': MeasureBar.MeasureBarTop,
+        'full-height martyria': MeasureBar.MeasureBarTop,
+      },
+      start: {
+        neume: null,
+        'above martyria': null,
+        'full-height martyria': null,
+      },
+    };
+
+    for (const style of Object.keys(styles) as Style[]) {
+      for (const kind of [
+        'neume',
+        'above martyria',
+        'full-height martyria',
+      ] as const) {
+        expect(
+          moved(new MartyriaElement(), opening(kind, style)),
+          `${style}, ${kind}`,
+        ).toBe(expected[style][kind]);
+      }
+    }
+  });
+
+  it('gives way to the martyria own right bar', () => {
+    const martyria = new MartyriaElement();
+    martyria.measureBarRight = MeasureBar.MeasureBarDouble;
+
+    for (const style of Object.keys(styles) as Style[]) {
+      expect(moved(martyria, opening('neume', style))).toBeNull();
+    }
+  });
+
+  it('is not drawn after a right-aligned martyria or at the score end', () => {
+    const martyria = new MartyriaElement();
+    expect(moved(martyria, null)).toBeNull();
+
+    martyria.alignRight = true;
+    expect(moved(martyria, opening('neume', 'both'))).toBeNull();
+  });
+
+  it('hides an opening Above bar only when the previous line drew it', () => {
+    const line = (elements: ScoreElement[]) => {
+      const result = new Line();
+      result.elements = elements;
+      return result;
+    };
+    const first = opening('above martyria', 'end') as MartyriaElement;
+    const transfer = (previous: Line | null) => {
+      LayoutService['transferLineStartBar'](previous, line([first]));
+      return first.computedMeasureBarLeftAtLineStart;
+    };
+
+    expect(transfer(line([new NoteElement()]))).toBe(true);
+    expect(transfer(line([new MartyriaElement()]))).toBe(true);
+    // A martyria with its own right bar does not draw this one.
+    const owning = new MartyriaElement();
+    owning.measureBarRight = MeasureBar.MeasureBarDouble;
+    expect(transfer(line([owning]))).toBe(false);
+    const rightAligned = new MartyriaElement();
+    rightAligned.alignRight = true;
+    expect(transfer(line([rightAligned]))).toBe(false);
+    expect(transfer(line([new TextBoxElement()]))).toBe(false);
+    // Decided again on a reused line, and with no previous line.
+    first.computedMeasureBarLeftAtLineStart = true;
+    expect(transfer(null)).toBe(false);
+
+    // Drawn at both ends, it stays.
+    first.lineBreakBarStart = MeasureBar.MeasureBarShortDouble;
+    expect(transfer(line([new NoteElement()]))).toBe(false);
+  });
+});

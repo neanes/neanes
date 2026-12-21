@@ -131,6 +131,11 @@ import {
   orderedFootnotes,
 } from '@/services/FootnoteService';
 import {
+  getLineEndBarGap,
+  getLineEndBarReservation,
+  getLineEndBarSnapOffset,
+} from '@/services/MartyriaLineEndBar';
+import {
   NeumeMappingService,
   type SbmuflGlyphName,
 } from '@/services/NeumeMappingService';
@@ -365,6 +370,10 @@ interface PreparedParagraph {
   exit: Phase1CarriedState;
   completed: CompletedParagraph;
   leadingHyphen: LeadingHyphen;
+  // Whether the first element hides its Above bar after the previous
+  // paragraph (see isOpeningAboveBarHidden), kept by value: the elements and
+  // their bar slots change in place.
+  openingAboveBarHidden: boolean;
 }
 
 // Phase 1 reserves space for a hyphen before a note from the previous note.
@@ -885,15 +894,13 @@ export class LayoutService {
           this.isMelismaContinuationElement(before)) &&
         (following instanceof NoteElement ||
           oldFollowing instanceof NoteElement);
-      // A bar starting the paragraph draws its end-of-line glyph after the
-      // last neume or inline martyria of the previous one.
+      // A bar starting the paragraph can draw its end-of-line glyph after the
+      // last neume or inline martyria of the previous one, which changes that
+      // paragraph's room and placement.
       const transfersLeftBar =
-        (before instanceof NoteElement &&
-          (following?.elementType === ElementType.Martyria ||
-            oldFollowing.elementType === ElementType.Martyria)) ||
-        (isInlineMartyria(before) &&
-          (following instanceof NoteElement ||
-            oldFollowing instanceof NoteElement));
+        (before instanceof NoteElement || isInlineMartyria(before)) &&
+        ((following != null && this.isMeasureBarOwner(following)) ||
+          this.isMeasureBarOwner(oldFollowing));
       if (
         !this.endsParagraph(before, following) ||
         crossesNoteBoundary ||
@@ -910,9 +917,13 @@ export class LayoutService {
       if (boundary >= end) {
         const nextIndex = boundary + delta;
         const next = elements[nextIndex];
+        // A changed decision on the next paragraph's opening Above bar
+        // changes its room and placement, not only the glyph.
         if (
           next === previous.elements[boundary] &&
-          this.endsParagraph(elements[nextIndex - 1], next)
+          this.endsParagraph(elements[nextIndex - 1], next) &&
+          this.isOpeningAboveBarHidden(elements[nextIndex - 1], next) ===
+            paragraphs[last + 1].openingAboveBarHidden
         ) {
           break;
         }
@@ -1147,7 +1158,11 @@ export class LayoutService {
           if (
             next === undefined ||
             (deepEquals(exit, next.entry) &&
-              deepEquals(candidate.nextLeadingHyphen, next.leadingHyphen))
+              deepEquals(candidate.nextLeadingHyphen, next.leadingHyphen) &&
+              this.isOpeningAboveBarHidden(
+                elements[next.startIndex + delta - 1],
+                elements[next.startIndex + delta],
+              ) === next.openingAboveBarHidden)
           ) {
             reuse = range;
             content = candidate;
@@ -1417,6 +1432,7 @@ export class LayoutService {
             lyricsBaseline,
             defaultLyricsFontCss,
             measureBarWidthMap,
+            elements,
             cached?.reservation ?? null,
           ));
         }
@@ -1601,6 +1617,7 @@ export class LayoutService {
             prepared.content.lyricsBaseline,
             prepared.content.defaultLyricsFontCss,
             prepared.content.measureBarWidthMap,
+            prepared.elements,
           );
           this.transferLineStartBar(previousBodyLine, line);
           body.lines.push(line);
@@ -1769,6 +1786,7 @@ export class LayoutService {
           footnote.id,
           {
             content,
+            elements: footnote.staff.elements,
             lines,
             gutter,
             // An empty body still shows its label line.
@@ -1830,6 +1848,8 @@ export class LayoutService {
     lyricsBaseline: number,
     defaultLyricsFontCss: string,
     measureBarWidthMap: Map<MeasureBar, number>,
+    // The staff's elements, for the element after a centered line.
+    elements: readonly ScoreElement[],
     // Re-place a line positioned by an earlier pass: write only its placement
     // and repeat the one-time line-start reservation's X offset.
     replacedReservation: number | null = null,
@@ -2006,17 +2026,6 @@ export class LayoutService {
           );
           element.x += reduction;
           reservation = -reduction;
-        } else if (
-          element.elementType === ElementType.Martyria &&
-          isMeasureBarAboveVariant((element as MartyriaElement).measureBarLeft)
-        ) {
-          // An Above bar takes no room; hide it unless bars repeat. Its
-          // end-of-line glyph moves to the previous line.
-          const martyriaElement = element as MartyriaElement;
-          martyriaElement.computedMeasureBarLeftAtLineStart =
-            martyriaElement.lineBreakBarEnd != null &&
-            martyriaElement.lineBreakBarStart == null &&
-            prevLine?.elements.at(-1)?.elementType === ElementType.Note;
         }
       }
 
@@ -2074,6 +2083,31 @@ export class LayoutService {
             ),
           );
           box.width = centeredWidth;
+        } else if (isInlineMartyria(element) && !pageSetup.melkiteRtl) {
+          // Center the bar drawn after the martyria with it. The next line
+          // is not placed yet, so decide the bar as transferLineStartBar will.
+          const martyria = element as MartyriaElement;
+          const lineEndBar = this.getMartyriaLineEndBar(
+            martyria,
+            elements[martyria.index + 1] ?? null,
+          );
+          if (lineEndBar != null) {
+            const aboveBarVisible = !(
+              isFirstElementOnLine &&
+              this.isOpeningAboveBarHidden(
+                prevLine?.elements.at(-1) ?? null,
+                martyria,
+              )
+            );
+            centeredWidth += this.getMartyriaLineEndBarSpacing(
+              martyria,
+              lineEndBar.measureBar,
+              lineEndBar.owned,
+              aboveBarVisible,
+              pageSetup,
+              measureBarWidthMap,
+            ).reservation;
+          }
         }
 
         centerOffsetPx =
@@ -2097,12 +2131,27 @@ export class LayoutService {
     const martyria = isInlineMartyria(last) ? (last as MartyriaElement) : null;
     if (last?.elementType === ElementType.Note || martyria != null) {
       const owner = last as NoteElement | MartyriaElement;
-      const bar = this.getLineBreakBarEnd(first);
+      const bar =
+        martyria != null
+          ? this.getMovedLineEndBar(martyria, first)
+          : this.getLineBreakBarEnd(first);
       owner.computedMeasureBarRight = bar;
       owner.computedMeasureBarRightSource =
         bar === null
           ? null
           : (first as NoteElement | MartyriaElement).measureBarLeftSource;
+    }
+
+    // An Above bar on a martyria that starts a line takes no room; hide it
+    // unless bars repeat, since its end-of-line glyph went to the previous
+    // line. Reused lines are decided again too, as the previous line may have
+    // changed.
+    if (
+      first?.elementType === ElementType.Martyria &&
+      isMeasureBarAboveVariant((first as MartyriaElement).measureBarLeft)
+    ) {
+      (first as MartyriaElement).computedMeasureBarLeftAtLineStart =
+        this.isOpeningAboveBarHidden(last ?? null, first);
     }
 
     // A bar above a martyria that ends a line, where bars at a break are drawn
@@ -2348,6 +2397,10 @@ export class LayoutService {
         exit: carriedState(),
         leadingHyphen: this.getLeadingHyphen(elements[paragraphStartIndex]),
         completed: layoutWorkspace.completedParagraphs.at(-1)!,
+        openingAboveBarHidden: this.isOpeningAboveBarHidden(
+          elements[paragraphStartIndex - 1] ?? null,
+          elements[paragraphStartIndex],
+        ),
       });
     };
     for (let i = start; i < end; i++) {
@@ -3383,6 +3436,7 @@ export class LayoutService {
           measureBarWidthMap,
           neumeLineHeight,
           neumeHeight,
+          nextElement,
         );
         recordParagraph(i);
       }
@@ -3400,6 +3454,7 @@ export class LayoutService {
         measureBarWidthMap,
         neumeLineHeight,
         neumeHeight,
+        elements[end] ?? null,
       );
       recordParagraph(end - 1);
     }
@@ -6831,36 +6886,31 @@ export class LayoutService {
   }
 
   // The room a martyria needs after it when a line breaks after it: its right
-  // ink, or its right bar, and the end-of-line glyph of a bar that starts the
-  // next line (see transferLineStartBar).
+  // ink, or its right bar, or the end-of-line glyph of a bar that starts the
+  // next line (see transferLineStartBar). Whether the martyria hides an Above
+  // bar at this break is not known yet, so it counts as drawn.
   private static getMartyriaBreakPenaltyWidth(
     martyriaElement: MartyriaElement,
     nextElement: ScoreElement | null,
     pageSetup: PageSetup,
     measureBarWidthMap: Map<MeasureBar, number>,
   ) {
-    const transferred = martyriaElement.alignRight
-      ? null
-      : this.getLineBreakBarEnd(nextElement);
-    // A transferred bar's terminal spacing replaces the right ink spacing.
-    const terminalSpacing =
-      transferred != null && martyriaElement.measureBarRight == null
-        ? 0
-        : this.getTerminalMartyriaRightSpacing(
-            martyriaElement,
-            pageSetup,
-            measureBarWidthMap,
-          );
-    return (
-      terminalSpacing +
-      this.getTransferredBarPenaltyWidth(
+    const moved = this.getMovedLineEndBar(martyriaElement, nextElement);
+    if (moved == null) {
+      return this.getTerminalMartyriaRightSpacing(
         martyriaElement,
-        martyriaElement.measureBarRight,
-        transferred,
         pageSetup,
         measureBarWidthMap,
-      )
-    );
+      );
+    }
+    return this.getMartyriaLineEndBarSpacing(
+      martyriaElement,
+      moved,
+      false,
+      true,
+      pageSetup,
+      measureBarWidthMap,
+    ).reservation;
   }
 
   // How much less room a note's left bar takes when the note starts a line
@@ -6988,6 +7038,58 @@ export class LayoutService {
     return reduction;
   }
 
+  // The end-of-line glyph an inline martyria that ends a line draws for the
+  // bar that starts the next line, or null when that bar stays at the start
+  // of the next line. The martyria's own right bar wins. The glyph is drawn
+  // only where the opening copy is meant to be drawn too, or where the
+  // opening element can drop it: a neume by its line-start reduction, a
+  // martyria by hiding its Above bar. A martyria opening with a full-height
+  // bar keeps it, so the bar stays there alone. Decided from the bar slots, so
+  // Phase 1 and Phase 2 agree.
+  private static getMovedLineEndBar(
+    martyria: MartyriaElement,
+    first: ScoreElement | null,
+  ) {
+    const end = this.getLineBreakBarEnd(first);
+    if (
+      martyria.alignRight ||
+      martyria.measureBarRight != null ||
+      end == null
+    ) {
+      return null;
+    }
+    const opening = first as NoteElement | MartyriaElement;
+    return opening.lineBreakBarStart != null ||
+      opening.elementType === ElementType.Note ||
+      isMeasureBarAboveVariant(opening.measureBarLeft)
+      ? end
+      : null;
+  }
+
+  // Whether a martyria that starts a line after `previous` (the last element
+  // of the previous line, or null) hides its Above bar: bars at a break are
+  // drawn only at the end of a line, and the previous line drew this one's.
+  private static isOpeningAboveBarHidden(
+    previous: ScoreElement | null,
+    first: ScoreElement,
+  ) {
+    if (
+      first.elementType !== ElementType.Martyria ||
+      !isMeasureBarAboveVariant((first as MartyriaElement).measureBarLeft)
+    ) {
+      return false;
+    }
+    const martyria = first as MartyriaElement;
+    return (
+      martyria.lineBreakBarEnd != null &&
+      martyria.lineBreakBarStart == null &&
+      (previous?.elementType === ElementType.Note ||
+        (isInlineMartyria(previous ?? undefined) &&
+          this.getMovedLineEndBar(previous as MartyriaElement, martyria) !=
+            null))
+    );
+  }
+
   // The glyph drawn at the end of the previous line when a line starts with
   // this element (see applyBarSlots).
   private static getLineBreakBarEnd(element: ScoreElement | null) {
@@ -6997,9 +7099,11 @@ export class LayoutService {
       : null;
   }
 
+  // nextElement follows the paragraph, when it ends here.
   private static getTrailingElementReservations(
     workspace: LayoutWorkspace,
     measureBarWidthMap: Map<MeasureBar, number>,
+    nextElement: ScoreElement | null = null,
   ) {
     const { pendingParagraph } = workspace;
 
@@ -7028,17 +7132,34 @@ export class LayoutService {
 
       if (element.elementType === ElementType.Martyria) {
         const martyriaElement = element as MartyriaElement;
-        const terminalMeasureBarSpacing = this.getTerminalMartyriaRightSpacing(
-          martyriaElement,
-          workspace.pageSetup,
-          measureBarWidthMap,
-        );
+        // The bar after an inline martyria that ends the paragraph. Whether
+        // the martyria hides an Above bar is not known yet, so it counts as
+        // drawn.
+        const lineEndBar = workspace.pageSetup.melkiteRtl
+          ? null
+          : this.getMartyriaLineEndBar(martyriaElement, nextElement);
+        const terminalMeasureBarSpacing =
+          lineEndBar == null
+            ? this.getTerminalMartyriaRightSpacing(
+                martyriaElement,
+                workspace.pageSetup,
+                measureBarWidthMap,
+              )
+            : this.getMartyriaLineEndBarSpacing(
+                martyriaElement,
+                lineEndBar.measureBar,
+                lineEndBar.owned,
+                true,
+                workspace.pageSetup,
+                measureBarWidthMap,
+              ).reservation;
 
         return {
           elementType: ElementType.Martyria,
           melismaOverhang: 0,
           terminalMeasureBarSpacing,
           finishingGlueWidth: terminalMeasureBarSpacing,
+          hasLineEndBar: lineEndBar != null,
         };
       }
 
@@ -7066,6 +7187,7 @@ export class LayoutService {
         finishingGlueWidth:
           Math.max(rightProjection, melismaOverhang) +
           terminalMeasureBarSpacing,
+        hasLineEndBar: false,
       };
     }
 
@@ -7355,6 +7477,7 @@ export class LayoutService {
     measureBarWidthMap: Map<MeasureBar, number>,
     neumeLineHeight: number,
     neumeHeight: number,
+    nextElement: ScoreElement | null,
   ) {
     const { pageSetup, pendingParagraph, completedParagraphs } = workspace;
 
@@ -7368,6 +7491,7 @@ export class LayoutService {
     const trailingElementReservations = this.getTrailingElementReservations(
       workspace,
       measureBarWidthMap,
+      nextElement,
     );
     const finishingGlueWidth = trailingElementReservations
       ? trailingElementReservations.finishingGlueWidth
@@ -7375,6 +7499,20 @@ export class LayoutService {
 
     // Remove the existing glue so that we can apply finishing glue
     this.removeGlue(workspace);
+
+    // A bar after an inline martyria that ends the paragraph is drawn after
+    // it, so the paragraph must not break at the martyria's own breakpoint:
+    // that would leave the finish on an empty line without the bar.
+    if (trailingElementReservations?.hasLineEndBar) {
+      const last = pendingParagraph.at(-1);
+      if (last?.type === 'penalty' && last.cost < MAX_COST) {
+        last.cost = MAX_COST;
+        const diagnosticItem = workspace.diagnostics?.items.at(-1);
+        if (diagnosticItem != null) {
+          diagnosticItem.cost = MAX_COST;
+        }
+      }
+    }
 
     // Prevent break before finishing glue
     this.preventBreak(workspace);
@@ -8748,6 +8886,41 @@ export class LayoutService {
             }
           } else if (
             lineEndMeasureBarRight &&
+            nextElement == null &&
+            isInlineMartyria(owner)
+          ) {
+            // A bar after an inline martyria that ends the line keeps clear
+            // of the martyria's marks (see getMartyriaLineEndBarSpacing).
+            const martyria = owner as MartyriaElement;
+            const owned = martyria.measureBarRight != null;
+            const { gap, barExtent } = this.getMartyriaLineEndBarSpacing(
+              martyria,
+              lineEndMeasureBarRight,
+              owned,
+              isMeasureBarAboveVariant(martyria.drawnMeasureBarLeft),
+              pageSetup,
+              measureBarWidthMap,
+            );
+            martyria.computedMeasureBarRightTrailingSpacing = gap;
+            // The end-of-line glyph of a bar that starts the next line moves
+            // out to end at the right margin (see transferLineStartBar).
+            if (
+              !pageSetup.melkiteRtl &&
+              !owned &&
+              !martyria.lineBreak &&
+              !martyria.pageBreak
+            ) {
+              const resolvedMargins = resolvePageMargins(
+                pageSetup,
+                page.physicalPageNumber,
+              );
+              martyria.computedMeasureBarRightOffsetX = getLineEndBarSnapOffset(
+                martyria.x + this.getMeasureBarOwnerWidth(martyria) + gap,
+                pageSetup.pageWidth - resolvedMargins.right - barExtent,
+              );
+            }
+          } else if (
+            lineEndMeasureBarRight &&
             (followedByRightAlignedMartyria || nextElement == null)
           ) {
             owner.computedMeasureBarRightTrailingSpacing =
@@ -9116,6 +9289,103 @@ export class LayoutService {
     }
 
     return this.getMartyriaRightInkOverhang(martyriaElement, pageSetup);
+  }
+
+  // The spacing of a bar drawn after an inline martyria that ends a line (see
+  // MartyriaLineEndBar): its own right bar (owned) or the end-of-line glyph
+  // of the bar that starts the next line. gap is the spacing before the bar,
+  // reservation the room needed past the martyria's box, and barExtent how
+  // far the bar reaches past its origin. aboveBarVisible says whether an
+  // Above bar on the martyria is drawn at this break.
+  private static getMartyriaLineEndBarSpacing(
+    martyria: MartyriaElement,
+    measureBar: MeasureBar,
+    owned: boolean,
+    aboveBarVisible: boolean,
+    pageSetup: PageSetup,
+    measureBarWidthMap: Map<MeasureBar, number>,
+  ) {
+    const barAdvance = measureBarWidthMap.get(measureBar) ?? 0;
+    const terminalSpacing = this.getTerminalMeasureBarSpacing(pageSetup);
+    // A right-to-left score draws the martyria and the bar after it left to
+    // right, so the bar sits before the martyria in reading order. Keep the
+    // plain terminal spacing there.
+    if (pageSetup.melkiteRtl) {
+      return {
+        gap: terminalSpacing,
+        barExtent: barAdvance,
+        reservation: owned ? terminalSpacing : terminalSpacing + barAdvance,
+      };
+    }
+
+    const fontFamily = pageSetup.neumeDefaultFontFamily;
+    const fontSize = pageSetup.neumeDefaultFontSize;
+    const aboveGlyphName = isMeasureBarAboveVariant(martyria.measureBarLeft)
+      ? NeumeMappingService.getMapping(martyria.measureBarLeft).glyphName
+      : null;
+    const martyriaBoxes = this.getMartyriaCollisionGlyphs(martyria, pageSetup)
+      .filter((glyph) => aboveBarVisible || glyph.glyphName !== aboveGlyphName)
+      .flatMap((glyph) =>
+        this.getGlyphCollisionBoxes(
+          fontFamily,
+          glyph.glyphName,
+          glyph.x,
+          glyph.y,
+          fontSize,
+        ),
+      );
+
+    const barBoxes = this.getMeasureBarCollisionBoxes(measureBar, 0, pageSetup);
+    const barInk = this.getGlyphBox(
+      fontFamily,
+      NeumeMappingService.getMapping(measureBar).glyphName,
+      0,
+      0,
+      fontSize,
+    );
+    const barExtent = Math.max(barAdvance, barInk.right);
+
+    const boxWidth = this.getMartyriaBoxWidth(martyria);
+    const contentEnd = owned ? boxWidth - barAdvance : boxWidth;
+    const gap = getLineEndBarGap(
+      martyriaBoxes,
+      contentEnd,
+      barBoxes,
+      this.getMeasureBarCollisionSpacing(pageSetup),
+      terminalSpacing,
+    );
+    const martyriaInkRight = Math.max(
+      contentEnd,
+      ...martyriaBoxes.map((box) => box.right),
+    );
+    return {
+      gap,
+      barExtent,
+      reservation: getLineEndBarReservation(
+        boxWidth,
+        contentEnd,
+        martyriaInkRight,
+        gap,
+        barExtent,
+      ),
+    };
+  }
+
+  // The bar drawn after an inline martyria at a break after it when it ends a
+  // paragraph or line (see getMartyriaLineEndBarSpacing), with whether it is
+  // the martyria's own. Null when no bar is drawn there.
+  private static getMartyriaLineEndBar(
+    martyria: MartyriaElement,
+    nextElement: ScoreElement | null,
+  ) {
+    if (martyria.alignRight) {
+      return null;
+    }
+    if (martyria.measureBarRight != null) {
+      return { measureBar: martyria.measureBarRight, owned: true };
+    }
+    const moved = this.getMovedLineEndBar(martyria, nextElement);
+    return moved == null ? null : { measureBar: moved, owned: false };
   }
 
   private static getTerminalMeasureBarRightSpacingForMeasureBar(

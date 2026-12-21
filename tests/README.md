@@ -100,7 +100,10 @@ after an ison edit and layout after deleting the opening block; lines moved to
 later and earlier pages; and, in LTR and Arabic RTL, a footnote on a page-1
 note with body notes and a martyria, a pitch change that the body's martyria
 must follow during a reused layout, custom and automatic markers, removal and
-undo. Use `--facing` to exercise unequal inside and outside margins on the
+undo; and bars after inline martyriae that end lines, for each Bar at a line
+break setting and on narrow lines (`martyria-bars-end`, `-both`, `-start`,
+`-end-narrow`), which also check that each such martyria draws the bar with
+at least the terminal spacing and is not followed by an empty line. Use `--facing` to exercise unequal inside and outside margins on the
 bundled fixtures or on a supplied `.byzx` file. Repeat `--seed` and
 `--score` to run a matrix. Supplied `.byz` and
 `.byzx` scores are copied and used with their saved direction. The runner selects

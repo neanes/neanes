@@ -263,7 +263,10 @@ import {
 } from '@/services/BarStyles';
 import type { BeatBoundary } from '@/services/BeatCounting';
 import type { CopiedStyle } from '@/services/CopiedMeasures';
-import { fitCopiedMeasures } from '@/services/CopiedMeasures';
+import {
+  fitCopiedMeasures,
+  getBroughtMartyriaBars,
+} from '@/services/CopiedMeasures';
 import {
   type DocumentSaveResult,
   saveDocument,
@@ -656,7 +659,7 @@ interface ClipboardState {
   barStyle: CopiedStyle | null;
   footnotes: Footnote[];
   elements: ScoreElement[];
-  /** The edge bars that belong to a martyria; null if not from Bars Only. */
+  /** See getBroughtMartyriaBars; null if there is no passage in a score. */
   martyriaBars: MartyriaEdgeBars | null;
   paragraphStyleIds: string[];
   paragraphStyles: ParagraphStyle[];
@@ -5727,10 +5730,7 @@ function flushAndCloneForClipboard(
 function getMartyriaBarsToCopy(
   elementsToCopy: readonly ScoreElement[],
 ): MartyriaEdgeBars | null {
-  if (
-    elementsToCopy.length === 0 ||
-    !barTypesAreChosen(score.value.pageSetup.barStylePreset)
-  ) {
+  if (elementsToCopy.length === 0) {
     return null;
   }
   const list = toRaw(activeStaff.value);
@@ -5859,18 +5859,13 @@ function cloneClipboardForPaste(
     rewriteClipboardElementStyleReferences(clone, importedStyles);
     return clone;
   });
-  // A martyria brings its own bars only to a score in Bars Only: the other
-  // styles decide what is drawn beside it. Each paste gets bars of its own, as
-  // the editor tells bars apart by identity.
-  const martyriaBars = barTypesAreChosen(score.value.pageSetup.barStylePreset)
-    ? toRaw(clipboard.value).martyriaBars
-    : null;
-  const copyBar = (bar: Bar | null) => (bar === null ? null : { ...bar });
-  // Undefined if no bars were copied, null if the martyria has none.
-  const barBefore =
-    martyriaBars === null ? undefined : copyBar(martyriaBars.before);
-  if (martyriaBars !== null && elements.length > 0) {
-    elements.at(-1)!.barAfter = copyBar(martyriaBars.after);
+  const martyriaBars = getBroughtMartyriaBars(
+    toRaw(clipboard.value).martyriaBars,
+    clipboard.value.barStyle,
+    score.value.pageSetup,
+  );
+  if (martyriaBars !== null) {
+    elements.at(-1)!.barAfter = martyriaBars.after;
   }
   const index = insertionIndexAfterSelection();
   const capturedFootnotes = fitCopiedMeasures(
@@ -5898,7 +5893,8 @@ function cloneClipboardForPaste(
       rewriteClipboardElementStyleReferences(element, importedStyles),
     );
   }
-  return { elements, footnotes, barBefore };
+  // Undefined if the styles decide, null if the martyria has no bar before it.
+  return { elements, footnotes, barBefore: martyriaBars?.before };
 }
 
 function collectClipboardParagraphStylesForPaste(includeLyrics: boolean) {

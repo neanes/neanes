@@ -11,6 +11,7 @@ import {
 import { isInlineMartyria, isRightAlignedMartyria } from '@/models/Element';
 import type { PageSetup } from '@/models/PageSetup';
 import type { Score } from '@/models/Score';
+import { shallowEquals } from '@/utils/shallowEquals';
 
 import type { BarChange, BarList } from './BarEditing';
 import {
@@ -34,6 +35,7 @@ import {
   isDrawnAboveMartyria,
   placesBarsAtMartyria,
 } from './BarSlots';
+import { BarChangeSet } from './MarkedMeasures';
 import type { BarStyle } from './MeasureDerivation';
 import { after, subdivisionBarsAreAllowed } from './MeasureDerivation';
 
@@ -153,13 +155,7 @@ function getBarsOnlyChanges(
   if (!barsArePrinted(previous.barStylePreset)) {
     return getMissingTypeChanges(list, previous.barHeight);
   }
-  const inside: BarChange[] = [];
-  // The bars after elements, keyed by index, once changed and moved.
-  const barsAfter = new Map<number, Bar | null>();
-  const getAfter = (index: number) => {
-    const changed = barsAfter.get(index);
-    return changed !== undefined ? changed : getBarAt(list, after(index));
-  };
+  const changes = new BarChangeSet(list);
   const moves: { from: number; to: number; bar: Bar }[] = [];
 
   for (const { position, bar, glyph } of getGlyphsOnOneLine(
@@ -167,10 +163,10 @@ function getBarsOnlyChanges(
     previous,
   )) {
     const { index } = position;
-    const isInside = position.position === 'inside';
-    const place = isInside
-      ? { to: index, isAbove: true, onMartyria: false }
-      : getPlaceInBarsOnly(list, index, previous, next, isPassage);
+    const place: PlaceInBarsOnly =
+      position.position === 'inside'
+        ? { to: index, isAbove: true, onMartyria: false }
+        : getPlaceInBarsOnly(list, index, previous, next, isPassage);
     const typed = withType(
       bar,
       place.isAbove ? withGlyphHeight(glyph, BarHeight.Half) : glyph,
@@ -181,31 +177,18 @@ function getBarsOnlyChanges(
       : withOnMartyria(typed, place.onMartyria);
     if (!bar.startOnly && place.to !== index) {
       moves.push({ from: index, to: place.to, bar: changed });
-    } else if (
-      changed.role !== bar.role ||
-      changed.glyph !== bar.glyph ||
-      changed.onMartyria !== bar.onMartyria
-    ) {
-      if (isInside) {
-        inside.push(toBarChange(list, position, changed));
-      } else {
-        barsAfter.set(index, changed);
-      }
+    } else if (!shallowEquals(changed, bar)) {
+      changes.set(position, changed);
     }
   }
 
   // Every bar leaves its place before any arrives, since one can move to
   // where another was.
-  moves.forEach(({ from }) => barsAfter.set(from, null));
+  moves.forEach(({ from }) => changes.set(after(from), null));
   for (const { to, bar } of moves) {
-    barsAfter.set(to, mergeBars(getAfter(to), bar));
+    changes.set(after(to), mergeBars(changes.get(after(to)), bar));
   }
-  return [
-    ...inside,
-    ...[...barsAfter].map(([index, bar]) =>
-      toBarChange(list, after(index), bar),
-    ),
-  ];
+  return changes.toBarChanges();
 }
 
 interface PlaceInBarsOnly {
@@ -228,19 +211,19 @@ interface PlaceInBarsOnly {
  * style does not place bars at the martyria, they stay where they are.
  */
 function getPlaceInBarsOnly(
-  { elements, startBar }: BarList,
+  list: BarList,
   index: number,
   previous: BarDrawingStyle,
   next: BarsOnlySettings,
   isPassage: boolean,
 ): PlaceInBarsOnly {
+  const { elements } = list;
   const isAbove = isDrawnAboveMartyria(elements, index, previous);
   const before = elements[index];
   const following = elements[index + 1];
   const opensLine = (position: number) =>
-    isPassage && position >= elements.length
-      ? true
-      : canOpenWithBar(elements, position);
+    (isPassage && position >= elements.length) ||
+    canOpenWithBar(elements, position);
   const stay = (onMartyria: boolean): PlaceInBarsOnly => ({
     to: index,
     isAbove,
@@ -256,7 +239,7 @@ function getPlaceInBarsOnly(
     onMartyria: false,
   });
 
-  if (isRightAlignedMartyria(before ?? null)) {
+  if (isRightAlignedMartyria(before)) {
     // Its copy on the next line is not above the martyria.
     return placesBarsAtMartyria(before, previous) &&
       isAbove &&
@@ -267,7 +250,7 @@ function getPlaceInBarsOnly(
   }
   if (isInlineMartyria(before)) {
     // Before the martyria, a bar after a right-aligned one is at a line break.
-    return isAbove && !isRightAlignedMartyria(elements[index - 1] ?? null)
+    return isAbove && !isRightAlignedMartyria(elements[index - 1])
       ? goBefore()
       : stay(false);
   }
@@ -284,8 +267,7 @@ function getPlaceInBarsOnly(
       next.barLineBreak === BarLineBreak.Both && following.barAfter != null;
     return movesAlone || merges ? goAfter() : stay(false);
   }
-  const bar = index < 0 ? startBar : before.barAfter;
-  return stay(bar?.onMartyria ?? false);
+  return stay(getBarAt(list, after(index))?.onMartyria ?? false);
 }
 
 // The changes that remove the subdivisions of one list, not of its alternate

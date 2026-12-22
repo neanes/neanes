@@ -1,13 +1,15 @@
 import { toRaw } from 'vue';
 
-import { barTypesAreChosen } from '@/models/Bar';
 import { ElementType, type ScoreElement } from '@/models/Element';
 import type { Footnote } from '@/models/Footnote';
 import type { Score } from '@/models/Score';
 import type { Workspace } from '@/models/Workspace';
 import { getMartyriaEdgeBars } from '@/services/BarEditing';
 import { pickBarStyle } from '@/services/BarPass';
-import { fitCopiedMeasures } from '@/services/CopiedMeasures';
+import {
+  fitCopiedMeasures,
+  getBroughtMartyriaBars,
+} from '@/services/CopiedMeasures';
 import { createBarChangeCommands } from '@/services/elementEditing';
 import { getInsertionChanges } from '@/services/elementInsertion';
 import {
@@ -122,12 +124,11 @@ export function planElementCopy(
     { destination: destination.score.staff, index, beforeBar: false },
   );
   const footnotes = prepareFootnotePaste(copies, capturedFootnotes);
-  const keepsMartyriaBars = [source, destination].every(({ score }) =>
-    barTypesAreChosen(score.pageSetup.barStylePreset),
+  const martyriaBars = getBroughtMartyriaBars(
+    getMartyriaEdgeBars(source.score.staff, range.start, end - 1),
+    source.score.pageSetup,
+    destination.score.pageSetup,
   );
-  const barBefore = keepsMartyriaBars
-    ? getMartyriaEdgeBars(source.score.staff, range.start, end - 1).before
-    : null;
   const content = [
     ...copies,
     ...footnotes.flatMap((body) => body.staff.elements),
@@ -202,7 +203,7 @@ export function planElementCopy(
         index,
         copies,
         destination.score.pageSetup,
-        { barBefore: barBefore === null ? null : { ...barBefore } },
+        { barBefore: martyriaBars?.before ?? null },
       ),
     ),
     new CommandFactory<ScoreElement>().create('add-to-collection', {

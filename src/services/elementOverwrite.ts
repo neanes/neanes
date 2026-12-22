@@ -128,7 +128,7 @@ export function getOverwriteChanges(
 
   const first = after(index - 1);
   const existing = changes.get(first);
-  if (bringsBars && barBefore !== null) {
+  if (barBefore != null) {
     put(
       first,
       existing?.onMartyria ? barBefore : mergeBars(existing, barBefore),

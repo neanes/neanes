@@ -1258,41 +1258,30 @@ async function runSequence(fixture, seed) {
       { kind: 'ison', target: { index: 40, type: 'Note' } },
       { kind: 'ison', target: { index: 21, type: 'Note' } },
     ].map((edit) => ({ expect: ['rightMartyriaBars'], ...edit }));
-    const scriptedEdits = fixture.rightMartyriaBars
-      ? rightMartyriaEdits
-      : fixture.ownBarBreaks
-        ? ownBarEdits
-        : fixture.martyriaBars
-          ? martyriaBarEdits
-          : fixture.pageMoves
-            ? pageMoveEdits
-            : fixture.melismaBlockBreak
-              ? blockBreakEdits
-              : fixture.melismaLookahead
-                ? melismaLookaheadEdits
-                : fixture.footnotes
-                  ? footnoteEdits
-                  : fixture.checkIncremental
-                    ? [
-                        {
-                          kind: 'ison',
-                          target: { index: 3, type: 'Note' },
-                          expectReuse: true,
-                        },
-                        {
-                          kind: 'delete',
-                          target: { index: 0, type: 'TextBox' },
-                        },
-                      ]
-                    : fixture.openingModeKey
-                      ? // The music after the deleted key starts from the score default.
-                        [
-                          {
-                            kind: 'delete',
-                            target: { index: 0, type: 'ModeKey' },
-                          },
-                        ]
-                      : null;
+    const incrementalEdits = [
+      {
+        kind: 'ison',
+        target: { index: 3, type: 'Note' },
+        expectReuse: true,
+      },
+      { kind: 'delete', target: { index: 0, type: 'TextBox' } },
+    ];
+    // The music after the deleted key starts from the score default.
+    const openingModeKeyEdits = [
+      { kind: 'delete', target: { index: 0, type: 'ModeKey' } },
+    ];
+    const scriptedEdits =
+      [
+        [fixture.rightMartyriaBars, rightMartyriaEdits],
+        [fixture.ownBarBreaks, ownBarEdits],
+        [fixture.martyriaBars, martyriaBarEdits],
+        [fixture.pageMoves, pageMoveEdits],
+        [fixture.melismaBlockBreak, blockBreakEdits],
+        [fixture.melismaLookahead, melismaLookaheadEdits],
+        [fixture.footnotes, footnoteEdits],
+        [fixture.checkIncremental, incrementalEdits],
+        [fixture.openingModeKey, openingModeKeyEdits],
+      ].find(([applies]) => applies)?.[1] ?? null;
     const edits = replay?.edits ?? scriptedEdits;
     const count = () => edits?.length ?? steps;
     for (let i = 0; i < count(); i++) {

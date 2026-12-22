@@ -2,10 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import type { LineEndBarBox } from '@/services/MartyriaLineEndBar';
 import {
-  getLeadingBarGap,
-  getLineEndBarGap,
   getLineEndBarReservation,
   getLineEndBarSnapOffset,
+  getMartyriaBarGap,
 } from '@/services/MartyriaLineEndBar';
 
 // Default page setup: terminal spacing and bar clearance are both the inline
@@ -35,7 +34,7 @@ const gap = (
   martyria: LineEndBarBox[],
   bar: LineEndBarBox[],
   contentEnd = boxWidth,
-) => getLineEndBarGap(martyria, contentEnd, bar, spacing, spacing);
+) => getMartyriaBarGap(martyria, contentEnd, bar, spacing, spacing);
 
 describe('the gap before a bar after a martyria that ends a line', () => {
   it('is the terminal spacing without marks past the box', () => {
@@ -138,7 +137,7 @@ describe('moving an end-of-line glyph to the right margin', () => {
 
 describe('the gap after a bar directly before a martyria', () => {
   const leadingGap = (martyria: LineEndBarBox[], bar: LineEndBarBox[]) =>
-    getLeadingBarGap(martyria, bar, singleAdvance, spacing, spacing);
+    getMartyriaBarGap(bar, singleAdvance, martyria, spacing, spacing);
   // A fthora above the note, reaching 6.99 px before the box.
   const leftFthora = box(-6.99, 6, -20, -9);
 

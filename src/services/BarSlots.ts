@@ -61,7 +61,7 @@ export function placesBarsAtMartyria(
     !barTypesAreChosen(style.barStylePreset) &&
     (isInlineMartyria(element) ||
       (style.barMartyriaIncludesRightAligned &&
-        isRightAlignedMartyria(element ?? null)))
+        isRightAlignedMartyria(element)))
   );
 }
 
@@ -71,7 +71,7 @@ export function placesBarsAtMartyria(
  */
 export function hasTempoInPlaceOfBar(element: ScoreElement | undefined) {
   return (
-    isRightAlignedMartyria(element ?? null) &&
+    isRightAlignedMartyria(element) &&
     (element as MartyriaElement).tempo != null
   );
 }
@@ -376,12 +376,12 @@ export function placeSlots(
     if (bar == null || drawn == null) {
       continue;
     }
-    if (isRightAlignedMartyria(elements[barIndex] ?? null)) {
+    if (isRightAlignedMartyria(elements[barIndex])) {
       placeBarAfterRightMartyria(barIndex, bar);
       continue;
     }
     if (
-      isRightAlignedMartyria(elements[barIndex + 1] ?? null) &&
+      isRightAlignedMartyria(elements[barIndex + 1]) &&
       placeBarBeforeRightMartyria(barIndex + 1, drawn, bar)
     ) {
       continue;
@@ -402,8 +402,8 @@ export function placeSlots(
 
     if (barsAfterMartyriae && isInlineMartyria(element)) {
       // Bars on both sides of the martyria merge after it.
-      if (index + 1 < slotEnd && canOpenWithBar(elements, index + 1)) {
-        addToSlot(next!, 'left', glyph, bar);
+      if (next != null && canOpenWithBar(elements, index + 1)) {
+        addToSlot(next, 'left', glyph, bar);
       } else if (current != null) {
         addToSlot(current, 'right', glyph, bar);
       }
@@ -583,11 +583,11 @@ export function setBarSlots(
   left: MeasureBar | null,
   right: MeasureBar | null,
 ) {
+  if (element.measureBarLeft === left && element.measureBarRight === right) {
+    return;
+  }
   if (element.elementType === ElementType.Note) {
     const note = element as NoteElement;
-    if (note.measureBarLeft === left && note.measureBarRight === right) {
-      return;
-    }
     const state = note.captureNotationState();
     state.measureBarLeft = left;
     state.measureBarRight = right;

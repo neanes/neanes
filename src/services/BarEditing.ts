@@ -688,13 +688,6 @@ export function getBarChangesForRemoval(
     const position: BeatBoundary = { index: first - 1, position: 'after' };
     const existing = getBarAt(list, position);
     const onMartyria = bar?.onMartyria ?? false;
-    if (given !== undefined) {
-      const kept = withOnMartyria(given, onMartyria);
-      if (existing !== kept) {
-        changes.push(toBarChange(list, position, kept));
-      }
-      continue;
-    }
     const closesRemovedMeasure =
       first === 0 &&
       list.startBar == null &&
@@ -702,12 +695,15 @@ export function getBarChangesForRemoval(
       elements
         .slice(first, index + 1)
         .some(({ elementType }) => elementType === ElementType.Note);
-    const merged = withOnMartyria(
-      closesRemovedMeasure ? existing : mergeBars(existing, bar),
-      onMartyria,
-    );
-    if (merged !== existing) {
-      changes.push(toBarChange(list, position, merged));
+    const kept =
+      given !== undefined
+        ? given
+        : closesRemovedMeasure
+          ? existing
+          : mergeBars(existing, bar);
+    const marked = withOnMartyria(kept, onMartyria);
+    if (marked !== existing) {
+      changes.push(toBarChange(list, position, marked));
     }
   }
 

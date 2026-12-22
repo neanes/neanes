@@ -1,3 +1,4 @@
+import { theseosGlyphs } from '@/models/Bar';
 import type {
   DropCapElement,
   MartyriaElement,
@@ -9,7 +10,7 @@ import type {
 } from '@/models/Element';
 import { ElementType } from '@/models/Element';
 import { isMeasureBarAboveVariant } from '@/models/NeumeReplacements';
-import { MeasureBar, QuantitativeNeume } from '@/models/Neumes';
+import { QuantitativeNeume } from '@/models/Neumes';
 import {
   getScaleNoteFromValue,
   getScaleNoteValue,
@@ -346,15 +347,7 @@ export class MusicXmlExporter {
               // Cut off the measure as close to the configured measureLength
               // option as we can. If a left barline is present, end the measure
               // before processing the current note.
-              if (
-                leftBar != null &&
-                [
-                  MeasureBar.MeasureBarTheseos,
-                  MeasureBar.MeasureBarShortTheseos,
-                  MeasureBar.MeasureBarTheseosAbove,
-                  MeasureBar.MeasureBarShortTheseosAbove,
-                ].includes(leftBar)
-              ) {
+              if (leftBar != null && theseosGlyphs.has(leftBar)) {
                 const barline = new MusicXmlBarline();
                 barline.barStyle = new MusicXmlBarStyle(
                   workspace.options.displayMeasureSubdivisions

@@ -266,10 +266,7 @@ export class BarChangeSet {
     if (before === null) {
       return;
     }
-    const changed = this.values.get(
-      `${before.position.index} ${before.position.position}`,
-    );
-    const bar = changed === undefined ? before.bar : changed.value;
+    const bar = this.get(before.position);
     const edgeBetween = [...this.values.values()].some(
       ({ position, value }) =>
         isMeasureEdge(value) &&

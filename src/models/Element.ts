@@ -1786,14 +1786,16 @@ export function isBlockElement(element: ScoreElement | null): boolean {
   );
 }
 
-export function isRightAlignedMartyria(element: ScoreElement | null): boolean {
+export function isRightAlignedMartyria(
+  element: ScoreElement | null | undefined,
+): boolean {
   return (
     element?.elementType === ElementType.Martyria &&
     (element as MartyriaElement).alignRight
   );
 }
 
-export function isInlineMartyria(element: ScoreElement | undefined) {
+export function isInlineMartyria(element: ScoreElement | null | undefined) {
   return (
     element?.elementType === ElementType.Martyria &&
     !(element as MartyriaElement).alignRight

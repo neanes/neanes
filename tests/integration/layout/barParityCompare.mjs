@@ -100,7 +100,7 @@ function describe({ bars, lines }, kindOf) {
     const at = lines[line].indexOf(index);
     const previous = place === 'before' ? lines[line][at - 1] : index;
     const next = place === 'after' ? lines[line][at + 1] : index;
-    const isRight = 'RT'.includes(kindOf(next) ?? '-');
+    const isRight = isRightAligned(kindOf(next));
     const where =
       place === 'above'
         ? `above ${index}`
@@ -118,7 +118,7 @@ function describe({ bars, lines }, kindOf) {
 export function findCrowdedGaps(drawing, kindOf) {
   const counts = new Map();
   for (const { line, place, index } of describe(drawing, kindOf)) {
-    if (place === 'above' && !martyriaKinds.includes(kindOf(index))) {
+    if (place === 'above' && !isMartyria(kindOf(index))) {
       continue;
     }
     const at = drawing.lines[line].indexOf(index) + (place === 'after' ? 1 : 0);

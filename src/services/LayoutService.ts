@@ -131,10 +131,9 @@ import {
   orderedFootnotes,
 } from '@/services/FootnoteService';
 import {
-  getLeadingBarGap,
-  getLineEndBarGap,
   getLineEndBarReservation,
   getLineEndBarSnapOffset,
+  getMartyriaBarGap,
 } from '@/services/MartyriaLineEndBar';
 import {
   NeumeMappingService,
@@ -2053,16 +2052,16 @@ export class LayoutService {
         currentLine.elements.length === 1
       ) {
         const martyriaElement = element as MartyriaElement;
-        const lineEndBar = this.getMartyriaLineEndBar(martyriaElement, null);
+        const { measureBarRight } = martyriaElement;
         const rightInkReservation =
-          lineEndBar == null
+          measureBarRight == null
             ? this.getMartyriaRightInkOverhang(martyriaElement, pageSetup)
             : pageSetup.melkiteRtl
               ? 0
               : this.getMartyriaLineEndBarSpacing(
                   martyriaElement,
-                  lineEndBar.measureBar,
-                  lineEndBar.owned,
+                  measureBarRight,
+                  true,
                   true,
                   pageSetup,
                   measureBarWidthMap,
@@ -7182,7 +7181,7 @@ export class LayoutService {
       martyria.lineBreakBarEnd != null &&
       martyria.lineBreakBarStart == null &&
       (previous?.elementType === ElementType.Note ||
-        (isInlineMartyria(previous ?? undefined) &&
+        (isInlineMartyria(previous) &&
           this.getMovedLineEndBar(previous as MartyriaElement, martyria) !=
             null))
     );
@@ -9451,7 +9450,7 @@ export class LayoutService {
 
     const boxWidth = this.getMartyriaBoxWidth(martyria);
     const contentEnd = owned ? boxWidth - barAdvance : boxWidth;
-    const gap = getLineEndBarGap(
+    const gap = getMartyriaBarGap(
       martyriaBoxes,
       contentEnd,
       barBoxes,
@@ -9541,13 +9540,7 @@ export class LayoutService {
     }
 
     if (owner.elementType !== ElementType.Note) {
-      return isRightAlignedMartyria(owner)
-        ? this.getRightMartyriaLeftBarGap(
-            owner as MartyriaElement,
-            measureBar,
-            pageSetup,
-          )
-        : leadingSpacing;
+      return this.getBaseLeftBarGap(owner, measureBar, pageSetup);
     }
 
     const barWidth = measureBarWidthMap.get(measureBar) ?? 0;
@@ -9590,27 +9583,23 @@ export class LayoutService {
     if (measureBar == null) {
       return 0;
     }
-    return isRightAlignedMartyria(owner)
-      ? this.getRightMartyriaLeftBarGap(
-          owner as MartyriaElement,
-          measureBar,
-          pageSetup,
-        )
-      : this.getTerminalMeasureBarSpacing(pageSetup);
+    return this.getBaseLeftBarGap(owner, measureBar, pageSetup);
   }
 
-  // The gap between a right-aligned martyria and the bar directly before it,
-  // clear of the martyria's marks. It is measured without the bar, so it does
-  // not depend on the gap of the last layout.
-  private static getRightMartyriaLeftBarGap(
-    martyria: MartyriaElement,
+  // The gap after a left bar, before any collisions with a note. The bar
+  // directly before a right-aligned martyria is kept clear of the martyria's
+  // marks. That is measured without the bar, so it does not depend on the gap
+  // of the last layout.
+  private static getBaseLeftBarGap(
+    owner: NoteElement | MartyriaElement,
     measureBar: MeasureBar,
     pageSetup: PageSetup,
   ) {
     const terminalSpacing = this.getTerminalMeasureBarSpacing(pageSetup);
-    if (pageSetup.melkiteRtl) {
+    if (pageSetup.melkiteRtl || !isRightAlignedMartyria(owner)) {
       return terminalSpacing;
     }
+    const martyria = owner as MartyriaElement;
     const martyriaBoxes = this.getMartyriaCollisionGlyphs(martyria, pageSetup, {
       withoutLeftBar: true,
       anchorsOverlays: true,
@@ -9623,10 +9612,10 @@ export class LayoutService {
         pageSetup.neumeDefaultFontSize,
       ),
     );
-    return getLeadingBarGap(
-      martyriaBoxes,
+    return getMartyriaBarGap(
       this.getMeasureBarCollisionBoxes(measureBar, 0, pageSetup),
       this.getNeumeWidthFromCache(measureBar, pageSetup),
+      martyriaBoxes,
       this.getMeasureBarCollisionSpacing(pageSetup),
       terminalSpacing,
     );

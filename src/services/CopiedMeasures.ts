@@ -1,8 +1,9 @@
-import { measuresAreMarked } from '@/models/Bar';
+import { barTypesAreChosen, cloneBar, measuresAreMarked } from '@/models/Bar';
 import type { ScoreElement } from '@/models/Element';
 import type { Footnote } from '@/models/Footnote';
+import type { PageSetup } from '@/models/PageSetup';
 
-import type { BarList } from './BarEditing';
+import type { BarList, MartyriaEdgeBars } from './BarEditing';
 import { applyBarChanges } from './BarEditing';
 import type { pickBarStyle } from './BarPass';
 import type { BarDrawingStyle } from './BarSlots';
@@ -26,6 +27,25 @@ import { fitPastedMeasures } from './NumberedMeasures';
 
 /** The bar style a passage was copied from. */
 export type CopiedStyle = ReturnType<typeof pickBarStyle>;
+
+/**
+ * Copies of the edge bars that belong to a martyria in a copied passage (see
+ * getMartyriaEdgeBars), or null if it brings none: they go only from Bars Only
+ * to Bars Only, as the other styles decide what is drawn beside a martyria.
+ * Each paste gets bars of its own, as the editor tells bars apart by identity.
+ */
+export function getBroughtMartyriaBars(
+  edges: MartyriaEdgeBars | null,
+  previous: Pick<PageSetup, 'barStylePreset'> | null,
+  next: Pick<PageSetup, 'barStylePreset'>,
+): MartyriaEdgeBars | null {
+  return edges !== null &&
+    previous !== null &&
+    barTypesAreChosen(previous.barStylePreset) &&
+    barTypesAreChosen(next.barStylePreset)
+    ? { before: cloneBar(edges.before), after: cloneBar(edges.after) }
+    : null;
+}
 
 // Makes the bars and numbers of a copied passage, if any, and footnotes fit
 // the style `next`, as with a style change (see createBarStyleChangeCommands).

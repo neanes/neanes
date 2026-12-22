@@ -90,7 +90,7 @@
   "measureFeedback": {
     "tooLong": "Această măsură are mai mult de {{max}} timpi.",
     "marksTooLong": "Aceste bare sunt la mai mult de {{max}} timpi una de alta, deci nu marchează nicio măsură.",
-    "beatsMismatch": "Această măsură are {{beats}} timpi, dar numărul ei indică {{expected}}.",
+    "beatsMismatch": "Timpii acestei măsuri însumează {{beats}}, dar numărul ei indică {{expected}}.",
     "beatsEndInsideNeume": "{{count}} timpi se termină în interiorul unei neume, unde nu poate sta o bară.",
     "beatsEndInsideNeume_one": "{{count}} timp se termină în interiorul unei neume, unde nu poate sta o bară.",
     "beatsEndInsideNeume_few": "{{count}} timpi se termină în interiorul unei neume, unde nu poate sta o bară.",
@@ -105,7 +105,7 @@
     "noNumber": "Numărul de timpi trebuie să fie întreg, de la 2 la 8, dar această măsură are {{beats}} timpi.",
     "notWhole": "Timpii acestei măsuri nu dau un număr întreg: {{beats}}.",
     "oddBeats": "Măsurile fără număr au 2 timpi, dar aici totalul este {{beats}}.",
-    "heldOverBar": "Măsurile fără număr au 2 timpi, dar un neum este ținut peste locul barei, iar totalul devine {{beats}}.",
+    "heldOverBar": "Măsurile fără număr au 2 timpi, dar o neumă este ținută peste locul barei, iar totalul devine {{beats}}.",
     "fitBar": "Potrivește bara la {{count}} timpi",
     "fitBar_one": "Potrivește bara la {{count}} timp",
     "fitBar_few": "Potrivește bara la {{count}} timpi",

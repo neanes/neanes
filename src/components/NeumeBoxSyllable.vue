@@ -161,6 +161,7 @@ import {
   VocalExpressionNeume,
 } from '@/models/Neumes';
 import type { PageSetup } from '@/models/PageSetup';
+import { fontService } from '@/services/FontService';
 import type { Measure } from '@/services/MeasureDerivation';
 import { numbersAreHidden } from '@/services/MeasureNumbers';
 import type { MeasureFix } from '@/services/NumberedMeasures';
@@ -393,6 +394,15 @@ const tertiaryAccidentalStyle = computed(() => {
   } as StyleValue;
 });
 
+// Layout sets the space between a neume and its bars, but it does not lay out
+// alternate lines: there it is the gap that AlternateLine puts between neumes,
+// so that a bar is centered between them.
+const alternateLineBarSpacing = computed(
+  () =>
+    fontService.getStandardGlue(props.pageSetup.neumeDefaultFontFamily).width *
+    props.pageSetup.alternateLineDefaultFontSize,
+);
+
 const measureBarLeftStyle = computed(() => {
   return {
     color: props.pageSetup.measureBarDefaultColor,
@@ -402,7 +412,11 @@ const measureBarLeftStyle = computed(() => {
     transform: `translateX(${withZoom(
       props.note.computedMeasureBarLeftOffsetX,
     )})`,
-    marginInlineEnd: withZoom(props.note.computedMeasureBarLeftLeadingSpacing),
+    marginInlineEnd: withZoom(
+      props.alternateLine && !isMeasureBarAbove.value
+        ? alternateLineBarSpacing.value
+        : props.note.computedMeasureBarLeftLeadingSpacing,
+    ),
     ...offsetStyle(
       props.note.measureBarLeftOffsetX,
       props.note.measureBarLeftOffsetY,
@@ -446,7 +460,9 @@ const measureBarRightStyle = computed(() => {
       props.note.computedMeasureBarRightOffsetX,
     )})`,
     marginInlineStart: withZoom(
-      props.note.computedMeasureBarRightTrailingSpacing,
+      props.alternateLine
+        ? alternateLineBarSpacing.value
+        : props.note.computedMeasureBarRightTrailingSpacing,
     ),
     ...offsetStyle(
       props.note.measureBarRightOffsetX,

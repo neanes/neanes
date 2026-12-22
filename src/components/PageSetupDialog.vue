@@ -1510,6 +1510,7 @@
                         v-if="isSyllableElement(element.elementType)"
                         :note="element as NoteElement"
                         :page-setup="form"
+                        :beat-number-css="beatNumberCss"
                       />
                       <NeumeBoxMartyria
                         v-else
@@ -1843,6 +1844,7 @@
                 class="syllable-box"
                 :note="element as NoteElement"
                 :page-setup="form"
+                :beat-number-css="beatNumberCss"
               />
             </template>
             <template v-if="isMartyriaElement(element.elementType)">
@@ -1958,6 +1960,7 @@ import {
 } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { useBeatNumberCss } from '@/composables/useBeatNumberCss';
 import {
   BarHeight,
   BarLineBreak,
@@ -2036,7 +2039,6 @@ type NeumeColorKey =
   | 'koronisDefaultColor'
   | 'martyriaDefaultColor'
   | 'measureBarDefaultColor'
-  | 'measureNumberDefaultColor'
   | 'noteIndicatorDefaultColor'
   | 'tempoDefaultColor';
 type NeumeStrokeKey =
@@ -2050,7 +2052,6 @@ type NeumeStrokeKey =
   | 'koronisDefaultStrokeWidth'
   | 'martyriaDefaultStrokeWidth'
   | 'measureBarDefaultStrokeWidth'
-  | 'measureNumberDefaultStrokeWidth'
   | 'noteIndicatorDefaultStrokeWidth'
   | 'tempoDefaultStrokeWidth';
 type PageDirection = PageSetup['direction'];
@@ -2067,7 +2068,6 @@ enum NeumeColorOptions {
   Koronis = 'Koronis',
   Martyria = 'Martyria',
   MeasureBars = 'MeasureBars',
-  MeasureNumbers = 'MeasureNumbers',
   NoteIndicators = 'NoteIndicators',
   Tempos = 'Tempos',
 }
@@ -2294,6 +2294,10 @@ const numeralsOptions = new Map<PageNumerals, DialogSelector>([
 ]);
 
 const form = ref(new PageSetup());
+const beatNumberCss = useBeatNumberCss(
+  () => props.paragraphStyles,
+  () => form.value,
+);
 const footnoteSymbolValid = ref(true);
 // Whether the score's style offers an option (see barStyleOptionKeys).
 function barOptionOffered(key: keyof BarStyleOptions) {
@@ -2735,12 +2739,6 @@ const neumeColorRows = [
     labelSelector: ($) => $.dialog.pageSetup.measureBars,
     colorKey: 'measureBarDefaultColor',
     strokeKey: 'measureBarDefaultStrokeWidth',
-  },
-  {
-    option: NeumeColorOptions.MeasureNumbers,
-    labelSelector: ($) => $.dialog.pageSetup.measureNo,
-    colorKey: 'measureNumberDefaultColor',
-    strokeKey: 'measureNumberDefaultStrokeWidth',
   },
   {
     option: NeumeColorOptions.NoteIndicators,

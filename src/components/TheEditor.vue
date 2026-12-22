@@ -2110,6 +2110,7 @@ watch(playbackSettingsDialogIsOpen, (isOpen, wasOpen) => {
 
 function onLayoutFontsChanged() {
   layoutChanges = null;
+  TextMeasurementService.clearInkBounds();
   liveLayout.clearMeasurements();
   invalidateLiveLayout();
   saveDebounced();
@@ -11976,6 +11977,7 @@ function renderTabLabel(tab: Tab) {
           <NeumeComboSelector
             class="neume-combo-selector"
             :page-setup="score.pageSetup"
+            :paragraph-styles="score.paragraphStyles"
             @select-neume-combo="addNeumeCombination"
           />
         </template>
@@ -12537,6 +12539,7 @@ function renderTabLabel(tab: Tab) {
       :previous-element="previousElementOnLine ?? undefined"
       :next-element="nextElementOnLine ?? undefined"
       :page-setup="score.pageSetup"
+      :paragraph-styles="score.paragraphStyles"
       :bars="
         getNoteBars(
           barListForNote(selectedElement as NoteElement),

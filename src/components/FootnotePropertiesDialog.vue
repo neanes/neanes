@@ -79,6 +79,7 @@
                           v-if="element instanceof NoteElement"
                           :note="element"
                           :page-setup="pageSetup"
+                          :beat-number-css="beatNumberCss"
                         />
                         <NeumeBoxMartyria
                           v-else-if="element instanceof MartyriaElement"
@@ -95,6 +96,7 @@
                         v-if="previewAnchor instanceof NoteElement"
                         :note="previewAnchor"
                         :page-setup="pageSetup"
+                        :beat-number-css="beatNumberCss"
                       />
                       <NeumeBoxMartyria
                         v-else-if="previewAnchor instanceof MartyriaElement"
@@ -260,6 +262,7 @@ import {
 } from '@/components/ui/dialog';
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { useBeatNumberCss } from '@/composables/useBeatNumberCss';
 import type {
   FootnoteAnchorElement,
   ScoreElement,
@@ -301,6 +304,10 @@ const emit = defineEmits<{
   ];
 }>();
 const open = defineModel<boolean>('open', { required: true });
+const beatNumberCss = useBeatNumberCss(
+  () => props.paragraphStyles,
+  () => props.pageSetup,
+);
 const positionSections = ref<string[]>([]);
 const positionOverride = ref(false);
 const offsetX = ref(0);

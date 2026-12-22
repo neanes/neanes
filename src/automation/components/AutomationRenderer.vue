@@ -39,6 +39,7 @@ import {
 } from '@/services/rendering/fontReadiness';
 import { settleWorkspace } from '@/services/rendering/settleWorkspace';
 import { SaveService } from '@/services/SaveService';
+import { TextMeasurementService } from '@/services/TextMeasurementService';
 
 const language = 'en';
 const fonts = shallowRef<string[]>([]);
@@ -47,7 +48,10 @@ const lyrics = new LyricService();
 const settlements = new WorkerSettlement();
 // Language and measurement CSS are fixed for this worker's lifetime. Font
 // availability can change even without content edits (including a late load).
-const invalidateSettlement = () => settlements.invalidate();
+const invalidateSettlement = () => {
+  TextMeasurementService.clearInkBounds();
+  settlements.invalidate();
+};
 watch(fonts, invalidateSettlement, { flush: 'sync' });
 document.fonts.addEventListener('loading', invalidateSettlement);
 document.fonts.addEventListener('loadingdone', invalidateSettlement);

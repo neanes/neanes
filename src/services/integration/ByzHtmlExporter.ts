@@ -33,6 +33,12 @@ import {
   resolveParagraphStyle,
 } from '@/models/ParagraphStyle';
 import type { Score } from '@/models/Score';
+import {
+  getBeatNumberPosition,
+  getBeatNumberText,
+  resolveBeatNumberStyle,
+  roundEm,
+} from '@/services/BeatNumbers';
 import { fontCatalog } from '@/services/FontCatalog';
 import { GORTHMIKON, PELASTIKON } from '@/utils/constants';
 import { type ResolvedFontStyle, resolveFontStyle } from '@/utils/fontStyle';
@@ -41,7 +47,10 @@ import {
   FONT_VARIANT_PROPERTIES,
   fontVariantCssDeclarations,
 } from '@/utils/fontVariants';
-import { getFontFamilyWithFallback } from '@/utils/getFontFamilyWithFallback';
+import {
+  getFontFamilyWithFallback,
+  getLegacyNeumeFontFamily,
+} from '@/utils/getFontFamilyWithFallback';
 import { resolvePageMargins } from '@/utils/PageMargins';
 import { isRightHandPage } from '@/utils/PageNumbering';
 import {
@@ -108,6 +117,7 @@ interface ByzHtmlExporterConfig {
   tagNote: string;
   tagMartyria: string;
   tagDropCap: string;
+  tagBeatNumber: string;
 
   attributeMelismaAuto: string;
   attributeMelismaHyphen: string;
@@ -209,6 +219,7 @@ export class ByzHtmlExporter {
     tagNote: 'x-n',
     tagMartyria: 'x-m',
     tagDropCap: 'x-dc',
+    tagBeatNumber: 'x-bn',
 
     attributeMelismaAuto: 'a',
     attributeMelismaHyphen: 'h',
@@ -303,6 +314,15 @@ export class ByzHtmlExporter {
       lyricsStyle.fontFamily,
     ).replaceAll('"', "'");
 
+    const beatNumberStyle = resolveBeatNumberStyle(paragraphStyles);
+    const beatNumberFont = resolveFontStyle(
+      beatNumberStyle.fontFamily,
+      beatNumberStyle.fontStyle,
+    );
+    const beatNumberFontFamily = getFontFamilyWithFallback(
+      beatNumberFont.cssFontFamily,
+    ).replaceAll('"', "'");
+
     const style = `:root {
         ${pageProgressionCss.root}
         --byz-neume-font-family: ${pageSetup.neumeDefaultFontFamily};
@@ -334,7 +354,6 @@ export class ByzHtmlExporter {
         --byz-color-ison-indicator: ${pageSetup.isonDefaultColor};
         --byz-color-koronis: ${pageSetup.koronisDefaultColor};
         --byz-color-martyria: ${pageSetup.martyriaDefaultColor};
-        --byz-color-measure-number: ${pageSetup.measureNumberDefaultColor};
         --byz-color-note-indicator: ${pageSetup.noteIndicatorDefaultColor};
       }
       
@@ -407,6 +426,29 @@ export class ByzHtmlExporter {
         ${fontVariantCssDeclarations(defaultDropCapStyle).join('\n        ')}
         -webkit-text-stroke-width: ${defaultDropCapStyle.strokeWidth};
         -webkit-text-stroke-color: ${defaultDropCapStyle.strokeColor};
+      }
+
+      ${this.config.tagBeatNumber} {
+        position: relative;
+        display: inline-block;
+        width: 0;
+        font-size: var(--byz-neume-font-size);
+        line-height: 0;
+        white-space: nowrap;
+      }
+
+      ${this.config.tagBeatNumber} > span {
+        display: inline-block;
+        transform: translateX(-50%);
+        font-family: ${beatNumberFontFamily};
+        font-size: ${Unit.toPt(beatNumberStyle.fontSize)}pt;
+        font-weight: ${beatNumberFont.cssFontWeight};
+        font-style: ${beatNumberFont.cssFontStyle};
+        ${fontVariantCssDeclarations(beatNumberStyle).join('\n        ')}
+        color: ${beatNumberStyle.color};
+        -webkit-text-stroke-width: ${Unit.toPt(beatNumberStyle.strokeWidth)}pt;
+        -webkit-text-stroke-color: ${beatNumberStyle.strokeColor};
+        text-decoration: ${beatNumberStyle.textDecoration ?? 'none'};
       }
 
       ${this.getTag('gorthmikon')}, ${this.getTag('pelastikon')} {
@@ -890,6 +932,8 @@ export class ByzHtmlExporter {
       });
     }
 
+    inner += this.exportBeatNumber(element, pageSetup, indentation + 2);
+
     inner += this.exportNeume(element.quantitativeNeume, indentation + 2);
 
     if (element.stavros) {
@@ -964,11 +1008,6 @@ export class ByzHtmlExporter {
     inner += this.exportNeume(element.tertiaryAccidental, indentation + 2, {
       x: element.tertiaryAccidentalOffsetX,
       y: element.tertiaryAccidentalOffsetY,
-    });
-
-    inner += this.exportNeume(element.drawnMeasureNumber, indentation + 2, {
-      x: element.measureNumberOffsetX,
-      y: element.measureNumberOffsetY,
     });
 
     if (element.noteIndicator) {
@@ -1480,6 +1519,31 @@ export class ByzHtmlExporter {
     )}${imgTag}\n${this.getIndentationString(
       indentation,
     )}</div\n${this.getIndentationString(indentation)}>`;
+  }
+
+  /**
+   * A beat number: a point without width before the neume, moved to the neume's
+   * anchor, with the text centered on it (as NeumeBoxSyllable draws it).
+   */
+  exportBeatNumber(
+    element: NoteElement,
+    pageSetup: PageSetup,
+    indentation: number,
+  ) {
+    if (element.drawnMeasureNumber == null) {
+      return '';
+    }
+
+    // byzhtml draws the legacy neume fonts, whose side bearings are different.
+    const { x, y } = getBeatNumberPosition(
+      element,
+      getLegacyNeumeFontFamily(pageSetup.neumeDefaultFontFamily),
+    );
+    const tag = this.config.tagBeatNumber;
+
+    return `<${tag} style="left: ${roundEm(x)}em; top: ${roundEm(y)}em;"><span>${getBeatNumberText(
+      element.drawnMeasureNumber,
+    )}</span></${tag}\n${this.getIndentationString(indentation)}>`;
   }
 
   exportNeume(

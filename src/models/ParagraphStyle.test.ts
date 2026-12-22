@@ -36,6 +36,7 @@ describe('ParagraphStyle', () => {
       BUILT_IN_PARAGRAPH_STYLE_IDS.FootnoteText,
       BUILT_IN_PARAGRAPH_STYLE_IDS.FootnoteBodyMarker,
       BUILT_IN_PARAGRAPH_STYLE_IDS.FootnoteReference,
+      BUILT_IN_PARAGRAPH_STYLE_IDS.BeatNumber,
     ]);
     expect(styles[0].overrides).toEqual({});
     expect(styles[0].parentStyleId).toBeNull();

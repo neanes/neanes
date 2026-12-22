@@ -17,8 +17,8 @@ import {
 } from './LatexExporter';
 
 describe('LatexExporter typography schema', () => {
-  it('uses format version 3', () => {
-    expect(LATEX_SCHEMA_VERSION).toBe(3);
+  it('uses format version 4', () => {
+    expect(LATEX_SCHEMA_VERSION).toBe(4);
   });
 
   it.each(['Neanes', 'NeanesRTL', 'NeanesStathisSeries'])(

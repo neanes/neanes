@@ -322,6 +322,7 @@
             :key="index"
             :element="alternateLine"
             :page-setup="score.pageSetup"
+            :beat-number-css="beatNumberCss"
             :editing="!printMode && interaction != null"
             :class="{
               selectedAlternateLine:
@@ -358,6 +359,7 @@
             class="syllable-box"
             :note="element as NoteElement"
             :page-setup="score.pageSetup"
+            :beat-number-css="beatNumberCss"
             :selected-bar="interaction?.selectedBar ?? null"
             :editing="!printMode && interaction != null"
             :bar-warning="getBarWarning(element)"
@@ -778,6 +780,7 @@ import TempoNeumeBox from '@/components/NeumeBoxTempo.vue';
 import Annotation from '@/components/TextAnnotation.vue';
 import TextBox from '@/components/TextBox.vue';
 import TextBoxRich from '@/components/TextBoxRich.vue';
+import { useBeatNumberCss } from '@/composables/useBeatNumberCss';
 import { useScoreRendering } from '@/composables/useScoreRendering';
 import type { ScoreOverlaySettings } from '@/models/EditorPreferences';
 import {
@@ -827,9 +830,8 @@ import {
   isTempoElement,
   isTextBoxElement,
 } from '@/utils/elementTypeGuards';
-import { resolveFontStyle } from '@/utils/fontStyle';
-import { getFontFamilyWithFallback } from '@/utils/getFontFamilyWithFallback';
 import type { resolvePageMargins } from '@/utils/PageMargins';
+import { getParagraphStyleCss } from '@/utils/paragraphStyleCss';
 import type { TokenMetadata } from '@/utils/replaceTokens';
 import { richTextParagraphStyleIdFromClassName } from '@/utils/richTextParagraphStyleClasses';
 import { withZoom, withZoomOffset } from '@/utils/withZoom';
@@ -999,24 +1001,13 @@ const bodyMarkerTypography = computed(() =>
 const referenceMarkerTypography = computed(() =>
   footnoteMarkerStyle(props.score.paragraphStyles),
 );
-function markerCss(style: ReturnType<typeof footnoteMarkerStyle>) {
-  const font = resolveFontStyle(style.fontFamily, style.fontStyle);
-  return {
-    fontSize: withZoom(style.fontSize),
-    fontFamily: getFontFamilyWithFallback(font.cssFontFamily),
-    fontStyle: font.cssFontStyle,
-    fontWeight: font.cssFontWeight,
-    color: style.color,
-    textDecoration: style.textDecoration ?? undefined,
-    WebkitTextStrokeWidth: withZoom(style.strokeWidth),
-    WebkitTextStrokeColor: style.strokeColor,
-    fontVariantCaps: style.fontVariantCaps ?? undefined,
-    fontVariantNumeric: style.fontVariantNumeric ?? undefined,
-    fontVariantLigatures: style.fontVariantLigatures ?? undefined,
-    fontVariantAlternates: style.fontVariantAlternates ?? undefined,
-  } as CSSProperties;
-}
-const bodyMarkerCss = computed(() => markerCss(bodyMarkerTypography.value));
+const beatNumberCss = useBeatNumberCss(
+  () => props.score.paragraphStyles,
+  () => props.score.pageSetup,
+);
+const bodyMarkerCss = computed(() =>
+  getParagraphStyleCss(bodyMarkerTypography.value),
+);
 const footnoteBodyStyles = computed(() => {
   return new Map(
     props.page.footnotes.map((footnote) => {
@@ -1040,7 +1031,7 @@ const footnoteBodyStyles = computed(() => {
         );
       }
       const contextCss: CSSProperties = {
-        ...markerCss(style),
+        ...getParagraphStyleCss(style),
         lineHeight: style.lineHeight ?? 'normal',
       };
       if (
@@ -1068,7 +1059,7 @@ const footnoteBodyStyles = computed(() => {
   );
 });
 const referenceMarkerCss = computed(() =>
-  markerCss(referenceMarkerTypography.value),
+  getParagraphStyleCss(referenceMarkerTypography.value),
 );
 function footnoteReferenceStyle(element: FootnoteAnchorElement) {
   return {

@@ -191,8 +191,6 @@ export class PageSetup {
   public gorgonDefaultStrokeWidth = 0;
   public measureBarDefaultColor = '#ED0000';
   public measureBarDefaultStrokeWidth = 0;
-  public measureNumberDefaultColor = '#000000';
-  public measureNumberDefaultStrokeWidth = 0;
 
   // Bar style (Barlines v2). Glyphs for bars without an override are derived
   // from these. Legacy scores load with the None preset; their bars keep the

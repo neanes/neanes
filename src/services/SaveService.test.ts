@@ -510,6 +510,65 @@ describe('SaveService font styles', () => {
     expect(defaultParagraphStyle.fontStyle).toBe('Italic');
   });
 
+  it('gives scores without the Beat Number style one like the old glyphs', () => {
+    const plain = loadLegacyBuiltInStyle(
+      BUILT_IN_PARAGRAPH_STYLE_IDS.BeatNumber,
+      {
+        neumeDefaultFontSize: Unit.fromPt(20),
+        measureNumberDefaultColor: '#000000',
+        measureNumberDefaultStrokeWidth: 0,
+      },
+    );
+    const styled = loadLegacyBuiltInStyle(
+      BUILT_IN_PARAGRAPH_STYLE_IDS.BeatNumber,
+      {
+        neumeDefaultFontSize: Unit.fromPt(30),
+        measureNumberDefaultColor: '#123456',
+        measureNumberDefaultStrokeWidth: 0.5,
+      },
+    );
+
+    expect(Unit.toPt(plain.fontSize)).toBeCloseTo(9.5);
+    expect(plain.color).toBe('#000000');
+    expect(Unit.toPt(styled.fontSize)).toBeCloseTo(14.25);
+    expect(styled.color).toBe('#123456');
+    expect(styled.strokeWidth).toBe(0.5);
+  });
+
+  it('carries old page setup defaults over to the Beat Number style', () => {
+    const savedDefault = new PageSetup_v1();
+    savedDefault.neumeDefaultFontSize = Unit.fromPt(40);
+    savedDefault.measureNumberDefaultColor = '#123456';
+
+    const style = resolveParagraphStyle(
+      SaveService.CreateDefaultParagraphStylesForPageSetupDefault(savedDefault),
+      BUILT_IN_PARAGRAPH_STYLE_IDS.BeatNumber,
+    );
+
+    expect(Unit.toPt(style.fontSize)).toBeCloseTo(19);
+    expect(style.color).toBe('#123456');
+  });
+
+  it('keeps a saved Beat Number style and drops the old page setup fields', () => {
+    const score = new Score();
+    const style = score.paragraphStyles.find(
+      (x) => x.id === BUILT_IN_PARAGRAPH_STYLE_IDS.BeatNumber,
+    )!;
+    style.overrides = { fontSize: 30, color: '#abcdef' };
+    score.pageSetup.neumeDefaultFontSize = 50;
+
+    const saved = SaveService.SaveScoreToJson(score);
+    const loaded = SaveService.LoadScoreFromJson(
+      JSON.parse(JSON.stringify(saved)),
+    );
+
+    expect(saved.pageSetup.measureNumberDefaultColor).toBeUndefined();
+    expect(saved.pageSetup.measureNumberDefaultStrokeWidth).toBeUndefined();
+    expect(
+      loaded.paragraphStyles.find((x) => x.id === style.id)!.overrides,
+    ).toEqual({ fontSize: 30, color: '#abcdef' });
+  });
+
   it('loads legacy page setup face names as base families and styles', () => {
     const lyricsStyle = loadLegacyBuiltInStyle(
       BUILT_IN_PARAGRAPH_STYLE_IDS.Lyrics,

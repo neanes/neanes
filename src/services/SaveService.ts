@@ -312,6 +312,32 @@ function applyLegacyModeKeyStyleDefaults(
   }
 }
 
+// Beat numbers were glyphs of the music font, with a color and outline in the
+// page setup. Text of 9.5pt matches their height at a neume size of 20pt. Like
+// the sizes above, these do not follow later changes to the default style.
+const LEGACY_BEAT_NUMBER_FONT_SIZE_RATIO = Unit.fromPt(9.5) / Unit.fromPt(20);
+
+/** Gives a score saved before the Beat Number style one that looks alike. */
+function applyLegacyBeatNumberStyle(
+  styles: ParagraphStyle[],
+  neumeFontSize: number,
+  saved: PageSetup_v1,
+) {
+  const beatNumber = getRequiredParagraphStyleById(
+    styles,
+    BUILT_IN_PARAGRAPH_STYLE_IDS.BeatNumber,
+  );
+  applyGeneratedParagraphStyleOverrides(
+    beatNumber,
+    resolveParagraphStyle(styles, beatNumber.parentStyleId),
+    {
+      color: saved.measureNumberDefaultColor ?? '#000000',
+      fontSize: neumeFontSize * LEGACY_BEAT_NUMBER_FONT_SIZE_RATIO,
+      strokeWidth: saved.measureNumberDefaultStrokeWidth ?? 0,
+    },
+  );
+}
+
 /*
  * A pre-style mode key either followed the page setup defaults or carried
  * its own color, size, and outline. The latter become element overrides on
@@ -1553,9 +1579,6 @@ export class SaveService {
     pageSetup.gorgonDefaultStrokeWidth = p.gorgonDefaultStrokeWidth;
     pageSetup.measureBarDefaultColor = p.measureBarDefaultColor;
     pageSetup.measureBarDefaultStrokeWidth = p.measureBarDefaultStrokeWidth;
-    pageSetup.measureNumberDefaultColor = p.measureNumberDefaultColor;
-    pageSetup.measureNumberDefaultStrokeWidth =
-      p.measureNumberDefaultStrokeWidth;
     this.SaveBarStyle(pageSetup, p);
     pageSetup.noteIndicatorDefaultColor = p.noteIndicatorDefaultColor;
     pageSetup.noteIndicatorDefaultStrokeWidth =
@@ -2086,6 +2109,17 @@ export class SaveService {
       s.paragraphStyles ?? [],
       defaultParagraphStyles,
     );
+    if (
+      !s.paragraphStyles?.some(
+        (style) => style.id === BUILT_IN_PARAGRAPH_STYLE_IDS.BeatNumber,
+      )
+    ) {
+      applyLegacyBeatNumberStyle(
+        score.paragraphStyles,
+        score.pageSetup.neumeDefaultFontSize,
+        s.pageSetup,
+      );
+    }
     if (hasLegacyStyleDefaults) {
       migrateLegacyParagraphStyleOverrides(s, score.paragraphStyles);
     }
@@ -2569,11 +2603,6 @@ export class SaveService {
       p.measureBarDefaultColor ?? pageSetup.measureBarDefaultColor;
     pageSetup.measureBarDefaultStrokeWidth =
       p.measureBarDefaultStrokeWidth ?? pageSetup.measureBarDefaultStrokeWidth;
-    pageSetup.measureNumberDefaultColor =
-      p.measureNumberDefaultColor ?? pageSetup.measureNumberDefaultColor;
-    pageSetup.measureNumberDefaultStrokeWidth =
-      p.measureNumberDefaultStrokeWidth ??
-      pageSetup.measureNumberDefaultStrokeWidth;
     this.LoadBarStyle_v1(pageSetup, p);
     pageSetup.noteIndicatorDefaultColor =
       p.noteIndicatorDefaultColor ?? pageSetup.noteIndicatorDefaultColor;
@@ -2726,6 +2755,13 @@ export class SaveService {
       hasLegacyModeKeyStyleDefaults(savedPageSetup)
     ) {
       applyLegacyModeKeyStyleDefaults(styles, savedPageSetup);
+    }
+    if (savedPageSetup?.measureNumberDefaultColor != null) {
+      applyLegacyBeatNumberStyle(
+        styles,
+        savedPageSetup.neumeDefaultFontSize,
+        savedPageSetup,
+      );
     }
     return styles;
   }

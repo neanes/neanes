@@ -11,6 +11,7 @@
         class="syllable-box"
         :note="childElement as NoteElement"
         :page-setup="pageSetup"
+        :beat-number-css="beatNumberCss"
         :alternate-line="true"
         :editing="editing"
       />
@@ -29,6 +30,7 @@ import {
   watch,
 } from 'vue';
 
+import type { BeatNumberCss } from '@/composables/useBeatNumberCss';
 import type { AlternateLineElement, NoteElement } from '@/models/Element';
 import { ElementType } from '@/models/Element';
 import type { PageSetup } from '@/models/PageSetup';
@@ -45,6 +47,10 @@ const props = defineProps({
   },
   pageSetup: {
     type: Object as PropType<PageSetup>,
+    required: true,
+  },
+  beatNumberCss: {
+    type: Object as PropType<BeatNumberCss>,
     required: true,
   },
   editing: {

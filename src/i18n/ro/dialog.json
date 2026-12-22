@@ -191,7 +191,8 @@
       "initialMartyriaGreek": "Mărturie inițială (greacă)",
       "footnoteText": "Text de notă de subsol",
       "footnoteBodyMarker": "Marcaj în corpul notei de subsol",
-      "footnoteReference": "Referință la nota de subsol"
+      "footnoteReference": "Referință la nota de subsol",
+      "beatNumber": "Număr de timpi"
     }
   },
   "neumePositioning": {
@@ -331,7 +332,6 @@
     "koronis": "Coroană",
     "martyriae": "Mărturii",
     "measureBars": "Bare de măsură",
-    "measureNo": "Măsura №",
     "noteIndicators": "Indicatori de notă",
     "tempos": "Tempouri",
     "preview": "Previzualizare",

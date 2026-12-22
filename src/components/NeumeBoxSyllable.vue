@@ -18,6 +18,21 @@
       :neume="VocalExpressionNeume.Vareia"
       :style="vareiaStyle"
     />
+    <!--
+      The number is before the neume, so it is placed from the neume's left edge
+      and does not split the neume from its marks.
+    -->
+    <span
+      v-if="shownNumber != null"
+      class="beat-number"
+      :class="{ 'unprinted-number': !hasMeasureNumber }"
+      :style="beatNumberPosition"
+      ><span
+        :style="alternateLine ? beatNumberCss.alternate : beatNumberCss.main"
+        >{{ getBeatNumberText(shownNumber) }}</span
+      ></span
+    >
+    <span v-else-if="needsNumber" class="uncounted-number">?</span>
     <Neume :neume="note.quantitativeNeume" :style="neumeStyle" />
     <Neume
       v-if="note.stavros"
@@ -77,18 +92,6 @@
       :style="noteIndicatorStyle"
     />
     <Neume v-if="hasIson" :neume="note.ison!" :style="isonStyle" />
-    <Neume
-      v-if="hasMeasureNumber"
-      :neume="note.drawnMeasureNumber!"
-      :style="measureNumberStyle"
-    />
-    <Neume
-      v-else-if="unprintedNumber != null"
-      class="unprinted-number"
-      :neume="unprintedNumber"
-      :style="measureNumberStyle"
-    />
-    <span v-else-if="needsNumber" class="uncounted-number">?</span>
     <Neume
       v-if="hasMeasureBarLeft && isMeasureBarAbove"
       :neume="getMeasureBarLeft!"
@@ -153,6 +156,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
+import type { BeatNumberCss } from '@/composables/useBeatNumberCss';
 import type { Bar } from '@/models/Bar';
 import type { NoteElement } from '@/models/Element';
 import {
@@ -161,6 +165,10 @@ import {
   VocalExpressionNeume,
 } from '@/models/Neumes';
 import type { PageSetup } from '@/models/PageSetup';
+import {
+  getBeatNumberPosition,
+  getBeatNumberText,
+} from '@/services/BeatNumbers';
 import { fontService } from '@/services/FontService';
 import type { Measure } from '@/services/MeasureDerivation';
 import { numbersAreHidden } from '@/services/MeasureNumbers';
@@ -174,6 +182,11 @@ const props = defineProps({
   },
   pageSetup: {
     type: Object as PropType<PageSetup>,
+    required: true,
+  },
+  // Shared by all notes (see useBeatNumberCss).
+  beatNumberCss: {
+    type: Object as PropType<BeatNumberCss>,
     required: true,
   },
   alternateLine: {
@@ -276,6 +289,9 @@ const unprintedNumber = computed(() =>
   props.editing && numbersAreHidden(props.pageSetup)
     ? props.note.measureNumber
     : null,
+);
+const shownNumber = computed(
+  () => props.note.drawnMeasureNumber ?? unprintedNumber.value,
 );
 const needsNumber = computed(
   () => props.editing && props.note.needsMeasureNumber,
@@ -471,17 +487,12 @@ const measureBarRightStyle = computed(() => {
   } as StyleValue;
 });
 
-const measureNumberStyle = computed(() => {
-  return {
-    color: props.pageSetup.measureNumberDefaultColor,
-    webkitTextStrokeWidth: withZoom(
-      props.pageSetup.measureNumberDefaultStrokeWidth,
-    ),
-    ...offsetStyle(
-      props.note.measureNumberOffsetX,
-      props.note.measureNumberOffsetY,
-    ),
-  } as StyleValue;
+const beatNumberPosition = computed(() => {
+  const { x, y } = getBeatNumberPosition(
+    props.note,
+    props.pageSetup.neumeDefaultFontFamily,
+  );
+  return offsetStyle(x, y);
 });
 
 const noteIndicatorStyle = computed(() => {
@@ -594,6 +605,25 @@ const tieStyle = computed(() => {
 
 <!-- Add "scoped" attribute to limit CSS to this component only -->
 <style scoped>
+/*
+ * A beat number: a point at the start of the neume's baseline, moved to the anchor in em of
+ * the neume size, with the text centered on it. It takes no space, and a line
+ * height of zero keeps it from changing the height of the line.
+ */
+.beat-number {
+  position: relative;
+  display: inline-block;
+  width: 0;
+  line-height: 0;
+  white-space: nowrap;
+  -webkit-text-stroke-width: 0;
+}
+
+.beat-number > span {
+  display: inline-block;
+  transform: translateX(-50%);
+}
+
 /* A beat number that is not printed. */
 .unprinted-number {
   opacity: 0.35;

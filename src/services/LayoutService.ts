@@ -154,6 +154,13 @@ import { getLastEmbeddedModeKey } from '@/utils/richTextModeKeys';
 import { getFirstRunningMarker } from '@/utils/runningMarkers';
 import { Unit } from '@/utils/Unit';
 
+import {
+  type BeatNumberFont,
+  getBeatNumberBox,
+  getBeatNumberFont,
+  getBeatNumberPosition,
+  getBeatNumberText,
+} from './BeatNumbers';
 import { fontService } from './FontService';
 import { automaticFootnoteMarker } from './FootnoteMarker';
 import {
@@ -322,6 +329,7 @@ interface GetNoteWidthArgs {
   lyricsBaseline: number;
   measureBarWidthMap: Map<MeasureBar, number>;
   paragraphStyles: ParagraphStyle[];
+  beatNumberFont: BeatNumberFont;
 }
 
 export interface OverlayDiagnosticsContext {
@@ -2287,6 +2295,7 @@ export class LayoutService {
       lyricsBaseline,
       measureBarWidthMap,
       paragraphStyles: paragraphStyles,
+      beatNumberFont: getBeatNumberFont(paragraphStyles),
     };
 
     const endGeometry = startSpan('prepareContentLines.noteGeometry');
@@ -6138,6 +6147,9 @@ export class LayoutService {
       }
       key += ';';
     }
+    // The beat number is not in the key: it is text with its own box, so the
+    // same neume with other numbers shares an entry.
+    const number = noteElement.computedMeasureNumberBox;
     let boxes = noteCollisionGlyphBoxesCache.get(key);
     if (boxes === undefined) {
       boxes = this.computeNoteCollisionGlyphBoxes(
@@ -6147,7 +6159,27 @@ export class LayoutService {
       ).map((box) => Object.freeze(box));
       noteCollisionGlyphBoxesCache.set(key, boxes);
     }
-    return boxes;
+    if (number === null) {
+      return boxes;
+    }
+    const bodyLeft = this.getNoteBodyLeft(
+      noteElement,
+      pageSetup,
+      this.getMeasureBarLeftReserve(
+        noteElement,
+        measureBarWidthMap,
+        leftBarReserveOverride,
+      ),
+    );
+    return [
+      ...boxes,
+      {
+        ...number,
+        left: number.left + bodyLeft,
+        right: number.right + bodyLeft,
+        collisionKind: 'mark' as const,
+      },
+    ];
   }
 
   private static computeNoteCollisionGlyphBoxes(
@@ -8228,7 +8260,25 @@ export class LayoutService {
     pageSetup: PageSetup,
     args: GetNoteWidthArgs,
   ) {
-    const { lyricsBaseline, measureBarWidthMap } = args;
+    const { lyricsBaseline, measureBarWidthMap, beatNumberFont } = args;
+
+    const number = noteElement.drawnMeasureNumber;
+    noteElement.computedMeasureNumberBox =
+      number == null
+        ? null
+        : getBeatNumberBox(
+            getBeatNumberPosition(
+              noteElement,
+              pageSetup.neumeDefaultFontFamily,
+            ),
+            pageSetup.neumeDefaultFontSize,
+            TextMeasurementService.getCachedInkBounds(
+              getBeatNumberText(number),
+              beatNumberFont.css,
+              beatNumberFont.fontVariantCaps,
+            ),
+            beatNumberFont.strokeWidth,
+          );
 
     noteElement.lyricsVerticalOffset = getLyricsTop(
       lyricsBaseline,
@@ -10883,7 +10933,12 @@ export class LayoutService {
       this.getMeasureBarLeftReserve(noteElement, measureBarWidthMap),
     );
 
-    return Math.max(0, bodyLeft + inkBounds.inkRight - noteElement.neumeWidth);
+    const inkRight = Math.max(
+      inkBounds.inkRight,
+      noteElement.computedMeasureNumberBox?.right ?? 0,
+    );
+
+    return Math.max(0, bodyLeft + inkRight - noteElement.neumeWidth);
   }
 
   private static getNeumeSequenceInkBoundsFromCache(
@@ -12247,7 +12302,8 @@ const noteFthoraSlots: Array<{
 ];
 
 // The ordered list of optional marks shared by the shaped-width and collision
-// paths. Each path adds or excludes its own special cases separately.
+// paths. Each path adds or excludes its own special cases separately. Beat
+// numbers are not here: they are text (see computedMeasureNumberBox).
 const noteMarkSlots: Array<{
   neume: (note: NoteElement) => Neume | null;
   offsetX: (note: NoteElement) => number | null;
@@ -12322,10 +12378,5 @@ const noteMarkSlots: Array<{
     neume: (note) => note.ison,
     offsetX: (note) => note.isonOffsetX,
     offsetY: (note) => note.computedIsonOffsetY,
-  },
-  {
-    neume: (note) => note.drawnMeasureNumber,
-    offsetX: (note) => note.measureNumberOffsetX,
-    offsetY: (note) => note.measureNumberOffsetY,
   },
 ];

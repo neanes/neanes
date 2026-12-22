@@ -43,6 +43,7 @@
           <SyllableNeumeBox
             :note="preview.note"
             :page-setup="pageSetup"
+            :beat-number-css="beatNumberCss"
             class="neume"
           />
           <div
@@ -123,12 +124,14 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import type { NeumeCombinationOrderPlacement } from '@/composables/neumeCombinationOrder';
+import { useBeatNumberCss } from '@/composables/useBeatNumberCss';
 import { useEditorServices } from '@/composables/useEditorServices';
 import { useNeumeCombinations } from '@/composables/useNeumeCombinations';
 import { AcceptsLyricsOption, type NoteElement } from '@/models/Element';
 import type { NeumeCombination } from '@/models/NeumeCommonCombinations';
 import { VocalExpressionNeume } from '@/models/Neumes';
 import type { PageSetup } from '@/models/PageSetup';
+import type { ParagraphStyle } from '@/models/ParagraphStyle';
 import { applyBarSlots } from '@/services/BarPass';
 import { fontService } from '@/services/FontService';
 import { NeumeMappingService } from '@/services/NeumeMappingService';
@@ -137,6 +140,10 @@ const emit = defineEmits(['select-neume-combo']);
 const props = defineProps({
   pageSetup: {
     type: Object as PropType<PageSetup>,
+    required: true,
+  },
+  paragraphStyles: {
+    type: Array as PropType<ParagraphStyle[]>,
     required: true,
   },
 });
@@ -156,6 +163,10 @@ const dropTarget = ref<{
   placement: NeumeCombinationOrderPlacement;
 } | null>(null);
 const { t } = useTranslation();
+const beatNumberCss = useBeatNumberCss(
+  () => props.paragraphStyles,
+  () => props.pageSetup,
+);
 
 const { lyricService } = useEditorServices();
 const displayCombos = computed(() =>

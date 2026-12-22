@@ -35,9 +35,15 @@ const props = defineProps({
     type: Object as PropType<NoteElement>,
     required: true,
   },
+  // The handle is at the anchor of a mark, or at a given point: from the left
+  // of the neume and down from its baseline, in em.
   mark: {
     type: String as PropType<Neume>,
-    required: true,
+    default: undefined,
+  },
+  anchor: {
+    type: Object as PropType<ScoreElementOffset>,
+    default: undefined,
   },
   height: {
     type: Number,
@@ -55,7 +61,7 @@ const props = defineProps({
 
 const startX = ref(0);
 const startY = ref(0);
-const offset = ref<ScoreElementOffset>(getOffset(props.mark));
+const offset = ref<ScoreElementOffset>(getOffset());
 
 const handleStyle = computed(() => {
   const left = offset.value.x + (props.x ?? 0);
@@ -100,11 +106,22 @@ function handleMouseUp() {
   document.removeEventListener('mousemove', handleMouseMove);
 }
 
-function getOffset(neume: Neume) {
-  const mark = getMapping(neume).glyphName;
-  const base = getMapping(props.note.quantitativeNeume).glyphName;
+function getAnchorOffset() {
+  if (props.anchor != null) {
+    return {
+      x: props.anchor.x,
+      y: fontService.getMetrics(props.fontFamily).winAscent + props.anchor.y,
+    };
+  }
+  return fontService.getMarkAnchorOffset(
+    props.fontFamily,
+    getMapping(props.note.quantitativeNeume).glyphName,
+    getMapping(props.mark!).glyphName,
+  );
+}
 
-  const offset = fontService.getMarkAnchorOffset(props.fontFamily, base, mark);
+function getOffset() {
+  const offset = getAnchorOffset();
 
   // Shift offset for vareia
   if (props.note.vareia) {

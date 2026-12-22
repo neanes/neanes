@@ -20,6 +20,7 @@ import {
   GorgonNeume,
   Ison,
   MeasureBar,
+  MeasureNumber,
   ModeSign,
   QuantitativeNeume,
   TempoSign,
@@ -71,6 +72,21 @@ describe('ByzHtmlExporter', () => {
 
     expect(html).toContain('<x-ii-ga-low');
     expect(html).not.toContain('undefined');
+  });
+
+  it('exports a beat number as text before its neume', () => {
+    const exporter = new ByzHtmlExporter();
+    const note = new NoteElement();
+    note.quantitativeNeume = QuantitativeNeume.Ison;
+    note.measureNumber = MeasureNumber.Four;
+    note.measureNumberOffsetY = -0.5;
+
+    const html = exporter.exportNote(note, new PageSetup(), [], 0);
+
+    // The anchor of the legacy font, which byzhtml draws.
+    expect(html).toMatch(
+      /<x-bn style="left: 0\.172em; top: -1\.253em;"><span>4<\/span><\/x-bn\s*><x-i>/,
+    );
   });
 
   it('exports a right-aligned martyria fthora after its quantitative neume', () => {

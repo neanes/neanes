@@ -125,7 +125,7 @@ import type {
   FileMenuInsertTextboxArgs,
   FileMenuOpenImageArgs,
   FileMenuOpenScoreArgs,
-  FileMenuViewMeasuresVisibilityArgs,
+  FileMenuViewMeasureDisplayArgs,
   FileMenuViewPaneVisibilityArgs,
   FileMenuViewStatusBarVisibilityArgs,
   FileMenuViewZoomArgs,
@@ -174,6 +174,7 @@ import type {
   ElementOverlayBox,
   ElementOverlayDiagnostics,
 } from '@/models/LayoutDiagnostics';
+import type { MeasureDisplay } from '@/models/MeasureDisplay';
 import { modeKeyTemplateFields, modeKeyTemplates } from '@/models/ModeKeys';
 import type { NeumeCombination } from '@/models/NeumeCommonCombinations';
 import { getNoteLabelSelector } from '@/models/NeumeI18nMappings';
@@ -1669,19 +1670,17 @@ const statusNeumeNoteDisplay = computed(() => {
     .join(' - ');
 });
 
-const measuresAreVisible = ref(editorEnvironment.value.measuresAreVisible);
+// Replaced as a whole, so that it can be sent over IPC as a plain object.
+const measureDisplay = shallowRef<MeasureDisplay>({
+  ...editorEnvironment.value.measureDisplay,
+});
 const {
   measureAnalysis,
   statusMeasureLabel,
   measureWarningAnchors,
   measureFeedback,
   findNextMeasureWarning,
-} = useMeasureFeedback(
-  selectedWorkspace,
-  pages,
-  editorPreferences,
-  measuresAreVisible,
-);
+} = useMeasureFeedback(selectedWorkspace, pages, measureDisplay);
 
 // Applies a fix offered on a measure warning. One undo step.
 function fitMeasure(measure: Measure, change: MeasureFix) {
@@ -2056,15 +2055,15 @@ watch(statusBarIsVisible, (visible) => {
 });
 
 watch(
-  measuresAreVisible,
-  (visible) => {
-    EventBus.$emit(IpcRendererChannels.SetMeasuresVisibility, visible);
+  measureDisplay,
+  (display) => {
+    EventBus.$emit(IpcRendererChannels.SetMeasureDisplay, display);
   },
   { immediate: true },
 );
 
-watch(measuresAreVisible, (visible) => {
-  editorEnvironment.value.measuresAreVisible = visible;
+watch(measureDisplay, (display) => {
+  editorEnvironment.value.measureDisplay = display;
   saveEditorEnvironment();
 });
 
@@ -2201,8 +2200,8 @@ onMounted(() => {
     onFileMenuViewStatusBarVisibility,
   );
   EventBus.$on(
-    IpcMainChannels.FileMenuViewMeasuresVisibility,
-    onFileMenuViewMeasuresVisibility,
+    IpcMainChannels.FileMenuViewMeasureDisplay,
+    onFileMenuViewMeasureDisplay,
   );
   EventBus.$on(
     IpcMainChannels.FileMenuGoToNextMeasureWarning,
@@ -2349,8 +2348,8 @@ onBeforeUnmount(() => {
     onFileMenuViewStatusBarVisibility,
   );
   EventBus.$off(
-    IpcMainChannels.FileMenuViewMeasuresVisibility,
-    onFileMenuViewMeasuresVisibility,
+    IpcMainChannels.FileMenuViewMeasureDisplay,
+    onFileMenuViewMeasureDisplay,
   );
   EventBus.$off(
     IpcMainChannels.FileMenuGoToNextMeasureWarning,
@@ -11070,11 +11069,15 @@ function onFileMenuViewStatusBarVisibility({
   }
 }
 
-function onFileMenuViewMeasuresVisibility({
+function onFileMenuViewMeasureDisplay({
+  option,
   visible,
-}: FileMenuViewMeasuresVisibilityArgs) {
+}: FileMenuViewMeasureDisplayArgs) {
   if (!dialogOpen.value) {
-    measuresAreVisible.value = visible ?? !measuresAreVisible.value;
+    measureDisplay.value = {
+      ...measureDisplay.value,
+      [option]: visible ?? !measureDisplay.value[option],
+    };
   }
 }
 
@@ -11816,7 +11819,7 @@ function renderTabLabel(tab: Tab) {
       :pane-visibility="paneVisibility"
       :show-developer-panels="showDeveloperPanels"
       :status-bar-visible="statusBarIsVisible"
-      :measures-visible="measuresAreVisible"
+      :measure-display="measureDisplay"
       :zoom="zoom"
       :zoom-fit-mode="zoomFitMode"
     />
@@ -12063,7 +12066,7 @@ function renderTabLabel(tab: Tab) {
                 <div
                   ref="pageBackgroundRef"
                   class="page-background chrome-paper-canvas"
-                  :class="{ 'shows-measures': measuresAreVisible }"
+                  :class="{ 'shows-measures': measureDisplay.highlightAll }"
                   @scroll="throttled.onScroll"
                   @wheel="onPageBackgroundWheel"
                 >

@@ -169,11 +169,11 @@ To make an upbeat a measure of its own, select it and press <kbd>Ctrl</kbd>/<kbd
 
 Neanes counts the beats of every measure as you write. Nothing described here is printed or exported.
 
-- **Current measure:** the measure around the selection has a light tint behind its neumes. Its edge is dashed until you type the bar that closes it. To tint every measure, alternating, choose `View > Show Measures`.
+- **Current measure:** the measure around the selection has a light tint behind its neumes. Its edge is dashed until you type the bar that closes it. To tint every measure, alternating, choose `View > Measures > Highlight All Measures`.
 - **Status bar:** shows the measure and beat, for example _Measure 12 of 40 · beat 3 of 2+2+2_. Numbers restart in each section and after each mode key. While a measure is still open, it shows how many beats it has so far. A measure longer than 12 beats shows _more than 12 beats_: Neanes stops counting there.
 - **Warnings:** an amber triangle marks a measure longer than 12 beats, bars marked as a measure that grew past 12 beats (in **Simonos Petras**), a finished measure whose beats do not add up to a whole number, or a numbered measure whose beats do not match its number. Where measures without a number have two beats, it also marks a measure with any beats left over before the next bar or number, except an upbeat you made a measure. Click it to read the warning; for a number mismatch, **Fit bar** ends the measure where the number says, and **Change number** makes the number match the bar. For a measure joined by a held neume, **Number as** numbers the whole joined measure, and **Number the first** numbers only the beats up to and including the held neume, as pressing <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>B</kbd> on those neumes would. For beats left over before a bar or number, a button marks them as a measure the same way: **Make it a pick-up** for one beat at the start, **Mark as a 1-beat measure** for one beat elsewhere, and **Number as** for more. The status bar counts the warnings; click the count, or choose `Edit > Next Measure Warning`, to go to the next one.
 
-To turn off the tint or the warnings, choose `Edit > Preferences` and change **Highlight the current measure** or **Show measure warnings** under **Measures**.
+To turn off the tint or the warnings, clear **Highlight Current Measure** or **Show Warnings** under `View > Measures`.
 
 ## Control line and page breaks
 

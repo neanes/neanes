@@ -74,7 +74,12 @@
     "properties": "Ιδιότητες",
     "lyrics": "Στίχοι",
     "statusBar": "Γραμμή Κατάστασης",
-    "showMeasures": "Εμφάνιση Μέτρων",
+    "measures": {
+      "root": "Μέτρα",
+      "highlightCurrent": "Επισήμανση Τρέχοντος Μέτρου",
+      "highlightAll": "Επισήμανση Όλων των Μέτρων",
+      "showWarnings": "Εμφάνιση Προειδοποιήσεων"
+    },
     "showDeveloperPanels": "Εμφάνιση Πινάκων Προγραμματιστή",
     "zoom": {
       "root": "Ζουμ",

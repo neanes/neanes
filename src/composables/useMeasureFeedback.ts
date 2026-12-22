@@ -5,8 +5,8 @@ import type {
   BarWarningView,
   MeasureFeedbackView,
 } from '@/components/ScorePageContent.types';
-import type { EditorPreferences } from '@/models/EditorPreferences';
 import type { ScoreElement } from '@/models/Element';
+import type { MeasureDisplay } from '@/models/MeasureDisplay';
 import type { Page } from '@/models/Page';
 import type { Workspace } from '@/models/Workspace';
 import { getLastBarAnalysis } from '@/services/BarPass';
@@ -47,8 +47,7 @@ interface EditorBarAnalysis extends BarAnalysis {
 export function useMeasureFeedback(
   workspace: Ref<Workspace>,
   pages: Ref<Page[]>,
-  preferences: Ref<EditorPreferences>,
-  measuresAreVisible: Ref<boolean>,
+  display: Ref<MeasureDisplay>,
 ) {
   const { t } = useTranslation();
 
@@ -83,12 +82,9 @@ export function useMeasureFeedback(
     };
   });
 
-  const showCurrentMeasure = computed(
-    () => preferences.value.showCurrentMeasure,
-  );
-  const showMeasureWarnings = computed(
-    () => preferences.value.showMeasureWarnings,
-  );
+  const highlightCurrent = computed(() => display.value.highlightCurrent);
+  const highlightAll = computed(() => display.value.highlightAll);
+  const showWarnings = computed(() => display.value.showWarnings);
 
   // The selected neume or bar in the main staff, for the current measure.
   const measureFocus = computed((): MeasureFocus | null => {
@@ -184,7 +180,7 @@ export function useMeasureFeedback(
   });
 
   const measureWarningAnchors = computed(() => {
-    if (!showMeasureWarnings.value) {
+    if (!showWarnings.value) {
       return [];
     }
     const { elements, measures, derivation } = measureAnalysis.value;
@@ -311,7 +307,7 @@ export function useMeasureFeedback(
   const allMeasureSpans = computed(() => {
     const { elements, measures } = measureAnalysis.value;
     return indexMeasureSpans(
-      getMeasureSpans(elements, measures, [], measuresAreVisible.value),
+      getMeasureSpans(elements, measures, [], highlightAll.value),
     );
   });
 
@@ -323,7 +319,7 @@ export function useMeasureFeedback(
         getMeasureSpans(
           elements,
           measures,
-          showCurrentMeasure.value ? currentMeasures.value : [],
+          highlightCurrent.value ? currentMeasures.value : [],
           false,
         ),
       ),

@@ -258,7 +258,7 @@ function toSpan(
 }
 
 /**
- * The tint spans: with Show Measures, every measure alternating even and
+ * The tint spans: with Highlight All Measures, every measure alternating even and
  * odd; then the current measures (drawn on top). Measures without a neume or
  * martyria have no span.
  */

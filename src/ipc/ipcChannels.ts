@@ -1,3 +1,4 @@
+import type { MeasureDisplayOption } from '@/models/MeasureDisplay';
 import type { PageSize } from '@/models/PageSetup';
 import type { Score } from '@/models/save/v1/Score';
 import type { ZoomFitMode } from '@/models/Workspace';
@@ -59,7 +60,7 @@ export enum IpcMainChannels {
 
   FileMenuViewPaneVisibility = 'FileMenuViewPaneVisibility',
   FileMenuViewStatusBarVisibility = 'FileMenuViewStatusBarVisibility',
-  FileMenuViewMeasuresVisibility = 'FileMenuViewMeasuresVisibility',
+  FileMenuViewMeasureDisplay = 'FileMenuViewMeasureDisplay',
   FileMenuViewResetLayout = 'FileMenuViewResetLayout',
   FileMenuViewZoom = 'FileMenuViewZoom',
 
@@ -130,7 +131,7 @@ export enum IpcRendererChannels {
   SetWorkspaceTabNavigationEnabled = 'SetWorkspaceTabNavigationEnabled',
   SetWorkspacePaneVisibility = 'SetWorkspacePaneVisibility',
   SetStatusBarVisibility = 'SetStatusBarVisibility',
-  SetMeasuresVisibility = 'SetMeasuresVisibility',
+  SetMeasureDisplay = 'SetMeasureDisplay',
   SetWorkspaceZoomState = 'SetWorkspaceZoomState',
 
   ShowMessageBox = 'ShowMessageBox',
@@ -238,7 +239,8 @@ export interface FileMenuViewStatusBarVisibilityArgs {
   visible?: boolean;
 }
 
-export interface FileMenuViewMeasuresVisibilityArgs {
+export interface FileMenuViewMeasureDisplayArgs {
+  option: MeasureDisplayOption;
   visible?: boolean;
 }
 

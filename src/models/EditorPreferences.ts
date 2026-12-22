@@ -24,10 +24,6 @@ export interface IEditorPreferences {
   showNeumeBoundingBoxes: boolean;
   showCollisionRegions: boolean;
   showGlueWidths: boolean;
-  /** Tints the measure around the selection. */
-  showCurrentMeasure: boolean;
-  /** Shows measure warnings (markers and the status bar count). */
-  showMeasureWarnings: boolean;
 }
 
 // Rendering preferences consumed by score pages.
@@ -65,8 +61,6 @@ export class EditorPreferences implements IEditorPreferences {
   showNeumeBoundingBoxes = false;
   showCollisionRegions = false;
   showGlueWidths = false;
-  showCurrentMeasure = true;
-  showMeasureWarnings = true;
 
   constructor() {
     this.tempoDefaults = {

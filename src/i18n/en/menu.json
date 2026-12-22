@@ -74,7 +74,12 @@
     "properties": "Properties",
     "lyrics": "Lyrics",
     "statusBar": "Status Bar",
-    "showMeasures": "Show Measures",
+    "measures": {
+      "root": "Measures",
+      "highlightCurrent": "Highlight Current Measure",
+      "highlightAll": "Highlight All Measures",
+      "showWarnings": "Show Warnings"
+    },
     "showDeveloperPanels": "Show Developer Panels",
     "zoom": {
       "root": "Zoom",

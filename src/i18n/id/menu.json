@@ -74,7 +74,12 @@
     "properties": "Properti",
     "lyrics": "Lirik",
     "statusBar": "Bilah Status",
-    "showMeasures": "Tampilkan Birama",
+    "measures": {
+      "root": "Birama",
+      "highlightCurrent": "Sorot Birama Saat Ini",
+      "highlightAll": "Sorot Semua Birama",
+      "showWarnings": "Tampilkan Peringatan"
+    },
     "showDeveloperPanels": "Tampilkan Panel Pengembang",
     "zoom": {
       "root": "Zoom",

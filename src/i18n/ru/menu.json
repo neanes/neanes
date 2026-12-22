@@ -74,7 +74,12 @@
     "properties": "Свойства",
     "lyrics": "Текст песнопения",
     "statusBar": "Строка состояния",
-    "showMeasures": "Показывать такты",
+    "measures": {
+      "root": "Такты",
+      "highlightCurrent": "Выделять текущий такт",
+      "highlightAll": "Выделять все такты",
+      "showWarnings": "Показывать предупреждения"
+    },
     "showDeveloperPanels": "Показывать панели разработчика",
     "zoom": {
       "root": "Масштаб",

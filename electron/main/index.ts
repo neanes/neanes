@@ -43,7 +43,7 @@ import type {
   FileMenuInsertTextboxArgs,
   FileMenuOpenImageArgs,
   FileMenuOpenScoreArgs,
-  FileMenuViewMeasuresVisibilityArgs,
+  FileMenuViewMeasureDisplayArgs,
   FileMenuViewPaneVisibilityArgs,
   FileMenuViewStatusBarVisibilityArgs,
   FileMenuViewZoomArgs,
@@ -63,6 +63,14 @@ import {
   IpcMainChannels,
   IpcRendererChannels,
 } from '../../src/ipc/ipcChannels';
+import type {
+  MeasureDisplay,
+  MeasureDisplayOption,
+} from '../../src/models/MeasureDisplay';
+import {
+  DEFAULT_MEASURE_DISPLAY,
+  measureDisplayOptions,
+} from '../../src/models/MeasureDisplay';
 import type { ZoomFitMode } from '../../src/models/Workspace';
 import {
   createDefaultPaneVisibility,
@@ -182,7 +190,7 @@ let insertBarBeforeMenuEnabled = true;
 let insertSubdivisionMenuEnabled = false;
 let paneMenuVisibility = createDefaultPaneVisibility();
 let statusBarMenuVisible = true;
-let measuresMenuVisible = false;
+let measureDisplayMenuState: MeasureDisplay = { ...DEFAULT_MEASURE_DISPLAY };
 let workspaceTabNavigationMenuEnabled = false;
 let zoomMenuState: WorkspaceZoomState = {
   zoom: 1,
@@ -210,7 +218,11 @@ const insertSubdivisionMenuItemId = 'insert-subdivision';
 const insertSubdivisionBeforeMenuItemId = 'insert-subdivision-before';
 const insertBarBeforeMenuItemId = 'insert-bar-before';
 const statusBarMenuItemId = 'view-status-bar';
-const measuresMenuItemId = 'view-measures';
+const measureDisplayMenuItemIds: Record<MeasureDisplayOption, string> = {
+  highlightCurrent: 'view-measures-highlight-current',
+  highlightAll: 'view-measures-highlight-all',
+  showWarnings: 'view-measures-show-warnings',
+};
 const workspaceTabNavigationMenuItemIds = [
   'window-previous-tab',
   'window-next-tab',
@@ -1617,13 +1629,17 @@ function syncStatusBarMenuItem(isVisible: boolean) {
   }
 }
 
-function syncMeasuresMenuItem(isVisible: boolean) {
-  measuresMenuVisible = isVisible;
+function syncMeasureDisplayMenuItems(display: MeasureDisplay) {
+  measureDisplayMenuState = display;
 
-  const item = Menu.getApplicationMenu()?.getMenuItemById(measuresMenuItemId);
+  const menu = Menu.getApplicationMenu();
 
-  if (item != null) {
-    item.checked = isVisible;
+  for (const option of measureDisplayOptions) {
+    const item = menu?.getMenuItemById(measureDisplayMenuItemIds[option]);
+
+    if (item != null) {
+      item.checked = display[option];
+    }
   }
 }
 
@@ -1821,19 +1837,22 @@ function createStatusBarMenuItem(label: string): MenuItemConstructorOptions {
   };
 }
 
-function createMeasuresMenuItem(label: string): MenuItemConstructorOptions {
+function createMeasureDisplayMenuItem(
+  option: MeasureDisplayOption,
+): MenuItemConstructorOptions {
   return {
-    checked: measuresMenuVisible,
-    id: measuresMenuItemId,
-    label,
+    checked: measureDisplayMenuState[option],
+    id: measureDisplayMenuItemIds[option],
+    label: i18next.t(($) => $.menu.view.measures[option]),
     type: 'checkbox',
     click(menuItem) {
       const requestedVisibility = menuItem.checked;
 
-      menuItem.checked = measuresMenuVisible;
-      win?.webContents.send(IpcMainChannels.FileMenuViewMeasuresVisibility, {
+      menuItem.checked = measureDisplayMenuState[option];
+      win?.webContents.send(IpcMainChannels.FileMenuViewMeasureDisplay, {
+        option,
         visible: requestedVisibility,
-      } as FileMenuViewMeasuresVisibilityArgs);
+      } as FileMenuViewMeasureDisplayArgs);
     },
   };
 }
@@ -2482,7 +2501,10 @@ function createMenu() {
         ),
         { type: 'separator' },
         createStatusBarMenuItem(i18next.t(($) => $.menu.view.statusBar)),
-        createMeasuresMenuItem(i18next.t(($) => $.menu.view.showMeasures)),
+        {
+          label: i18next.t(($) => $.menu.view.measures.root),
+          submenu: measureDisplayOptions.map(createMeasureDisplayMenuItem),
+        },
         { type: 'separator' },
         {
           label: i18next.t(($) => $.menu.view.resetLayout),
@@ -2790,9 +2812,9 @@ ipcMain.on(
 );
 
 ipcMain.on(
-  IpcRendererChannels.SetMeasuresVisibility,
-  (event, isVisible: boolean) => {
-    syncMeasuresMenuItem(isVisible);
+  IpcRendererChannels.SetMeasureDisplay,
+  (event, display: MeasureDisplay) => {
+    syncMeasureDisplayMenuItems(display);
   },
 );
 

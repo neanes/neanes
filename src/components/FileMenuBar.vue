@@ -393,12 +393,23 @@
           >
             {{ $t(($) => $.menu.view.statusBar, { ns: 'menu' }) }}
           </MenubarCheckboxItem>
-          <MenubarCheckboxItem
-            :model-value="props.measuresVisible"
-            @update:model-value="onToggleMeasuresClick($event === true)"
-          >
-            {{ $t(($) => $.menu.view.showMeasures, { ns: 'menu' }) }}
-          </MenubarCheckboxItem>
+          <MenubarSub>
+            <MenubarSubTrigger inset>
+              {{ $t(($) => $.menu.view.measures.root, { ns: 'menu' }) }}
+            </MenubarSubTrigger>
+            <MenubarSubContent class="chrome-menubar-content">
+              <MenubarCheckboxItem
+                v-for="option in measureDisplayOptions"
+                :key="option"
+                :model-value="props.measureDisplay[option]"
+                @update:model-value="
+                  onToggleMeasureDisplayClick(option, $event === true)
+                "
+              >
+                {{ $t(($) => $.menu.view.measures[option], { ns: 'menu' }) }}
+              </MenubarCheckboxItem>
+            </MenubarSubContent>
+          </MenubarSub>
           <MenubarSeparator />
           <MenubarItem @select="onResetLayoutClick">
             <PhArrowCounterClockwise />
@@ -554,7 +565,7 @@ import type {
   FileMenuInsertTextboxArgs,
   FileMenuOpenImageArgs,
   FileMenuOpenScoreArgs,
-  FileMenuViewMeasuresVisibilityArgs,
+  FileMenuViewMeasureDisplayArgs,
   FileMenuViewPaneVisibilityArgs,
   FileMenuViewStatusBarVisibilityArgs,
   FileMenuViewZoomArgs,
@@ -564,6 +575,11 @@ import {
   IpcMainChannels,
   IpcRendererChannels,
 } from '@/ipc/ipcChannels';
+import type {
+  MeasureDisplay,
+  MeasureDisplayOption,
+} from '@/models/MeasureDisplay';
+import { measureDisplayOptions } from '@/models/MeasureDisplay';
 import type { ZoomFitMode } from '@/models/Workspace';
 import type {
   WorkspacePaneId,
@@ -583,7 +599,7 @@ const props = defineProps<{
   paneVisibility: WorkspacePaneVisibility;
   showDeveloperPanels: boolean;
   statusBarVisible: boolean;
-  measuresVisible: boolean;
+  measureDisplay: MeasureDisplay;
   zoom: number;
   zoomFitMode: ZoomFitMode | null;
 }>();
@@ -1022,10 +1038,14 @@ function onToggleStatusBarClick(visible?: boolean) {
   } as FileMenuViewStatusBarVisibilityArgs);
 }
 
-function onToggleMeasuresClick(visible?: boolean) {
-  EventBus.$emit(IpcMainChannels.FileMenuViewMeasuresVisibility, {
+function onToggleMeasureDisplayClick(
+  option: MeasureDisplayOption,
+  visible: boolean,
+) {
+  EventBus.$emit(IpcMainChannels.FileMenuViewMeasureDisplay, {
+    option,
     visible,
-  } as FileMenuViewMeasuresVisibilityArgs);
+  } as FileMenuViewMeasureDisplayArgs);
 }
 
 function onResetLayoutClick() {

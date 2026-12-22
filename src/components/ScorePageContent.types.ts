@@ -49,7 +49,7 @@ export interface BarWarningView {
 // Editor-only measure feedback; never printed or exported. The warnings are
 // keyed by raw elements.
 export interface MeasureFeedbackView {
-  // Every measure, with Show Measures.
+  // Every measure, with Highlight All Measures.
   spans: MeasureSpanIndex;
   // The current measures, drawn on top of `spans`.
   currentSpans: MeasureSpanIndex;

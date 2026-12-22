@@ -16,7 +16,7 @@ import {
   RootSign,
   TimeNeume,
 } from '@/models/Neumes';
-import type { PageSetup } from '@/models/PageSetup';
+import { PageSetup } from '@/models/PageSetup';
 
 import { applyBarChanges } from './BarEditing';
 import { getPlainGlyph } from './BarGlyphs';
@@ -232,6 +232,14 @@ export function parseBarStyle(value: unknown): BarStyleSettings | null {
     return null;
   }
   return getBarStyle(value as unknown as BarStyleSettings);
+}
+
+/**
+ * Reads the bar style that stored neumes come from. Neumes stored by versions
+ * before bar styles have none: their bars were drawn as in Bars Only.
+ */
+export function parseSourceBarStyle(value: unknown): BarStyleSettings {
+  return parseBarStyle(value) ?? getBarStyle(new PageSetup());
 }
 
 /**

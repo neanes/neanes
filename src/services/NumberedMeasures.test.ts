@@ -523,6 +523,18 @@ describe('deleting a bar', () => {
     expect(score.text()).toBe('x x^ 3x x x| x');
   });
 
+  it('keeps the number after a measure that is inside one neume', () => {
+    const split = n({ neume: QuantitativeNeume.RunningElaphron });
+    split.barInside = createBar(MeasureEdge, { startsMeasure: true });
+    split.barAfter = createBar(MeasureEdge, { startsMeasure: true });
+    const next = n({ number: Two });
+    const score = document([n(), split, next, ...isons(3)]);
+    score.remove(after(1));
+    expect(split.barInside).toBeNull();
+    expect(next.measureNumber).toBe(Two);
+    expect(split.barAfter?.startsMeasure).toBe(true);
+  });
+
   it("only hides the user's own bar where a measure starts", () => {
     const score = document([n({ bar: true }), n({ number: Two }), ...isons(2)]);
     expect(score.drawn()).toEqual([0, 2]);

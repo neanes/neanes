@@ -13,7 +13,7 @@ import {
 import type { Score } from '@/models/Score';
 import type { Workspace } from '@/models/Workspace';
 import { pickBarStyle } from '@/services/BarPass';
-import { parseBarStyle } from '@/services/BarStyles';
+import { parseSourceBarStyle } from '@/services/BarStyles';
 import { fitCopiedFootnote } from '@/services/CopiedMeasures';
 import {
   cloneFootnote,
@@ -265,7 +265,7 @@ export function useRichTextFootnotes(
             clipboardInitialMartyriaStyles,
           ),
         ),
-        parseBarStyle(saved.barStyle),
+        parseSourceBarStyle(saved.barStyle),
         pageSetup,
       );
       if (

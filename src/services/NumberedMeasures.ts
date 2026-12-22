@@ -343,11 +343,7 @@ export function deleteNumberedBar(
   }
   const changes = new BarChangeSet(list);
   changes.removeMeasure(start, end, { dropsStartBar: true });
-  const note = getFirstNote(
-    list.elements,
-    start,
-    after(list.elements.length - 1),
-  );
+  const note = getFirstNote(list.elements, start, end);
   return {
     bars: changes.toBarChanges(),
     numbers: note?.measureNumber == null ? [] : [clearNumber(note)],

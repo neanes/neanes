@@ -1,3 +1,4 @@
+import type { MartyriaEdgeBars } from '@/services/BarEditing';
 import { migrateLegacyBars } from '@/services/BarMigration';
 import type { pickBarStyle } from '@/services/BarPass';
 
@@ -28,8 +29,10 @@ export interface NeumeCombination {
   description?: string;
 
   elements: NoteElement[];
-  /** The bar style it was saved from. Absent from older combinations. */
-  barStyle?: ReturnType<typeof pickBarStyle> | null;
+  /** The bar before the first neume. Only older combinations have one. */
+  startBar?: Bar | null;
+  /** The bar style it was saved from. Absent from built-in combinations. */
+  barStyle?: ReturnType<typeof pickBarStyle>;
 }
 
 export type NeumeCombinationSource = 'built-in' | 'user';
@@ -305,15 +308,33 @@ export function hydrateNeumeCombinationNote(
 }
 
 /**
- * The neumes of a combination from storage. Bars in the legacy slots of older
- * combinations become bars between and inside the neumes.
+ * The neumes of a combination from storage, with the bar before the first.
+ * Bars in the legacy slots of older combinations become bars before, between
+ * and inside the neumes.
  */
 export function hydrateNeumeCombination(
   payloads: readonly NeumeCombinationNotePayload[],
-): NoteElement[] {
-  const elements = payloads.map(hydrateNeumeCombinationNote);
-  migrateLegacyBars({ elements, startBar: null });
-  return elements;
+  startBar: Bar | null = null,
+): { elements: NoteElement[]; startBar: Bar | null } {
+  const list = {
+    elements: payloads.map(hydrateNeumeCombinationNote),
+    startBar,
+  };
+  migrateLegacyBars(list);
+  return list;
+}
+
+/**
+ * The bars at the edges of a combination, to paste with it (see
+ * getBroughtMartyriaBars), or null if it has none before its first neume.
+ */
+export function getNeumeCombinationEdgeBars({
+  elements,
+  startBar,
+}: Pick<NeumeCombination, 'elements' | 'startBar'>): MartyriaEdgeBars | null {
+  return startBar == null
+    ? null
+    : { before: startBar, after: elements.at(-1)!.barAfter };
 }
 
 export const NeumeCommonCombinations = {

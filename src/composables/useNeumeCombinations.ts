@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue';
 
+import type { Bar } from '@/models/Bar';
 import { NoteElement } from '@/models/Element';
 import {
   hydrateNeumeCombination,
@@ -9,7 +10,7 @@ import {
   serializeNeumeCombinationNote,
 } from '@/models/NeumeCommonCombinations';
 import type { pickBarStyle } from '@/services/BarPass';
-import { parseBarStyle } from '@/services/BarStyles';
+import { parseSourceBarStyle } from '@/services/BarStyles';
 
 import {
   loadNeumeCombinationOrderIds,
@@ -23,6 +24,7 @@ const USER_NEUME_COMBINATIONS_STORAGE_KEY = 'neanes.userNeumeCombinations.v1';
 interface StoredUserNeumeCombination {
   id: string;
   elements: NeumeCombinationNotePayload[];
+  startBar?: Bar | null;
   barStyle?: unknown;
 }
 
@@ -43,8 +45,8 @@ function hydrateUserCombination(
   return {
     id: combination.id,
     source: 'user',
-    elements: hydrateNeumeCombination(combination.elements),
-    barStyle: parseBarStyle(combination.barStyle),
+    ...hydrateNeumeCombination(combination.elements, combination.startBar),
+    barStyle: parseSourceBarStyle(combination.barStyle),
   };
 }
 
@@ -91,6 +93,7 @@ function saveUserNeumeCombinations(combinations: NeumeCombination[]) {
     .map((combination) => ({
       id: combination.id,
       elements: combination.elements.map(serializeNeumeCombinationNote),
+      startBar: combination.startBar,
       barStyle: combination.barStyle,
     }));
 
@@ -138,7 +141,7 @@ export function useNeumeCombinations() {
       return;
     }
 
-    const saved = hydrateNeumeCombination(
+    const { elements: saved } = hydrateNeumeCombination(
       noteElements.map(serializeNeumeCombinationNote),
     );
     // As with a copied passage, the bar after the last neume is not part of it.

@@ -177,6 +177,7 @@ import type {
 import type { MeasureDisplay } from '@/models/MeasureDisplay';
 import { modeKeyTemplateFields, modeKeyTemplates } from '@/models/ModeKeys';
 import type { NeumeCombination } from '@/models/NeumeCommonCombinations';
+import { getNeumeCombinationEdgeBars } from '@/models/NeumeCommonCombinations';
 import { getNoteLabelSelector } from '@/models/NeumeI18nMappings';
 import {
   areVocalExpressionsEquivalent,
@@ -240,7 +241,11 @@ import type {
   PlaybackOptions,
   PlaybackSequenceEvent,
 } from '@/services/audio/PlaybackService';
-import type { BarChange, MartyriaEdgeBars } from '@/services/BarEditing';
+import type {
+  BarChange,
+  BarList,
+  MartyriaEdgeBars,
+} from '@/services/BarEditing';
 import {
   changeBarType,
   cycleBar,
@@ -654,7 +659,10 @@ interface ClipboardState {
   barStyle: CopiedStyle | null;
   footnotes: Footnote[];
   elements: ScoreElement[];
-  /** See getBroughtMartyriaBars; null if there is no passage in a score. */
+  /**
+   * See getBroughtMartyriaBars and, for a neume combination,
+   * getNeumeCombinationEdgeBars; null for none.
+   */
   martyriaBars: MartyriaEdgeBars | null;
   paragraphStyleIds: string[];
   paragraphStyles: ParagraphStyle[];
@@ -3998,7 +4006,7 @@ function addNeumeCombination(combo: NeumeCombination) {
     barStyle: combo.barStyle ?? null,
     footnotes: [],
     elements: combo.elements,
-    martyriaBars: null,
+    martyriaBars: getNeumeCombinationEdgeBars(combo),
     paragraphStyleIds: [],
     paragraphStyles: [],
     initialMartyriaStyles: [],
@@ -4152,6 +4160,7 @@ function publishHistoryState(state: HistoryState) {
   ) {
     workspace.activeFootnoteId = null;
     workspace.selectedElement = null;
+    workspace.selectedBarOwner = null;
     workspace.selectedLyrics = null;
     workspace.selectedAnnotationElement = null;
     workspace.selectedAlternateLineElement = null;
@@ -7580,16 +7589,34 @@ function setTimeNeume(element: NoteElement, neume: TimeNeume) {
   }
 }
 
+// The selected alternate line, if it has neumes. Edits go to its last one (see
+// selectedElementForNeumeToolbar).
+function getSelectedAlternateLine() {
+  const line = selectedWorkspace.value.selectedAlternateLineElement;
+  return line != null && line.elements.length > 0 ? line : null;
+}
+
+// The neume or other element that bar edits go to, with the list it is in.
+// Null when no element is selected, or the selected alternate line is empty.
+function getBarTarget(): { list: BarList; element: ScoreElement } | null {
+  if (selectedWorkspace.value.selectedAlternateLineElement != null) {
+    const line = getSelectedAlternateLine();
+    return line && { list: line, element: line.elements.at(-1)! };
+  }
+  return (
+    selectedElement.value && {
+      list: activeStaff.value,
+      element: selectedElement.value,
+    }
+  );
+}
+
 // Where numbers start measures, a number makes one (see toggleTypedNumber).
 // Otherwise it goes on the neume, and choosing it again removes it. Where beat
 // numbers are counted, any number draws the count, so any removes it.
 function setMeasureNumber(element: NoteElement, neume: MeasureNumber) {
   if (barMarksMeasures.value) {
-    const alternateLine = selectedWorkspace.value.selectedAlternateLineElement;
-    const list =
-      alternateLine != null && alternateLine.elements.length > 0
-        ? alternateLine
-        : activeStaff.value;
+    const list = getSelectedAlternateLine() ?? activeStaff.value;
     applyMeasureEdit(
       toggleTypedNumber(
         toRaw(list),
@@ -7639,10 +7666,7 @@ function toggleBar(role: BarRole) {
     role === BarRole.Subdivision
       ? canInsertSubdivision.value
       : canInsertBar.value;
-  if (
-    !canInsert ||
-    selectedWorkspace.value.selectedAlternateLineElement != null
-  ) {
+  if (!canInsert) {
     return;
   }
 
@@ -7679,9 +7703,9 @@ function toggleBar(role: BarRole) {
     return;
   }
 
-  const element = selectedElement.value;
-  if (element != null) {
-    applyBarEdit(cycleBar(activeStaff.value, element, role, barHeight));
+  const target = getBarTarget();
+  if (target != null) {
+    applyBarEdit(cycleBar(target.list, target.element, role, barHeight));
   }
 }
 
@@ -7697,16 +7721,25 @@ function getRangeForMeasure() {
 }
 
 function toggleMeasure() {
+  if (selectedWorkspace.value.selectedAlternateLineElement != null) {
+    const line = getSelectedAlternateLine();
+    if (line != null) {
+      const last = line.elements.length - 1;
+      toggleMeasureIn(line, last, last);
+    }
+    return;
+  }
   const range = getRangeForMeasure();
   if (range == null) {
     return;
   }
-  const { start, end } = range;
-  const analysis = getNumberedMeasures();
+  toggleMeasureIn(activeStaff.value, range.start, range.end);
+}
+
+function toggleMeasureIn(list: BarList, start: number, end: number) {
+  const analysis = getLastBarAnalysis(toRaw(list.elements));
   if (analysis != null) {
-    applyMeasureEdit(
-      toggleNumberedMeasure(toRaw(activeStaff.value), analysis, start, end),
-    );
+    applyMeasureEdit(toggleNumberedMeasure(toRaw(list), analysis, start, end));
   }
 }
 
@@ -7714,31 +7747,24 @@ function toggleMeasure() {
 // The element stays selected, so pressing again removes the bar. Where Bar
 // acts on measures, there are no single bars to put before an element.
 function toggleBarBeforeSelection(role: BarRole) {
-  const element = selectedElement.value;
+  const target = getBarTarget();
   const canInsert =
     role === BarRole.MeasureEdge
       ? canInsertBarBefore.value
       : canInsertSubdivision.value;
-  if (
-    !canInsert ||
-    element == null ||
-    selectedWorkspace.value.selectedAlternateLineElement != null
-  ) {
+  if (!canInsert || target == null) {
     return;
   }
 
   const { barHeight } = score.value.pageSetup;
-  applyBarEdit(toggleBarBefore(activeStaff.value, element, role, barHeight));
+  applyBarEdit(toggleBarBefore(target.list, target.element, role, barHeight));
 }
 
 // The bar types of the toolbar and the W shortcuts. Only Bars Only lets the
 // user choose them; in the other styles the style decides. The element stays
 // selected, so pressing again moves the bar (see cycleBarType).
 function setBarType(glyph: MeasureBar) {
-  if (
-    !barTypesAreChosen(score.value.pageSetup.barStylePreset) ||
-    selectedWorkspace.value.selectedAlternateLineElement != null
-  ) {
+  if (!barTypesAreChosen(score.value.pageSetup.barStylePreset)) {
     return;
   }
 
@@ -7753,9 +7779,9 @@ function setBarType(glyph: MeasureBar) {
     return;
   }
 
-  const element = selectedElement.value;
-  if (element != null) {
-    applyBarEdit(cycleBarType(activeStaff.value, element, glyph));
+  const target = getBarTarget();
+  if (target != null) {
+    applyBarEdit(cycleBarType(target.list, target.element, glyph));
   }
 }
 

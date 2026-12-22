@@ -20,7 +20,7 @@ import { PageSetup } from '@/models/PageSetup';
 
 import { applyBarChanges } from './BarEditing';
 import { getNumberBarsInList } from './BarSettlement';
-import { applyBarStylePreset } from './BarStyles';
+import { applyBarStylePreset, parseSourceBarStyle } from './BarStyles';
 import { fitCopiedFootnote, fitCopiedMeasures } from './CopiedMeasures';
 
 const { Three } = MeasureNumber;
@@ -141,6 +141,28 @@ describe('fitCopiedMeasures', () => {
     expect(line.startBar).toBeNull();
     expect(body.staff.startBar).toBeNull();
     expect(footnote.staff.startBar).toEqual(subdivision);
+  });
+
+  it('fits neumes stored before bar styles as from Bars Only', () => {
+    const theseos = createBar(BarRole.Subdivision, {
+      glyph: MeasureBar.MeasureBarTheseos,
+    });
+    const double = createBar(BarRole.MeasureEdge, {
+      glyph: MeasureBar.MeasureBarDouble,
+    });
+    const elements = [new NoteElement(), new NoteElement(), new NoteElement()];
+    elements[0].barAfter = theseos;
+    elements[1].barAfter = double;
+    const footnote = new Footnote();
+    footnote.staff.elements = elements.map((note) => note.clone());
+
+    const previous = parseSourceBarStyle(undefined);
+    fitCopiedMeasures(elements, [], previous, simonos, end);
+    const body = fitCopiedFootnote(footnote, previous, simonos);
+    for (const fitted of [elements, body.staff.elements]) {
+      expect(fitted[0].barAfter).toBeNull();
+      expect(fitted[1].barAfter).toEqual({ ...double, glyph: null });
+    }
   });
 
   it('does the same in alternate lines and footnotes, without changing the originals', () => {

@@ -320,7 +320,6 @@ const LEGACY_BEAT_NUMBER_FONT_SIZE_RATIO = Unit.fromPt(9.5) / Unit.fromPt(20);
 /** Gives a score saved before the Beat Number style one that looks alike. */
 function applyLegacyBeatNumberStyle(
   styles: ParagraphStyle[],
-  neumeFontSize: number,
   saved: PageSetup_v1,
 ) {
   const beatNumber = getRequiredParagraphStyleById(
@@ -332,7 +331,7 @@ function applyLegacyBeatNumberStyle(
     resolveParagraphStyle(styles, beatNumber.parentStyleId),
     {
       color: saved.measureNumberDefaultColor ?? '#000000',
-      fontSize: neumeFontSize * LEGACY_BEAT_NUMBER_FONT_SIZE_RATIO,
+      fontSize: saved.neumeDefaultFontSize * LEGACY_BEAT_NUMBER_FONT_SIZE_RATIO,
       strokeWidth: saved.measureNumberDefaultStrokeWidth ?? 0,
     },
   );
@@ -2114,11 +2113,7 @@ export class SaveService {
         (style) => style.id === BUILT_IN_PARAGRAPH_STYLE_IDS.BeatNumber,
       )
     ) {
-      applyLegacyBeatNumberStyle(
-        score.paragraphStyles,
-        score.pageSetup.neumeDefaultFontSize,
-        s.pageSetup,
-      );
+      applyLegacyBeatNumberStyle(score.paragraphStyles, s.pageSetup);
     }
     if (hasLegacyStyleDefaults) {
       migrateLegacyParagraphStyleOverrides(s, score.paragraphStyles);
@@ -2757,11 +2752,7 @@ export class SaveService {
       applyLegacyModeKeyStyleDefaults(styles, savedPageSetup);
     }
     if (savedPageSetup?.measureNumberDefaultColor != null) {
-      applyLegacyBeatNumberStyle(
-        styles,
-        savedPageSetup.neumeDefaultFontSize,
-        savedPageSetup,
-      );
+      applyLegacyBeatNumberStyle(styles, savedPageSetup);
     }
     return styles;
   }

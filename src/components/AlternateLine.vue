@@ -20,7 +20,7 @@
 </template>
 
 <script setup lang="ts">
-import type { PropType } from 'vue';
+import type { CSSProperties, PropType } from 'vue';
 import {
   computed,
   onBeforeUnmount,
@@ -30,7 +30,6 @@ import {
   watch,
 } from 'vue';
 
-import type { BeatNumberCss } from '@/composables/useBeatNumberCss';
 import type { AlternateLineElement, NoteElement } from '@/models/Element';
 import { ElementType } from '@/models/Element';
 import type { PageSetup } from '@/models/PageSetup';
@@ -50,7 +49,7 @@ const props = defineProps({
     required: true,
   },
   beatNumberCss: {
-    type: Object as PropType<BeatNumberCss>,
+    type: Object as PropType<CSSProperties>,
     required: true,
   },
   editing: {

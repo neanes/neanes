@@ -280,8 +280,7 @@ import {
 import { normalizeFootnoteMarker } from '@/services/FootnoteMarker';
 import { LayoutService } from '@/services/LayoutService';
 import { TextMeasurementService } from '@/services/TextMeasurementService';
-import { resolveFontStyle } from '@/utils/fontStyle';
-import { getFontFamilyWithFallback } from '@/utils/getFontFamilyWithFallback';
+import { getParagraphStyleCss } from '@/utils/paragraphStyleCss';
 
 const props = defineProps<{
   footnote: Footnote;
@@ -421,28 +420,14 @@ function neighborStyle(
     width: `${element.neumeWidth * 2}px`,
   };
 }
-const previewMarkerStyle = computed(() => {
-  const style = referenceTypography.value;
-  const font = resolveFontStyle(style.fontFamily, style.fontStyle);
-  return {
-    [props.pageSetup.melkiteRtl ? 'right' : 'left']:
-      `${previewPosition.value.left * 2}px`,
-    top: `${previewPosition.value.top * 2}px`,
-    fontSize: `${style.fontSize * 2}px`,
-    fontFamily: getFontFamilyWithFallback(font.cssFontFamily),
-    fontStyle: font.cssFontStyle,
-    fontWeight: font.cssFontWeight,
-    color: style.color,
-    lineHeight: 1,
-    WebkitTextStrokeWidth: `${style.strokeWidth * 2}px`,
-    WebkitTextStrokeColor: style.strokeColor,
-    fontVariantCaps: style.fontVariantCaps,
-    fontVariantNumeric: style.fontVariantNumeric,
-    fontVariantLigatures: style.fontVariantLigatures,
-    fontVariantAlternates: style.fontVariantAlternates,
-    textDecoration: style.textDecoration,
-  } as CSSProperties;
-});
+// The preview sets --zoom, which the shared CSS follows.
+const previewMarkerStyle = computed<CSSProperties>(() => ({
+  ...getParagraphStyleCss(referenceTypography.value),
+  [props.pageSetup.melkiteRtl ? 'right' : 'left']:
+    `${previewPosition.value.left * 2}px`,
+  top: `${previewPosition.value.top * 2}px`,
+  lineHeight: 1,
+}));
 const previewHandleStyle = computed(() => {
   const { inkBox } = previewPosition.value;
   const { neumeFontAscent, neumeFontHeight } =

@@ -159,7 +159,7 @@ import {
   getBeatNumberBox,
   getBeatNumberFont,
   getBeatNumberPosition,
-  getBeatNumberText,
+  measureBeatNumber,
 } from './BeatNumbers';
 import { fontService } from './FontService';
 import { automaticFootnoteMarker } from './FootnoteMarker';
@@ -8272,11 +8272,7 @@ export class LayoutService {
               pageSetup.neumeDefaultFontFamily,
             ),
             pageSetup.neumeDefaultFontSize,
-            TextMeasurementService.getCachedInkBounds(
-              getBeatNumberText(number),
-              beatNumberFont.css,
-              beatNumberFont.fontVariantCaps,
-            ),
+            measureBeatNumber(number, beatNumberFont),
             beatNumberFont.strokeWidth,
           );
 

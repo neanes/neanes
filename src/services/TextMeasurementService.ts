@@ -25,9 +25,6 @@ export interface FontVerticalMetrics {
 // resolved face is available when first measured and does not change afterward.
 const fontVerticalMetricsCache = new Map<string, FontVerticalMetrics>();
 
-// Ink bounds of short texts drawn many times (see getCachedInkBounds).
-const inkBoundsCache = new Map<string, Readonly<InkBounds>>();
-
 // The canvas font shorthand cannot express font-variant-caps values other
 // than small-caps, so caps are applied through the context's fontVariantCaps
 // property instead. The owned CSS keywords are all valid canvas values;
@@ -120,31 +117,6 @@ export class TextMeasurementService {
         metrics.actualBoundingBoxRight - metrics.width,
       ),
     };
-  }
-
-  /**
-   * getInkBounds for a text from a small set, such as the beat numbers. Kept
-   * until clearInkBounds: do not use it for text that users type.
-   */
-  public static getCachedInkBounds(
-    text: string,
-    font: string,
-    fontVariantCaps = 'normal',
-  ): Readonly<InkBounds> {
-    const key = `${text}|${fontVariantCaps}|${font}`;
-    let bounds = inkBoundsCache.get(key);
-
-    if (bounds === undefined) {
-      bounds = this.getInkBounds(text, font, fontVariantCaps);
-      inkBoundsCache.set(key, bounds);
-    }
-
-    return bounds;
-  }
-
-  /** Drops cached bounds that a font still loading may have given. */
-  public static clearInkBounds() {
-    inkBoundsCache.clear();
   }
 
   public static getTextHeight(

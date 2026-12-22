@@ -2110,7 +2110,6 @@ watch(playbackSettingsDialogIsOpen, (isOpen, wasOpen) => {
 
 function onLayoutFontsChanged() {
   layoutChanges = null;
-  TextMeasurementService.clearInkBounds();
   liveLayout.clearMeasurements();
   invalidateLiveLayout();
   saveDebounced();

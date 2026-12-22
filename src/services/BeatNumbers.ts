@@ -10,7 +10,10 @@ import { resolveFontCss } from '@/utils/fontStyle';
 
 import { fontService } from './FontService';
 import { NeumeMappingService } from './NeumeMappingService';
-import type { InkBounds } from './TextMeasurementService';
+import {
+  type InkBounds,
+  TextMeasurementService,
+} from './TextMeasurementService';
 
 // Beat numbers are text in the Beat Number paragraph style. The music font
 // only says where they go: each neume has an anchor for them.
@@ -35,6 +38,8 @@ export interface BeatNumberFont {
   css: string;
   fontVariantCaps: string;
   strokeWidth: number;
+  // The numbers measured so far (see measureBeatNumber).
+  inkBounds: Map<MeasureNumber, InkBounds>;
 }
 
 export function getBeatNumberFont(styles: ParagraphStyle[]): BeatNumberFont {
@@ -43,7 +48,22 @@ export function getBeatNumberFont(styles: ParagraphStyle[]): BeatNumberFont {
     css: resolveFontCss(style),
     fontVariantCaps: style.fontVariantCaps ?? 'normal',
     strokeWidth: style.strokeWidth,
+    inkBounds: new Map(),
   };
+}
+
+/** The ink of a number's text, measured once per BeatNumberFont. */
+export function measureBeatNumber(number: MeasureNumber, font: BeatNumberFont) {
+  let ink = font.inkBounds.get(number);
+  if (ink === undefined) {
+    ink = TextMeasurementService.getInkBounds(
+      getBeatNumberText(number),
+      font.css,
+      font.fontVariantCaps,
+    );
+    font.inkBounds.set(number, ink);
+  }
+  return ink;
 }
 
 /**

@@ -27,10 +27,9 @@
       class="beat-number"
       :class="{ 'unprinted-number': !hasMeasureNumber }"
       :style="beatNumberPosition"
-      ><span
-        :style="alternateLine ? beatNumberCss.alternate : beatNumberCss.main"
-        >{{ getBeatNumberText(shownNumber) }}</span
-      ></span
+      ><span :style="beatNumberCss">{{
+        getBeatNumberText(shownNumber)
+      }}</span></span
     >
     <span v-else-if="needsNumber" class="uncounted-number">?</span>
     <Neume :neume="note.quantitativeNeume" :style="neumeStyle" />
@@ -145,7 +144,7 @@
 
 <script setup lang="ts">
 import { PhWarning } from '@phosphor-icons/vue';
-import type { PropType, StyleValue } from 'vue';
+import type { CSSProperties, PropType, StyleValue } from 'vue';
 import { computed, toRaw } from 'vue';
 
 import Neume from '@/components/NeumeGlyph.vue';
@@ -156,7 +155,6 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
-import type { BeatNumberCss } from '@/composables/useBeatNumberCss';
 import type { Bar } from '@/models/Bar';
 import type { NoteElement } from '@/models/Element';
 import {
@@ -186,7 +184,7 @@ const props = defineProps({
   },
   // Shared by all notes (see useBeatNumberCss).
   beatNumberCss: {
-    type: Object as PropType<BeatNumberCss>,
+    type: Object as PropType<CSSProperties>,
     required: true,
   },
   alternateLine: {

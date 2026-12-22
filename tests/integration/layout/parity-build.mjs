@@ -1,6 +1,9 @@
 // Build from the target checkout. Inject the same test-only capture into both
 // editor versions, at publication before visibility and measured heights change.
+// Also expose the save, layout and bar editing code for bar-parity.mjs.
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -39,12 +42,46 @@ function captureLayout(workspace, pages) {
   };
 }
 
+// The code bar-parity.mjs runs in the renderer. Master has no bar editing
+// modules: its bar buttons only set two fields.
+const barModules = {
+  SaveService: '@/services/SaveService',
+  LayoutService: '@/services/LayoutService',
+  Element: '@/models/Element',
+  Score: '@/models/Score',
+  NeumeReplacements: '@/models/NeumeReplacements',
+  BarEditing: '@/services/BarEditing',
+  BarPass: '@/services/BarPass',
+  BarSettlement: '@/services/BarSettlement',
+};
+const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
+const commit = git('rev-parse', 'HEAD');
+const sourceChanged = git('status', '--porcelain', '--', 'src') !== '';
+
+function exposeBarModules(source) {
+  const modules = Object.entries(barModules).filter(([, id]) =>
+    existsSync(path.join(process.cwd(), `${id.replace('@', 'src')}.ts`)),
+  );
+  return [
+    source,
+    ...modules.map(([name, id]) => `import * as parity${name} from '${id}';`),
+    `window.__neanesBarParity = {
+      commit: ${JSON.stringify(commit)},
+      sourceChanged: ${sourceChanged},
+      ${modules.map(([name]) => `${name}: { ...parity${name} },`).join('\n')}
+    };`,
+  ].join('\n');
+}
+
 await build({
   plugins: [
     {
       name: 'layout-parity-capture',
       enforce: 'pre',
       transform(source, id) {
+        if (id.endsWith('/src/main.ts')) {
+          return exposeBarModules(source);
+        }
         if (id.endsWith('/src/utils/TestFileGenerator.ts')) {
           // Random uses UUIDs as lyrics. Supply deterministic UUID-shaped text
           // without changing its lengths or replacing the generator.

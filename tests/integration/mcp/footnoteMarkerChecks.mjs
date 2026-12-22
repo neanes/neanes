@@ -204,11 +204,14 @@ export async function checkFootnoteMarkerCollisionSpacing(
         changes: {
           melkiteRtl: rtl,
           neumeDefaultFontFamily: rtl ? 'NeanesRTL' : 'Neanes',
-          barHeight: scenario.bar === 'MeasureBarRight' ? 'Full' : 'Half',
           // Karas, with the end-side bars of the style this scenario was
           // written for.
           ...(isDouble
-            ? { barStylePreset: 'Karas', barMeasureSides: 'End' }
+            ? {
+                barStylePreset: 'Karas',
+                barHeight: 'Half',
+                barMeasureSides: 'End',
+              }
             : {}),
         },
       });
@@ -226,6 +229,10 @@ export async function checkFootnoteMarkerCollisionSpacing(
                 ? { footnoteOffsetY: scenario.offsetY ?? 0 }
                 : {}),
               ...(index === 0 ? { barAfterRole: scenario.role } : {}),
+              // Karas draws the double itself.
+              ...(index === 0 && !isDouble
+                ? { barAfterGlyph: scenario.bar }
+                : {}),
               ...(index === 1 && isDouble
                 ? { barAfterRole: 'Subdivision' }
                 : {}),

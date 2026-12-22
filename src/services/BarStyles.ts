@@ -19,6 +19,7 @@ import {
 import type { PageSetup } from '@/models/PageSetup';
 
 import { applyBarChanges } from './BarEditing';
+import { getPlainGlyph } from './BarGlyphs';
 import { applyBarSlots } from './BarPass';
 import { getNumberBarsInList } from './BarSettlement';
 import { beatNumbersAreCounted } from './MeasureDerivation';
@@ -32,6 +33,7 @@ export type BarStyleSettings = Pick<
   | 'barMeasureSides'
   | 'barPrintBeatNumbers'
   | 'barMartyriaPlacement'
+  | 'barMartyriaIncludesRightAligned'
   | 'barLineBreak'
 >;
 
@@ -80,6 +82,7 @@ const barStylePresets: Record<
     barMeasureSides: BarMeasureSides.End,
     barPrintBeatNumbers: true,
     barMartyriaPlacement: BarMartyriaPlacement.After,
+    barMartyriaIncludesRightAligned: false,
     barLineBreak: BarLineBreak.End,
   },
   // Every measure is marked with half bars on both sides.
@@ -88,6 +91,7 @@ const barStylePresets: Record<
     barMeasureSides: BarMeasureSides.Both,
     barPrintBeatNumbers: true,
     barMartyriaPlacement: BarMartyriaPlacement.Above,
+    barMartyriaIncludesRightAligned: false,
     barLineBreak: BarLineBreak.Both,
   },
 };
@@ -110,9 +114,15 @@ export const barStyleOptionKeys: Record<
     'barPrintBeatNumbers',
     'barHeight',
     'barMartyriaPlacement',
+    'barMartyriaIncludesRightAligned',
     'barLineBreak',
   ],
-  [BarStylePreset.Karas]: ['barHeight', 'barMartyriaPlacement', 'barLineBreak'],
+  [BarStylePreset.Karas]: [
+    'barHeight',
+    'barMartyriaPlacement',
+    'barMartyriaIncludesRightAligned',
+    'barLineBreak',
+  ],
 };
 
 // The local storage key of the options last chosen in each style.
@@ -130,6 +140,7 @@ export function getBarStyle(pageSetup: BarStyleSettings): BarStyleSettings {
     barMeasureSides: pageSetup.barMeasureSides,
     barPrintBeatNumbers: pageSetup.barPrintBeatNumbers,
     barMartyriaPlacement: pageSetup.barMartyriaPlacement,
+    barMartyriaIncludesRightAligned: pageSetup.barMartyriaIncludesRightAligned,
     barLineBreak: pageSetup.barLineBreak,
   };
 }
@@ -153,8 +164,7 @@ export function applyBarStylePreset(
 /**
  * Selects a style while editing a score's style, with the options remembered
  * for it, if any. Remembered options can include ones the user cannot choose:
- * going back to the score's own style restores all of its options, and an old
- * score opens with Bars Only at the height of its bars.
+ * going back to the score's own style restores all of its options.
  */
 export function selectBarStylePreset(
   target: BarStyleSettings,
@@ -208,6 +218,7 @@ const barStyleOptionIsValid: {
   barMeasureSides: (value) => isEnumValue(BarMeasureSides, value),
   barPrintBeatNumbers: (value) => typeof value === 'boolean',
   barMartyriaPlacement: (value) => isEnumValue(BarMartyriaPlacement, value),
+  barMartyriaIncludesRightAligned: (value) => typeof value === 'boolean',
   barLineBreak: (value) => isEnumValue(BarLineBreak, value),
 };
 
@@ -327,7 +338,10 @@ function createSamplePart(
   });
   notes[0].measureNumber = number;
   if (bar != null) {
-    notes[notes.length - 1].barAfter = createBar(bar);
+    // Only Bars Only uses the glyph.
+    notes[notes.length - 1].barAfter = createBar(bar, {
+      glyph: getPlainGlyph(bar, BarHeight.Half),
+    });
   }
   return notes;
 }

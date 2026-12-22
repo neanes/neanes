@@ -139,6 +139,7 @@ export class PageSetup {
   public barLineBreak: BarLineBreak | undefined = undefined;
   public barMeasureSides: BarMeasureSides | undefined = undefined;
   public barMartyriaPlacement: BarMartyriaPlacement | undefined = undefined;
+  public barMartyriaIncludesRightAligned: boolean | undefined = undefined;
   public noteIndicatorDefaultColor = '#ED0000';
   public noteIndicatorDefaultStrokeWidth = 0;
   public isonDefaultColor = '#ED0000';

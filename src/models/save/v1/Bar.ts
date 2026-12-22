@@ -47,6 +47,7 @@ export class Bar {
   public glyph: MeasureBar | undefined = undefined;
   public startsMeasure: boolean | undefined = undefined;
   public startOnly: boolean | undefined = undefined;
+  public onMartyria: boolean | undefined = undefined;
   public offsetX: number | undefined = undefined;
   public offsetY: number | undefined = undefined;
 }

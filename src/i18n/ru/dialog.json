@@ -388,6 +388,7 @@
     "barMartyriaPlacement": "Черта рядом с мартирией",
     "barMartyriaAbove": "Над мартирией",
     "barMartyriaAfter": "После мартирии",
+    "barMartyriaIncludesRightAligned": "Применять к мартириям, выровненным по правому краю",
     "barLineBreak": "Черта при переносе строки",
     "barLineBreakEnd": "В конце строки",
     "barLineBreakStart": "В начале следующей строки",

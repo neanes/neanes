@@ -55,11 +55,12 @@ describe('MCP token efficiency contracts', () => {
     // Includes the start bar of a staff or alternate line.
     // Includes the Print beat numbers page setting.
     // Includes startOnly on the start bar.
+    // Includes the marker of a bar placed on the martyria after it.
     expect(sizes.inventory).toBeLessThan(169700);
     expect(sizes.inputs).toBeLessThan(57300);
     expect(sizes.outputs).toBeLessThan(86500);
     expect(sizes.inputView).toBeLessThan(79900);
-    expect(sizes.elementOutput).toBeLessThan(5200);
+    expect(sizes.elementOutput).toBeLessThan(5250);
   });
 
   it('keeps style ID discovery smaller than complete definitions', () => {

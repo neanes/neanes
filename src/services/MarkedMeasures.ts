@@ -187,6 +187,14 @@ export class BarChangeSet {
     });
   }
 
+  /** The bar at a position once changed. */
+  public get(position: BeatBoundary): Bar | null {
+    const changed = this.values.get(`${position.index} ${position.position}`);
+    return changed === undefined
+      ? getBarAt(this.list, position)
+      : changed.value;
+  }
+
   /**
    * Removes the measure from `start` to `end` with its subdivisions. An edge
    * shared with the measure beside it stays for that one.

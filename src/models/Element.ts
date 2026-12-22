@@ -950,9 +950,10 @@ export class MartyriaElement extends FootnoteAnchorElement {
   }
 
   /**
-   * The left bar as drawn: an Above bar is hidden when the martyria starts a
-   * line and the style draws bars at a break only at the end of the line, or
-   * when it ends a line and the style draws them only at the start.
+   * The left bar as drawn: it is hidden when the martyria starts a line and the
+   * style draws bars at a break only at the end of the line. An Above bar is
+   * also hidden when the martyria ends a line and the style draws them only at
+   * the start.
    */
   public get drawnMeasureBarLeft() {
     return this.computedMeasureBarLeftAtLineStart ||
@@ -985,9 +986,12 @@ export class MartyriaElement extends FootnoteAnchorElement {
   public tempoLeftSpacing: number = 0;
   public tempoRightSpacing: number = 0;
   public computedTempoLeftOffsetX: number = 0;
-  // Set by layout when an Above left bar is hidden at a line start (see
+  // Set by layout when the left bar is hidden at a line start (see
   // drawnMeasureBarLeft).
   public computedMeasureBarLeftAtLineStart: boolean = false;
+  // The room a left bar that takes any gives back when it is hidden at a line
+  // start (see LayoutService).
+  public computedLineStartBarReduction: number = 0;
   public computedMeasureBarLeftAtLineStartPrevious: boolean = false;
   // Set by layout when an Above left bar is hidden at a line end because the
   // next line starts with it (see drawnMeasureBarLeft).

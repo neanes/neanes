@@ -149,10 +149,58 @@ describe('migrateLegacyBars', () => {
 
     migrate(elements);
 
-    expect(elements[0].barAfter).toEqual(bar(MeasureBarShortDouble));
+    expect(elements[0].barAfter).toEqual(
+      bar(MeasureBarShortDouble, { onMartyria: true }),
+    );
     expect(slots(elements)).toEqual([
       [null, null],
       [null, null],
+    ]);
+  });
+
+  it('marks the left bar of a martyria, not the bar of the neume before it', () => {
+    const load = (right: MeasureBar | null, left: MeasureBar | null) => {
+      const elements = [note(undefined, null, right), martyria(left)];
+      migrate(elements);
+      return elements[0].barAfter;
+    };
+
+    expect(load(null, MeasureBarRight)).toEqual(
+      bar(MeasureBarRight, { onMartyria: true }),
+    );
+    expect(load(MeasureBarTop, null)).toEqual(bar(MeasureBarTop));
+    // One bar stays: the stronger, or the neume's on a tie.
+    expect(load(MeasureBarTop, MeasureBarTop)).toEqual(bar(MeasureBarTop));
+    expect(load(MeasureBarTop, MeasureBarDouble)).toEqual(
+      bar(MeasureBarDouble, { onMartyria: true }),
+    );
+
+    const elements = [martyria(MeasureBarTop)];
+    expect(migrate(elements)).toEqual(bar(MeasureBarTop, { onMartyria: true }));
+  });
+
+  it('draws loaded bars on a right-aligned martyria where they were', () => {
+    const load = (left: MeasureBar | null, right: MeasureBar | null) => {
+      const middle = martyria(left);
+      middle.alignRight = true;
+      middle.measureBarRight = right;
+      const elements = [note(), middle, note()];
+      migrate(elements);
+      applyBarSlots(elements, style(BarHeight.Half));
+      return slots(elements).slice(0, 2);
+    };
+
+    expect(load(MeasureBarTop, null)).toEqual([
+      [null, null],
+      [MeasureBarTopAbove, null],
+    ]);
+    expect(load(MeasureBarRight, null)).toEqual([
+      [null, null],
+      [MeasureBarRight, null],
+    ]);
+    expect(load(null, MeasureBarTop)).toEqual([
+      [null, null],
+      [null, MeasureBarTop],
     ]);
   });
 
@@ -242,7 +290,7 @@ describe('bar serialization', () => {
     const second = note(QuantitativeNeume.RunningElaphron);
     second.barInside = bar(MeasureBarShortTheseos);
     const third = martyria();
-    third.barAfter = createBar(BarRole.Subdivision, { offsetX: 1 });
+    third.barAfter = bar(MeasureBarShortTheseos, { offsetX: 1 });
     score.staff.elements = [first, second, third];
 
     const saved = save(score);
@@ -275,12 +323,28 @@ describe('bar serialization', () => {
     const loaded = SaveService.LoadScoreFromJson(saved);
 
     expect(loaded.staff.elements.map((e) => e.barAfter)).toEqual([
-      bar(MeasureBarShortDouble),
+      bar(MeasureBarShortDouble, { onMartyria: true }),
       bar(MeasureBarTheseos),
       null,
     ]);
     // Legacy bars were drawn at both ends of a line break.
     expect(loaded.pageSetup.barLineBreak).toBe(BarLineBreak.Both);
+  });
+
+  it('round-trips the marker of a bar on a martyria, and omits the default', () => {
+    const score = new Score();
+    score.staff.elements = [note(), martyria()];
+    score.staff.elements[0].barAfter = createBar(BarRole.MeasureEdge);
+    score.staff.startBar = createBar(BarRole.MeasureEdge);
+    expect(JSON.stringify(save(score))).not.toContain('onMartyria');
+
+    score.staff.elements[0].barAfter.onMartyria = true;
+    score.staff.startBar.onMartyria = true;
+    const loaded = SaveService.LoadScoreFromJson(
+      JSON.parse(JSON.stringify(save(score))),
+    );
+    expect(loaded.staff.elements[0].barAfter?.onMartyria).toBe(true);
+    expect(loaded.staff.startBar?.onMartyria).toBe(true);
   });
 
   it('migrates and keeps bars on alternate lines', () => {
@@ -331,6 +395,8 @@ describe('bar serialization', () => {
     score.pageSetup.barLineBreak = BarLineBreak.Start;
     score.pageSetup.barMeasureSides = BarMeasureSides.Both;
     score.pageSetup.barMartyriaPlacement = BarMartyriaPlacement.After;
+    expect(JSON.stringify(save(score))).not.toContain('IncludesRightAligned');
+    score.pageSetup.barMartyriaIncludesRightAligned = true;
 
     const loaded = SaveService.LoadScoreFromJson(save(score));
 
@@ -340,6 +406,7 @@ describe('bar serialization', () => {
       barLineBreak: BarLineBreak.Start,
       barMeasureSides: BarMeasureSides.Both,
       barMartyriaPlacement: BarMartyriaPlacement.After,
+      barMartyriaIncludesRightAligned: true,
     });
   });
 });

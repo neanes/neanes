@@ -77,6 +77,7 @@ export const pageSetupSchema = z.strictObject({
   barLineBreak: z.enum(BarLineBreak),
   barMeasureSides: z.enum(BarMeasureSides),
   barMartyriaPlacement: z.enum(BarMartyriaPlacement),
+  barMartyriaIncludesRightAligned: z.boolean(),
   noteIndicatorDefaultColor: z.string(),
   noteIndicatorDefaultStrokeWidth: z.number().nonnegative(),
   isonDefaultColor: z.string(),

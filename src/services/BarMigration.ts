@@ -1,5 +1,5 @@
 import type { Bar } from '@/models/Bar';
-import { BarHeight, createBar, getBarRoleForGlyph } from '@/models/Bar';
+import { createBar, getBarRoleForGlyph } from '@/models/Bar';
 import type { MartyriaElement, NoteElement } from '@/models/Element';
 import { ElementType } from '@/models/Element';
 import {
@@ -8,18 +8,9 @@ import {
   toInlineMeasureBar,
 } from '@/models/NeumeReplacements';
 import type { MeasureBar } from '@/models/Neumes';
-import type { Score } from '@/models/Score';
 
 import type { BarList } from './BarEditing';
-import {
-  applyBarChanges,
-  getBarLists,
-  getOverrides,
-  mergeBars,
-  toBarChange,
-  withType,
-} from './BarEditing';
-import { getGlyphHeight } from './BarGlyphs';
+import { mergeBars } from './BarEditing';
 import { setBarSlots } from './BarSlots';
 
 // Loading older files. They store bars in slots on each neume or martyria
@@ -30,9 +21,11 @@ function barFromLegacyGlyph(
   glyph: MeasureBar,
   offsetX: number | null = null,
   offsetY: number | null = null,
+  onMartyria = false,
 ) {
   return createBar(getBarRoleForGlyph(glyph), {
     glyph: toInlineMeasureBar(glyph),
+    onMartyria,
     offsetX,
     offsetY,
   });
@@ -45,9 +38,10 @@ function barFromLegacyGlyph(
  * - A right bar on X becomes a boundary after X.
  * - An "Above" left bar on a neume with a split point becomes the boundary
  *   inside that neume. On a martyria, "Above" only means the bar is drawn
- *   above the martyria, so it is a boundary before the martyria.
+ *   above the martyria, so it is a boundary before the martyria. A left bar
+ *   on a martyria is marked as placed on it (see Bar.onMartyria).
  * - A theseos becomes a subdivision; every other glyph is a measure edge.
- *   The legacy glyph is kept as the boundary's glyph override, and legacy
+ *   The legacy glyph is kept as the bar's type, and legacy
  *   offsets move to the boundary.
  * - Two bars on one boundary keep the stronger (see getBarStrength).
  * - A left bar on the first element becomes the list's start bar.
@@ -108,7 +102,10 @@ export function migrateLegacyBars(list: BarList) {
       const martyria = element as MartyriaElement;
 
       if (martyria.measureBarLeft != null) {
-        addAfter(index - 1, barFromLegacyGlyph(martyria.measureBarLeft));
+        addAfter(
+          index - 1,
+          barFromLegacyGlyph(martyria.measureBarLeft, null, null, true),
+        );
       }
 
       if (martyria.measureBarRight != null) {
@@ -118,38 +115,4 @@ export function migrateLegacyBars(list: BarList) {
       setBarSlots(martyria, null, null);
     }
   });
-}
-
-/**
- * Finishes loading a score whose bars all came from migrateLegacyBars: each
- * has its old glyph as an override. Sets the score's bar height to that of
- * most of its bars (half on a tie or without bars), then drops the overrides
- * Bars Only, the style of such a score, draws anyway at that height. No drawn
- * glyph changes.
- *
- * Runs once per score, after loading: the height covers the main staff,
- * footnotes and alternate lines together.
- */
-export function settleMigratedBars(score: Score) {
-  const overrides = getBarLists(score).flatMap(getOverrides);
-  if (overrides.length === 0) {
-    return;
-  }
-  const full = overrides.filter(
-    ({ bar }) => getGlyphHeight(bar.glyph) === BarHeight.Full,
-  ).length;
-  const barHeight =
-    full > overrides.length / 2 ? BarHeight.Full : BarHeight.Half;
-  score.pageSetup.barHeight = barHeight;
-  applyBarChanges(
-    getBarLists(score).flatMap((list) =>
-      getOverrides(list).map(({ position, bar }) =>
-        toBarChange(
-          list,
-          position,
-          withType(bar, { glyph: bar.glyph, barHeight }),
-        ),
-      ),
-    ),
-  );
 }

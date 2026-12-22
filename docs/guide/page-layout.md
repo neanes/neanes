@@ -98,7 +98,7 @@ The **Bars and Measures** section chooses how bars are drawn and measures are co
 
 With **Not Printed**, only the stretches you mark are measures: select the neumes and press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>B</kbd>. Measures are not numbered, and any beat numbers you add are only marks and do print. The style has no options. When you switch from it to another style, the bars at both ends of each measure are drawn in that style, which may count the music between them as measures too. When you switch to it, bars you already have stay as faint lines that mark nothing until you mark measures.
 
-**Bars Only** has one option, where a bar at a line break is drawn, since line breaks can move as you edit. You choose everything else for each bar. A bar beside a martyria is drawn on the side where you put it, except that a half-height bar before the martyria goes above it.
+**Bars Only** has one option, where a bar at a line break is drawn, since line breaks can move as you edit. You choose everything else for each bar. A bar beside a martyria is drawn on the side where you put it, except that a half-height bar you put before the martyria goes above it. This includes martyriae that are aligned right.
 
 In **Karas**, a measure with a subdivision gets double bars around it, unless it is longer than 12 beats. If your scores use single bars only, mark two measures instead of a subdivided one. The options in **Simonos Petras** and **Karas** choose the bar height, where a bar beside a martyria goes, and where a bar at a line break is drawn. **Simonos Petras** also lets you choose whether bars go at the end or on both sides of a measure.
 
@@ -108,7 +108,7 @@ In these styles, a bar above a neume such as Running Elaphron, or above a martyr
 
 A bar right after a martyria follows **Bar at a line break** when the line breaks there, as a bar after a neume does: at the end of the line it is drawn after the martyria. A bar above a martyria that ends a line counts as a bar at the break: it stays above the martyria when bars are drawn at the end of the line, and moves to the start of the next line when they are drawn only at the start.
 
-In every style, a bar before a right-aligned martyria is drawn after the last neume before it, never above the martyria.
+In **Simonos Petras** and **Karas**, a bar before a right-aligned martyria is drawn after the last neume before it. Turn on **Apply to right-aligned martyriae** to draw it where **Bar beside a martyria** puts it instead: above the martyria, or after it at the right margin. If the martyria has a tempo sign above it, the bar goes after the martyria, so the two do not overlap.
 
 A score from an earlier version opens with **Bars Only** and looks the same as before. If you then choose another style, that style decides how every bar looks: bars lose the types you chose for them, such as double bars or bars of a different height. Keep a copy of the score if you may want those back. When you switch to **Bars Only** from a style that prints bars, the double bars that the style drew stay double.
 

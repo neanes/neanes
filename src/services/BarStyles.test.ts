@@ -110,6 +110,33 @@ describe('applyBarStylePreset', () => {
   );
 });
 
+describe('barMartyriaIncludesRightAligned', () => {
+  const { Karas, SimonosPetras, None, NotPrinted } = BarStylePreset;
+
+  it('is off by default and remembered for each style that offers it', () => {
+    for (const preset of [Karas, SimonosPetras]) {
+      const form = style(preset);
+      expect(form.barMartyriaIncludesRightAligned).toBe(false);
+      form.barMartyriaIncludesRightAligned = true;
+      const remembered = rememberBarStyleOptions({}, form);
+      applyBarStylePreset(form, preset);
+      expect(form.barMartyriaIncludesRightAligned).toBe(false);
+      selectBarStylePreset(form, preset, remembered);
+      expect(form.barMartyriaIncludesRightAligned).toBe(true);
+    }
+  });
+
+  it('is not an option of Bars Only or Not Printed', () => {
+    for (const preset of [None, NotPrinted]) {
+      const form = style(preset);
+      form.barMartyriaIncludesRightAligned = true;
+      expect(JSON.stringify(rememberBarStyleOptions({}, form))).not.toContain(
+        'barMartyriaIncludesRightAligned',
+      );
+    }
+  });
+});
+
 describe('selectBarStylePreset', () => {
   it('sets the defaults of a style with no remembered options', () => {
     const form = style(BarStylePreset.SimonosPetras);
@@ -306,8 +333,8 @@ describe('getBarStyleSample', () => {
       4,
       MeasureBar.MeasureBarTop,
       4,
+      MeasureBar.MeasureBarTop,
       'M',
-      MeasureBar.MeasureBarTopAbove,
     ]);
   });
 

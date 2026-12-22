@@ -21,9 +21,9 @@ export enum BarRole {
 export interface Bar {
   role: BarRole;
   /**
-   * Glyph override, or null for a plain bar of the role at the score's bar
-   * height. Only Bars Only uses it; a style change to another style removes it.
-   * Always an inline glyph, never an "Above" variant: the boundary's position
+   * The type of the bar in Bars Only, where every bar has one and no setting
+   * of the score affects it. The other styles decide how bars look, and a
+   * change to one of them sets it to null. Always an inline glyph, never an "Above" variant: the boundary's position
    * says whether it sits inside a neume.
    */
   glyph: MeasureBar | null;
@@ -39,6 +39,12 @@ export interface Bar {
    * measures, or at the start of a section.
    */
   startOnly: boolean;
+  /**
+   * Whether the bar was placed on the martyria after it, not on the element
+   * before it. It decides where Bars Only draws a bar before a martyria. The
+   * other styles keep and ignore it.
+   */
+  onMartyria: boolean;
   offsetX: number | null;
   offsetY: number | null;
 }
@@ -49,6 +55,7 @@ export function createBar(role: BarRole, overrides: Partial<Bar> = {}): Bar {
     glyph: null,
     startsMeasure: false,
     startOnly: false,
+    onMartyria: false,
     offsetX: null,
     offsetY: null,
     ...overrides,
@@ -146,7 +153,11 @@ export enum BarMeasureSides {
   Both = 'Both',
 }
 
-/** Where a bar beside an inline martyria is drawn: above it or after it. */
+/**
+ * Where a bar beside a martyria is drawn: above it or after it. A bar beside a
+ * right-aligned one follows this only if the score says so (see
+ * PageSetup.barMartyriaIncludesRightAligned).
+ */
 export enum BarMartyriaPlacement {
   Above = 'Above',
   After = 'After',

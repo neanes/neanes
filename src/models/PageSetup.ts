@@ -206,6 +206,9 @@ export class PageSetup {
   public barMeasureSides: BarMeasureSides = BarMeasureSides.End;
   public barMartyriaPlacement: BarMartyriaPlacement =
     BarMartyriaPlacement.Above;
+  // Whether barMartyriaPlacement applies to right-aligned martyriae too.
+  // Otherwise a bar beside one is drawn after the last neume.
+  public barMartyriaIncludesRightAligned = false;
   public noteIndicatorDefaultColor = '#ED0000';
   public noteIndicatorDefaultStrokeWidth = 0;
   public isonDefaultColor = '#ED0000';

@@ -4,18 +4,20 @@ import type { Bar } from '@/models/Bar';
 import {
   BarHeight,
   BarRole,
+  barTypesAreChosen,
   createBar,
   getBarRoleForGlyph,
   getBarStrength,
 } from '@/models/Bar';
 import type { MartyriaElement, ScoreElement } from '@/models/Element';
-import { ElementType, isInlineMartyria, NoteElement } from '@/models/Element';
+import { ElementType, NoteElement } from '@/models/Element';
 import { isMeasureBarAbove } from '@/models/NeumeReplacements';
 import type { MeasureBar, QuantitativeNeume } from '@/models/Neumes';
 import type { Score } from '@/models/Score';
 import { Staff } from '@/models/Staff';
 
-import { getGlyphHeight, getPlainGlyph } from './BarGlyphs';
+import type { BarGlyphStyle } from './BarGlyphs';
+import { getBarTypeGlyph, getGlyphHeight, getPlainGlyph } from './BarGlyphs';
 import type { BeatBoundary } from './BeatCounting';
 
 /**
@@ -158,6 +160,22 @@ export function findNote(
   return null;
 }
 
+export function isMartyria(
+  element: ScoreElement | undefined,
+): element is MartyriaElement {
+  return element?.elementType === ElementType.Martyria;
+}
+
+/** The bar with its marker (see Bar.onMartyria) set or cleared. */
+export function withOnMartyria<T extends Bar | null>(
+  bar: T,
+  value: boolean,
+): T {
+  return bar == null || bar.onMartyria === value
+    ? bar
+    : { ...bar, onMartyria: value };
+}
+
 export function isMeasureEdge(bar: Bar | null): bar is Bar {
   return bar?.role === BarRole.MeasureEdge;
 }
@@ -207,49 +225,30 @@ export function withoutEnd(bar: Bar | null): Bar | null {
   return bar?.startsMeasure ? { ...bar, startOnly: true } : null;
 }
 
-// A bar with another glyph override and the role it implies.
-function withGlyph(bar: Bar, glyph: MeasureBar): Bar {
+/**
+ * A bar changed to a type to choose in Bars Only, which its glyph names: single,
+ * double or theseos, at full or half height.
+ */
+export function withType(bar: Bar, glyph: MeasureBar): Bar {
   return { ...withRole(bar, getBarRoleForGlyph(glyph)), glyph };
 }
 
-/**
- * One of the six bar types (full or half height single, double or theseos) to
- * choose in Bars Only, where the user decides how each bar looks. `barHeight`
- * is the score's, at which Bars Only draws bars without a glyph override.
- */
-interface BarType {
-  glyph: MeasureBar;
-  barHeight: BarHeight;
-}
-
-function isBarType(bar: Bar, { glyph, barHeight }: BarType) {
+function isBarType(bar: Bar, glyph: MeasureBar) {
   return (
-    bar.role === getBarRoleForGlyph(glyph) &&
-    getBarTypeGlyph(bar, barHeight) === glyph
+    bar.role === getBarRoleForGlyph(glyph) && getBarTypeGlyph(bar) === glyph
   );
 }
 
-/**
- * A bar changed to a type. A glyph that Bars Only draws anyway is not stored.
- */
-export function withType(bar: Bar, { glyph, barHeight }: BarType): Bar {
-  const typed = withGlyph(bar, glyph);
-  return glyph === getPlainGlyph(typed.role, barHeight)
-    ? { ...typed, glyph: null }
-    : typed;
-}
-
-/** The glyph of the type a bar has in Bars Only. */
-export function getBarTypeGlyph(bar: Bar, barHeight: BarHeight): MeasureBar {
-  return bar.glyph ?? getPlainGlyph(bar.role, barHeight);
-}
-
-/**
- * Whether a bar is drawn at half height; `barHeight` is the score's, at which
- * bars without a glyph override draw.
- */
-export function isHalfHeight(bar: Bar, barHeight: BarHeight) {
-  return getGlyphHeight(getBarTypeGlyph(bar, barHeight)) === BarHeight.Half;
+/** Whether a bar is drawn at half height, which Bars Only leaves to the bar. */
+export function isHalfHeight(
+  bar: Bar,
+  { barStylePreset, barHeight }: BarGlyphStyle,
+) {
+  return (
+    (barTypesAreChosen(barStylePreset)
+      ? getGlyphHeight(getBarTypeGlyph(bar))
+      : barHeight) === BarHeight.Half
+  );
 }
 
 export type BarHolder = NoteElement | MartyriaElement;
@@ -258,10 +257,7 @@ export type BarHolder = NoteElement | MartyriaElement;
 export function holdsBars(
   element: ScoreElement | undefined,
 ): element is BarHolder {
-  return (
-    element?.elementType === ElementType.Note ||
-    element?.elementType === ElementType.Martyria
-  );
+  return isNote(element) || isMartyria(element);
 }
 
 /**
@@ -288,14 +284,12 @@ export function getDrawnPosition(
 /**
  * Whether a half-height bar after element `index` belongs above the next
  * neume: one with a split point never has a half-height bar directly before
- * it. A bar on an inline martyria stays with the martyria.
+ * it. A bar on a martyria stays with the martyria.
  */
 function goesAboveNext(elements: readonly ScoreElement[], index: number) {
   const next = elements[index + 1];
   return (
-    next !== undefined &&
-    hasSplitPoint(next) &&
-    !isInlineMartyria(elements[index])
+    next !== undefined && hasSplitPoint(next) && !isMartyria(elements[index])
   );
 }
 
@@ -414,7 +408,7 @@ export function cycleBar(
     return [
       toBarChange(list, position, null),
       ...(hasSplitPoint(element) && inside == null
-        ? [toElementBarChange(element, 'inside', after)]
+        ? [toElementBarChange(element, 'inside', withOnMartyria(after, false))]
         : []),
     ];
   }
@@ -473,24 +467,29 @@ export function toggleBarBefore(
  * that cannot hold bars, adds, changes or removes the one just before the
  * next neume or martyria.
  *
- * A glyph that Bars Only draws anyway is not stored.
+ * A bar between a martyria and the element before it belongs to the one it was
+ * placed on (see Bar.onMartyria), and the cycle of the other leaves it alone:
+ * the martyria's starts after it, and a neume's own bar replaces it.
  */
 export function cycleBarType(
   list: BarList,
   element: ScoreElement,
-  type: BarType,
+  type: MeasureBar,
 ): BarChange[] {
   const { elements } = list;
   const index = elements.indexOf(element);
-  const half = getGlyphHeight(type.glyph) === BarHeight.Half;
-  const added = withType(createBar(BarRole.MeasureEdge), type);
+  const half = getGlyphHeight(type) === BarHeight.Half;
+  const onMartyria = isMartyria(element);
+  const added = withType(createBar(BarRole.MeasureEdge, { onMartyria }), type);
 
   const after = positionAfter(list, index, half);
   if (after === null) {
     return [];
   }
   const barAfter = visibleBar(getBarAt(list, after));
-  if (barAfter != null) {
+  const isNextOnes =
+    holdsBars(element) && barAfter != null && isPlacedOnNext(list, after);
+  if (barAfter != null && !isNextOnes) {
     return [
       toBarChange(
         list,
@@ -514,16 +513,37 @@ export function cycleBarType(
   if (barBefore == null) {
     return [toAddedBar(list, before, added)];
   }
+  if (
+    onMartyria &&
+    !barBefore.onMartyria &&
+    holdsBars(elements[before.index])
+  ) {
+    return [
+      toAddedBar(list, after, withType(createBar(BarRole.MeasureEdge), type)),
+    ];
+  }
   return isBarType(barBefore, type)
-    ? [toBarChange(list, before, null), toBarChange(list, after, barBefore)]
+    ? [
+        toBarChange(list, before, null),
+        toBarChange(list, after, withOnMartyria(barBefore, false)),
+      ]
     : [toBarChange(list, before, withType(barBefore, type))];
+}
+
+// Whether the bar at a position was placed on the martyria after it.
+function isPlacedOnNext(list: BarList, position: BeatBoundary) {
+  return (
+    position.position === 'after' &&
+    getBarAt(list, position)?.onMartyria === true &&
+    isMartyria(list.elements[position.index + 1])
+  );
 }
 
 /** Changes the type of the bar at a position. */
 export function changeBarType(
   list: BarList,
   position: BeatBoundary,
-  type: BarType,
+  type: MeasureBar,
 ): BarChange[] {
   const bar = getBarAt(list, position);
   return bar == null || isBarType(bar, type)
@@ -575,6 +595,57 @@ export function groupAsMeasure(
   return changes;
 }
 
+/** The bars of the martyriae at the edges of a passage; null for none. */
+export interface MartyriaEdgeBars {
+  before: Bar | null;
+  after: Bar | null;
+}
+
+/**
+ * The bars at the edges of the passage first..last that belong to a martyria
+ * there, where the user places each bar (Bars Only): one before the first that
+ * was placed on it (see Bar.onMartyria), and one after the last that was not
+ * placed on the next. They go with the martyria when it is cut or copied.
+ */
+export function getMartyriaEdgeBars(
+  list: BarList,
+  first: number,
+  last: number,
+): MartyriaEdgeBars {
+  const { elements } = list;
+  const before = getBarAt(list, { index: first - 1, position: 'after' });
+  const after = elements[last].barAfter;
+  return {
+    before:
+      isMartyria(elements[first]) && before?.onMartyria === true
+        ? before
+        : null,
+    after:
+      isMartyria(elements[last]) && after?.onMartyria === false ? after : null,
+  };
+}
+
+/**
+ * What stays before the run first..last when it is cut in Bars Only: as for
+ * getBarChangesForRemoval, but the bars of a martyria at its edges go with it.
+ */
+export function getBarBeforeCutRun(
+  list: BarList,
+  first: number,
+  last: number,
+): Bar | null | undefined {
+  const { before, after } = getMartyriaEdgeBars(list, first, last);
+  if (before === null && after === null) {
+    return undefined;
+  }
+  return mergeBars(
+    before === null
+      ? getBarAt(list, { index: first - 1, position: 'after' })
+      : null,
+    after === null ? list.elements[last].barAfter : null,
+  );
+}
+
 /**
  * Keeps bars in place when elements are removed: deleting neumes never moves
  * bars. For each run of removed elements, the bar after the run moves to the
@@ -582,7 +653,9 @@ export function groupAsMeasure(
  * measure merges its two bars, keeping the stronger). Bars between removed
  * elements and inside removed neumes go with them. At the start of the staff
  * the bar becomes the start bar if the run has no neumes; else it closed
- * their measure and goes too, unless a start bar is there to merge with.
+ * their measure and goes too, unless a start bar is there to merge with or it
+ * was placed on the martyria after it (see Bar.onMartyria). A bar placed on a
+ * martyria stays marked as long as that martyria follows it.
  *
  * `getBarBeforeRun` can give the bar before the run of elements first..last
  * instead, or undefined for this rule.
@@ -612,21 +685,29 @@ export function getBarChangesForRemoval(
       first--;
     }
     const given = getBarBeforeRun?.(list, first, index);
+    const position: BeatBoundary = { index: first - 1, position: 'after' };
+    const existing = getBarAt(list, position);
+    const onMartyria = bar?.onMartyria ?? false;
     if (given !== undefined) {
-      const position: BeatBoundary = { index: first - 1, position: 'after' };
-      if (getBarAt(list, position) !== given) {
-        changes.push(toBarChange(list, position, given));
+      const kept = withOnMartyria(given, onMartyria);
+      if (existing !== kept) {
+        changes.push(toBarChange(list, position, kept));
       }
       continue;
     }
     const closesRemovedMeasure =
       first === 0 &&
       list.startBar == null &&
+      !onMartyria &&
       elements
         .slice(first, index + 1)
         .some(({ elementType }) => elementType === ElementType.Note);
-    if (bar != null && !closesRemovedMeasure) {
-      changes.push(...mergeBarBefore(list, first, bar));
+    const merged = withOnMartyria(
+      closesRemovedMeasure ? existing : mergeBars(existing, bar),
+      onMartyria,
+    );
+    if (merged !== existing) {
+      changes.push(toBarChange(list, position, merged));
     }
   }
 
@@ -669,7 +750,8 @@ function mergeBarBefore(list: BarList, index: number, bar: Bar): BarChange[] {
  *   them.
  * - With `insideMeasure`, they join the measure of the element before them:
  *   the bar after that element moves after the last of them, if that can hold
- *   a bar and has none. With `merges`, it merges with a bar there instead.
+ *   a bar and has none. With `merges`, or if it was placed on the martyria
+ *   after it (see Bar.onMartyria), it merges with a bar there instead.
  */
 export function getBarChangesForInsertion(
   list: BarList,
@@ -685,7 +767,7 @@ export function getBarChangesForInsertion(
     bar == null ||
     (index > 0 &&
       (!insideMeasure ||
-        (last.barAfter != null && !merges) ||
+        (last.barAfter != null && !merges && !bar.onMartyria) ||
         !holdsBars(last)))
   ) {
     return [];
@@ -697,16 +779,80 @@ export function getBarChangesForInsertion(
 }
 
 /**
+ * `changes`, the bar changes for elements inserted at `index`, with the marker
+ * of a bar placed on the martyria after it (see Bar.onMartyria) kept only if
+ * the bar moves after the new elements and so stays beside that martyria. The
+ * new elements' own last bar keeps its marker only before a martyria.
+ * `barBefore`, a bar that a pasted martyria brings, merges with what stays
+ * before the new elements.
+ */
+export function withInsertionMarkers(
+  list: BarList,
+  index: number,
+  inserted: readonly ScoreElement[],
+  changes: readonly BarChange[],
+  barBefore: Bar | null = null,
+): BarChange[] {
+  const last = inserted.at(-1);
+  if (last === undefined) {
+    return [...changes];
+  }
+  const position: BeatBoundary = { index: index - 1, position: 'after' };
+  const before = getBarAt(list, position);
+  const isBefore = (change: BarChange) =>
+    change.key === 'startBar'
+      ? index === 0
+      : change.key === 'barAfter' &&
+        index > 0 &&
+        change.element === list.elements[index - 1];
+  const isLast = (change: BarChange) =>
+    change.key === 'barAfter' && change.element === last;
+
+  const beforeChange = changes.find(isBefore);
+  const lastChange = changes.find(isLast);
+  const stays = beforeChange === undefined ? before : beforeChange.value;
+  const moves = beforeChange !== undefined && stays === null;
+  const ending = lastChange === undefined ? last.barAfter : lastChange.value;
+  const result = changes.filter(
+    (change) => change !== beforeChange && change !== lastChange,
+  );
+  const kept = mergeBars(withOnMartyria(stays, false), barBefore);
+  if (beforeChange !== undefined || kept !== before) {
+    result.push(toBarChange(list, position, kept));
+  }
+  const marked = withOnMartyria(
+    ending,
+    (moves && before?.onMartyria === true) ||
+      (ending?.onMartyria === true && isMartyria(list.elements[index])),
+  );
+  if (lastChange !== undefined || marked !== last.barAfter) {
+    result.push({ element: last, key: 'barAfter', value: marked });
+  }
+  return result;
+}
+
+/**
  * Bar changes when a new element replaces another in place (switching a
  * neume to a martyria, say). The bar after it moves with copyBreakStateFrom;
  * a bar inside the replaced neume stays inside if the replacement has a split
- * point and otherwise becomes the bar before it.
+ * point and otherwise becomes the bar before it. A bar placed on a replaced
+ * martyria (see Bar.onMartyria) loses its marker unless another replaces it.
  */
 export function getBarChangesForReplacement(
   list: BarList,
   replaced: ScoreElement,
   replacement: ScoreElement,
 ): BarChange[] {
+  if (isMartyria(replaced)) {
+    const position: BeatBoundary = {
+      index: list.elements.indexOf(replaced) - 1,
+      position: 'after',
+    };
+    const before = getBarAt(list, position);
+    return before?.onMartyria && !isMartyria(replacement)
+      ? [toBarChange(list, position, withOnMartyria(before, false))]
+      : [];
+  }
   if (!(replaced instanceof NoteElement) || replaced.barInside == null) {
     return [];
   }
@@ -740,24 +886,16 @@ export function withAlternateLines(staff: BarList): BarList[] {
   ];
 }
 
-interface BarOverride {
-  position: BeatBoundary;
-  bar: Bar & { glyph: MeasureBar };
-}
-
-// A list's bars that have a glyph override.
-export function getOverrides({ elements, startBar }: BarList) {
-  const overrides: BarOverride[] = [];
+/** A list's bars, not those of its alternate lines, with their positions. */
+export function getBars({ elements, startBar }: BarList) {
+  const bars: { position: BeatBoundary; bar: Bar }[] = [];
   const add = (
     index: number,
     position: BeatBoundary['position'],
     bar: Bar | null,
   ) => {
-    if (bar?.glyph != null) {
-      overrides.push({
-        position: { index, position },
-        bar: { ...bar, glyph: bar.glyph },
-      });
+    if (bar != null) {
+      bars.push({ position: { index, position }, bar });
     }
   };
   add(-1, 'after', startBar);
@@ -767,7 +905,25 @@ export function getOverrides({ elements, startBar }: BarList) {
       add(index, 'inside', (element as NoteElement).barInside);
     }
   });
-  return overrides;
+  return bars;
+}
+
+/**
+ * The changes that give each bar of a list without a type (see Bar.glyph) a
+ * plain one of its role, at `height`.
+ */
+export function getMissingTypeChanges(
+  list: BarList,
+  height: BarHeight,
+): BarChange[] {
+  return getBars(list)
+    .filter(({ bar }) => bar.glyph === null)
+    .map(({ position, bar }) =>
+      toBarChange(list, position, {
+        ...bar,
+        glyph: getPlainGlyph(bar.role, height),
+      }),
+    );
 }
 
 export function hasAlternateLines(

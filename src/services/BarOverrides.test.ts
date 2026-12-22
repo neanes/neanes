@@ -57,6 +57,8 @@ function saved(glyph: MeasureBar) {
 }
 
 const edge = () => createBar(BarRole.MeasureEdge);
+const edgeOnMartyria = () =>
+  createBar(BarRole.MeasureEdge, { onMartyria: true });
 const subdivision = () => createBar(BarRole.Subdivision);
 const glyphsOf = (elements: readonly ScoreElement[]) =>
   elements.map((element) => element.barAfter?.glyph);
@@ -103,7 +105,6 @@ describe('loading legacy bars', () => {
     }
     const loaded = SaveService.LoadScoreFromJson(json);
     return {
-      height: loaded.pageSetup.barHeight,
       pageSetup: loaded.pageSetup,
       staff: glyphsOf(loaded.staff.elements.slice(2)),
       footnote: loaded.footnotes.flatMap((f) => glyphsOf(f.staff.elements)),
@@ -115,57 +116,24 @@ describe('loading legacy bars', () => {
     };
   }
 
-  it('reads full height from full bars and keeps only doubles', () => {
-    const loaded = load({
-      staff: [MeasureBarRight, MeasureBarTheseos, MeasureBarDouble],
-    });
-
-    expect(loaded.height).toBe(BarHeight.Full);
-    expect(loaded.staff).toEqual([null, null, MeasureBarDouble]);
-    expect(loaded.pageSetup.barStylePreset).toBe(BarStylePreset.None);
-    expect(loaded.pageSetup.barLineBreak).toBe(BarLineBreak.Both);
-  });
-
-  it('reads half height from half bars and keeps only doubles', () => {
-    const loaded = load({
-      staff: [MeasureBarTop, MeasureBarShortTheseos, MeasureBarShortDouble],
-    });
-
-    expect(loaded.height).toBe(BarHeight.Half);
-    expect(loaded.staff).toEqual([null, null, MeasureBarShortDouble]);
-  });
-
-  it('takes the height of most bars and keeps the others', () => {
-    const loaded = load({
-      staff: [MeasureBarRight, MeasureBarTop, MeasureBarDouble],
-    });
-
-    expect(loaded.height).toBe(BarHeight.Full);
-    expect(loaded.staff).toEqual([null, MeasureBarTop, MeasureBarDouble]);
-  });
-
-  it('reads a tie as half height', () => {
-    const loaded = load({ staff: [MeasureBarRight, MeasureBarTop] });
-
-    expect(loaded.height).toBe(BarHeight.Half);
-    expect(loaded.staff).toEqual([MeasureBarRight, null]);
-  });
-
-  it('keeps the default height without bars', () => {
-    expect(load({}).height).toBe(BarHeight.Half);
-  });
-
-  it('counts and clears footnotes and alternate lines too', () => {
-    const loaded = load({
-      staff: [MeasureBarTop, MeasureBarRight],
+  it('keeps the type of every bar, in each list', () => {
+    const glyphs = {
+      staff: [
+        MeasureBarRight,
+        MeasureBarTop,
+        MeasureBarDouble,
+        MeasureBarShortDouble,
+        MeasureBarTheseos,
+        MeasureBarShortTheseos,
+      ],
       footnote: [MeasureBarRight, MeasureBarTop],
       alternateLine: [MeasureBarRight, MeasureBarDouble],
-    });
+    };
+    const loaded = load(glyphs);
 
-    expect(loaded.height).toBe(BarHeight.Full);
-    expect(loaded.staff).toEqual([MeasureBarTop, null]);
-    expect(loaded.footnote).toEqual([null, MeasureBarTop]);
-    expect(loaded.alternateLine).toEqual([null, MeasureBarDouble]);
+    expect(loaded).toMatchObject(glyphs);
+    expect(loaded.pageSetup.barStylePreset).toBe(BarStylePreset.None);
+    expect(loaded.pageSetup.barLineBreak).toBe(BarLineBreak.Both);
   });
 
   it('ignores glyphs it does not know', () => {
@@ -184,11 +152,10 @@ describe('loading legacy bars', () => {
     const loaded = SaveService.LoadScoreFromJson(json);
 
     const bars = loaded.staff.elements.map((element) => element.barAfter);
-    expect(loaded.pageSetup.barHeight).toBe(BarHeight.Full);
-    expect(bars).toEqual([null, null, edge()]);
+    expect(bars).toEqual([null, null, saved(MeasureBarRight)]);
   });
 
-  it('clears bars inside neumes and keeps roles and offsets', () => {
+  it('keeps bars inside neumes, roles and offsets', () => {
     const score = new Score();
     score.staff.elements = [note(QuantitativeNeume.RunningElaphron), note()];
     const json = SaveService.SaveScoreToJson(score);
@@ -200,11 +167,11 @@ describe('loading legacy bars', () => {
     const loaded = SaveService.LoadScoreFromJson(json);
 
     const elements = loaded.staff.elements as NoteElement[];
-    expect(loaded.pageSetup.barHeight).toBe(BarHeight.Full);
-    expect(elements[0].barInside).toEqual(subdivision());
-    expect(elements[1].barAfter).toEqual(
-      createBar(BarRole.MeasureEdge, { offsetY: 0.25 }),
-    );
+    expect(elements[0].barInside).toEqual(saved(MeasureBarTheseos));
+    expect(elements[1].barAfter).toEqual({
+      ...saved(MeasureBarRight),
+      offsetY: 0.25,
+    });
   });
 
   it('still draws a theseos that shares a boundary with a bar', () => {
@@ -225,9 +192,9 @@ describe('loading legacy bars', () => {
 
     const { elements } = loaded.staff;
     expect(elements.map(({ barAfter }) => barAfter)).toEqual([
-      subdivision(),
+      saved(MeasureBarShortTheseos),
       null,
-      edge(),
+      saved(MeasureBarTop),
       null,
       null,
     ]);
@@ -235,22 +202,49 @@ describe('loading legacy bars', () => {
     expect([
       (elements[1] as MartyriaElement).measureBarLeft,
       (elements[3] as NoteElement).measureBarLeft,
-    ]).toEqual([MeasureBar.MeasureBarShortTheseosAbove, MeasureBarTop]);
+    ]).toEqual([MeasureBarShortTheseos, MeasureBarTop]);
   });
 
-  it('leaves the bars of a score in the current format as they are', () => {
-    const score = new Score();
-    score.staff.elements = notes(2);
-    score.staff.elements[0].barAfter = saved(MeasureBarRight);
-    score.staff.elements[1].barAfter = edge();
+  it('adds types that test versions left out at the bar height', () => {
+    const { Full, Half } = BarHeight;
+    for (const [height, plain, theseos] of [
+      [Half, MeasureBarTop, MeasureBarShortTheseos],
+      [Full, MeasureBarRight, MeasureBarTheseos],
+    ] as const) {
+      const score = new Score();
+      const owner = note(QuantitativeNeume.RunningElaphron);
+      const line = new AlternateLineElement();
+      line.elements = notes(1);
+      line.elements[0].barAfter = edge();
+      owner.alternateLines = [line];
+      owner.barInside = edge();
+      owner.barAfter = subdivision();
+      const body = createFootnote(owner, false);
+      owner.footnoteId = body.id;
+      body.staff.elements = notes(1);
+      body.staff.elements[0].barAfter = edge();
+      score.footnotes = [body];
+      score.staff.elements = [owner, note()];
+      score.staff.elements[1].barAfter = saved(MeasureBarDouble);
+      score.staff.startBar = edge();
+      score.pageSetup.barHeight = height;
+      const reload = () =>
+        SaveService.LoadScoreFromJson(
+          JSON.parse(JSON.stringify(SaveService.SaveScoreToJson(score))),
+        );
 
-    const loaded = SaveService.LoadScoreFromJson(
-      JSON.parse(JSON.stringify(SaveService.SaveScoreToJson(score))),
-    );
+      const { staff, footnotes } = reload();
+      const loaded = staff.elements[0] as NoteElement;
+      expect(staff.startBar).toEqual(saved(plain));
+      expect(loaded.barInside).toEqual(saved(plain));
+      expect(glyphsOf(staff.elements)).toEqual([theseos, MeasureBarDouble]);
+      expect(glyphsOf(loaded.alternateLines[0].elements)).toEqual([plain]);
+      expect(glyphsOf(footnotes[0].staff.elements)).toEqual([plain]);
 
-    // Half height is the default, which is not stored.
-    expect(loaded.pageSetup.barHeight).toBe(BarHeight.Half);
-    expect(glyphsOf(loaded.staff.elements)).toEqual([MeasureBarRight, null]);
+      // The other styles have no types.
+      score.pageSetup.barStylePreset = BarStylePreset.Karas;
+      expect(reload().staff.startBar).toEqual(edge());
+    }
   });
 });
 
@@ -264,15 +258,15 @@ describe('the start bar', () => {
     const owner = note();
     const line = new AlternateLineElement();
     line.elements = notes(1);
-    line.startBar = subdivision();
+    line.startBar = saved(MeasureBarShortTheseos);
     owner.alternateLines = [line];
     const score = new Score();
     const body = createFootnote(owner, false);
     body.staff.elements = notes(1);
-    body.staff.startBar = createBar(BarRole.MeasureEdge, { offsetX: 2 });
+    body.staff.startBar = { ...saved(MeasureBarTop), offsetX: 2 };
     owner.footnoteId = body.id;
     score.staff.elements = [owner];
-    score.staff.startBar = createBar(BarRole.MeasureEdge, { offsetX: 1 });
+    score.staff.startBar = { ...saved(MeasureBarTop), offsetX: 1 };
     score.footnotes = [body];
 
     const loaded = reload(score);
@@ -281,8 +275,8 @@ describe('the start bar', () => {
     expect(loaded.footnotes[0].staff.startBar).toEqual(body.staff.startBar);
     const [loadedLine] = (loaded.staff.elements[0] as NoteElement)
       .alternateLines;
-    expect(loadedLine.startBar).toEqual(subdivision());
-    expect(loadedLine.clone().startBar).toEqual(subdivision());
+    expect(loadedLine.startBar).toEqual(line.startBar);
+    expect(loadedLine.clone().startBar).toEqual(line.startBar);
 
     const empty = SaveService.SaveScoreToJson(new Score());
     expect(JSON.stringify(empty)).not.toContain('startBar');
@@ -462,7 +456,12 @@ describe('saved glyphs when the style changes', () => {
 
     switchStyle(workspace, BarStylePreset.None);
     const double = saved(MeasureBarShortDouble);
-    const barsOnly = [double, subdivision(), double, edge()];
+    const barsOnly = [
+      double,
+      saved(MeasureBarShortTheseos),
+      double,
+      saved(MeasureBarTop),
+    ];
     expect(bars()).toEqual(barsOnly);
     expect(elements[8].measureBarLeft).toBe(MeasureBarShortDouble);
     expect(workspace.score.pageSetup).toMatchObject({
@@ -500,11 +499,16 @@ describe('saved glyphs when the style changes', () => {
     switchStyle(workspace, BarStylePreset.None);
     const double = saved(MeasureBarShortDouble);
     // The two bars drawn as one above the martyria become one before it.
-    expect(bars()).toEqual([double, subdivision(), double, null]);
+    expect(bars()).toEqual([
+      double,
+      saved(MeasureBarShortTheseos),
+      { ...double, onMartyria: true },
+      null,
+    ]);
     expect(slots()).toEqual(drawn);
 
     switchStyle(workspace, BarStylePreset.Karas);
-    expect(bars()).toEqual([edge(), subdivision(), edge(), null]);
+    expect(bars()).toEqual([edge(), subdivision(), edgeOnMartyria(), null]);
     expect(slots()).toEqual(drawn);
 
     workspace.commandService.undo();
@@ -512,7 +516,7 @@ describe('saved glyphs when the style changes', () => {
     expect(bars()).toEqual([edge(), subdivision(), subdivision(), edge()]);
   });
 
-  it('keep doubles at the new height in every list', () => {
+  it('get the types that were drawn, in every list, whatever the new height', () => {
     const owner = note();
     const line = new AlternateLineElement();
     line.elements = twoMeasures();
@@ -542,17 +546,16 @@ describe('saved glyphs when the style changes', () => {
 
     expect(inside.barInside).toEqual(
       createBar(BarRole.MeasureEdge, {
-        // Above a neume, so it stays short.
         glyph: MeasureBarShortDouble,
         offsetX: 0.5,
       }),
     );
     for (const list of [line.elements, body.staff.elements]) {
       expect([3, 5, 7, 11].map((i) => list[i].barAfter)).toEqual([
-        saved(MeasureBarDouble),
-        subdivision(),
-        saved(MeasureBarDouble),
-        edge(),
+        saved(MeasureBarShortDouble),
+        saved(MeasureBarShortTheseos),
+        saved(MeasureBarShortDouble),
+        saved(MeasureBarTop),
       ]);
     }
   });
@@ -617,7 +620,7 @@ describe('saved glyphs when the style changes', () => {
     expect(bars()).toEqual(edges);
 
     switchStyle(workspace, BarStylePreset.None);
-    expect(bars()).toEqual(edges);
+    expect(bars()).toEqual(edges.map((bar) => bar && saved(MeasureBarTop)));
     expect(slots()).toEqual(Array(3).fill(MeasureBarTop));
   });
 
@@ -641,10 +644,10 @@ describe('saved glyphs when the style changes', () => {
     expect(elements.map(({ barAfter }) => barAfter)).toEqual([
       null,
       null,
-      edge(),
+      saved(MeasureBarRight),
       null,
       null,
-      edge(),
+      saved(MeasureBarRight),
     ]);
 
     expect(workspace.score.pageSetup).toMatchObject({
@@ -656,6 +659,174 @@ describe('saved glyphs when the style changes', () => {
     workspace.commandService.undo();
     expect(elements[1].barAfter).toEqual(edge());
     expect(elements[2].barAfter).toBeNull();
+  });
+
+  describe('beside a right-aligned martyria, to Bars Only', () => {
+    const { Above, After } = BarMartyriaPlacement;
+    const { End, Start, Both } = BarLineBreak;
+    const { MeasureBarTopAbove } = MeasureBar;
+
+    interface Case {
+      placement: BarMartyriaPlacement;
+      from: BarLineBreak;
+      to: BarLineBreak;
+      height?: BarHeight;
+      included?: boolean;
+      /** Whether nothing follows the martyria. */
+      isLast?: boolean;
+    }
+
+    // Two neumes, the martyria and a neume, with a bar after one of them:
+    // what the old style draws, what Bars Only draws, and where it is stored.
+    function switched(
+      stored: 'before' | 'after',
+      {
+        placement,
+        from,
+        to,
+        height = BarHeight.Half,
+        included = true,
+        isLast = false,
+      }: Case,
+    ) {
+      const martyria = new MartyriaElement();
+      martyria.alignRight = true;
+      const elements = [...notes(2), martyria, ...notes(isLast ? 0 : 1)];
+      elements[stored === 'before' ? 1 : 2].barAfter = edge();
+      const workspace = workspaceWith(elements, BarStylePreset.Karas);
+      Object.assign(workspace.score.pageSetup, {
+        barMartyriaPlacement: placement,
+        barMartyriaIncludesRightAligned: included,
+        barLineBreak: from,
+        barHeight: height,
+      });
+      layOut(workspace);
+      const draw = () => {
+        const [, last, middle, next] = elements as NoteElement[];
+        return [
+          last.measureBarRight,
+          middle.measureBarLeft,
+          middle.measureBarRight,
+          next?.measureBarLeft ?? null,
+        ];
+      };
+      const before = draw();
+      updatePageSetup(
+        workspace,
+        { barStylePreset: BarStylePreset.None, barLineBreak: to },
+        'page',
+      );
+      layOut(workspace);
+      return {
+        before,
+        after: draw(),
+        bars: elements.slice(1, 3).map(({ barAfter }) => barAfter),
+      };
+    }
+
+    const modes = Object.values(BarLineBreak);
+
+    it('marks a bar drawn above the martyria', () => {
+      for (const height of Object.values(BarHeight)) {
+        for (const from of modes) {
+          for (const to of modes) {
+            const { before, after, bars } = switched('before', {
+              placement: Above,
+              from,
+              to,
+              height,
+            });
+            expect(before).toEqual([null, MeasureBarTopAbove, null, null]);
+            expect(after).toEqual(before);
+            expect(bars[0]?.onMartyria).toBe(true);
+            expect(bars[1]).toBeNull();
+          }
+        }
+      }
+    });
+
+    it('moves a bar before the martyria if it was drawn only above it', () => {
+      for (const height of Object.values(BarHeight)) {
+        const cases = [
+          { from: End },
+          ...modes.map((from) => ({ from, isLast: true })),
+        ];
+        for (const options of cases) {
+          const { before, after, bars } = switched('after', {
+            placement: Above,
+            to: Both,
+            height,
+            ...options,
+          });
+          expect(before).toEqual([null, MeasureBarTopAbove, null, null]);
+          expect(after).toEqual(before);
+          expect(bars[0]?.onMartyria).toBe(true);
+          expect(bars[1]).toBeNull();
+        }
+      }
+    });
+
+    it('keeps the bar that starts the next line, at its height', () => {
+      for (const from of [Start, Both]) {
+        const { after, bars } = switched('after', {
+          placement: Above,
+          from,
+          to: from,
+          height: BarHeight.Full,
+        });
+        expect(bars).toEqual([null, saved(MeasureBarRight)]);
+        expect(after).toEqual([
+          null,
+          null,
+          from === Both ? MeasureBarRight : null,
+          MeasureBarRight,
+        ]);
+      }
+    });
+
+    it('keeps a bar drawn after the martyria at the end of the line', () => {
+      for (const height of Object.values(BarHeight)) {
+        const glyph =
+          height === BarHeight.Full ? MeasureBarRight : MeasureBarTop;
+        for (const from of modes) {
+          const options = { placement: After, from, height };
+          const drawn = [null, null, glyph, null];
+          const toEnd = switched('before', { ...options, to: End });
+          expect(toEnd.before).toEqual(drawn);
+          expect(toEnd.after).toEqual(drawn);
+          expect(toEnd.bars).toEqual([null, saved(glyph)]);
+          // Elsewhere a bar after the martyria would be on the next line.
+          for (const to of [Start, Both]) {
+            const { after, bars } = switched('before', { ...options, to });
+            expect(after).toEqual([glyph, null, null, null]);
+            expect(bars).toEqual([saved(glyph), null]);
+          }
+        }
+      }
+    });
+
+    it('leaves a bar stored after the martyria, drawn after it', () => {
+      for (const from of modes) {
+        for (const to of modes) {
+          const { bars } = switched('after', { placement: After, from, to });
+          expect(bars).toEqual([null, saved(MeasureBarTop)]);
+        }
+      }
+    });
+
+    it('leaves bars where they are stored if the style leaves those out', () => {
+      for (const placement of Object.values(BarMartyriaPlacement)) {
+        const options = { placement, from: End, to: End, included: false };
+        expect(switched('before', options).bars).toEqual([
+          saved(MeasureBarTop),
+          null,
+        ]);
+        const { before, after, bars } = switched('after', options);
+        expect(before).toEqual([MeasureBarTop, null, null, null]);
+        expect(after).toEqual([null, null, MeasureBarTop, null]);
+        expect(bars).toEqual([null, saved(MeasureBarTop)]);
+      }
+    });
   });
 
   it('go before the martyria they were above, to the start bar too', () => {
@@ -670,28 +841,26 @@ describe('saved glyphs when the style changes', () => {
 
     expect(martyria.measureBarLeft).toBe(MeasureBar.MeasureBarTopAbove);
     expect(martyria.barAfter).toBeNull();
-    expect(workspace.score.staff.startBar).toEqual(edge());
+    expect(workspace.score.staff.startBar).toEqual({
+      ...saved(MeasureBarTop),
+      onMartyria: true,
+    });
   });
 
-  it('are stored only for types Bars Only would not draw, and undo', () => {
+  it('are stored for every type, and undo', () => {
     const elements = notes(3);
     const workspace = workspaceWith(elements, BarStylePreset.None);
     const { staff } = workspace.score;
     layOut(workspace);
     const choose = (glyph: MeasureBar) =>
       workspace.commandService.executeAsBatch(
-        createBarChangeCommands(
-          cycleBarType(staff, elements[0], {
-            glyph,
-            barHeight: BarHeight.Half,
-          }),
-        ),
+        createBarChangeCommands(cycleBarType(staff, elements[0], glyph)),
       );
 
     choose(MeasureBarTop);
-    expect(staff.startBar).toEqual(edge());
+    expect(staff.startBar).toEqual(saved(MeasureBarTop));
     choose(MeasureBarShortTheseos);
-    expect(staff.startBar).toEqual(subdivision());
+    expect(staff.startBar).toEqual(saved(MeasureBarShortTheseos));
     choose(MeasureBarRight);
     expect(staff.startBar).toEqual(saved(MeasureBarRight));
     choose(MeasureBarRight);
@@ -702,9 +871,9 @@ describe('saved glyphs when the style changes', () => {
     expect(elements[0].barAfter).toBeNull();
     expect(staff.startBar).toEqual(saved(MeasureBarRight));
     workspace.commandService.undo();
-    expect(staff.startBar).toEqual(subdivision());
+    expect(staff.startBar).toEqual(saved(MeasureBarShortTheseos));
     workspace.commandService.undo();
-    expect(staff.startBar).toEqual(edge());
+    expect(staff.startBar).toEqual(saved(MeasureBarTop));
     workspace.commandService.undo();
     expect(staff.startBar).toBeNull();
   });

@@ -50,12 +50,19 @@ const THESEOS = {
   [BarHeight.Half]: MeasureBar.MeasureBarShortTheseos,
 };
 
-/**
- * The glyph a bar draws without a glyph override where there are no measures,
- * as in Bars Only: a theseos for a subdivision, else a single bar.
- */
+/** The glyph of a bar without measures: a theseos for a subdivision, else single. */
 export function getPlainGlyph(role: BarRole, height: BarHeight) {
   return role === BarRole.Subdivision ? THESEOS[height] : SINGLE[height];
+}
+
+/**
+ * The glyph of the type a bar has in Bars Only. Every bar there has one, so the
+ * short glyph is only for damaged data.
+ */
+export function getBarTypeGlyph({ role, glyph }: Bar): MeasureBar {
+  return glyph === null
+    ? getPlainGlyph(role, BarHeight.Half)
+    : toInlineMeasureBar(glyph);
 }
 
 /** The glyph of the same shape at `height`. */
@@ -128,9 +135,8 @@ function positionKey({ index, position }: BeatBoundary) {
  * - A measure edge draws, on each side, a double bar if the measure on that
  *   side has double outer bars (see hasDoubleOuterBars), otherwise a single
  *   bar. On one line the stronger of the two is drawn.
- * - The bar height option picks full or short glyphs, but a bar inside a
- *   neume, drawn above it, is always short unless the user chooses the types
- *   of bars (see barTypesAreChosen).
+ * - In those styles, the bar height option picks full or short glyphs, but a
+ *   bar inside a neume, drawn above it, is always short.
  */
 export function resolveBarGlyphs(
   derivation: Pick<MeasureDerivation, 'boundaries' | 'measures'>,
@@ -163,10 +169,8 @@ export function resolveBarGlyphs(
       const sorted = [...boundary.bars].sort((a, b) =>
         compare(a.position, b.position),
       );
-      const typeGlyph = ({ role, glyph }: Bar) =>
-        glyph != null ? toInlineMeasureBar(glyph) : getPlainGlyph(role, height);
-      end = typeGlyph(sorted[0].bar);
-      start = typeGlyph(sorted[sorted.length - 1].bar);
+      end = getBarTypeGlyph(sorted[0].bar);
+      start = getBarTypeGlyph(sorted[sorted.length - 1].bar);
     } else {
       const styleGlyph = (measure: Measure | undefined) =>
         measure != null && boundary.role === BarRole.MeasureEdge

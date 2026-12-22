@@ -1663,6 +1663,32 @@
                         </Select>
                       </Field>
                       <Field
+                        v-if="
+                          barOptionOffered('barMartyriaIncludesRightAligned')
+                        "
+                        orientation="horizontal"
+                      >
+                        <Checkbox
+                          id="page-setup-bar-martyria-right-aligned"
+                          :model-value="form.barMartyriaIncludesRightAligned"
+                          @update:model-value="
+                            form.barMartyriaIncludesRightAligned =
+                              $event === true
+                          "
+                        />
+                        <FieldLabel
+                          for="page-setup-bar-martyria-right-aligned"
+                          >{{
+                            $t(
+                              ($) =>
+                                $.dialog.pageSetup
+                                  .barMartyriaIncludesRightAligned,
+                              { ns: 'dialog' },
+                            )
+                          }}</FieldLabel
+                        >
+                      </Field>
+                      <Field
                         v-if="barOptionOffered('barLineBreak')"
                         orientation="horizontal"
                       >

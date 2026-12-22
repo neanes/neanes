@@ -1,8 +1,9 @@
-// Spacing for a bar drawn after an inline martyria that ends a line: the
-// martyria's own right bar, or the end-of-line glyph of the bar that starts
-// the next line. Every value is in the martyria's own frame: x from the left
-// edge of the martyria's box, and y relative to the martyria's baseline, so
-// the martyria's vertical offset moves the martyria and the bar together.
+// Spacing for a bar drawn after a martyria that ends a line: the martyria's own
+// right bar, or the end-of-line glyph of the bar that starts the next line. Also
+// for a bar directly before a right-aligned martyria. Every value is in the
+// martyria's own frame: x from the left edge of the martyria's box, and y
+// relative to the martyria's baseline, so the martyria's vertical offset moves
+// the martyria and the bar together.
 
 export interface LineEndBarBox {
   left: number;
@@ -79,4 +80,33 @@ export function getLineEndBarSnapOffset(
   targetLeft: number,
 ) {
   return Math.max(0, targetLeft - naturalLeft);
+}
+
+/**
+ * The gap between a bar directly before a martyria and the start of the
+ * martyria's content, at x 0: the counterpart of getLineEndBarGap. It is
+ * measured from the end of the bar's advance.
+ *
+ * @param martyriaBoxes the martyria's drawn ink regions, without the bar
+ * @param barBoxes the bar's ink regions, relative to the bar's origin
+ */
+export function getLeadingBarGap(
+  martyriaBoxes: readonly LineEndBarBox[],
+  barBoxes: readonly LineEndBarBox[],
+  barAdvance: number,
+  clearance: number,
+  terminalSpacing: number,
+) {
+  let gap = terminalSpacing;
+  for (const martyriaBox of martyriaBoxes) {
+    for (const barBox of barBoxes) {
+      if (overlapVertically(martyriaBox, barBox)) {
+        gap = Math.max(
+          gap,
+          barBox.right - barAdvance + clearance - martyriaBox.left,
+        );
+      }
+    }
+  }
+  return gap;
 }

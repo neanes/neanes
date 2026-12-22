@@ -112,7 +112,7 @@ Select a quantitative neume or martyria and press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>
 
 A subdivision (theseos) splits a measure into groups. In **Karas**, press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd>, choose `Insert > Subdivision`, or choose **Subdivision** in the main toolbar. Add <kbd>Alt</kbd> for one before the selected element. Using **Bar** on a subdivision turns it into a bar, and the other way around.
 
-Some neumes, such as Running Elaphron and Kentemata with Oligon, hold a half-height bar above them. A half-height bar that would be directly before one of these neumes goes above it. The exception is a bar after a martyria that is not aligned right, which stays with the martyria. On one of these neumes, choosing **Bar** when the bar is after it moves a bar above the neume before removing it.
+Some neumes, such as Running Elaphron and Kentemata with Oligon, hold a half-height bar above them. A half-height bar that would be directly before one of these neumes goes above it. The exception is a bar after a martyria, which stays with the martyria. On one of these neumes, choosing **Bar** when the bar is after it moves a bar above the neume before removing it.
 
 In **Insert** mode, neumes typed with the element selected go before the bar that follows it. To continue after the bar, press <kbd>Right Arrow</kbd> to select the bar, then type.
 
@@ -124,7 +124,9 @@ In the **Bars Only** style, which new scores and scores from earlier versions us
 
 Choose a type to add a bar before the selected element, choose it again to move the bar after the element, and again to remove it. If there are bars on both sides, the first press removes the one after. Choosing another type changes the bar after the element, if there is one. With a bar selected, choosing a type changes that bar, and its current type is highlighted.
 
-A half-height bar before a martyria goes above it, and a bar after a martyria stays after it.
+A half-height bar you add before a martyria goes above it, and a bar after a martyria stays after it. This also works for a martyria that is aligned right, except that a half-height bar goes after the martyria if it has a tempo sign above it. A bar you add after the last neume before a martyria stays between the two. To move it to the martyria, select the martyria and choose the type there.
+
+When you cut or copy a martyria in **Bars Only**, the bars you placed on it go with it.
 
 #### How bars are drawn
 

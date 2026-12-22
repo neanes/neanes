@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { LineEndBarBox } from '@/services/MartyriaLineEndBar';
 import {
+  getLeadingBarGap,
   getLineEndBarGap,
   getLineEndBarReservation,
   getLineEndBarSnapOffset,
@@ -132,5 +133,31 @@ describe('moving an end-of-line glyph to the right margin', () => {
 
   it('keeps the clearance on an overfull line', () => {
     expect(getLineEndBarSnapOffset(100, 97)).toBe(0);
+  });
+});
+
+describe('the gap after a bar directly before a martyria', () => {
+  const leadingGap = (martyria: LineEndBarBox[], bar: LineEndBarBox[]) =>
+    getLeadingBarGap(martyria, bar, singleAdvance, spacing, spacing);
+  // A fthora above the note, reaching 6.99 px before the box.
+  const leftFthora = box(-6.99, 6, -20, -9);
+
+  it('is the terminal spacing without marks before the box', () => {
+    expect(leadingGap([pa, rootSign], single)).toBeCloseTo(spacing);
+  });
+
+  it('keeps the clearance from a fthora before the box', () => {
+    expect(leadingGap([pa, rootSign, leftFthora], single)).toBeCloseTo(
+      6.99 + spacing,
+    );
+  });
+
+  it('adds the overhang of a theseos only at the height of the mark', () => {
+    const overhang = 5.73 - singleAdvance;
+    expect(leadingGap([pa, leftFthora], theseos)).toBeCloseTo(6.99 + spacing);
+    const highFthora = { ...leftFthora, top: -28 };
+    expect(leadingGap([pa, highFthora], theseos)).toBeCloseTo(
+      6.99 + overhang + spacing,
+    );
   });
 });

@@ -17,6 +17,7 @@ export const barFields = [
   'Glyph',
   'StartsMeasure',
   'StartOnly',
+  'OnMartyria',
   'OffsetX',
   'OffsetY',
 ] as const;
@@ -28,6 +29,7 @@ export const barFieldKeys = {
   Glyph: 'glyph',
   StartsMeasure: 'startsMeasure',
   StartOnly: 'startOnly',
+  OnMartyria: 'onMartyria',
   OffsetX: 'offsetX',
   OffsetY: 'offsetY',
 } as const satisfies Record<BarField, keyof Bar>;
@@ -54,7 +56,7 @@ function barShape(slot: BarSlot) {
       .enum(inlineGlyphs)
       .optional()
       .describe(
-        'Overrides the bar style glyph; null clears it. Set only when barStylePreset is None: theseos for Subdivision, others for MeasureEdge.',
+        'Required when barStylePreset is None, else not allowed. Theseos for Subdivision, others for MeasureEdge.',
       ),
     [`${slot}StartsMeasure`]: z
       .boolean()
@@ -63,7 +65,13 @@ function barShape(slot: BarSlot) {
     [`${slot}StartOnly`]: z
       .boolean()
       .optional()
-      .describe('Hidden when bars are only at the end.'),
+      .describe('Hidden with bars only at the end.'),
+    ...(slot === 'barAfter' && {
+      barAfterOnMartyria: z
+        .boolean()
+        .optional()
+        .describe('On the next martyria.'),
+    }),
     [`${slot}OffsetX`]: z.number().optional(),
     [`${slot}OffsetY`]: z.number().optional(),
   };
@@ -76,6 +84,7 @@ export const startBarSchema = z.strictObject({
   glyph: z.enum(inlineGlyphs).nullable().default(null),
   startsMeasure: z.boolean().default(false),
   startOnly: z.boolean().default(false),
+  onMartyria: z.boolean().default(false),
   offsetX: z.number().nullable().default(null),
   offsetY: z.number().nullable().default(null),
 });
@@ -89,7 +98,11 @@ export function parseBarPropertyKey(
   for (const slot of barSlots) {
     if (key.startsWith(slot)) {
       const field = key.slice(slot.length) as BarField;
-      if (barFields.includes(field)) {
+      // A bar inside a neume is not beside a martyria.
+      if (
+        barFields.includes(field) &&
+        !(slot === 'barInside' && field === 'OnMartyria')
+      ) {
         return { slot, field };
       }
     }

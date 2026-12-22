@@ -131,6 +131,7 @@ import {
   orderedFootnotes,
 } from '@/services/FootnoteService';
 import {
+  getLeadingBarGap,
   getLineEndBarGap,
   getLineEndBarReservation,
   getLineEndBarSnapOffset,
@@ -1898,9 +1899,13 @@ export class LayoutService {
         element.elementType === ElementType.Martyria &&
         !(element as MartyriaElement).alignRight
       ) {
+        const martyria = element as MartyriaElement;
+        if (replacedReservation === null) {
+          this.applyMartyriaLineStartBarReduction(martyria, measureBarWidthMap);
+        }
         currentLine.indentation += this.getLineStartMartyriaShift(
-          element as MartyriaElement,
-          position.xOffset,
+          martyria,
+          position.xOffset + martyria.computedLineStartBarReduction,
           pageSetup,
         );
       }
@@ -1984,8 +1989,9 @@ export class LayoutService {
           // paragraph (right-aligned or explicit line break), no bar is
           // transferred to the next paragraph's first note.
           const previousMartyriaElement = previousElement as MartyriaElement;
-          const normalizedMeasureBar =
-            previousMartyriaElement.lineBreakBarStart;
+          const normalizedMeasureBar = this.getMartyriaTransferBar(
+            previousMartyriaElement,
+          );
           // Only transfer if the note doesn't already have its own
           // measureBarLeft: getNoteWidth already accounted for the
           // explicit one in Phase 1.
@@ -2027,6 +2033,13 @@ export class LayoutService {
           element.x += reduction;
           reservation = -reduction;
         }
+
+        if (isInlineMartyria(element)) {
+          const reduction = (element as MartyriaElement)
+            .computedLineStartBarReduction;
+          element.x += reduction;
+          reservation = -reduction;
+        }
       }
 
       currentLine.elements.push(element);
@@ -2040,10 +2053,20 @@ export class LayoutService {
         currentLine.elements.length === 1
       ) {
         const martyriaElement = element as MartyriaElement;
+        const lineEndBar = this.getMartyriaLineEndBar(martyriaElement, null);
         const rightInkReservation =
-          this.getVisibleMeasureBarRight(martyriaElement) == null
+          lineEndBar == null
             ? this.getMartyriaRightInkOverhang(martyriaElement, pageSetup)
-            : 0;
+            : pageSetup.melkiteRtl
+              ? 0
+              : this.getMartyriaLineEndBarSpacing(
+                  martyriaElement,
+                  lineEndBar.measureBar,
+                  lineEndBar.owned,
+                  true,
+                  pageSetup,
+                  measureBarWidthMap,
+                ).reservation;
         element.x = pageSetup.melkiteRtl
           ? resolvedMargins.right + rightInkReservation
           : pageSetup.pageWidth -
@@ -2951,7 +2974,12 @@ export class LayoutService {
             layoutWorkspace.pendingParagraph.length === 0;
           const lineStartMartyriaShift = martyriaElement.alignRight
             ? 0
-            : this.getLineStartMartyriaShift(martyriaElement, 0, pageSetup);
+            : this.getMartyriaLineStartOffset(
+                martyriaElement,
+                previousElement,
+                pageSetup,
+                measureBarWidthMap,
+              );
           const useStandardLeadingGlue =
             !martyriaElement.alignRight &&
             (!!martyriaElement.tempoLeft ||
@@ -3168,7 +3196,8 @@ export class LayoutService {
                   );
             // Pair a fixed spacer with a matching leading-glue reduction. On the
             // same line they cancel; at line start the leading glue is skipped
-            // and the spacer reserves room for the martyria's left ink overhang.
+            // and the spacer reserves room for the martyria's left ink overhang,
+            // or takes back the room of a left bar that is not drawn there.
             this.addGlue(
               this.offsetGlueWidth(newGlue, lineStartMartyriaShift),
               layoutWorkspace,
@@ -3189,7 +3218,7 @@ export class LayoutService {
             );
           }
 
-          if (lineStartMartyriaShift > 0) {
+          if (lineStartMartyriaShift !== 0) {
             this.addAnonymousBox(
               lineStartMartyriaShift,
               layoutWorkspace,
@@ -3198,7 +3227,7 @@ export class LayoutService {
           }
 
           const lyricReservationParagraphStart =
-            lineStartMartyriaShift > 0 ? isParagraphStartMartyria : undefined;
+            lineStartMartyriaShift !== 0 ? isParagraphStartMartyria : undefined;
 
           if (skipLyricCollision) {
             layoutWorkspace.lyricsEndPx =
@@ -3222,7 +3251,8 @@ export class LayoutService {
           // spacer before the note. At a break, the glue vanishes and the spacer
           // reserves collision-aware leading space for the transferred bar.
           const nextNoteForBar = this.getNoteIfPresentAt(elements, i + 1);
-          const martyriaTransferBar = martyriaElement.lineBreakBarStart;
+          const martyriaTransferBar =
+            this.getMartyriaTransferBar(martyriaElement);
           const martyriaBarTransferWidth =
             martyriaTransferBar &&
             nextNoteForBar &&
@@ -6371,9 +6401,14 @@ export class LayoutService {
     return boxes;
   }
 
+  // With withoutLeftBar, the martyria's content starts at 0, as if it had no
+  // left bar. With anchorsOverlays, a tempo or bar above the martyria is where
+  // the font draws it, for the gap to a bar beside the martyria. Otherwise it
+  // counts at the end of the note.
   private static getMartyriaCollisionGlyphs(
     martyriaElement: MartyriaElement,
     pageSetup: PageSetup,
+    { withoutLeftBar = false, anchorsOverlays = false } = {},
   ): NoteCollisionGlyph[] {
     const glyphs: NoteCollisionGlyph[] = [];
     const fontFamily = pageSetup.neumeDefaultFontFamily;
@@ -6382,7 +6417,7 @@ export class LayoutService {
 
     const measureBarLeft = this.getVisibleMeasureBarLeft(martyriaElement);
 
-    if (measureBarLeft != null) {
+    if (measureBarLeft != null && !withoutLeftBar) {
       x += this.getNeumeWidthFromCache(measureBarLeft, pageSetup);
       x += martyriaElement.computedMeasureBarLeftLeadingSpacing;
     }
@@ -6457,11 +6492,16 @@ export class LayoutService {
       (neume) =>
         neume !== martyriaElement.rootSign && neume !== martyriaElement.fthora,
     )) {
+      const { glyphName } = NeumeMappingService.getMapping(neume);
+      const anchorOffset = anchorsOverlays
+        ? fontService.getMarkOffset(fontFamily, noteGlyphName, glyphName)
+        : null;
+
       glyphs.push({
-        glyphName: NeumeMappingService.getMapping(neume).glyphName,
+        glyphName,
         kind: 'inline',
-        x,
-        y: 0,
+        x: anchorOffset ? bodyStartX + anchorOffset.x * fontSize : x,
+        y: anchorOffset ? anchorOffset.y * fontSize : 0,
       });
     }
 
@@ -6614,6 +6654,53 @@ export class LayoutService {
     );
   }
 
+  // Where an inline martyria that starts a line begins, past the line start:
+  // after its left ink. A bar before a martyria that follows a neume is drawn
+  // only at the end of the previous line where bars at a break are drawn only
+  // there, so the martyria moves back over the room of its left bar.
+  private static getMartyriaLineStartOffset(
+    martyriaElement: MartyriaElement,
+    previousElement: ScoreElement | null,
+    pageSetup: PageSetup,
+    measureBarWidthMap: Map<MeasureBar, number>,
+  ) {
+    const measureBarLeft = this.getVisibleMeasureBarLeft(martyriaElement);
+    martyriaElement.computedLineStartBarReduction =
+      measureBarLeft != null &&
+      previousElement?.elementType === ElementType.Note &&
+      martyriaElement.lineBreakBarEnd != null &&
+      martyriaElement.lineBreakBarStart == null
+        ? (measureBarWidthMap.get(measureBarLeft) ?? 0) +
+          martyriaElement.computedMeasureBarLeftLeadingSpacing
+        : 0;
+    if (martyriaElement.computedLineStartBarReduction === 0) {
+      return this.getLineStartMartyriaShift(martyriaElement, 0, pageSetup);
+    }
+    return (
+      this.getMartyriaLeftInkOverhang(martyriaElement, pageSetup, null) -
+      martyriaElement.computedLineStartBarReduction
+    );
+  }
+
+  // Hides the left bar of a martyria that starts a line, if Phase 1 took back
+  // its room there (see getMartyriaLineStartOffset). The martyria's content
+  // begins that much farther right in its box.
+  private static applyMartyriaLineStartBarReduction(
+    martyriaElement: MartyriaElement,
+    measureBarWidthMap: Map<MeasureBar, number>,
+  ) {
+    const measureBarLeft = this.getVisibleMeasureBarLeft(martyriaElement);
+    if (
+      measureBarLeft == null ||
+      martyriaElement.computedLineStartBarReduction === 0
+    ) {
+      return;
+    }
+    martyriaElement.neumeWidth -= measureBarWidthMap.get(measureBarLeft) ?? 0;
+    martyriaElement.computedMeasureBarLeftLeadingSpacing = 0;
+    martyriaElement.computedMeasureBarLeftAtLineStart = true;
+  }
+
   private static isVisualCollisionBoundaryElement(
     element: ScoreElement | null,
   ): element is NoteElement | MartyriaElement | TempoElement {
@@ -6672,8 +6759,10 @@ export class LayoutService {
   private static getMartyriaLeftInkOverhang(
     martyriaElement: MartyriaElement,
     pageSetup: PageSetup,
+    measureBarLeft: MeasureBar | null = this.getVisibleMeasureBarLeft(
+      martyriaElement,
+    ),
   ) {
-    const measureBarLeft = this.getVisibleMeasureBarLeft(martyriaElement);
     const measureBarLeftWidth =
       measureBarLeft != null
         ? this.getNeumeWidthFromCache(measureBarLeft, pageSetup)
@@ -7039,6 +7128,14 @@ export class LayoutService {
     return reduction;
   }
 
+  // The glyph that the first note of the next line draws for the bar above a
+  // martyria that ends a line. A bar before the martyria stays there.
+  private static getMartyriaTransferBar(martyria: MartyriaElement) {
+    return isMeasureBarAboveVariant(martyria.measureBarLeft)
+      ? martyria.lineBreakBarStart
+      : null;
+  }
+
   // The end-of-line glyph an inline martyria that ends a line draws for the
   // bar that starts the next line, or null when that bar stays at the start
   // of the next line. The martyria's own right bar wins. The glyph is drawn
@@ -7133,9 +7230,8 @@ export class LayoutService {
 
       if (element.elementType === ElementType.Martyria) {
         const martyriaElement = element as MartyriaElement;
-        // The bar after an inline martyria that ends the paragraph. Whether
-        // the martyria hides an Above bar is not known yet, so it counts as
-        // drawn.
+        // The bar after a martyria that ends the paragraph. Whether the
+        // martyria hides an Above bar is not known yet, so it counts as drawn.
         const lineEndBar = workspace.pageSetup.melkiteRtl
           ? null
           : this.getMartyriaLineEndBar(martyriaElement, nextElement);
@@ -7160,7 +7256,7 @@ export class LayoutService {
           melismaOverhang: 0,
           terminalMeasureBarSpacing,
           finishingGlueWidth: terminalMeasureBarSpacing,
-          hasLineEndBar: lineEndBar != null,
+          mustNotBreakAtEnd: lineEndBar != null && !martyriaElement.alignRight,
         };
       }
 
@@ -7188,7 +7284,7 @@ export class LayoutService {
         finishingGlueWidth:
           Math.max(rightProjection, melismaOverhang) +
           terminalMeasureBarSpacing,
-        hasLineEndBar: false,
+        mustNotBreakAtEnd: false,
       };
     }
 
@@ -7503,8 +7599,11 @@ export class LayoutService {
 
     // A bar after an inline martyria that ends the paragraph is drawn after
     // it, so the paragraph must not break at the martyria's own breakpoint:
-    // that would leave the finish on an empty line without the bar.
-    if (trailingElementReservations?.hasLineEndBar) {
+    // that would leave the finish on an empty line without the bar. After a
+    // right-aligned martyria the finish cannot stretch to fill a line, and
+    // without that breakpoint a line that is too full may not break before the
+    // martyria.
+    if (trailingElementReservations?.mustNotBreakAtEnd) {
       const last = pendingParagraph.at(-1);
       if (last?.type === 'penalty' && last.cost < MAX_COST) {
         last.cost = MAX_COST;
@@ -8245,6 +8344,8 @@ export class LayoutService {
     martyriaElement: MartyriaElement,
     pageSetup: PageSetup,
   ) {
+    martyriaElement.computedMeasureBarLeftAtLineStart = false;
+    martyriaElement.computedMeasureBarLeftAtLineEnd = false;
     // Match the visual spacing that the same martyria and quantitative neume
     // would receive as adjacent score elements.
     martyriaElement.quantitativeNeumeSpacing =
@@ -8295,8 +8396,6 @@ export class LayoutService {
 
     martyriaElement.computedMeasureBarLeftLeadingSpacing =
       this.getMeasureBarBaseLeftLeadingSpacing(martyriaElement, pageSetup);
-    martyriaElement.computedMeasureBarLeftAtLineStart = false;
-    martyriaElement.computedMeasureBarLeftAtLineEnd = false;
     martyriaElement.computedMeasureBarRight = null;
     martyriaElement.computedMeasureBarRightSource = null;
 
@@ -8736,7 +8835,9 @@ export class LayoutService {
           const nextElement =
             i + 1 < line.elements.length ? line.elements[i + 1] : null;
           const measureBarLeft = this.getVisibleMeasureBarLeft(owner);
-          if (measureBarLeft) {
+          // A right-aligned martyria keeps its left bar directly before it, in
+          // its box (see getRightMartyriaLeftBarGap).
+          if (measureBarLeft && !isRightAlignedMartyria(owner)) {
             const barWidth = measureBarWidthMap.get(measureBarLeft) ?? 0;
             if (barWidth > 0) {
               if (!pageSetup.melkiteRtl && !previousAnchor) {
@@ -8888,9 +8989,9 @@ export class LayoutService {
           } else if (
             lineEndMeasureBarRight &&
             nextElement == null &&
-            isInlineMartyria(owner)
+            owner.elementType === ElementType.Martyria
           ) {
-            // A bar after an inline martyria that ends the line keeps clear
+            // A bar after a martyria that ends the line keeps clear
             // of the martyria's marks (see getMartyriaLineEndBarSpacing).
             const martyria = owner as MartyriaElement;
             const owned = martyria.measureBarRight != null;
@@ -9292,7 +9393,7 @@ export class LayoutService {
     return this.getMartyriaRightInkOverhang(martyriaElement, pageSetup);
   }
 
-  // The spacing of a bar drawn after an inline martyria that ends a line (see
+  // The spacing of a bar drawn after a martyria that ends a line (see
   // MartyriaLineEndBar): its own right bar (owned) or the end-of-line glyph
   // of the bar that starts the next line. gap is the spacing before the bar,
   // reservation the room needed past the martyria's box, and barExtent how
@@ -9324,7 +9425,9 @@ export class LayoutService {
     const aboveGlyphName = isMeasureBarAboveVariant(martyria.measureBarLeft)
       ? NeumeMappingService.getMapping(martyria.measureBarLeft).glyphName
       : null;
-    const martyriaBoxes = this.getMartyriaCollisionGlyphs(martyria, pageSetup)
+    const martyriaBoxes = this.getMartyriaCollisionGlyphs(martyria, pageSetup, {
+      anchorsOverlays: true,
+    })
       .filter((glyph) => aboveBarVisible || glyph.glyphName !== aboveGlyphName)
       .flatMap((glyph) =>
         this.getGlyphCollisionBoxes(
@@ -9372,16 +9475,13 @@ export class LayoutService {
     };
   }
 
-  // The bar drawn after an inline martyria at a break after it when it ends a
+  // The bar drawn after a martyria at a break after it when it ends a
   // paragraph or line (see getMartyriaLineEndBarSpacing), with whether it is
   // the martyria's own. Null when no bar is drawn there.
   private static getMartyriaLineEndBar(
     martyria: MartyriaElement,
     nextElement: ScoreElement | null,
   ) {
-    if (martyria.alignRight) {
-      return null;
-    }
     if (martyria.measureBarRight != null) {
       return { measureBar: martyria.measureBarRight, owned: true };
     }
@@ -9441,7 +9541,13 @@ export class LayoutService {
     }
 
     if (owner.elementType !== ElementType.Note) {
-      return leadingSpacing;
+      return isRightAlignedMartyria(owner)
+        ? this.getRightMartyriaLeftBarGap(
+            owner as MartyriaElement,
+            measureBar,
+            pageSetup,
+          )
+        : leadingSpacing;
     }
 
     const barWidth = measureBarWidthMap.get(measureBar) ?? 0;
@@ -9481,9 +9587,49 @@ export class LayoutService {
   ) {
     const measureBar = this.getVisibleMeasureBarLeft(owner);
 
-    return measureBar == null
-      ? 0
+    if (measureBar == null) {
+      return 0;
+    }
+    return isRightAlignedMartyria(owner)
+      ? this.getRightMartyriaLeftBarGap(
+          owner as MartyriaElement,
+          measureBar,
+          pageSetup,
+        )
       : this.getTerminalMeasureBarSpacing(pageSetup);
+  }
+
+  // The gap between a right-aligned martyria and the bar directly before it,
+  // clear of the martyria's marks. It is measured without the bar, so it does
+  // not depend on the gap of the last layout.
+  private static getRightMartyriaLeftBarGap(
+    martyria: MartyriaElement,
+    measureBar: MeasureBar,
+    pageSetup: PageSetup,
+  ) {
+    const terminalSpacing = this.getTerminalMeasureBarSpacing(pageSetup);
+    if (pageSetup.melkiteRtl) {
+      return terminalSpacing;
+    }
+    const martyriaBoxes = this.getMartyriaCollisionGlyphs(martyria, pageSetup, {
+      withoutLeftBar: true,
+      anchorsOverlays: true,
+    }).flatMap((glyph) =>
+      this.getGlyphCollisionBoxes(
+        pageSetup.neumeDefaultFontFamily,
+        glyph.glyphName,
+        glyph.x,
+        glyph.y,
+        pageSetup.neumeDefaultFontSize,
+      ),
+    );
+    return getLeadingBarGap(
+      martyriaBoxes,
+      this.getMeasureBarCollisionBoxes(measureBar, 0, pageSetup),
+      this.getNeumeWidthFromCache(measureBar, pageSetup),
+      this.getMeasureBarCollisionSpacing(pageSetup),
+      terminalSpacing,
+    );
   }
 
   private static getMeasureBarMinimumGlueWidth(

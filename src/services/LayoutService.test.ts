@@ -2375,6 +2375,57 @@ describe('the bar after an inline martyria that ends a line', () => {
     expect(moved(martyria, opening('neume', 'both'))).toBeNull();
   });
 
+  it('is drawn after a right-aligned martyria only from its own bar', () => {
+    const martyria = new MartyriaElement();
+    martyria.alignRight = true;
+    const atLineEnd = (next: ScoreElement | null) =>
+      LayoutService['getMartyriaLineEndBar'](martyria, next);
+    expect(atLineEnd(opening('neume', 'both'))).toBeNull();
+
+    martyria.measureBarRight = MeasureBar.MeasureBarDouble;
+    for (const next of [null, opening('neume', 'both')]) {
+      expect(atLineEnd(next)).toEqual({
+        measureBar: MeasureBar.MeasureBarDouble,
+        owned: true,
+      });
+    }
+  });
+
+  it('leaves the next line to the bar above, not the one before', () => {
+    const transferred = (kind: Parameters<typeof opening>[0]) =>
+      LayoutService['getMartyriaTransferBar'](
+        opening(kind, 'both') as MartyriaElement,
+      );
+    expect(transferred('above martyria')).toBe(
+      MeasureBar.MeasureBarShortDouble,
+    );
+    expect(transferred('full-height martyria')).toBeNull();
+  });
+
+  it('hides a bar before a martyria that starts a line, without its room', () => {
+    const martyria = opening('full-height martyria', 'end') as MartyriaElement;
+    const widths = new Map([[MeasureBar.MeasureBarDouble, 4]]);
+    const hide = () =>
+      LayoutService['applyMartyriaLineStartBarReduction'](martyria, widths);
+    martyria.neumeWidth = 20;
+    martyria.computedMeasureBarLeftLeadingSpacing = 3;
+
+    // Phase 1 leaves the bar where another style draws it.
+    martyria.computedLineStartBarReduction = 0;
+    hide();
+    expect(martyria.drawnMeasureBarLeft).toBe(MeasureBar.MeasureBarDouble);
+    expect(martyria.neumeWidth).toBe(20);
+
+    martyria.computedLineStartBarReduction = 7;
+    // A line placed again does not lose the room twice.
+    for (let pass = 0; pass < 2; pass++) {
+      hide();
+      expect(martyria.drawnMeasureBarLeft).toBeNull();
+      expect(martyria.neumeWidth).toBe(16);
+      expect(martyria.computedMeasureBarLeftLeadingSpacing).toBe(0);
+    }
+  });
+
   it('hides an opening Above bar only when the previous line drew it', () => {
     const line = (elements: ScoreElement[]) => {
       const result = new Line();

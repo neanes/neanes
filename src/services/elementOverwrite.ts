@@ -3,7 +3,14 @@ import type { NoteElement, ScoreElement } from '@/models/Element';
 import { shallowEquals } from '@/utils/shallowEquals';
 
 import type { BarChange, BarList } from './BarEditing';
-import { getBarAt, hasSplitPoint, isNote, mergeBars } from './BarEditing';
+import {
+  getBarAt,
+  hasSplitPoint,
+  isMartyria,
+  isNote,
+  mergeBars,
+  withOnMartyria,
+} from './BarEditing';
 import type { BeatBoundary } from './BeatCounting';
 import { BarChangeSet } from './MarkedMeasures';
 import { after, findFirstNote, measuresAreGrouped } from './MeasureDerivation';
@@ -17,7 +24,14 @@ const inside = (index: number): BeatBoundary => ({ index, position: 'inside' });
  * measure numbers. Compute before pasting.
  *
  * - The pasted bars replace those between and inside the elements pasted over.
- *   The bars before the first and after the last stay.
+ *   The bars before the first and after the last stay, unless they are a
+ *   martyria's own (see below).
+ * - From Bars Only to Bars Only, `barBefore` is the bar that a martyria at the
+ *   start of the passage brings, or null (see getMartyriaEdgeBars). There, a
+ *   martyria pasted over another replaces its bars too, also with none, but
+ *   not the bars of its neighbors, with which its own merge.
+ * - A bar placed on a martyria loses its marker when a neume replaces the
+ *   martyria.
  * - Where measures are grouped (see measuresAreGrouped), pasted measures
  *   replace every measure they touch. A passage without any changes only the
  *   neumes: the measures stay, with their numbers.
@@ -32,6 +46,7 @@ export function getOverwriteChanges(
   index: number,
   pasted: readonly ScoreElement[],
   style: MeasureNumberStyle,
+  barBefore?: Bar | null,
 ): { bars: BarChange[]; numbers: MeasureNumberChange[] } {
   const { elements } = list;
   const numbered = numbersStartMeasures(style);
@@ -48,6 +63,9 @@ export function getOverwriteChanges(
   const end = Math.min(index + pasted.length, elements.length);
   const changes = new BarChangeSet(list, numbered);
   const numbers: MeasureNumberChange[] = [];
+  // Whether a pasted martyria says which bars it has, rather than leaving them
+  // to the style it came from or goes to.
+  const bringsBars = barBefore !== undefined;
   const put = (position: BeatBoundary, bar: Bar | null) => {
     const existing = getBarAt(list, position);
     changes.set(
@@ -94,8 +112,32 @@ export function getOverwriteChanges(
     if (isNote(old) && hasSplitPoint(element)) {
       put(inside(i), element.barInside);
     }
-    if (i - index < pasted.length - 1 || element.barAfter !== null) {
+    const replacesOwnBar =
+      bringsBars &&
+      isMartyria(old) &&
+      isMartyria(element) &&
+      old.barAfter?.onMartyria === false;
+    if (
+      i - index < pasted.length - 1 ||
+      element.barAfter !== null ||
+      replacesOwnBar
+    ) {
       put(after(i), element.barAfter);
+    }
+  }
+
+  const first = after(index - 1);
+  const existing = changes.get(first);
+  if (bringsBars && barBefore !== null) {
+    put(
+      first,
+      existing?.onMartyria ? barBefore : mergeBars(existing, barBefore),
+    );
+  } else if (existing?.onMartyria) {
+    if (!isMartyria(pasted[0])) {
+      put(first, withOnMartyria(existing, false));
+    } else if (bringsBars) {
+      put(first, null);
     }
   }
 

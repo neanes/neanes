@@ -468,6 +468,49 @@ function ownBarMarginProblems(editor) {
   return { problems, checked };
 }
 
+// Bars of right-aligned martyriae: a bar after one ends at the right margin or
+// before it, a bar above one never meets its tempo, and a martyria never has
+// two bars before it. Returns the problems and how many martyriae have a bar.
+function rightMartyriaBarProblems(editor) {
+  const elements = editor.elements.value;
+  const { pageWidth, rightMargin } = editor.score.value.pageSetup;
+  const contentRight = pageWidth - rightMargin;
+  const problems = [];
+  let withBar = 0;
+  for (const [index, element] of elements.entries()) {
+    if (element.elementType !== 'Martyria' || !element.alignRight) {
+      continue;
+    }
+    const left = element.drawnMeasureBarLeft;
+    const right = element.drawnMeasureBarRight;
+    if (left != null || right != null) {
+      withBar++;
+    }
+    if (left?.endsWith('Above') && element.tempo != null) {
+      problems.push(`bar above martyria ${index} meets its tempo`);
+    }
+    const previous = elements[index - 1];
+    if (
+      left != null &&
+      previous?.drawnMeasureBarRight != null &&
+      previous.page === element.page &&
+      previous.line === element.line
+    ) {
+      problems.push(`two bars before martyria ${index}`);
+    }
+    // The box leaves out the gap before the bar.
+    const barRight =
+      element.x +
+      element.width +
+      element.computedMeasureBarRightTrailingSpacing +
+      element.computedMeasureBarRightOffsetX;
+    if (right != null && barRight > contentRight + 0.01) {
+      problems.push(`martyria ${index} ends past the margin`);
+    }
+  }
+  return { problems, withBar };
+}
+
 function isFirstOnPage(editor, index) {
   const elements = editor.elements.value;
   const element = elements[index];
@@ -517,6 +560,15 @@ async function applyEdit(editor, { kind, target, value }) {
       break;
     case 'bar':
       test.cycleBarOn(element, 'MeasureEdge');
+      break;
+    case 'barType':
+      test.cycleBarTypeOn(element, value);
+      break;
+    case 'pageSetup':
+      test.updatePageSetup(value);
+      break;
+    case 'updateMartyria':
+      test.updateMartyria(element, value);
       break;
     case 'barParagraph':
       // Two commands: a line break before the note, then a bar before it.
@@ -609,7 +661,8 @@ async function runSequence(fixture, seed) {
       fixture.melismaLookahead ||
       fixture.melismaBlockBreak ||
       fixture.martyriaBars ||
-      fixture.ownBarBreaks
+      fixture.ownBarBreaks ||
+      fixture.rightMartyriaBars
     ) {
       assert.equal(
         path.extname(fixture.file),
@@ -859,6 +912,60 @@ async function runSequence(fixture, seed) {
           { ...note(), lineBreak: true },
         ];
       }
+      if (fixture.rightMartyriaBars) {
+        // Right-aligned martyriae with a bar beside them: after neumes and
+        // before a split-point neume with a bar inside, alone on a line, and
+        // after a run broken automatically. See rightMartyriaEdits for the
+        // indices.
+        const chooses = fixture.rightMartyriaBars.barStylePreset === 'None';
+        const note = (fields) => ({
+          elementType: 'Note',
+          quantitativeNeume: 'Ison',
+          lyrics: 'la',
+          ...fields,
+        });
+        const notes = (length) => Array.from({ length }, () => note());
+        const bar = {
+          role: 'MeasureEdge',
+          ...(chooses ? { glyph: 'MeasureBarTop', onMartyria: true } : {}),
+        };
+        const martyria = (fields) => ({
+          elementType: 'Martyria',
+          auto: false,
+          note: 'Pa',
+          rootSign: 'Delta',
+          scale: 'Diatonic',
+          alignRight: true,
+          ...fields,
+        });
+        score.staff.elements = [
+          ...Array.from({ length: 3 }, () => [
+            ...notes(4),
+            note({ lineBreak: true }),
+          ]).flat(),
+          // 15
+          ...notes(3),
+          note({ barAfter: bar }),
+          martyria(),
+          // 20
+          note({
+            quantitativeNeume: 'Hyporoe',
+            barInside: { role: 'MeasureEdge' },
+          }),
+          ...notes(4),
+          note({ lineBreak: true, barAfter: bar }),
+          // 26: alone on its line.
+          martyria({ fthora: 'SoftChromaticThi_Top' }),
+          ...notes(4),
+          note({ lineBreak: true }),
+          // 32
+          ...notes(39),
+          note({ barAfter: bar }),
+          martyria({ fthora: 'HardChromaticPa_Top' }),
+          ...notes(4),
+        ];
+        Object.assign(score.pageSetup, fixture.rightMartyriaBars);
+      }
       if (fixture.melismaBlockBreak) {
         // A hyphenated melisma split by a block text box. The continuation
         // after the box starts a new paragraph, so it is an orphan.
@@ -952,6 +1059,7 @@ async function runSequence(fixture, seed) {
     // Reused layouts by the number of paragraphs added at range boundaries.
     const boundaries = {};
     let maxShiftedLines = 0;
+    let martyriaeWithBars = 0;
     // Layouts whose musical pass walked only the edited mode-key spans.
     const musicalSpans = { layouts: 0, maxElements: 0 };
     let barTarget = null;
@@ -1102,36 +1210,89 @@ async function runSequence(fixture, seed) {
       { kind: 'undo' },
       { kind: 'redo' },
     ].map((edit) => ({ expect: ['lineEndBars', 'ownBarMargin'], ...edit }));
-    const scriptedEdits = fixture.ownBarBreaks
-      ? ownBarEdits
-      : fixture.martyriaBars
-        ? martyriaBarEdits
-        : fixture.pageMoves
-          ? pageMoveEdits
-          : fixture.melismaBlockBreak
-            ? blockBreakEdits
-            : fixture.melismaLookahead
-              ? melismaLookaheadEdits
-              : fixture.footnotes
-                ? footnoteEdits
-                : fixture.checkIncremental
-                  ? [
-                      {
-                        kind: 'ison',
-                        target: { index: 3, type: 'Note' },
-                        expectReuse: true,
-                      },
-                      { kind: 'delete', target: { index: 0, type: 'TextBox' } },
-                    ]
-                  : fixture.openingModeKey
-                    ? // The music after the deleted key starts from the score default.
-                      [
+    // Every way to change a bar beside a right-aligned martyria.
+    const chosen = fixture.rightMartyriaBars?.barStylePreset === 'None';
+    const toggled = (index, value) => [
+      { kind: 'updateMartyria', target: martyria(index), value },
+      { kind: 'undo' },
+      { kind: 'redo' },
+    ];
+    const rightMartyriaEdits = [
+      ...(chosen
+        ? ['MeasureBarTop', 'MeasureBarTheseos'].flatMap((value) =>
+            // Three presses each: before, after and none, in some order.
+            [19, 26, 72].flatMap((index) =>
+              Array.from({ length: 3 }, () => ({
+                kind: 'barType',
+                target: martyria(index),
+                value,
+              })),
+            ),
+          )
+        : [
+            {
+              kind: 'pageSetup',
+              value: { barMartyriaIncludesRightAligned: false },
+            },
+            {
+              kind: 'pageSetup',
+              value: { barMartyriaIncludesRightAligned: true },
+            },
+            ...[18, 25, 71].flatMap((index) => [
+              { kind: 'bar', target: { index, type: 'Note' } },
+              { kind: 'bar', target: { index, type: 'Note' } },
+            ]),
+          ]),
+      ...[19, 26, 72].flatMap((index) => [
+        { kind: 'martyria', target: martyria(index) },
+        { kind: 'martyria', target: martyria(index) },
+        ...toggled(index, { tempo: 'QuickAbove' }),
+        ...toggled(index, { fthora: 'SoftChromaticThi_Top' }),
+        ...toggled(index, { tempo: null, tempoLeft: 'Quick' }),
+        ...toggled(index, { fthora: null }),
+      ]),
+      ...['End', 'Start', 'Both'].map((barLineBreak) => ({
+        kind: 'pageSetup',
+        value: { barLineBreak },
+      })),
+      { kind: 'ison', target: { index: 40, type: 'Note' } },
+      { kind: 'ison', target: { index: 21, type: 'Note' } },
+    ].map((edit) => ({ expect: ['rightMartyriaBars'], ...edit }));
+    const scriptedEdits = fixture.rightMartyriaBars
+      ? rightMartyriaEdits
+      : fixture.ownBarBreaks
+        ? ownBarEdits
+        : fixture.martyriaBars
+          ? martyriaBarEdits
+          : fixture.pageMoves
+            ? pageMoveEdits
+            : fixture.melismaBlockBreak
+              ? blockBreakEdits
+              : fixture.melismaLookahead
+                ? melismaLookaheadEdits
+                : fixture.footnotes
+                  ? footnoteEdits
+                  : fixture.checkIncremental
+                    ? [
+                        {
+                          kind: 'ison',
+                          target: { index: 3, type: 'Note' },
+                          expectReuse: true,
+                        },
                         {
                           kind: 'delete',
-                          target: { index: 0, type: 'ModeKey' },
+                          target: { index: 0, type: 'TextBox' },
                         },
                       ]
-                    : null;
+                    : fixture.openingModeKey
+                      ? // The music after the deleted key starts from the score default.
+                        [
+                          {
+                            kind: 'delete',
+                            target: { index: 0, type: 'ModeKey' },
+                          },
+                        ]
+                      : null;
     const edits = replay?.edits ?? scriptedEdits;
     const count = () => edits?.length ?? steps;
     for (let i = 0; i < count(); i++) {
@@ -1291,6 +1452,14 @@ async function runSequence(fixture, seed) {
             assert.deepEqual(problems, [], 'Own bars inside the margin');
             break;
           }
+          case 'rightMartyriaBars': {
+            const { problems, withBar } = await inEditor(
+              rightMartyriaBarProblems,
+            );
+            assert.deepEqual(problems, [], 'Bars of right-aligned martyriae');
+            martyriaeWithBars = Math.max(martyriaeWithBars, withBar);
+            break;
+          }
           case 'barAcrossPage':
             assert.ok(
               await inEditor(isFirstOnPage, barTarget),
@@ -1345,6 +1514,9 @@ async function runSequence(fixture, seed) {
           `${fixture.name} seed=${seed}: ${i + 1}/${count()} edits checked`,
         );
       }
+    }
+    if (fixture.rightMartyriaBars) {
+      assert.equal(martyriaeWithBars, 3, 'Right-aligned martyriae with bars');
     }
     console.log(
       `PASS ${fixture.name} seed=${seed}: ${count()} edits, ${checks} checks ${JSON.stringify(kinds)}; layouts ${JSON.stringify(statuses)}; boundary paragraphs ${JSON.stringify(boundaries)}; max shifted lines ${maxShiftedLines}; layouts with page moves ${JSON.stringify(pageMoves)}; musical span passes ${JSON.stringify(musicalSpans)}`,
@@ -1429,6 +1601,20 @@ if (values.incremental && !replay) {
       name: 'martyria-own-bar-breaks',
       file: fixture,
       ownBarBreaks: true,
+    },
+    ...['Above', 'After'].map((barMartyriaPlacement) => ({
+      name: `right-martyria-bars-${barMartyriaPlacement.toLowerCase()}`,
+      file: fixture,
+      rightMartyriaBars: {
+        barStylePreset: 'Karas',
+        barMartyriaPlacement,
+        barMartyriaIncludesRightAligned: true,
+      },
+    })),
+    {
+      name: 'right-martyria-bars-only',
+      file: fixture,
+      rightMartyriaBars: { barStylePreset: 'None' },
     },
     {
       name: 'page-moves-headers-rtl',

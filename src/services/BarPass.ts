@@ -111,6 +111,7 @@ export const barStyleKeys = [
   'barHeight',
   'barLineBreak',
   'barMartyriaPlacement',
+  'barMartyriaIncludesRightAligned',
   'barMeasureSides',
 ] as const satisfies readonly (keyof BarDrawingStyle)[];
 
@@ -585,6 +586,7 @@ function getBarInputs(element: ScoreElement): Record<string, unknown> {
       barAfter,
       sectionMarker,
       alignRight: martyria.alignRight,
+      hasTempoAbove: martyria.tempo != null,
       measureBarLeft: martyria.measureBarLeft,
       measureBarRight: martyria.measureBarRight,
     };

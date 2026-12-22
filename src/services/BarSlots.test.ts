@@ -16,10 +16,10 @@ import {
   NoteElement,
   TextBoxElement,
 } from '@/models/Element';
-import { MeasureBar, QuantitativeNeume } from '@/models/Neumes';
+import { MeasureBar, QuantitativeNeume, TempoSign } from '@/models/Neumes';
 import { PageSetup } from '@/models/PageSetup';
 
-import { applyBarSlots } from './BarPass';
+import { applyBarSlots, getBarGeneration } from './BarPass';
 
 const {
   MeasureBarDouble,
@@ -98,7 +98,7 @@ describe('applyBarSlots', () => {
     const elements = [note(), martyria()];
     elements[0].barAfter = bar(MeasureBarTop);
 
-    applyBarSlots(elements, style(BarHeight.Half));
+    applyBarSlots(elements, placingStyle(BarMartyriaPlacement.Above));
 
     expect(slots(elements)).toEqual([
       [null, null],
@@ -136,7 +136,7 @@ describe('applyBarSlots', () => {
       pageSetup.barMartyriaPlacement = placement;
       const draw = (before: MeasureBar | null, after: MeasureBar | null) => {
         const elements = [note(), martyria(), note()];
-        elements[0].barAfter = before && bar(before);
+        elements[0].barAfter = before && bar(before, { onMartyria: true });
         elements[1].barAfter = after && bar(after);
         applyBarSlots(elements, pageSetup);
         const [first, middle, last] = slots(elements);
@@ -236,10 +236,10 @@ describe('applyBarSlots', () => {
       const pageSetup = style(BarHeight.Half);
       Object.assign(pageSetup, { barStylePreset: preset, barLineBreak });
       applyBarSlots(elements, pageSetup);
-      const [before, , after] = slots(elements);
-      return [before![1], after![0]];
+      const [before, , after = null] = slots(elements);
+      return [before![1], after?.[0] ?? null];
     };
-    const { Karas, None } = BarStylePreset;
+    const { Karas } = BarStylePreset;
 
     expect(drawn(Karas, BarLineBreak.End)).toEqual([MeasureBarTop, null]);
     expect(drawn(Karas, BarLineBreak.Start)).toEqual([null, MeasureBarTop]);
@@ -247,16 +247,328 @@ describe('applyBarSlots', () => {
       MeasureBarTop,
       MeasureBarTop,
     ]);
-    // Older scores open like this, and drew it only at the start.
-    expect(drawn(None, BarLineBreak.Both)).toEqual([null, MeasureBarTop]);
 
     elements.pop();
     expect(slots(elements).length).toBe(2);
-    applyBarSlots(elements, style(BarHeight.Half));
-    expect(slots(elements)).toEqual([
-      [null, MeasureBarTop],
-      [null, null],
-    ]);
+    expect(drawn(Karas, BarLineBreak.Start)).toEqual([MeasureBarTop, null]);
+  });
+
+  describe('with right-aligned martyriae included', () => {
+    const { Above, After } = BarMartyriaPlacement;
+    const { End, Start, Both } = BarLineBreak;
+
+    function including(placement: BarMartyriaPlacement, lineBreak = End) {
+      const pageSetup = placingStyle(placement);
+      pageSetup.barMartyriaIncludesRightAligned = true;
+      pageSetup.barLineBreak = lineBreak;
+      return pageSetup;
+    }
+
+    function rightAligned(tempo: TempoSign | null = null) {
+      const element = martyria();
+      element.alignRight = true;
+      element.tempo = tempo;
+      return element;
+    }
+
+    it('draws a bar before one at the martyria', () => {
+      const elements = [note(), rightAligned(), note()];
+      elements[0].barAfter = createBar(BarRole.MeasureEdge);
+      for (const lineBreak of Object.values(BarLineBreak)) {
+        applyBarSlots(elements, including(Above, lineBreak));
+        expect(slots(elements)).toEqual([
+          [null, null],
+          [MeasureBarTopAbove, null],
+          [null, null],
+        ]);
+        applyBarSlots(elements, including(After, lineBreak));
+        expect(slots(elements)).toEqual([
+          [null, null],
+          [null, MeasureBarTop],
+          [null, null],
+        ]);
+      }
+    });
+
+    it('draws a bar after one at the line break', () => {
+      const elements = [note(), rightAligned(), note()];
+      elements[1].barAfter = createBar(BarRole.MeasureEdge);
+      const drawn = (
+        placement: BarMartyriaPlacement,
+        lineBreak: BarLineBreak,
+      ) => {
+        applyBarSlots(elements, including(placement, lineBreak));
+        const { lineBreakBarEnd, lineBreakBarStart } =
+          elements[1] as MartyriaElement;
+        expect([lineBreakBarEnd, lineBreakBarStart]).toEqual([null, null]);
+        const [first, middle, last] = slots(elements);
+        expect(first).toEqual([null, null]);
+        return [...middle!, last![0]];
+      };
+
+      expect(drawn(Above, End)).toEqual([MeasureBarTopAbove, null, null]);
+      expect(drawn(Above, Start)).toEqual([null, null, MeasureBarTop]);
+      expect(drawn(Above, Both)).toEqual([
+        MeasureBarTopAbove,
+        null,
+        MeasureBarTop,
+      ]);
+      expect(drawn(After, End)).toEqual([null, MeasureBarTop, null]);
+      expect(drawn(After, Start)).toEqual([null, null, MeasureBarTop]);
+      expect(drawn(After, Both)).toEqual([null, MeasureBarTop, MeasureBarTop]);
+
+      // With nothing after it to draw the bar, the martyria does.
+      elements.pop();
+      applyBarSlots(elements, including(Above, Start));
+      expect(slots(elements)[1]).toEqual([MeasureBarTopAbove, null]);
+      elements.push(rightAligned());
+      applyBarSlots(elements, including(After, Start));
+      expect(slots(elements).slice(1)).toEqual([
+        [null, MeasureBarTop],
+        [null, null],
+      ]);
+    });
+
+    it('draws a full-height bar above a martyria at half height', () => {
+      const elements = [note(), rightAligned()];
+      elements[0].barAfter = createBar(BarRole.MeasureEdge);
+      const pageSetup = including(Above);
+      pageSetup.barHeight = BarHeight.Full;
+
+      applyBarSlots(elements, pageSetup);
+      expect(slots(elements)[1]).toEqual([MeasureBarTopAbove, null]);
+      expect((elements[1] as MartyriaElement).measureBarLeftSource).toBe(
+        elements[0].barAfter,
+      );
+    });
+
+    it('keeps the stronger of bars on both sides', () => {
+      const elements = [note(), rightAligned(), note()];
+      elements[0].barAfter = createBar(BarRole.Subdivision);
+      elements[1].barAfter = createBar(BarRole.MeasureEdge);
+
+      applyBarSlots(elements, including(Above));
+      expect(slots(elements)[1]).toEqual([MeasureBarTopAbove, null]);
+      applyBarSlots(elements, including(After));
+      expect(slots(elements)[1]).toEqual([null, MeasureBarTop]);
+    });
+
+    it('leaves a bar between two martyriae on the inline one', () => {
+      const elements = [note(), martyria(), rightAligned()];
+      elements[1].barAfter = createBar(BarRole.MeasureEdge);
+
+      applyBarSlots(elements, including(Above));
+      expect(slots(elements).slice(1)).toEqual([
+        [MeasureBarTopAbove, null],
+        [null, null],
+      ]);
+    });
+
+    it('draws a bar before one that follows text', () => {
+      const elements = [new TextBoxElement(), rightAligned()];
+      elements[0].barAfter = createBar(BarRole.MeasureEdge);
+
+      applyBarSlots(elements, including(Above));
+      expect(slots(elements)[1]).toEqual([MeasureBarTopAbove, null]);
+    });
+
+    it('draws the bar after a martyria with a tempo above it', () => {
+      const elements = [note(), rightAligned(TempoSign.VerySlowAbove), note()];
+      const [, middle] = elements as [NoteElement, MartyriaElement];
+      elements[0].barAfter = createBar(BarRole.MeasureEdge);
+      const pageSetup = including(Above);
+      const drawAfterEdit = () => {
+        applyBarSlots(elements, pageSetup, {
+          generation: getBarGeneration(elements)!,
+          objects: [middle],
+        });
+        return slots(elements)[1];
+      };
+
+      applyBarSlots(elements, pageSetup);
+      expect(slots(elements)[1]).toEqual([null, MeasureBarTop]);
+      middle.tempo = null;
+      expect(drawAfterEdit()).toEqual([MeasureBarTopAbove, null]);
+      middle.tempo = TempoSign.VerySlowAbove;
+      expect(drawAfterEdit()).toEqual([null, MeasureBarTop]);
+    });
+
+    it('draws a bar at the line end before a neume with a bar inside', () => {
+      const elements = [
+        note(),
+        rightAligned(),
+        note(QuantitativeNeume.Hyporoe),
+      ];
+      const [first, middle, last] = elements as [
+        NoteElement,
+        MartyriaElement,
+        NoteElement,
+      ];
+      middle.barAfter = createBar(BarRole.MeasureEdge);
+      last.barInside = createBar(BarRole.Subdivision);
+      const optionOff = placingStyle(Above);
+      const barsOnly = style(BarHeight.Half);
+
+      for (const lineBreak of Object.values(BarLineBreak)) {
+        optionOff.barLineBreak = lineBreak;
+        barsOnly.barLineBreak = lineBreak;
+        for (const [pageSetup, expected] of [
+          [optionOff, [first, 'measureBarRight', MeasureBarTop]],
+          [
+            including(Above, lineBreak),
+            [middle, 'measureBarLeft', MeasureBarTopAbove],
+          ],
+          [
+            including(After, lineBreak),
+            [middle, 'measureBarRight', MeasureBarTop],
+          ],
+          [barsOnly, [middle, 'measureBarRight', MeasureBarTop]],
+        ] as const) {
+          applyBarSlots(elements, pageSetup);
+          const [holder, side, glyph] = expected;
+          expect(holder[side]).toBe(glyph);
+          expect(holder[`${side}Source`]).toBe(middle.barAfter);
+          expect(slots(elements).flat().filter(Boolean)).toHaveLength(2);
+          expect(last.measureBarLeft).toBe(MeasureBarShortTheseosAbove);
+          expect(last.measureBarLeftSource).toBe(last.barInside);
+        }
+      }
+    });
+  });
+
+  describe('beside a martyria in Bars Only', () => {
+    // The slots of a neume, a martyria and a neume.
+    function draw(
+      before: Bar | null,
+      after: Bar | null,
+      { alignRight = true, tempo = null as TempoSign | null } = {},
+      pageSetup = style(BarHeight.Half),
+    ) {
+      const middle = martyria();
+      Object.assign(middle, { alignRight, tempo });
+      const elements = [note(), middle, note()];
+      elements[0].barAfter = before;
+      middle.barAfter = after;
+      applyBarSlots(elements, pageSetup);
+      return slots(elements).map((slot) => slot!.map((glyph) => glyph ?? ''));
+    }
+    const onMartyria = { onMartyria: true };
+
+    it('draws a bar on a right-aligned martyria where it was placed', () => {
+      expect(draw(bar(MeasureBarTop, onMartyria), null)).toEqual([
+        ['', ''],
+        [MeasureBarTopAbove, ''],
+        ['', ''],
+      ]);
+      expect(draw(bar(MeasureBarRight, onMartyria), null)).toEqual([
+        ['', ''],
+        [MeasureBarRight, ''],
+        ['', ''],
+      ]);
+      expect(draw(bar(MeasureBarTop), null)).toEqual([
+        ['', MeasureBarTop],
+        ['', ''],
+        ['', ''],
+      ]);
+      expect(draw(bar(MeasureBarRight), null)[0]).toEqual([
+        '',
+        MeasureBarRight,
+      ]);
+    });
+
+    it('draws a bar after a right-aligned martyria at the line break', () => {
+      const drawn = (barLineBreak: BarLineBreak) => {
+        const pageSetup = style(BarHeight.Half);
+        pageSetup.barLineBreak = barLineBreak;
+        const [, middle, last] = draw(
+          bar(MeasureBarTop, onMartyria),
+          bar(MeasureBarRight),
+          {},
+          pageSetup,
+        );
+        return [...middle, last[0]];
+      };
+      expect(drawn(BarLineBreak.End)).toEqual([
+        MeasureBarTopAbove,
+        MeasureBarRight,
+        '',
+      ]);
+      expect(drawn(BarLineBreak.Start)).toEqual([
+        MeasureBarTopAbove,
+        '',
+        MeasureBarRight,
+      ]);
+      expect(drawn(BarLineBreak.Both)).toEqual([
+        MeasureBarTopAbove,
+        MeasureBarRight,
+        MeasureBarRight,
+      ]);
+    });
+
+    it('draws a short bar after a martyria with a tempo above it', () => {
+      const tempo = { tempo: TempoSign.VerySlowAbove };
+      expect(draw(bar(MeasureBarTop, onMartyria), null, tempo)[1]).toEqual([
+        '',
+        MeasureBarTop,
+      ]);
+      expect(draw(bar(MeasureBarRight, onMartyria), null, tempo)[1]).toEqual([
+        MeasureBarRight,
+        '',
+      ]);
+      // With a bar there already, the stronger is drawn.
+      expect(
+        draw(
+          bar(MeasureBarShortDouble, onMartyria),
+          bar(MeasureBarTop),
+          tempo,
+        )[1],
+      ).toEqual(['', MeasureBarShortDouble]);
+    });
+
+    it('draws a short bar of the neume before an inline martyria between them', () => {
+      const inline = { alignRight: false };
+      expect(draw(bar(MeasureBarTop), null, inline)[1]).toEqual([
+        MeasureBarTop,
+        '',
+      ]);
+      expect(draw(bar(MeasureBarTop, onMartyria), null, inline)[1]).toEqual([
+        MeasureBarTopAbove,
+        '',
+      ]);
+      expect(draw(bar(MeasureBarRight), null, inline)).toEqual(
+        draw(bar(MeasureBarRight, onMartyria), null, inline),
+      );
+    });
+
+    it('ignores the marker in the other styles', () => {
+      for (const alignRight of [false, true]) {
+        for (const included of [false, true]) {
+          for (const placement of Object.values(BarMartyriaPlacement)) {
+            const pageSetup = placingStyle(placement);
+            pageSetup.barMartyriaIncludesRightAligned = included;
+            const plain = createBar(BarRole.MeasureEdge);
+            expect(
+              draw(
+                { ...plain, ...onMartyria },
+                null,
+                { alignRight },
+                pageSetup,
+              ),
+            ).toEqual(draw(plain, null, { alignRight }, pageSetup));
+          }
+        }
+      }
+    });
+
+    it('draws bars on both sides of an inline martyria at a break after it', () => {
+      const elements = [note(), martyria(), note()];
+      elements[0].barAfter = bar(MeasureBarRight);
+      elements[1].barAfter = bar(MeasureBarShortDouble);
+      applyBarSlots(elements, style(BarHeight.Half));
+      const last = elements[2] as NoteElement;
+      expect(last.lineBreakBarEnd).toBe(MeasureBarShortDouble);
+      expect(last.lineBreakBarStart).toBe(MeasureBarShortDouble);
+    });
   });
 
   it('records which bar each slot draws', () => {
@@ -340,22 +652,24 @@ describe('applyBarSlots', () => {
     ]).toEqual([1, 2]);
   });
 
-  it('gives bars without a glyph a default glyph for the bar height', () => {
+  it('gives bars the glyph for the bar height where the style decides', () => {
+    const karas = (height: BarHeight) =>
+      Object.assign(style(height), { barStylePreset: BarStylePreset.Karas });
     const elements = [note(), note(), note()];
     elements[0].barAfter = createBar(BarRole.MeasureEdge);
     elements[1].barAfter = createBar(BarRole.Subdivision);
 
-    applyBarSlots(elements, style(BarHeight.Full));
+    applyBarSlots(elements, karas(BarHeight.Full));
     expect(slots(elements).map((s) => s![0])).toEqual([
       null,
-      MeasureBarRight,
+      MeasureBarDouble,
       MeasureBarTheseos,
     ]);
 
-    applyBarSlots(elements, style(BarHeight.Half));
+    applyBarSlots(elements, karas(BarHeight.Half));
     expect(slots(elements).map((s) => s![0])).toEqual([
       null,
-      MeasureBarTop,
+      MeasureBarShortDouble,
       MeasureBarShortTheseos,
     ]);
   });

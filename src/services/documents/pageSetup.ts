@@ -58,7 +58,7 @@ export function readHeaderFooterSettings(setup: PageSetup) {
  */
 export function createBarStyleChangeCommands(
   score: Score,
-  next: BarStyle & Pick<PageSetup, 'barHeight'>,
+  next: BarStyle & Pick<PageSetup, 'barHeight' | 'barLineBreak'>,
 ): Command[] {
   return [
     ...createMeasureNumberCommands(score, next),

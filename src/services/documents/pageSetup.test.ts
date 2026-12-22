@@ -382,6 +382,17 @@ describe('bar style changes', () => {
       'page',
     );
     expect(setup.barLineBreak).toBe(BarLineBreak.Start);
+    updatePageSetup(
+      workspace,
+      {
+        barStylePreset: BarStylePreset.Karas,
+        barMartyriaIncludesRightAligned: true,
+      },
+      'page',
+    );
+    expect(setup.barMartyriaIncludesRightAligned).toBe(true);
+    workspace.commandService.undo();
+    expect(setup.barMartyriaIncludesRightAligned).toBe(false);
     // The style the score already has keeps the score's own options.
     updatePageSetup(workspace, { barStylePreset: BarStylePreset.None }, 'page');
     expect(setup.barLineBreak).toBe(BarLineBreak.Start);

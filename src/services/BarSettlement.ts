@@ -1,7 +1,7 @@
 import { toRaw } from 'vue';
 
 import type { Bar } from '@/models/Bar';
-import { barsArePrinted } from '@/models/Bar';
+import { barsArePrinted, barTypesAreChosen } from '@/models/Bar';
 import type { Score } from '@/models/Score';
 
 import type { BarChange, BarList } from './BarEditing';
@@ -15,6 +15,7 @@ import {
   toBarChange,
   withAlternateLines,
 } from './BarEditing';
+import type { BarGlyphStyle } from './BarGlyphs';
 import {
   deriveEdit,
   deriveList,
@@ -47,7 +48,8 @@ import { getNumberedMeasureBars } from './NumberedMeasures';
  *
  * Only bars that were not there, between the same two elements, in the last
  * pass are moved, so a score keeps the bars it was saved with. Changing the
- * bar height settles every half-height bar.
+ * bar height settles every half-height bar, except in Bars Only, which does not
+ * use it.
  *
  * Runs after every edit, so it looks only near the edits since the last pass
  * (see recordBarEdits), or at every bar when they are unknown or the bar
@@ -55,11 +57,10 @@ import { getNumberedMeasureBars } from './NumberedMeasures';
  */
 export function getBarSettlements(score: Score): BarChange[] {
   const { staves, pageSetup } = toRaw(score);
-  const { barHeight } = toRaw(pageSetup);
   return staves.map(toRaw).flatMap((staff) => {
     const elements = toRaw(staff.elements);
     const cache = getLastPass(elements);
-    if (!cache?.pending || cache.style.barHeight !== barHeight) {
+    if (!cache?.pending || heightChanged(cache.style, pageSetup)) {
       return withAlternateLines(staff).flatMap((list) =>
         getListSettlements(list, pageSetup),
       );
@@ -81,22 +82,25 @@ export function getBarSettlements(score: Score): BarChange[] {
   });
 }
 
+function heightChanged(previous: BarGlyphStyle, next: BarGlyphStyle) {
+  return (
+    !barTypesAreChosen(next.barStylePreset) &&
+    previous.barHeight !== next.barHeight
+  );
+}
+
 // Settles the bars after the elements in [from, to); -1 is the start bar.
 function getListSettlements(
   list: BarList,
-  {
-    barStylePreset,
-    barHeight,
-  }: Pick<BarDrawingStyle, 'barStylePreset' | 'barHeight'>,
+  style: BarGlyphStyle,
   from = -1,
   to = Infinity,
 ): BarChange[] {
   const elements = toRaw(list.elements);
   const raw: BarList = { elements, startBar: list.startBar };
   const cache = getLastPass(elements);
-  const heightChanged =
-    cache !== undefined && cache.style.barHeight !== barHeight;
-  const printed = barsArePrinted(barStylePreset);
+  const settlesAll = cache !== undefined && heightChanged(cache.style, style);
+  const printed = barsArePrinted(style.barStylePreset);
   const moves: { index: number; bar: Bar; target: BeatBoundary }[] = [];
 
   const last = Math.min(to, elements.length - 1);
@@ -112,7 +116,7 @@ function getListSettlements(
     let target = getSettledPosition(
       elements,
       drawn,
-      printed && isHalfHeight(bar, barHeight) && !bar.startsMeasure,
+      printed && isHalfHeight(bar, style) && !bar.startsMeasure,
     );
     // A measure keeps its beats. Asked only of a bar that would move, as
     // finding the measure counts its beats.
@@ -127,7 +131,7 @@ function getListSettlements(
     }
     const kept =
       cache !== undefined && isBoundaryUnchanged(elements, index, bar, cache);
-    if (kept && !(heightChanged && drawn === index)) {
+    if (kept && !(settlesAll && drawn === index)) {
       continue;
     }
 

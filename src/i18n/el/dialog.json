@@ -388,6 +388,7 @@
     "barMartyriaPlacement": "Διαστολή δίπλα σε μαρτυρία",
     "barMartyriaAbove": "Πάνω από τη μαρτυρία",
     "barMartyriaAfter": "Μετά τη μαρτυρία",
+    "barMartyriaIncludesRightAligned": "Εφαρμογή σε μαρτυρίες με δεξιά στοίχιση",
     "barLineBreak": "Διαστολή σε αλλαγή γραμμής",
     "barLineBreakEnd": "Τέλος της γραμμής",
     "barLineBreakStart": "Αρχή της επόμενης γραμμής",

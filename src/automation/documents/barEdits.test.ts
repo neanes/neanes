@@ -8,6 +8,7 @@ import {
   elementQueryShape,
 } from '@/automation/contracts/elementSchemas';
 import { elementSearchShape } from '@/automation/contracts/elementSearchSchema';
+import type { Bar } from '@/models/Bar';
 import { BarRole, BarStylePreset, createBar } from '@/models/Bar';
 import type { NoteElement } from '@/models/Element';
 import { MeasureBar, MeasureNumber } from '@/models/Neumes';
@@ -70,30 +71,61 @@ function elementPageStartBar(
   return z.strictObject(elementPageShape).parse(page).startBar;
 }
 
+// The bars that the edits here add in Bars Only.
+const { MeasureBarTop, MeasureBarShortTheseos } = MeasureBar;
+const single = (overrides: Partial<Bar> = {}) =>
+  createBar(BarRole.MeasureEdge, { glyph: MeasureBarTop, ...overrides });
+const theseos = (overrides: Partial<Bar> = {}) =>
+  createBar(BarRole.Subdivision, {
+    glyph: MeasureBarShortTheseos,
+    ...overrides,
+  });
+const singleAfter = {
+  barAfterRole: 'MeasureEdge',
+  barAfterGlyph: 'MeasureBarTop',
+};
+const singleInside = {
+  barInsideRole: 'MeasureEdge',
+  barInsideGlyph: 'MeasureBarTop',
+};
+
 describe('MCP bar edits', () => {
   it('sets, changes and removes a bar after a note', () => {
     const { notes, update } = document(['Ison', 'Oligon']);
 
-    update(0, { barAfterRole: 'MeasureEdge', barAfterOffsetX: 0.5 });
-    expect(notes()[0].barAfter).toEqual(
-      createBar(BarRole.MeasureEdge, { offsetX: 0.5 }),
-    );
+    update(0, { ...singleAfter, barAfterOffsetX: 0.5 });
+    expect(notes()[0].barAfter).toEqual(single({ offsetX: 0.5 }));
 
-    // A new role drops the glyph override but keeps the offsets.
-    notes()[0].barAfter = createBar(BarRole.MeasureEdge, {
-      glyph: MeasureBar.MeasureBarDouble,
-      offsetX: 0.5,
+    // A new role keeps the offsets.
+    update(0, {
+      barAfterRole: 'Subdivision',
+      barAfterGlyph: 'MeasureBarShortTheseos',
     });
-    update(0, { barAfterRole: 'Subdivision' });
-    expect(notes()[0].barAfter).toEqual(
-      createBar(BarRole.Subdivision, { offsetX: 0.5 }),
-    );
+    expect(notes()[0].barAfter).toEqual(theseos({ offsetX: 0.5 }));
 
     update(0, {}, ['barAfterOffsetX']);
-    expect(notes()[0].barAfter).toEqual(createBar(BarRole.Subdivision));
+    expect(notes()[0].barAfter).toEqual(theseos());
 
     update(0, { barAfterRole: null });
     expect(notes()[0].barAfter).toBeNull();
+  });
+
+  it('needs a glyph for each bar in Bars Only, which has no default', () => {
+    const { edit, notes, update, workspace } = document(['Ison', 'Oligon']);
+    const error = /a bar needs (barAfterG|g)lyph when barStylePreset is None/;
+
+    expect(() => update(0, { barAfterRole: 'MeasureEdge' })).toThrow(error);
+    expect(() =>
+      edit([{ action: 'set_start_bar', bar: { role: 'MeasureEdge' } }]),
+    ).toThrow(error);
+    update(0, singleAfter);
+    expect(() => update(0, { barAfterGlyph: null })).toThrow(error);
+    expect(() => update(0, { barAfterRole: 'Subdivision' })).toThrow(error);
+    expect(notes()[0].barAfter).toEqual(single());
+
+    applyBarStylePreset(workspace.score.pageSetup, BarStylePreset.Karas);
+    update(1, { barAfterRole: 'MeasureEdge' });
+    expect(notes()[1].barAfter).toEqual(createBar(BarRole.MeasureEdge));
   });
 
   it('marks a measure, and keeps what is left of it', () => {
@@ -146,10 +178,12 @@ describe('MCP bar edits', () => {
     const read = (collection: object) =>
       elementPageStartBar(discovery, workspace, collection);
 
-    set({ role: 'Subdivision', offsetX: 1 });
-    expect(staff.startBar).toEqual(
-      createBar(BarRole.Subdivision, { offsetX: 1 }),
-    );
+    set({
+      role: 'Subdivision',
+      glyph: 'MeasureBarShortTheseos',
+      offsetX: 1,
+    });
+    expect(staff.startBar).toEqual(theseos({ offsetX: 1 }));
     expect(read({ kind: 'staff' })).toEqual(staff.startBar);
     set({ role: 'MeasureEdge', glyph: 'MeasureBarDouble' });
     expect(staff.startBar!.glyph).toBe(MeasureBar.MeasureBarDouble);
@@ -161,18 +195,23 @@ describe('MCP bar edits', () => {
     expect(read({ kind: 'staff' })).toBeUndefined();
 
     // Inserting at the start keeps it before the same neume.
-    set({ role: 'MeasureEdge' });
+    set({ role: 'MeasureEdge', glyph: 'MeasureBarTop' });
     edit([
       { action: 'insert', index: 0, elements: [{ elementType: 'TextBox' }] },
     ]);
     expect(staff.startBar).toBeNull();
-    expect(staff.elements[0].barAfter).toEqual(createBar(BarRole.MeasureEdge));
-    expect(() => set({ role: 'MeasureEdge' })).toThrow('INVALID_ELEMENT_EDIT');
+    expect(staff.elements[0].barAfter).toEqual(single());
+    expect(() => set({ role: 'MeasureEdge', glyph: 'MeasureBarTop' })).toThrow(
+      'INVALID_ELEMENT_EDIT',
+    );
     expect(() =>
-      set({ role: 'MeasureEdge' }, { kind: 'headers', variant: 'default' }),
+      set(
+        { role: 'MeasureEdge', glyph: 'MeasureBarTop' },
+        { kind: 'headers', variant: 'default' },
+      ),
     ).toThrow('INVALID_ELEMENT_COLLECTION');
     workspace.commandService.undo();
-    expect(staff.startBar).toEqual(createBar(BarRole.MeasureEdge));
+    expect(staff.startBar).toEqual(single());
   });
 
   it('sets the start bar of an alternate line', () => {
@@ -203,12 +242,12 @@ describe('MCP bar edits', () => {
           parentRef: '@line',
           collection: 'elements',
         },
-        bar: { role: 'MeasureEdge' },
+        bar: { role: 'MeasureEdge', glyph: 'MeasureBarTop' },
       },
     ]);
 
     const [line] = notes()[0].alternateLines;
-    expect(line.startBar).toEqual(createBar(BarRole.MeasureEdge));
+    expect(line.startBar).toEqual(single());
     const collection = {
       kind: 'children',
       parentRef: discovery.reference(line),
@@ -224,10 +263,10 @@ describe('MCP bar edits', () => {
   it('puts a half-height bar above a neume with a split point', () => {
     const { notes, update } = document(['Ison', 'RunningElaphron']);
 
-    update(0, { barAfterRole: 'MeasureEdge' });
+    update(0, singleAfter);
 
     expect(notes()[0].barAfter).toBeNull();
-    expect(notes()[1].barInside).toEqual(createBar(BarRole.MeasureEdge));
+    expect(notes()[1].barInside).toEqual(single());
   });
 
   it('needs a bar before its other fields', () => {
@@ -296,21 +335,22 @@ describe('MCP bar edits', () => {
   it('puts a bar inside a neume only at a split point', () => {
     const { notes, update } = document(['RunningElaphron', 'Ison']);
 
-    update(0, { barInsideRole: 'MeasureEdge' });
-    expect(notes()[0].barInside).toEqual(createBar(BarRole.MeasureEdge));
-    expect(() => update(1, { barInsideRole: 'MeasureEdge' })).toThrow(
-      'INVALID_ELEMENT_EDIT',
-    );
+    update(0, singleInside);
+    expect(notes()[0].barInside).toEqual(single());
+    expect(() => update(1, singleInside)).toThrow('INVALID_ELEMENT_EDIT');
   });
 
   it('moves the bar inside a neume before it when the neume changes', () => {
     const { notes, update } = document(['Ison', 'RunningElaphron']);
-    update(1, { barInsideRole: 'Subdivision' });
+    update(1, {
+      barInsideRole: 'Subdivision',
+      barInsideGlyph: 'MeasureBarShortTheseos',
+    });
 
     update(1, { quantitativeNeume: 'Oligon' });
 
     expect(notes()[1].barInside).toBeNull();
-    expect(notes()[0].barAfter).toEqual(createBar(BarRole.Subdivision));
+    expect(notes()[0].barAfter).toEqual(theseos());
   });
 
   it('keeps bars in place when notes are removed', () => {
@@ -320,10 +360,10 @@ describe('MCP bar edits', () => {
       'Ison',
       'Oligon',
     ]);
-    update(2, { barAfterRole: 'MeasureEdge' });
+    update(2, singleAfter);
 
     edit([{ action: 'remove', elementRef: ref(2) }]);
-    expect(notes()[1].barAfter).toEqual(createBar(BarRole.MeasureEdge));
+    expect(notes()[1].barAfter).toEqual(single());
 
     edit([{ action: 'remove_range', start: 0, end: 2 }]);
     expect(notes().map((note) => note.barAfter)).toEqual([null]);
@@ -344,9 +384,53 @@ describe('MCP bar edits', () => {
     expect(notes()[1].measureNumberOffsetY).toBe(-0.2);
   });
 
+  it('marks a bar placed on the martyria after it', () => {
+    const { discovery, edit, notes, ref, update, workspace } = document([
+      'Ison',
+    ]);
+    edit([{ action: 'insert', elements: [{ elementType: 'Martyria' }] }]);
+    update(0, { ...singleAfter, barAfterOnMartyria: true });
+    expect(notes()[0].barAfter).toEqual(single({ onMartyria: true }));
+    const read = discovery.find(
+      workspace.score,
+      z
+        .strictObject(elementSearchShape)
+        .parse({ properties: ['barAfterOnMartyria'] }),
+    );
+    expect(read.elements[0].properties).toEqual({ barAfterOnMartyria: true });
+
+    update(0, { barAfterOnMartyria: false });
+    expect(notes()[0].barAfter).toEqual(single());
+    expect(() =>
+      update(0, {
+        quantitativeNeume: 'Hyporoe',
+        ...singleInside,
+        barInsideOnMartyria: true,
+      }),
+    ).toThrow();
+
+    // Without the neume, the martyria starts the score.
+    update(0, { barAfterOnMartyria: true });
+    edit([{ action: 'remove', elementRef: ref(0) }]);
+    expect(workspace.score.staff.startBar?.onMartyria).toBe(true);
+    edit([
+      {
+        action: 'set_start_bar',
+        bar: {
+          role: 'Subdivision',
+          glyph: 'MeasureBarShortTheseos',
+          onMartyria: true,
+        },
+      },
+    ]);
+    expect(workspace.score.staff.startBar).toEqual(
+      theseos({ onMartyria: true }),
+    );
+  });
+
   it('reads bars as flat properties', () => {
     const { discovery, workspace, update } = document(['Ison']);
-    update(0, { barAfterRole: 'MeasureEdge', barAfterOffsetX: 1 });
+    update(0, { ...singleAfter, barAfterOffsetX: 1 });
 
     const read = discovery.find(
       workspace.score,
@@ -356,7 +440,7 @@ describe('MCP bar edits', () => {
     );
 
     expect(read.elements[0].properties).toEqual({
-      barAfterRole: 'MeasureEdge',
+      ...singleAfter,
       barAfterOffsetX: 1,
     });
   });

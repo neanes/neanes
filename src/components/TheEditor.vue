@@ -140,6 +140,7 @@ import {
   IpcMainChannels,
   IpcRendererChannels,
 } from '@/ipc/ipcChannels';
+import type { Bar } from '@/models/Bar';
 import { BarRole, barTypesAreChosen, measuresAreMarked } from '@/models/Bar';
 import type { EditorPaneLayout } from '@/models/EditorEnvironment';
 import {
@@ -239,20 +240,21 @@ import type {
   PlaybackOptions,
   PlaybackSequenceEvent,
 } from '@/services/audio/PlaybackService';
-import type { BarChange } from '@/services/BarEditing';
+import type { BarChange, MartyriaEdgeBars } from '@/services/BarEditing';
 import {
   changeBarType,
   cycleBar,
   cycleBarType,
   getBarChangesForNeumeChange,
   getBarChangesForReplacement,
-  getBarTypeGlyph,
+  getMartyriaEdgeBars,
   getOwnedBar,
   groupAsMeasure,
   switchBarRole,
   toBarChange,
   toggleBarBefore,
 } from '@/services/BarEditing';
+import { getBarTypeGlyph } from '@/services/BarGlyphs';
 import { getLastBarAnalysis, pickBarStyle } from '@/services/BarPass';
 import {
   getBarStyle,
@@ -654,6 +656,8 @@ interface ClipboardState {
   barStyle: CopiedStyle | null;
   footnotes: Footnote[];
   elements: ScoreElement[];
+  /** The edge bars that belong to a martyria; null if not from Bars Only. */
+  martyriaBars: MartyriaEdgeBars | null;
   paragraphStyleIds: string[];
   paragraphStyles: ParagraphStyle[];
   initialMartyriaStyles: InitialMartyriaStyle[];
@@ -669,6 +673,7 @@ const clipboard = ref<ClipboardState>({
   barStyle: null,
   footnotes: [],
   elements: [],
+  martyriaBars: null,
   paragraphStyleIds: [],
   paragraphStyles: [],
   initialMartyriaStyles: [],
@@ -1134,9 +1139,7 @@ const selectedBar = computed(() => {
 });
 
 const selectedBarType = computed(() =>
-  selectedBar.value == null
-    ? null
-    : getBarTypeGlyph(selectedBar.value, score.value.pageSetup.barHeight),
+  selectedBar.value == null ? null : getBarTypeGlyph(selectedBar.value),
 );
 
 function selectBar(owner: ScoreElement | Staff) {
@@ -2513,6 +2516,14 @@ async function initialize() {
             ),
           );
         },
+        cycleBarTypeOn(element: ScoreElement, glyph: MeasureBar) {
+          applyBarEdit(cycleBarType(activeStaff.value, element, glyph));
+        },
+        updatePageSetup(values: Partial<PageSetup>) {
+          updatePageSetup(
+            Object.assign(new PageSetup(), score.value.pageSetup, values),
+          );
+        },
         toggleLineBreak,
         togglePageBreak,
         deleteSelectedElement,
@@ -3807,17 +3818,19 @@ function insertsBeforeSelectedBar(index: number) {
 function barMoveCommandsForInsertion(
   insertAtIndex: number,
   inserted: readonly ScoreElement[],
+  barBefore: Bar | null = null,
 ): Command[] {
-  if (selectedBarOwner.value instanceof Staff) {
-    return [];
-  }
   return createBarChangeCommands(
     getInsertionChanges(
       activeStaff.value,
       insertAtIndex,
       inserted,
       score.value.pageSetup,
-      insertsBeforeSelectedBar(insertAtIndex),
+      {
+        beforeBar: insertsBeforeSelectedBar(insertAtIndex),
+        keepsStartBar: selectedBarOwner.value instanceof Staff,
+        barBefore,
+      },
     ),
   );
 }
@@ -4005,6 +4018,7 @@ function addNeumeCombination(combo: NeumeCombination) {
     barStyle: clipboard.value.barStyle,
     footnotes: clipboard.value.footnotes.slice(),
     elements: clipboard.value.elements.slice(),
+    martyriaBars: clipboard.value.martyriaBars,
     paragraphStyleIds: clipboard.value.paragraphStyleIds.slice(),
     paragraphStyles: clipboard.value.paragraphStyles.slice(),
     initialMartyriaStyles: clipboard.value.initialMartyriaStyles.slice(),
@@ -4013,6 +4027,7 @@ function addNeumeCombination(combo: NeumeCombination) {
     barStyle: combo.barStyle ?? null,
     footnotes: [],
     elements: combo.elements,
+    martyriaBars: null,
     paragraphStyleIds: [],
     paragraphStyles: [],
     initialMartyriaStyles: [],
@@ -5709,10 +5724,24 @@ function flushAndCloneForClipboard(
   return elementsToClone.map((x) => x.clone());
 }
 
+function getMartyriaBarsToCopy(
+  elementsToCopy: readonly ScoreElement[],
+): MartyriaEdgeBars | null {
+  if (
+    elementsToCopy.length === 0 ||
+    !barTypesAreChosen(score.value.pageSetup.barStylePreset)
+  ) {
+    return null;
+  }
+  const list = toRaw(activeStaff.value);
+  const first = list.elements.indexOf(toRaw(elementsToCopy[0]));
+  return getMartyriaEdgeBars(list, first, first + elementsToCopy.length - 1);
+}
+
 function createClipboardState(elementsToCopy: ScoreElement[]): ClipboardState {
   const elements = flushAndCloneForClipboard(elementsToCopy);
-  // Interior bars are copied; the bar after the last element is an edge of
-  // the selection, not part of it.
+  // Interior bars are copied. The bars before and after the elements are edges
+  // of the selection, not part of it, unless they belong to a martyria there.
   const last = elements.at(-1);
   if (last !== undefined) {
     last.barAfter = null;
@@ -5729,6 +5758,7 @@ function createClipboardState(elementsToCopy: ScoreElement[]): ClipboardState {
     );
   return {
     elements,
+    martyriaBars: getMartyriaBarsToCopy(elementsToCopy),
     barStyle: pickBarStyle(score.value.pageSetup),
     footnotes,
     paragraphStyleIds: collectClipboardParagraphStyleIdsFromElements(
@@ -5781,7 +5811,7 @@ function onCutScoreElements() {
 
     commandService.value.executeAsBatch(
       removalCommands(elementsToCut, activeStaff.value, {
-        moveMeasureNumbers: false,
+        isCut: true,
       }),
     );
 
@@ -5799,7 +5829,7 @@ function onCutScoreElements() {
     // The number goes with the neume, as when cutting a range.
     commandService.value.executeAsBatch(
       removalCommands([selectedElement.value], activeStaff.value, {
-        moveMeasureNumbers: false,
+        isCut: true,
       }),
     );
 
@@ -5829,6 +5859,19 @@ function cloneClipboardForPaste(
     rewriteClipboardElementStyleReferences(clone, importedStyles);
     return clone;
   });
+  // A martyria brings its own bars only to a score in Bars Only: the other
+  // styles decide what is drawn beside it. Each paste gets bars of its own, as
+  // the editor tells bars apart by identity.
+  const martyriaBars = barTypesAreChosen(score.value.pageSetup.barStylePreset)
+    ? toRaw(clipboard.value).martyriaBars
+    : null;
+  const copyBar = (bar: Bar | null) => (bar === null ? null : { ...bar });
+  // Undefined if no bars were copied, null if the martyria has none.
+  const barBefore =
+    martyriaBars === null ? undefined : copyBar(martyriaBars.before);
+  if (martyriaBars !== null && elements.length > 0) {
+    elements.at(-1)!.barAfter = copyBar(martyriaBars.after);
+  }
   const index = insertionIndexAfterSelection();
   const capturedFootnotes = fitCopiedMeasures(
     elements,
@@ -5855,7 +5898,7 @@ function cloneClipboardForPaste(
       rewriteClipboardElementStyleReferences(element, importedStyles),
     );
   }
-  return { elements, footnotes };
+  return { elements, footnotes, barBefore };
 }
 
 function collectClipboardParagraphStylesForPaste(includeLyrics: boolean) {
@@ -5952,7 +5995,7 @@ function onPasteScoreElementsInsert(includeLyrics: boolean) {
 
   const {
     importedStylesCommand,
-    pastedElements: { elements: newElements, footnotes },
+    pastedElements: { elements: newElements, footnotes, barBefore },
   } = resolveClipboardStylesForPaste(includeLyrics);
   const commands: Command[] = footnotePasteCommands(footnotes);
 
@@ -5961,7 +6004,7 @@ function onPasteScoreElementsInsert(includeLyrics: boolean) {
   }
 
   commands.push(
-    ...barMoveCommandsForInsertion(insertAtIndex, newElements),
+    ...barMoveCommandsForInsertion(insertAtIndex, newElements, barBefore),
     scoreElementCommandFactory.create('add-to-collection', {
       elements: newElements,
       collection: activeElements.value,
@@ -5996,7 +6039,7 @@ function onPasteScoreElementsEdit(includeLyrics: boolean) {
   const commands: Command[] = [];
   const {
     importedStylesCommand,
-    pastedElements: { elements: pastedElements, footnotes },
+    pastedElements: { elements: pastedElements, footnotes, barBefore },
   } = resolveClipboardStylesForPaste(includeLyrics, true);
   commands.push(...footnotePasteCommands(footnotes));
 
@@ -6011,6 +6054,7 @@ function onPasteScoreElementsEdit(includeLyrics: boolean) {
     currentIndex,
     pastedElements,
     score.value.pageSetup,
+    barBefore,
   );
   commands.push(...createNumberedMeasureCommands({ bars, numbers }));
 
@@ -7731,21 +7775,19 @@ function toggleBarBeforeSelection(role: BarRole) {
 // user choose them; in the other styles the style decides. The element stays
 // selected, so pressing again moves the bar (see cycleBarType).
 function setBarType(glyph: MeasureBar) {
-  const { barStylePreset, barHeight } = score.value.pageSetup;
   if (
-    !barTypesAreChosen(barStylePreset) ||
+    !barTypesAreChosen(score.value.pageSetup.barStylePreset) ||
     selectedWorkspace.value.selectedAlternateLineElement != null
   ) {
     return;
   }
 
-  const type = { glyph, barHeight };
   if (selectedBarOwner.value != null) {
     applyBarEdit(
       changeBarType(
         activeStaff.value,
         { index: indexOfSelectedBar(), position: 'after' },
-        type,
+        glyph,
       ),
     );
     return;
@@ -7753,7 +7795,7 @@ function setBarType(glyph: MeasureBar) {
 
   const element = selectedElement.value;
   if (element != null) {
-    applyBarEdit(cycleBarType(activeStaff.value, element, type));
+    applyBarEdit(cycleBarType(activeStaff.value, element, glyph));
   }
 }
 
@@ -7920,17 +7962,19 @@ function replaceScoreElement(element: ScoreElement, replaceAtIndex: number) {
 function removalCommands(
   removed: ScoreElement[],
   list: Staff | AlternateLineElement = activeStaff.value,
-  { moveMeasureNumbers = true } = {},
+  { isCut = false } = {},
 ): Command[] {
   // Deleting neumes never moves bars; a typed measure number moves to the
-  // next neume (Simonos Petras).
+  // next neume (Simonos Petras). A cut takes the number with the neume, and
+  // in Bars Only the bars of a martyria with it.
   // This reads the whole list, which is slow through proxies.
   const changes = getRemovalChanges(
     toRaw(list),
     removed.map((element) => toRaw(element)),
     score.value.pageSetup,
+    { isCut },
   );
-  const numbers = moveMeasureNumbers ? changes.numbers : [];
+  const numbers = isCut ? [] : changes.numbers;
   return [
     ...createBarChangeCommands(changes.bars),
     ...numbers.map(({ note, values }) =>

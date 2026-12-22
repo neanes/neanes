@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { BarRole, BarStylePreset, createBar } from '@/models/Bar';
+import {
+  BarHeight,
+  BarLineBreak,
+  BarMartyriaPlacement,
+  BarRole,
+  BarStylePreset,
+  createBar,
+} from '@/models/Bar';
 import type { ScoreElement } from '@/models/Element';
 import {
   AlternateLineElement,
@@ -204,7 +211,10 @@ describe('fitCopiedMeasures', () => {
 
   describe('into Bars Only', () => {
     const { None, Karas, SimonosPetras, NotPrinted } = BarStylePreset;
+    const { MeasureBarRight, MeasureBarTop } = MeasureBar;
     const edge = () => createBar(BarRole.MeasureEdge);
+    const typed = (glyph: MeasureBar) =>
+      createBar(BarRole.MeasureEdge, { glyph });
     const note = () => {
       const element = new NoteElement();
       element.quantitativeNeume = QuantitativeNeume.Ison;
@@ -223,20 +233,62 @@ describe('fitCopiedMeasures', () => {
       const after = [note(), new MartyriaElement(), note()];
       after[0].barAfter = edge();
       fit(after, SimonosPetras);
-      expect(barsOf(after)).toEqual([null, edge(), null]);
+      expect(barsOf(after)).toEqual([null, typed(MeasureBarRight), null]);
 
       const above = [note(), new MartyriaElement(), note()];
       above[1].barAfter = edge();
       fit(above, Karas);
-      expect(above[0].barAfter).toEqual(edge());
+      expect(above[0].barAfter).toEqual({
+        ...typed(MeasureBarTop),
+        onMartyria: true,
+      });
       expect(above[1].barAfter).toBeNull();
+    });
+
+    it('keeps the side of a right-aligned martyria for the target score', () => {
+      const { End, Both } = BarLineBreak;
+      const paste = (
+        index: number,
+        source: Partial<PageSetup>,
+        barLineBreak: BarLineBreak,
+      ) => {
+        const martyria = new MartyriaElement();
+        martyria.alignRight = true;
+        const elements = [note(), martyria, note()];
+        elements[index].barAfter = edge();
+        fitCopiedMeasures(
+          elements,
+          [],
+          Object.assign(style(Karas), {
+            barMartyriaIncludesRightAligned: true,
+            ...source,
+          }),
+          Object.assign(style(None), { barLineBreak }),
+          end,
+        );
+        return barsOf(elements).slice(0, 2);
+      };
+      const half = typed(MeasureBarTop);
+      const marked = { ...half, onMartyria: true };
+      const after = { barMartyriaPlacement: BarMartyriaPlacement.After };
+
+      expect(paste(0, {}, Both)).toEqual([marked, null]);
+      expect(paste(1, { barLineBreak: End }, Both)).toEqual([marked, null]);
+      expect(paste(1, { barLineBreak: Both }, End)).toEqual([null, half]);
+      // The target score decides where a bar after a martyria is drawn.
+      expect(paste(0, after, End)).toEqual([null, half]);
+      expect(paste(0, after, Both)).toEqual([half, null]);
+      expect(paste(1, after, End)).toEqual([null, half]);
+      expect(
+        paste(0, { ...after, barMartyriaIncludesRightAligned: false }, End),
+      ).toEqual([half, null]);
     });
 
     it('keeps a bar after a martyria that starts the passage', () => {
       const elements = [new MartyriaElement(), note()];
       elements[0].barAfter = edge();
       fit(elements, Karas);
-      expect(elements[0].barAfter).toEqual(edge());
+      expect(elements[0].barAfter).toEqual(typed(MeasureBarTop));
     });
 
     it('saves the double bars of a subdivided measure', () => {
@@ -272,12 +324,39 @@ describe('fitCopiedMeasures', () => {
       expect(footnote.staff.elements[0].barAfter).toEqual(edge());
     });
 
-    it('leaves bars from Bars Only and Not Printed as they are', () => {
+    it('keeps the look of bars, whatever the height of the target score', () => {
+      const { Full, Half } = BarHeight;
+      for (const [source, glyph] of [
+        [Full, MeasureBarRight],
+        [Half, MeasureBarTop],
+      ] as const) {
+        for (const target of [Full, Half]) {
+          for (const preset of [Karas, SimonosPetras, NotPrinted, None]) {
+            const elements = [note(), note()];
+            // In Bars Only a bar has a type of its own.
+            elements[0].barAfter =
+              preset === None ? typed(MeasureBarTop) : edge();
+            fitCopiedMeasures(
+              elements,
+              [],
+              Object.assign(style(preset), { barHeight: source }),
+              Object.assign(style(None), { barHeight: target }),
+              end,
+            );
+            expect(elements[0].barAfter).toEqual(
+              typed(preset === None ? MeasureBarTop : glyph),
+            );
+          }
+        }
+      }
+    });
+
+    it('leaves bars from Bars Only and Not Printed in place', () => {
       for (const preset of [None, NotPrinted]) {
         const elements = [note(), new MartyriaElement(), note()];
-        elements[1].barAfter = edge();
+        elements[1].barAfter = typed(MeasureBarTop);
         fit(elements, preset);
-        expect(barsOf(elements)).toEqual([null, edge(), null]);
+        expect(barsOf(elements)).toEqual([null, typed(MeasureBarTop), null]);
       }
     });
   });

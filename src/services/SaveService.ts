@@ -8,6 +8,7 @@ import {
   BarMeasureSides,
   BarRole,
   BarStylePreset,
+  barTypesAreChosen,
   createBar,
 } from '@/models/Bar';
 import type { ScoreElement } from '@/models/Element';
@@ -106,8 +107,12 @@ import {
 } from '@/models/save/v1/Style';
 import { DocumentProperties, Score } from '@/models/Score';
 import { Staff } from '@/models/Staff';
-import { migrateLegacyBars, settleMigratedBars } from '@/services/BarMigration';
-import { barStyleKeys } from '@/services/BarPass';
+import {
+  applyBarChanges,
+  getBarLists,
+  getMissingTypeChanges,
+} from '@/services/BarEditing';
+import { migrateLegacyBars } from '@/services/BarMigration';
 import { isEnumValue } from '@/services/BarStyles';
 import { fontCatalog } from '@/services/FontCatalog';
 import { repairFootnoteReferences } from '@/services/FootnoteReferences';
@@ -2141,35 +2146,17 @@ export class SaveService {
     score.footnotes = (s.footnotes ?? []).map((saved) =>
       this.LoadFootnote_v1(saved, score.pageSetup, score.initialMartyriaStyles),
     );
-    if (!this.hasStoredBars_v1(s)) {
-      settleMigratedBars(score);
+    // Test versions left out the types that Bars Only drew at the bar height.
+    const { barStylePreset, barHeight } = score.pageSetup;
+    if (barTypesAreChosen(barStylePreset)) {
+      applyBarChanges(
+        getBarLists(score).flatMap((list) =>
+          getMissingTypeChanges(list, barHeight),
+        ),
+      );
     }
 
     return score;
-  }
-
-  // Whether a score stores bars or a bar style in the current form, rather
-  // than only legacy bar slots.
-  private static hasStoredBars_v1(s: Score_v1) {
-    const { pageSetup } = s;
-    const hasBar = (element: ScoreElement_v1): boolean => {
-      const { barInside, alternateLines } = element as NoteElement_v1;
-      return (
-        element.barAfter != null ||
-        barInside != null ||
-        (alternateLines ?? []).some(
-          // A malformed line has no elements.
-          (line: Partial<AlternateLineElement_v1>) =>
-            line.startBar != null || line.elements?.some(hasBar) === true,
-        )
-      );
-    };
-    return (
-      barStyleKeys.some((key) => pageSetup[key] != null) ||
-      [s.staff, ...(s.footnotes ?? []).map((footnote) => footnote.staff)].some(
-        (staff) => staff.startBar != null || staff.elements.some(hasBar),
-      )
-    );
   }
 
   public static LoadFootnote_v1(
@@ -2335,6 +2322,7 @@ export class SaveService {
     saved.glyph = bar.glyph ?? undefined;
     saved.startsMeasure = bar.startsMeasure || undefined;
     saved.startOnly = bar.startOnly || undefined;
+    saved.onMartyria = bar.onMartyria || undefined;
     saved.offsetX = bar.offsetX ?? undefined;
     saved.offsetY = bar.offsetY ?? undefined;
     return saved;
@@ -2355,6 +2343,7 @@ export class SaveService {
           : null,
         startsMeasure: saved.startsMeasure === true,
         startOnly: saved.startsMeasure === true && saved.startOnly === true,
+        onMartyria: saved.onMartyria === true,
         offsetX: saved.offsetX ?? null,
         offsetY: saved.offsetY ?? null,
       },
@@ -2388,6 +2377,10 @@ export class SaveService {
       p.barMartyriaPlacement,
       defaults.barMartyriaPlacement,
     ) as BarMartyriaPlacement_v1 | undefined;
+    pageSetup.barMartyriaIncludesRightAligned = ifChanged(
+      p.barMartyriaIncludesRightAligned,
+      defaults.barMartyriaIncludesRightAligned,
+    );
   }
 
   public static LoadBarStyle_v1(pageSetup: PageSetup, p: PageSetup_v1) {
@@ -2419,6 +2412,8 @@ export class SaveService {
       BarMartyriaPlacement,
       pageSetup.barMartyriaPlacement,
     );
+    pageSetup.barMartyriaIncludesRightAligned =
+      p.barMartyriaIncludesRightAligned === true;
   }
 
   public static LoadPageSetup_v1(pageSetup: PageSetup, p: PageSetup_v1) {

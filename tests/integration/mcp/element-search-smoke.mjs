@@ -40,6 +40,7 @@ try {
               clientId: 'note',
               properties: {
                 barAfterRole: 'MeasureEdge',
+                barAfterGlyph: 'MeasureBarTop',
               },
             },
             {

@@ -8,6 +8,7 @@ import type {
   TempoElement,
 } from '@/models/Element';
 import { ElementType } from '@/models/Element';
+import { isMeasureBarAboveVariant } from '@/models/NeumeReplacements';
 import { MeasureBar, QuantitativeNeume } from '@/models/Neumes';
 import {
   getScaleNoteFromValue,
@@ -302,9 +303,9 @@ export class MusicXmlExporter {
         case ElementType.Note:
           const noteElement = element as NoteElement;
 
-          // Determine whether the left barline should be before the first or
-          // second note in the group
-          const leftBarIndex = [
+          // A neume with two notes can hold a bar between them, and a measure
+          // that reaches the configured length ends there too.
+          const splitIndex = [
             QuantitativeNeume.Hyporoe,
             QuantitativeNeume.OligonPlusHyporoe,
             QuantitativeNeume.OligonPlusHyporoePlusKentemata,
@@ -323,26 +324,36 @@ export class MusicXmlExporter {
             workspace,
           );
 
+          // Only a bar inside a neume is drawn above it.
+          const leftBarIndex = isMeasureBarAboveVariant(
+            noteElement.measureBarLeft,
+          )
+            ? splitIndex
+            : 0;
+          const { needNewMeasure } = workspace;
+          workspace.needNewMeasure = false;
+
           workspace.dropCap = '';
           for (let i = 0; i < notes.length; i++) {
+            const leftBar =
+              i === leftBarIndex ? noteElement.measureBarLeft : null;
             if (
-              i == leftBarIndex &&
-              (currentMeasure.notes.length >= workspace.options.measureLength ||
-                (noteElement.measureBarLeft != null &&
-                  currentMeasure.notes.length > 0) ||
-                (workspace.needNewMeasure && currentMeasure.notes.length > 0))
+              ((leftBar != null || (i === 0 && needNewMeasure)) &&
+                currentMeasure.notes.length > 0) ||
+              (i === splitIndex &&
+                currentMeasure.notes.length >= workspace.options.measureLength)
             ) {
               // Cut off the measure as close to the configured measureLength
               // option as we can. If a left barline is present, end the measure
               // before processing the current note.
               if (
-                noteElement.measureBarLeft &&
+                leftBar != null &&
                 [
                   MeasureBar.MeasureBarTheseos,
                   MeasureBar.MeasureBarShortTheseos,
                   MeasureBar.MeasureBarTheseosAbove,
                   MeasureBar.MeasureBarShortTheseosAbove,
-                ].includes(noteElement.measureBarLeft)
+                ].includes(leftBar)
               ) {
                 const barline = new MusicXmlBarline();
                 barline.barStyle = new MusicXmlBarStyle(
@@ -354,7 +365,6 @@ export class MusicXmlExporter {
               }
               currentMeasure = new MusicXmlMeasure(measureNumber++);
               measures.push(currentMeasure);
-              workspace.needNewMeasure = false;
             }
             currentMeasure.contents.push(notes[i]);
           }

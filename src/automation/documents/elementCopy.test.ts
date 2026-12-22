@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { reactive, toRaw } from 'vue';
 
-import { BarRole, BarStylePreset } from '@/models/Bar';
+import { BarRole, BarStylePreset, createBar } from '@/models/Bar';
 import {
   AlternateLineElement,
   AnnotationElement,
@@ -348,6 +348,42 @@ describe('copying staff ranges', () => {
       ),
     ).toBe(false);
     expect(destination.contentRevision).toBe(revision);
+  });
+
+  it('copies the bars of a martyria between scores in Bars Only', () => {
+    const copied = (sourceStyle: BarStylePreset, style: BarStylePreset) => {
+      const source = workspace();
+      const destination = workspace();
+      applyBarStylePreset(source.score.pageSetup, sourceStyle);
+      applyBarStylePreset(destination.score.pageSetup, style);
+      const note = new NoteElement();
+      note.barAfter = createBar(BarRole.MeasureEdge, { onMartyria: true });
+      const martyria = new MartyriaElement();
+      martyria.alignRight = true;
+      martyria.barAfter = createBar(BarRole.MeasureEdge);
+      source.score.staff.elements = [note, martyria];
+      destination.score.staff.elements = [new NoteElement()];
+      const before = saved(destination);
+
+      applyElementEdits(
+        destination,
+        planElementCopy(source, destination, { start: 1 }),
+      );
+      const bars = destination.score.staff.elements.map(
+        ({ barAfter }) => barAfter && { onMartyria: barAfter.onMartyria },
+      );
+      destination.commandService.undo();
+      expect(saved(destination)).toBe(before);
+      return bars;
+    };
+
+    const { None, Karas } = BarStylePreset;
+    expect(copied(None, None)).toEqual([
+      { onMartyria: true },
+      { onMartyria: false },
+    ]);
+    expect(copied(None, Karas)[0]).toBeNull();
+    expect(copied(Karas, None)[0]).toBeNull();
   });
 
   it('keeps the bars of numbered measures in a score of another bar style', () => {

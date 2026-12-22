@@ -42,6 +42,19 @@ function checkGlyph(
   }
 }
 
+// Bars Only has no default type: the glyph says how each bar looks.
+function checkHasGlyph(
+  name: string,
+  bar: Bar | null,
+  { barStylePreset }: BarStyle,
+) {
+  if (barTypesAreChosen(barStylePreset) && bar?.glyph === null) {
+    throw new Error(
+      `INVALID_ELEMENT_EDIT: a bar needs ${name} when barStylePreset is None.`,
+    );
+  }
+}
+
 function withField(bar: Bar, field: BarField, value: unknown): Bar {
   if (field === 'Role') {
     return bar;
@@ -67,7 +80,8 @@ function checkSubdivisionRole(
  * the element's Bar values and removes them from `update`. A Role of null
  * removes the bar; a different role keeps the offsets and drops the glyph
  * override, which belongs to the old role (as in the editor). Other fields
- * need an existing bar or a Role in the same update. See checkGlyph for Glyph.
+ * need an existing bar or a Role in the same update. In Bars Only a new bar or
+ * role needs a Glyph too. See checkGlyph for Glyph.
  */
 export function applyBarProperties(
   element: ScoreElement,
@@ -127,6 +141,9 @@ export function applyBarProperties(
       }
       bar = withField(bar, field, value);
     }
+    if (keys.includes('Role') || keys.includes('Glyph')) {
+      checkHasGlyph(`${slot}Glyph`, bar, style);
+    }
     if (bar?.startOnly && !bar.startsMeasure) {
       if (update[`${slot}StartOnly`] === true) {
         throw new Error(
@@ -157,6 +174,7 @@ export function setStartBar(list: BarList, bar: Bar | null, style: BarStyle) {
   if (bar?.glyph != null) {
     checkGlyph('glyph', 'role', bar.glyph, bar, style.barStylePreset);
   }
+  checkHasGlyph('glyph', bar, style);
   if (bar?.startsMeasure && bar.role !== BarRole.MeasureEdge) {
     throw new Error(
       'INVALID_ELEMENT_EDIT: startsMeasure needs role MeasureEdge.',

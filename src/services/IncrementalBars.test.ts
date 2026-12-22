@@ -23,6 +23,7 @@ import {
   MeasureBar,
   MeasureNumber,
   QuantitativeNeume,
+  TempoSign,
   TimeNeume,
 } from '@/models/Neumes';
 import { PageSetup } from '@/models/PageSetup';
@@ -86,6 +87,7 @@ function randomBar(rand: Random) {
   }
   bar.startsMeasure = bar.role === BarRole.MeasureEdge && rand(2) === 0;
   bar.startOnly = bar.startsMeasure && rand(2) === 0;
+  bar.onMartyria = rand(4) === 0;
   return bar;
 }
 
@@ -113,6 +115,7 @@ function randomElement(rand: Random): ScoreElement {
   if (kind < 3) {
     const martyria = new MartyriaElement();
     martyria.alignRight = kind === 0;
+    martyria.tempo = rand(3) === 0 ? TempoSign.VerySlowAbove : null;
     martyria.barAfter = rand(3) === 0 ? randomBar(rand) : null;
     return martyria;
   }
@@ -167,7 +170,7 @@ function randomEdit(rand: Random, elements: ScoreElement[]): ScoreElement[] {
   const index = rand(elements.length);
   const element = elements[index];
   const note = element instanceof NoteElement ? element : null;
-  switch (rand(13)) {
+  switch (rand(14)) {
     case 0: {
       const inserted = randomElement(rand);
       elements.splice(index, 0, inserted);
@@ -211,6 +214,14 @@ function randomEdit(rand: Random, elements: ScoreElement[]): ScoreElement[] {
         element.alignRight = !element.alignRight;
       }
       return [element];
+    case 11: {
+      const martyria = elements.find((e) => e instanceof MartyriaElement);
+      if (martyria === undefined) {
+        return [];
+      }
+      martyria.tempo = martyria.tempo == null ? TempoSign.VerySlowAbove : null;
+      return [martyria];
+    }
     case 10:
       // A whole measure, marked at both ends.
       element.barAfter = createBar(BarRole.MeasureEdge, {
@@ -265,6 +276,15 @@ const styles = [
     barStylePreset: BarStylePreset.SimonosPetras,
     barMeasureSides: BarMeasureSides.End,
     barPrintBeatNumbers: false,
+  },
+  {
+    barStylePreset: BarStylePreset.Karas,
+    barMartyriaIncludesRightAligned: true,
+  },
+  {
+    barStylePreset: BarStylePreset.SimonosPetras,
+    barMartyriaPlacement: BarMartyriaPlacement.After,
+    barMartyriaIncludesRightAligned: true,
   },
 ];
 

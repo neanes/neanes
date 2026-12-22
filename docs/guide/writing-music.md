@@ -118,7 +118,9 @@ In **Insert** mode, neumes typed with the element selected go before the bar tha
 
 In **Simonos Petras**, **Bar** makes the selected neumes a measure instead of placing a single bar, and **Bar Before** and **Subdivision** are not available. See [Number measures as in the Simonos Petras scores](#number-measures-as-in-the-simonos-petras-scores).
 
-To make several neumes one measure, select them and press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>B</kbd>. Neanes puts a bar at each end that does not already have one.
+To make several neumes one measure, select them and press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>B</kbd>. Neanes puts a bar at each end that does not already have one. If they are already one measure, this removes the bars at both ends, which joins it to the measures beside it.
+
+When you cut or copy whole measures in **Karas** or **Bars Only**, the bar that ends the last one goes with them. If the selection starts or ends partway through a measure, the bar after it is not copied.
 
 #### Add bars in the Bars Only style
 

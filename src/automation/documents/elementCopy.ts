@@ -115,7 +115,8 @@ export function planElementCopy(
   const copies = elements.map((element) =>
     copyElement(element, range.includeLyrics ?? true),
   );
-  // As in the editor, except that the bar after the last element is copied too.
+  // As in the editor, except that the bar after the last element is always
+  // copied too, not only with whole measures.
   const capturedFootnotes = fitCopiedMeasures(
     copies,
     captureFootnotes(source.score, elements),

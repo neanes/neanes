@@ -254,7 +254,6 @@ import {
   getBarChangesForReplacement,
   getMartyriaEdgeBars,
   getOwnedBar,
-  groupAsMeasure,
   switchBarRole,
   toBarChange,
   toggleBarBefore,
@@ -351,6 +350,10 @@ import { assertVisualExportFits } from '@/services/rendering/visualExportValidat
 import { needsFootnoteSettlement } from '@/services/rendering/workspaceLayoutSettlement';
 import { SaveService } from '@/services/SaveService';
 import { TextMeasurementService } from '@/services/TextMeasurementService';
+import {
+  getCopiedEndBar,
+  toggleRangeAsMeasure,
+} from '@/services/WholeMeasures';
 import { collectClipboardInitialMartyriaStylesFromElements } from '@/utils/clipboardInitialMartyriaStyles';
 import {
   collectClipboardParagraphStyleIdsFromElements,
@@ -5704,24 +5707,32 @@ function flushAndCloneForClipboard(
   return elementsToClone.map((x) => x.clone());
 }
 
-function getMartyriaBarsToCopy(
-  elementsToCopy: readonly ScoreElement[],
-): MartyriaEdgeBars | null {
+// The bars at the edges of the selection that go with it: those that belong to
+// a martyria there, and the one that ends its last measure.
+function getEdgeBarsToCopy(elementsToCopy: readonly ScoreElement[]): {
+  martyriaBars: MartyriaEdgeBars | null;
+  endBar: Bar | null;
+} {
   if (elementsToCopy.length === 0) {
-    return null;
+    return { martyriaBars: null, endBar: null };
   }
   const list = toRaw(activeStaff.value);
   const first = list.elements.indexOf(toRaw(elementsToCopy[0]));
-  return getMartyriaEdgeBars(list, first, first + elementsToCopy.length - 1);
+  const last = first + elementsToCopy.length - 1;
+  return {
+    martyriaBars: getMartyriaEdgeBars(list, first, last),
+    endBar: getCopiedEndBar(list, first, last, score.value.pageSetup),
+  };
 }
 
 function createClipboardState(elementsToCopy: ScoreElement[]): ClipboardState {
   const elements = flushAndCloneForClipboard(elementsToCopy);
   // Interior bars are copied. The bars before and after the elements are edges
-  // of the selection, not part of it, unless they belong to a martyria there.
+  // of the selection, not part of it, except as getEdgeBarsToCopy says.
+  const { martyriaBars, endBar } = getEdgeBarsToCopy(elementsToCopy);
   const last = elements.at(-1);
   if (last !== undefined) {
-    last.barAfter = null;
+    last.barAfter = endBar;
   }
   const footnotes = captureFootnotes(score.value, elementsToCopy);
   const content = [
@@ -5735,7 +5746,7 @@ function createClipboardState(elementsToCopy: ScoreElement[]): ClipboardState {
     );
   return {
     elements,
-    martyriaBars: getMartyriaBarsToCopy(elementsToCopy),
+    martyriaBars,
     barStyle: pickBarStyle(score.value.pageSetup),
     footnotes,
     paragraphStyleIds: collectClipboardParagraphStyleIdsFromElements(
@@ -5841,7 +5852,7 @@ function cloneClipboardForPaste(
     clipboard.value.barStyle,
     score.value.pageSetup,
   );
-  if (martyriaBars !== null) {
+  if (martyriaBars !== null && martyriaBars.after !== null) {
     elements.at(-1)!.barAfter = martyriaBars.after;
   }
   const index = insertionIndexAfterSelection();
@@ -7657,7 +7668,7 @@ function getNumberedMeasures() {
 // Bar (Ctrl/Cmd+B) and Subdivision (Ctrl/Cmd+Shift+B), after the selected
 // element. The element stays selected, so it can still be edited and pressing
 // again moves or removes the bar (see cycleBar). With a range selected, Bar
-// makes the range a measure.
+// makes the range a measure, or removes the bars of the one it is.
 //
 // Where numbers start measures, Bar always acts on measures: it makes the
 // selected neumes one, or removes the one they are.
@@ -7680,7 +7691,12 @@ function toggleBar(role: BarRole) {
   if (range != null) {
     if (role === BarRole.MeasureEdge) {
       applyBarEdit(
-        groupAsMeasure(activeStaff.value, range.start, range.end, barHeight),
+        toggleRangeAsMeasure(
+          toRaw(activeStaff.value),
+          range.start,
+          range.end,
+          barHeight,
+        ),
       );
     }
     return;

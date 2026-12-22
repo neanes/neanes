@@ -25,7 +25,7 @@ const inside = (index: number): BeatBoundary => ({ index, position: 'inside' });
  *
  * - The pasted bars replace those between and inside the elements pasted over.
  *   The bars before the first and after the last stay, unless they are a
- *   martyria's own (see below).
+ *   martyria's own (see below) or the passage brings one after its last.
  * - From Bars Only to Bars Only, `barBefore` is the bar that a martyria at the
  *   start of the passage brings, or null (see getMartyriaEdgeBars). There, a
  *   martyria pasted over another replaces its bars too, also with none, but

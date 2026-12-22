@@ -1,12 +1,10 @@
-import type { Bar } from '@/models/Bar';
-import type { NoteElement, ScoreElement } from '@/models/Element';
+import type { ScoreElement } from '@/models/Element';
 import { ElementType } from '@/models/Element';
 
-import { findNote, holdsBars, isMeasureEdge } from './BarEditing';
+import { findNote, holdsBars } from './BarEditing';
 import type { BeatBoundary, Beats, ElementBeatCount } from './BeatCounting';
 import { beatsBetween, knownBeatsUpTo } from './BeatCounting';
 import { isOpenMeasure } from './ImplicitMeasures';
-import type { MeasureEnd } from './MarkedMeasures';
 import type {
   Measure,
   MeasureDerivation,
@@ -381,135 +379,6 @@ export function getMeasureBand(
     continuesBefore: head.index > span.first,
     continuesAfter: tail.index < span.last,
   };
-}
-
-/** An element on a line with the edges of what it draws, for bar ticks. */
-interface TickElement {
-  element: ScoreElement;
-  left: number;
-  right: number;
-}
-
-/**
- * Which end of a marked measure the stored bar at a position is, from the
- * measures of a derivation, as getMeasureEnd answers it from the bars. Where
- * bars merge, the first ends the measure before them and the last starts the
- * one after.
- */
-export function getDerivedMeasureEnd(
-  { boundaries, measures }: Pick<MeasureDerivation, 'boundaries' | 'measures'>,
-  position: BeatBoundary,
-): MeasureEnd | null {
-  const boundary = findBoundaryAt(boundaries, position);
-  if (boundary === undefined) {
-    return null;
-  }
-  const edges = boundary.bars.filter(({ bar }) => isMeasureEdge(bar));
-  const isEdgeAt = (edge: (typeof edges)[number] | undefined) =>
-    edge !== undefined && compare(edge.position, position) === 0;
-  const at = boundary.position;
-  const next = lowerBound(measures, (m) => compare(m.start, at) < 0);
-  const following = measures[next] as Measure | undefined;
-  const preceding = measures[next - 1] as Measure | undefined;
-  const starts =
-    isEdgeAt(edges.at(-1)) &&
-    following !== undefined &&
-    compare(following.start, at) === 0;
-  const ends =
-    isEdgeAt(edges[0]) &&
-    preceding !== undefined &&
-    compare(preceding.end, at) === 0;
-  return starts ? (ends ? 'both' : 'start') : ends ? 'end' : null;
-}
-
-/** A bar that is not printed, as the editor marks it on a line. */
-interface BarTick {
-  bar: Bar;
-  /** Which end of a marked measure it is, or what else. */
-  kind: MeasureEnd | 'other';
-  /** Whether it is inside a neume, at its split point. */
-  inside: boolean;
-  x: number;
-}
-
-/**
- * The bars on a line, for a style that does not print them. They take no
- * room, so nothing in the layout says where they are:
- *
- * - Between two elements, halfway, but at most `maxGap` from the one the bar
- *   belongs to (a right-aligned martyria can be far away): the next one for
- *   the start of a measure, else the one before it.
- * - Inside a neume, at its middle.
- * - At a line break, the end of a measure at the line's end and the start of
- *   one at the next line's start.
- *
- * `barBefore` is the bar before the line's first element.
- */
-export function getBarTicks(
-  line: readonly TickElement[],
-  barBefore: Bar | null,
-  getMeasureEnd: (position: BeatBoundary) => MeasureEnd | null,
-  maxGap: number,
-): BarTick[] {
-  const ticks: BarTick[] = [];
-  const kindOf = (position: BeatBoundary) => getMeasureEnd(position) ?? 'other';
-
-  if (barBefore != null && line.length > 0) {
-    const { index } = line[0].element;
-    const kind = kindOf(after(index - 1));
-    const starts = kind === 'start' || kind === 'both';
-    if (starts || index === 0) {
-      ticks.push({
-        bar: barBefore,
-        kind: starts ? 'start' : kind,
-        inside: false,
-        x: line[0].left,
-      });
-    }
-  }
-  line.forEach(({ element, left, right }, i) => {
-    const barInside =
-      element.elementType === ElementType.Note
-        ? (element as NoteElement).barInside
-        : null;
-    if (barInside != null) {
-      ticks.push({
-        bar: barInside,
-        kind: kindOf({
-          index: element.index,
-          position: 'inside',
-        }),
-        inside: true,
-        x: (left + right) / 2,
-      });
-    }
-    const bar = element.barAfter;
-    if (bar == null) {
-      return;
-    }
-    const kind = kindOf(after(element.index));
-    const next = line[i + 1];
-    if (next !== undefined) {
-      const middle = (right + next.left) / 2;
-      ticks.push({
-        bar,
-        kind,
-        inside: false,
-        x:
-          kind === 'start'
-            ? Math.max(middle, next.left - maxGap)
-            : Math.min(middle, right + maxGap),
-      });
-    } else if (kind !== 'start') {
-      ticks.push({
-        bar,
-        kind: kind === 'both' ? 'end' : kind,
-        inside: false,
-        x: right,
-      });
-    }
-  });
-  return ticks;
 }
 
 /**

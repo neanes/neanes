@@ -194,11 +194,7 @@ describe('getShownMeasures', () => {
 
 describe('the measures of other styles', () => {
   it('has no implicit ones where numbers do not start measures', () => {
-    for (const preset of [
-      BarStylePreset.Karas,
-      BarStylePreset.NotPrinted,
-      BarStylePreset.None,
-    ]) {
+    for (const preset of [BarStylePreset.Karas, BarStylePreset.None]) {
       const { derivation, measures } = derive('x x | x x |', preset);
       expect(measures).toBe(derivation.measures);
     }

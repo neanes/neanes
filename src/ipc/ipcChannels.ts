@@ -60,7 +60,6 @@ export enum IpcMainChannels {
   FileMenuViewPaneVisibility = 'FileMenuViewPaneVisibility',
   FileMenuViewStatusBarVisibility = 'FileMenuViewStatusBarVisibility',
   FileMenuViewMeasuresVisibility = 'FileMenuViewMeasuresVisibility',
-  FileMenuViewUnprintedBarsVisibility = 'FileMenuViewUnprintedBarsVisibility',
   FileMenuViewResetLayout = 'FileMenuViewResetLayout',
   FileMenuViewZoom = 'FileMenuViewZoom',
 
@@ -132,7 +131,6 @@ export enum IpcRendererChannels {
   SetWorkspacePaneVisibility = 'SetWorkspacePaneVisibility',
   SetStatusBarVisibility = 'SetStatusBarVisibility',
   SetMeasuresVisibility = 'SetMeasuresVisibility',
-  SetUnprintedBarsVisibility = 'SetUnprintedBarsVisibility',
   SetWorkspaceZoomState = 'SetWorkspaceZoomState',
 
   ShowMessageBox = 'ShowMessageBox',
@@ -241,10 +239,6 @@ export interface FileMenuViewStatusBarVisibilityArgs {
 }
 
 export interface FileMenuViewMeasuresVisibilityArgs {
-  visible?: boolean;
-}
-
-export interface FileMenuViewUnprintedBarsVisibilityArgs {
   visible?: boolean;
 }
 

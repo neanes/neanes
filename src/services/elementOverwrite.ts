@@ -13,7 +13,7 @@ import {
 } from './BarEditing';
 import type { BeatBoundary } from './BeatCounting';
 import { BarChangeSet } from './MarkedMeasures';
-import { after, findFirstNote, measuresAreGrouped } from './MeasureDerivation';
+import { after, findFirstNote } from './MeasureDerivation';
 import type { MeasureNumberChange, MeasureNumberStyle } from './MeasureNumbers';
 import { numbersStartMeasures } from './MeasureNumbers';
 
@@ -32,7 +32,7 @@ const inside = (index: number): BeatBoundary => ({ index, position: 'inside' });
  *   not the bars of its neighbors, with which its own merge.
  * - A bar placed on a martyria loses its marker when a neume replaces the
  *   martyria.
- * - Where measures are grouped (see measuresAreGrouped), pasted measures
+ * - Where numbers start measures (see numbersStartMeasures), pasted measures
  *   replace every measure they touch. A passage without any changes only the
  *   neumes: the measures stay, with their numbers.
  * - A bar inside a neume whose replacement has no split point goes before it,
@@ -50,18 +50,16 @@ export function getOverwriteChanges(
 ): { bars: BarChange[]; numbers: MeasureNumberChange[] } {
   const { elements } = list;
   const numbered = numbersStartMeasures(style);
-  const grouped = measuresAreGrouped(style);
   const keepsMeasures =
-    grouped &&
+    numbered &&
     !pasted.some(
       (element) =>
         element.barAfter !== null ||
         (isNote(element) &&
-          (element.barInside !== null ||
-            (numbered && element.measureNumber !== null))),
+          (element.barInside !== null || element.measureNumber !== null)),
     );
   const end = Math.min(index + pasted.length, elements.length);
-  const changes = new BarChangeSet(list, numbered);
+  const changes = new BarChangeSet(list);
   const numbers: MeasureNumberChange[] = [];
   // Whether a pasted martyria says which bars it has, rather than leaving them
   // to the style it came from or goes to.
@@ -76,7 +74,7 @@ export function getOverwriteChanges(
     );
   };
 
-  if (grouped && !keepsMeasures) {
+  if (numbered && !keepsMeasures) {
     for (const measure of changes.removeMeasuresBetween(
       after(index - 1),
       after(end - 1),
@@ -96,13 +94,13 @@ export function getOverwriteChanges(
     const element = pasted[i - index];
     if (isNote(old) && old.barInside !== null && !hasSplitPoint(element)) {
       changes.set(inside(i), null);
-      if (keepsMeasures || (!grouped && i === index)) {
+      if (keepsMeasures || (!numbered && i === index)) {
         const before = after(i - 1);
         put(before, mergeBars(getBarAt(list, before), old.barInside));
       }
     }
     if (keepsMeasures) {
-      if (numbered && isNote(old) && isNote(element)) {
+      if (isNote(old) && isNote(element)) {
         element.measureNumber = old.measureNumber;
         element.measureNumberOffsetX = old.measureNumberOffsetX;
         element.measureNumberOffsetY = old.measureNumberOffsetY;

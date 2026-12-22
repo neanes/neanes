@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Bar } from '@/models/Bar';
 import {
   BarHeight,
   BarLineBreak,
@@ -326,16 +325,6 @@ describe('saved glyphs when the style changes', () => {
     }
   }
 
-  function setBar(
-    workspace: Workspace,
-    element: ScoreElement,
-    value: Bar | null,
-  ) {
-    workspace.commandService.executeAsBatch(
-      createBarChangeCommands([{ element, key: 'barAfter', value }]),
-    );
-  }
-
   // Two measures of four beats; the second bar is a saved double.
   function twoMeasures() {
     const elements = notes(12);
@@ -593,35 +582,6 @@ describe('saved glyphs when the style changes', () => {
     inside.barInside = saved(MeasureBar.MeasureBarRight);
     layOut(workspace);
     expect(inside.measureBarLeft).toBe(MeasureBar.MeasureBarRightAbove);
-  });
-
-  it('go in Not Printed, with the subdivisions', () => {
-    const elements = twoMeasures();
-    elements[9].barAfter = subdivision();
-    const workspace = workspaceWith(elements, BarStylePreset.None);
-    layOut(workspace);
-    const bars = () => elements.map(({ barAfter }) => barAfter);
-    const edges = bars().map((bar) =>
-      bar?.role === BarRole.MeasureEdge ? edge() : null,
-    );
-    const slots = () =>
-      elements.flatMap((element) => {
-        const { measureBarLeft, measureBarRight } = element as NoteElement;
-        return [measureBarLeft, measureBarRight].filter((bar) => bar != null);
-      });
-    expect(slots()).toHaveLength(4);
-
-    switchStyle(workspace, BarStylePreset.NotPrinted);
-    expect(slots()).toEqual([]);
-    setBar(workspace, elements[0], edge());
-    layOut(workspace);
-    expect(slots()).toEqual([]);
-    setBar(workspace, elements[0], null);
-    expect(bars()).toEqual(edges);
-
-    switchStyle(workspace, BarStylePreset.None);
-    expect(bars()).toEqual(edges.map((bar) => bar && saved(MeasureBarTop)));
-    expect(slots()).toEqual(Array(3).fill(MeasureBarTop));
   });
 
   it('stay full and after the martyria from Simonos Petras to Bars Only', () => {

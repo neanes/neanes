@@ -9,7 +9,6 @@ export enum BarStylePreset {
   None = 'None',
   SimonosPetras = 'SimonosPetras',
   Karas = 'Karas',
-  NotPrinted = 'NotPrinted',
 }
 
 export enum BarHeight {

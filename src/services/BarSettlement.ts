@@ -1,7 +1,7 @@
 import { toRaw } from 'vue';
 
 import type { Bar } from '@/models/Bar';
-import { barsArePrinted, barTypesAreChosen } from '@/models/Bar';
+import { barTypesAreChosen } from '@/models/Bar';
 import type { Score } from '@/models/Score';
 
 import type { BarChange, BarList } from './BarEditing';
@@ -42,7 +42,7 @@ import { getNumberedMeasureBars } from './NumberedMeasures';
  * - A bar among elements that cannot hold bars (after a text box before a mode
  *   key, say) goes just before the next neume or martyria, where it is drawn.
  * - A half-height bar directly before a neume with a split point goes above
- *   it (see goesAboveNext), unless bars are not printed.
+ *   it (see goesAboveNext).
  *
  * Where bars meet, the stronger one stays (see mergeBars).
  *
@@ -100,7 +100,6 @@ function getListSettlements(
   const raw: BarList = { elements, startBar: list.startBar };
   const cache = getLastPass(elements);
   const settlesAll = cache !== undefined && heightChanged(cache.style, style);
-  const printed = barsArePrinted(style.barStylePreset);
   const moves: { index: number; bar: Bar; target: BeatBoundary }[] = [];
 
   const last = Math.min(to, elements.length - 1);
@@ -116,7 +115,7 @@ function getListSettlements(
     let target = getSettledPosition(
       elements,
       drawn,
-      printed && isHalfHeight(bar, style) && !bar.startsMeasure,
+      isHalfHeight(bar, style) && !bar.startsMeasure,
     );
     // A measure keeps its beats. Asked only of a bar that would move, as
     // finding the measure counts its beats.

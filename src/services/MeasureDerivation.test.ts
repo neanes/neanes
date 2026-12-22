@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Bar } from '@/models/Bar';
 import { BarRole, BarStylePreset, createBar } from '@/models/Bar';
 import type { ScoreElement } from '@/models/Element';
 import {
@@ -40,12 +39,6 @@ const NONE: BarStyle = {
 describe('beatNumbersAreCounted', () => {
   it('is only true of Karas among the presets', () => {
     expect(beatNumbersAreCounted(KARAS)).toBe(true);
-    expect(
-      beatNumbersAreCounted({
-        ...SIMONOS_PETRAS,
-        barStylePreset: BarStylePreset.NotPrinted,
-      }),
-    ).toBe(false);
     expect(beatNumbersAreCounted(SIMONOS_PETRAS)).toBe(false);
     expect(beatNumbersAreCounted(NONE)).toBe(false);
   });
@@ -469,50 +462,5 @@ describe('the whole-beats warning', () => {
 
     const { measures } = derive(elements, SIMONOS_PETRAS, '^');
     expect(measures.map((m) => m.warnings)).toEqual([['beatsMismatch']]);
-  });
-});
-
-describe('deriveMeasures, bars not printed', () => {
-  const NOT_PRINTED: BarStyle = {
-    barStylePreset: BarStylePreset.NotPrinted,
-  };
-  const extents = (elements: ScoreElement[], startBar: Bar | null = null) => {
-    elements.forEach((element, index) => (element.index = index));
-    const derivation = deriveMeasures({ elements, startBar }, NOT_PRINTED);
-    expect(derivation.numbered).toBe(false);
-    return derivation.measures.map((m) => [m.start.index, m.end.index]);
-  };
-  const starting = (pattern: string, ...indices: number[]) => {
-    const elements = notes(pattern);
-    for (const index of indices) {
-      elements[index].barAfter = createBar(BarRole.MeasureEdge, {
-        startsMeasure: true,
-      });
-    }
-    return elements;
-  };
-
-  it('marks only measures from a starting bar to the next bar', () => {
-    expect(extents(starting('x | x x | x x | x', 0))).toEqual([[0, 2]]);
-    expect(extents(starting('x | x x | x x | x', 0, 2))).toEqual([
-      [0, 2],
-      [2, 4],
-    ]);
-    expect(
-      extents(
-        notes('x x | x'),
-        createBar(BarRole.MeasureEdge, { startsMeasure: true }),
-      ),
-    ).toEqual([[-1, 1]]);
-  });
-
-  it('has no measure without a starting bar or an end', () => {
-    expect(extents(notes('x | x x | x'))).toEqual([]);
-    expect(extents(starting('x | x x', 0))).toEqual([]);
-  });
-
-  it('gives typed numbers no meaning', () => {
-    const elements = [n({ number: MeasureNumber.Three }), n(), n(), n()];
-    expect(derive(elements, NOT_PRINTED).measures).toEqual([]);
   });
 });

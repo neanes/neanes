@@ -708,13 +708,6 @@ describe('settling bars after an edit', () => {
     expect(edit('M|', (elements) => [add(elements, 1, 'e')])).toBe('M|e');
   });
 
-  it('leaves bars that are not printed in place', () => {
-    const preset = BarStylePreset.NotPrinted;
-    expect(
-      edit('x|', (elements) => [add(elements, 1, 'e')], undefined, preset),
-    ).toBe('x|e');
-  });
-
   it('leaves the bars a score was saved with, until the height changes', () => {
     expect(edit('x|ett|tx', (elements) => [add(elements, 6, 'x')])).toBe(
       'x|ett|txx',

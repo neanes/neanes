@@ -1604,7 +1604,7 @@
                       </Field>
                     </FieldGroup>
                   </FieldSet>
-                  <FieldSet v-if="barOptionsOffered">
+                  <FieldSet>
                     <FieldLegend variant="label">
                       {{
                         $t(($) => $.dialog.pageSetup.barsBarsGroup, {
@@ -1963,7 +1963,6 @@ import {
   BarLineBreak,
   BarMartyriaPlacement,
   BarMeasureSides,
-  barsArePrinted,
   BarStylePreset,
 } from '@/models/Bar';
 import type { MartyriaElement, TempoElement } from '@/models/Element';
@@ -2256,7 +2255,6 @@ const barStylePresetOptions = new Map<BarStylePreset, DialogSelector>([
     ($) => $.dialog.pageSetup.barStyleSimonosPetras,
   ],
   [BarStylePreset.Karas, ($) => $.dialog.pageSetup.barStyleKaras],
-  [BarStylePreset.NotPrinted, ($) => $.dialog.pageSetup.barStyleNotPrinted],
 ]);
 
 const barStylePresetDescriptions: Record<BarStylePreset, DialogSelector> = {
@@ -2264,8 +2262,6 @@ const barStylePresetDescriptions: Record<BarStylePreset, DialogSelector> = {
   [BarStylePreset.SimonosPetras]: ($) =>
     $.dialog.pageSetup.barStyleSimonosPetrasDescription,
   [BarStylePreset.Karas]: ($) => $.dialog.pageSetup.barStyleKarasDescription,
-  [BarStylePreset.NotPrinted]: ($) =>
-    $.dialog.pageSetup.barStyleNotPrintedDescription,
 };
 
 const barHeightOptions = new Map<BarHeight, DialogSelector>([
@@ -2299,10 +2295,6 @@ const numeralsOptions = new Map<PageNumerals, DialogSelector>([
 
 const form = ref(new PageSetup());
 const footnoteSymbolValid = ref(true);
-// Where bars are not printed, nothing about how they look can be chosen.
-const barOptionsOffered = computed(() =>
-  barsArePrinted(form.value.barStylePreset),
-);
 // Whether the score's style offers an option (see barStyleOptionKeys).
 function barOptionOffered(key: keyof BarStyleOptions) {
   return barStyleOptionKeys[form.value.barStylePreset].includes(key);
@@ -2385,12 +2377,7 @@ const previewNeumes = computed(() => {
       neume: 'Moderate',
     },
     ...previewNoteConfigs.map((config) =>
-      createPreviewNote(
-        barsArePrinted(form.value.barStylePreset)
-          ? config
-          : { ...config, measureBarLeft: null, measureBarRight: null },
-        measureBarSpacing,
-      ),
+      createPreviewNote(config, measureBarSpacing),
     ),
     {
       elementType: ElementType.Martyria,

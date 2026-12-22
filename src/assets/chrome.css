@@ -79,7 +79,6 @@
   --chrome-paper-measure-tint-alt: #dbe7f5;
   --chrome-paper-measure-tint-alt-2: #ece3f4;
   --chrome-paper-measure-edge: oklch(0.45 0.01 250 / 0.6);
-  --chrome-paper-bar-tick: oklch(0.6 0.01 250);
   --chrome-paper-warning: oklch(0.75 0.16 70);
 
   /* Adapter palette: dockview (library-specific light theme) */

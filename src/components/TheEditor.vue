@@ -128,7 +128,6 @@ import type {
   FileMenuViewMeasuresVisibilityArgs,
   FileMenuViewPaneVisibilityArgs,
   FileMenuViewStatusBarVisibilityArgs,
-  FileMenuViewUnprintedBarsVisibilityArgs,
   FileMenuViewZoomArgs,
   RecoveryCandidateArgs,
   RecoverySnapshotArgs,
@@ -141,7 +140,7 @@ import {
   IpcRendererChannels,
 } from '@/ipc/ipcChannels';
 import type { Bar } from '@/models/Bar';
-import { BarRole, barTypesAreChosen, measuresAreMarked } from '@/models/Bar';
+import { BarRole, barTypesAreChosen } from '@/models/Bar';
 import type { EditorPaneLayout } from '@/models/EditorEnvironment';
 import {
   DEFAULT_PANE_ACCORDION_STATE,
@@ -311,14 +310,9 @@ import {
   LayoutService,
   type OverlayDiagnosticsContext,
 } from '@/services/LayoutService';
-import {
-  deleteMarkedBar,
-  toggleMarkedMeasure,
-} from '@/services/MarkedMeasures';
 import type { Measure } from '@/services/MeasureDerivation';
 import {
   beatNumbersAreCounted,
-  measuresAreGrouped,
   subdivisionBarsAreAllowed,
 } from '@/services/MeasureDerivation';
 import { numbersStartMeasures } from '@/services/MeasureNumbers';
@@ -1165,7 +1159,7 @@ const canInsertBar = computed(
 
 // Whether Bar makes the selected neumes a measure, rather than placing a bar.
 const barMarksMeasures = computed(() =>
-  measuresAreGrouped(score.value.pageSetup),
+  numbersStartMeasures(score.value.pageSetup),
 );
 
 const canInsertBarBefore = computed(
@@ -1676,9 +1670,6 @@ const statusNeumeNoteDisplay = computed(() => {
 });
 
 const measuresAreVisible = ref(editorEnvironment.value.measuresAreVisible);
-const unprintedBarsAreVisible = ref(
-  editorEnvironment.value.unprintedBarsAreVisible,
-);
 const {
   measureAnalysis,
   statusMeasureLabel,
@@ -1690,7 +1681,6 @@ const {
   pages,
   editorPreferences,
   measuresAreVisible,
-  unprintedBarsAreVisible,
 );
 
 // Applies a fix offered on a measure warning. One undo step.
@@ -2073,21 +2063,8 @@ watch(
   { immediate: true },
 );
 
-watch(
-  unprintedBarsAreVisible,
-  (visible) => {
-    EventBus.$emit(IpcRendererChannels.SetUnprintedBarsVisibility, visible);
-  },
-  { immediate: true },
-);
-
 watch(measuresAreVisible, (visible) => {
   editorEnvironment.value.measuresAreVisible = visible;
-  saveEditorEnvironment();
-});
-
-watch(unprintedBarsAreVisible, (visible) => {
-  editorEnvironment.value.unprintedBarsAreVisible = visible;
   saveEditorEnvironment();
 });
 
@@ -2226,10 +2203,6 @@ onMounted(() => {
   EventBus.$on(
     IpcMainChannels.FileMenuViewMeasuresVisibility,
     onFileMenuViewMeasuresVisibility,
-  );
-  EventBus.$on(
-    IpcMainChannels.FileMenuViewUnprintedBarsVisibility,
-    onFileMenuViewUnprintedBarsVisibility,
   );
   EventBus.$on(
     IpcMainChannels.FileMenuGoToNextMeasureWarning,
@@ -2378,10 +2351,6 @@ onBeforeUnmount(() => {
   EventBus.$off(
     IpcMainChannels.FileMenuViewMeasuresVisibility,
     onFileMenuViewMeasuresVisibility,
-  );
-  EventBus.$off(
-    IpcMainChannels.FileMenuViewUnprintedBarsVisibility,
-    onFileMenuViewUnprintedBarsVisibility,
   );
   EventBus.$off(
     IpcMainChannels.FileMenuGoToNextMeasureWarning,
@@ -7616,7 +7585,7 @@ function setTimeNeume(element: NoteElement, neume: TimeNeume) {
 // Otherwise it goes on the neume, and choosing it again removes it. Where beat
 // numbers are counted, any number draws the count, so any removes it.
 function setMeasureNumber(element: NoteElement, neume: MeasureNumber) {
-  if (numbersStartMeasures(score.value.pageSetup)) {
+  if (barMarksMeasures.value) {
     const alternateLine = selectedWorkspace.value.selectedAlternateLineElement;
     const list =
       alternateLine != null && alternateLine.elements.length > 0
@@ -7654,7 +7623,7 @@ function applyMeasureEdit(edit: NumberedMeasureEdit) {
 // The measures of the active staff from the last layout, where numbers start
 // measures; null in other styles.
 function getNumberedMeasures() {
-  return numbersStartMeasures(score.value.pageSetup)
+  return barMarksMeasures.value
     ? getLastBarAnalysis(toRaw(activeElements.value))
     : null;
 }
@@ -7664,8 +7633,8 @@ function getNumberedMeasures() {
 // again moves or removes the bar (see cycleBar). With a range selected, Bar
 // makes the range a measure.
 //
-// Where the user marks measures, or numbers start them, Bar always acts on
-// measures: it makes the selected neumes one, or removes the one they are.
+// Where numbers start measures, Bar always acts on measures: it makes the
+// selected neumes one, or removes the one they are.
 function toggleBar(role: BarRole) {
   const canInsert =
     role === BarRole.Subdivision
@@ -7734,10 +7703,6 @@ function toggleMeasure() {
     return;
   }
   const { start, end } = range;
-  if (measuresAreMarked(score.value.pageSetup.barStylePreset)) {
-    applyBarEdit(toggleMarkedMeasure(activeStaff.value, start, end));
-    return;
-  }
   const analysis = getNumberedMeasures();
   if (analysis != null) {
     applyMeasureEdit(
@@ -7796,7 +7761,7 @@ function setBarType(glyph: MeasureBar) {
 }
 
 function getBarDeletion(position: BeatBoundary): NumberedMeasureEdit {
-  if (numbersStartMeasures(score.value.pageSetup)) {
+  if (barMarksMeasures.value) {
     return deleteNumberedBar(
       toRaw(activeStaff.value),
       position,
@@ -7804,9 +7769,7 @@ function getBarDeletion(position: BeatBoundary): NumberedMeasureEdit {
     );
   }
   return {
-    bars: measuresAreMarked(score.value.pageSetup.barStylePreset)
-      ? deleteMarkedBar(activeStaff.value, position)
-      : [toBarChange(activeStaff.value, position, null)],
+    bars: [toBarChange(activeStaff.value, position, null)],
     numbers: [],
   };
 }
@@ -11115,14 +11078,6 @@ function onFileMenuViewMeasuresVisibility({
   }
 }
 
-function onFileMenuViewUnprintedBarsVisibility({
-  visible,
-}: FileMenuViewUnprintedBarsVisibilityArgs) {
-  if (!dialogOpen.value) {
-    unprintedBarsAreVisible.value = visible ?? !unprintedBarsAreVisible.value;
-  }
-}
-
 function onFileMenuGoToNextMeasureWarning() {
   if (!dialogOpen.value) {
     goToNextMeasureWarning();
@@ -11862,7 +11817,6 @@ function renderTabLabel(tab: Tab) {
       :show-developer-panels="showDeveloperPanels"
       :status-bar-visible="statusBarIsVisible"
       :measures-visible="measuresAreVisible"
-      :unprinted-bars-visible="unprintedBarsAreVisible"
       :zoom="zoom"
       :zoom-fit-mode="zoomFitMode"
     />

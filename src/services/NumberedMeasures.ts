@@ -23,15 +23,13 @@ import { beatsBetween, findBeatsEnd, isZeroBeatsBetween } from './BeatCounting';
 import { findHeldEnd, startsStretch } from './ImplicitMeasures';
 import {
   BarChangeSet,
-  deleteMarkedBar,
-  dropPastedBars,
   edgeBeside,
   endsMeasureAt,
   findLastEdge,
+  getMeasureAtBar,
   getMeasureExtent,
-  getMeasureStartAt,
   insertsInsideMeasure,
-  toggleMeasureAt,
+  markMeasureAt,
 } from './MarkedMeasures';
 import type { BarStyle, Measure, MeasureDerivation } from './MeasureDerivation';
 import {
@@ -127,7 +125,7 @@ export function getNumberedMeasureBars(
   list: BarList,
   derivation: Pick<MeasureDerivation, 'boundaries' | 'measures'>,
 ): BarChange[] {
-  const changes = new BarChangeSet(list, true);
+  const changes = new BarChangeSet(list);
   for (const measure of derivation.measures) {
     if (measure.closesAt !== null) {
       const { start, end } = getEnds(
@@ -148,7 +146,7 @@ function removeMeasure(
   measure: Measure,
 ): NumberedMeasureEdit {
   const { start, end } = getEnds(derivation, measure.start, measure.end);
-  const changes = new BarChangeSet(list, true);
+  const changes = new BarChangeSet(list);
   changes.removeMeasure(start, end);
   const note = getFirstNote(list.elements, start, end);
   return {
@@ -165,7 +163,7 @@ function moveEnd(
   to: BeatBoundary,
 ): BarChange[] {
   const { start, end } = getEnds(derivation, measure.start, measure.end);
-  const changes = new BarChangeSet(list, true);
+  const changes = new BarChangeSet(list);
   changes.set(end, withoutEnd(getBarAt(list, end)));
   changes.clearBetween(start, to, isMeasureEdge);
   changes.markMeasure(start, to);
@@ -239,7 +237,7 @@ export function toggleTypedNumber(
 
 /**
  * Bar (Ctrl/Cmd+B) on the selected elements start..end (inclusive): makes
- * their neumes a marked measure (see toggleMarkedMeasure), or removes the
+ * their neumes a marked measure (see getMeasureExtent), or removes the
  * measure they already are. Its number is the count of their beats, or none
  * if that is not a whole 2 to 8.
  */
@@ -255,7 +253,7 @@ export function toggleNumberedMeasure(
   if (first === null) {
     return noEdit;
   }
-  const extent = getMeasureExtent(list, first, end, true);
+  const extent = getMeasureExtent(list, first, end);
   const current = findMeasureAtElement(derivation.measures, first);
   if (
     current !== null &&
@@ -306,7 +304,7 @@ function markNumberedMeasure(
     numbers.set(note, { note, measureNumber });
   }
   return {
-    bars: toggleMeasureAt(list, extent, true),
+    bars: markMeasureAt(list, extent),
     numbers: [...numbers.values()],
   };
 }
@@ -325,13 +323,14 @@ export function deleteNumberedBar(
   style: NumberedBarStyle,
 ): NumberedMeasureEdit {
   const bar = getBarAt(list, position);
-  const start = getMeasureStartAt(list, position);
   if (bar === null) {
     return noEdit;
   }
-  if (start === null) {
+  const measure = getMeasureAtBar(list, position);
+  if (measure === null) {
     return { bars: [toBarChange(list, position, null)], numbers: [] };
   }
+  const { start, end } = measure;
   if (
     compare(start, position) === 0 &&
     !bar.startOnly &&
@@ -342,13 +341,15 @@ export function deleteNumberedBar(
       numbers: [],
     };
   }
+  const changes = new BarChangeSet(list);
+  changes.removeMeasure(start, end, { dropsStartBar: true });
   const note = getFirstNote(
     list.elements,
     start,
     after(list.elements.length - 1),
   );
   return {
-    bars: deleteMarkedBar(list, position, true),
+    bars: changes.toBarChanges(),
     numbers: note?.measureNumber == null ? [] : [clearNumber(note)],
   };
 }
@@ -571,9 +572,12 @@ export function fitPastedMeasures(
   beforeBar: boolean,
 ) {
   if (insertsInsideMeasure(destination, after(index - 1), beforeBar)) {
-    dropPastedBars(elements);
-    for (const note of elements.filter(isNote)) {
-      note.measureNumber = null;
+    for (const element of elements) {
+      element.barAfter = null;
+      if (isNote(element)) {
+        element.barInside = null;
+        element.measureNumber = null;
+      }
     }
     return;
   }

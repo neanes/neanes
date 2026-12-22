@@ -124,33 +124,24 @@ describe('fitCopiedMeasures', () => {
     expect(paste(neumes(6).slice(0, 4), simonos, simonos)).toBe('x x 3x x');
   });
 
-  it.each([BarStylePreset.NotPrinted, BarStylePreset.SimonosPetras])(
-    'drops copied subdivisions in %s with marked or numbered measures',
-    (preset) => {
-      const previous = style(BarStylePreset.Karas);
-      const next = style(preset);
-      const subdivision = createBar(BarRole.Subdivision);
-      const elements = neumes(6);
-      elements[2].barAfter = subdivision;
-      const line = new AlternateLineElement();
-      line.startBar = subdivision;
-      elements[2].alternateLines = [line];
-      const footnote = new Footnote();
-      footnote.staff.startBar = subdivision;
-      const [body] = fitCopiedMeasures(
-        elements,
-        [footnote],
-        previous,
-        next,
-        end,
-      );
+  it('drops copied subdivisions in Simonos Petras', () => {
+    const previous = style(BarStylePreset.Karas);
+    const next = style(BarStylePreset.SimonosPetras);
+    const subdivision = createBar(BarRole.Subdivision);
+    const elements = neumes(6);
+    elements[2].barAfter = subdivision;
+    const line = new AlternateLineElement();
+    line.startBar = subdivision;
+    elements[2].alternateLines = [line];
+    const footnote = new Footnote();
+    footnote.staff.startBar = subdivision;
+    const [body] = fitCopiedMeasures(elements, [footnote], previous, next, end);
 
-      expect(elements[2].barAfter).toBeNull();
-      expect(line.startBar).toBeNull();
-      expect(body.staff.startBar).toBeNull();
-      expect(footnote.staff.startBar).toEqual(subdivision);
-    },
-  );
+    expect(elements[2].barAfter).toBeNull();
+    expect(line.startBar).toBeNull();
+    expect(body.staff.startBar).toBeNull();
+    expect(footnote.staff.startBar).toEqual(subdivision);
+  });
 
   it('does the same in alternate lines and footnotes, without changing the originals', () => {
     const note = new NoteElement();
@@ -210,7 +201,7 @@ describe('fitCopiedMeasures', () => {
   });
 
   describe('into Bars Only', () => {
-    const { None, Karas, SimonosPetras, NotPrinted } = BarStylePreset;
+    const { None, Karas, SimonosPetras } = BarStylePreset;
     const { MeasureBarRight, MeasureBarTop } = MeasureBar;
     const edge = () => createBar(BarRole.MeasureEdge);
     const typed = (glyph: MeasureBar) =>
@@ -331,7 +322,7 @@ describe('fitCopiedMeasures', () => {
         [Half, MeasureBarTop],
       ] as const) {
         for (const target of [Full, Half]) {
-          for (const preset of [Karas, SimonosPetras, NotPrinted, None]) {
+          for (const preset of [Karas, SimonosPetras, None]) {
             const elements = [note(), note()];
             // In Bars Only a bar has a type of its own.
             elements[0].barAfter =
@@ -351,13 +342,11 @@ describe('fitCopiedMeasures', () => {
       }
     });
 
-    it('leaves bars from Bars Only and Not Printed in place', () => {
-      for (const preset of [None, NotPrinted]) {
-        const elements = [note(), new MartyriaElement(), note()];
-        elements[1].barAfter = typed(MeasureBarTop);
-        fit(elements, preset);
-        expect(barsOf(elements)).toEqual([null, typed(MeasureBarTop), null]);
-      }
+    it('leaves bars from Bars Only in place', () => {
+      const elements = [note(), new MartyriaElement(), note()];
+      elements[1].barAfter = typed(MeasureBarTop);
+      fit(elements, None);
+      expect(barsOf(elements)).toEqual([null, typed(MeasureBarTop), null]);
     });
   });
 });

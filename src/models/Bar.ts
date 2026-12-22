@@ -29,8 +29,8 @@ export interface Bar {
   glyph: MeasureBar | null;
   /**
    * On a measure edge, whether a marked measure starts here and runs to the
-   * next measure edge. Used where only unusual measures are marked and where
-   * bars are not printed; elsewhere every stretch is a measure, or none is.
+   * next measure edge. Used where only unusual measures are marked;
+   * elsewhere every stretch is a measure, or none is.
    */
   startsMeasure: boolean;
   /**
@@ -101,27 +101,6 @@ export enum BarStylePreset {
   None = 'None',
   SimonosPetras = 'SimonosPetras',
   Karas = 'Karas',
-  /**
-   * Bars mark measures for editing and layout, and are never drawn in the
-   * score (classical scores).
-   */
-  NotPrinted = 'NotPrinted',
-}
-
-/**
- * Whether bars are drawn. Otherwise they have no glyphs, take no room, and
- * only the editor shows them.
- */
-export function barsArePrinted(preset: BarStylePreset) {
-  return preset !== BarStylePreset.NotPrinted;
-}
-
-/**
- * Whether only the stretches that the user marks are measures (see
- * Bar.startsMeasure), as in classical scores.
- */
-export function measuresAreMarked(preset: BarStylePreset) {
-  return preset === BarStylePreset.NotPrinted;
 }
 
 /**

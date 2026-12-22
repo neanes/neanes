@@ -1,31 +1,43 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Bar } from '@/models/Bar';
-import { BarRole, BarStylePreset, createBar } from '@/models/Bar';
+import {
+  BarHeight,
+  BarMeasureSides,
+  BarRole,
+  BarStylePreset,
+  createBar,
+} from '@/models/Bar';
 import type { ScoreElement } from '@/models/Element';
 import { MartyriaElement, NoteElement, TextBoxElement } from '@/models/Element';
 import { QuantitativeNeume } from '@/models/Neumes';
 
 import type { BarChange, BarList } from './BarEditing';
-import {
-  applyBarChanges,
-  createStartBar,
-  getBarAt,
-  getBarChangesForInsertion,
-} from './BarEditing';
+import { applyBarChanges, getBarAt } from './BarEditing';
+import type { BeatBoundary } from './BeatCounting';
+import { countBeats } from './BeatCounting';
 import { getRemovalChanges } from './elementRemoval';
 import {
   BarChangeSet,
-  deleteMarkedBar,
-  dropPartialMeasures,
-  getMeasureEnd,
-  toggleMarkedMeasure,
+  endsMeasureAt,
+  insertsInsideMeasure,
 } from './MarkedMeasures';
-import { after, deriveMeasures } from './MeasureDerivation';
-import { getDerivedMeasureEnd } from './MeasureFeedback';
+import type { MeasureDerivation } from './MeasureDerivation';
+import {
+  after,
+  compare,
+  deriveMeasures,
+  findBoundaryAt,
+} from './MeasureDerivation';
+import {
+  deleteNumberedBar,
+  fitPastedMeasures,
+  getNumberedInsertionChanges,
+  toggleNumberedMeasure,
+} from './NumberedMeasures';
 
 const style = {
-  barStylePreset: BarStylePreset.NotPrinted,
+  barStylePreset: BarStylePreset.SimonosPetras,
   barPrintBeatNumbers: true,
 };
 
@@ -37,14 +49,17 @@ function parse(text: string): BarList & { elements: ScoreElement[] } {
   let startBar: Bar | null = null;
   let within = false;
   let held: Bar | null = null;
+  // Whether a measure is open, which the next measure edge ends.
+  let open = false;
   for (const c of text) {
     if (c === '(' || c === ')') {
       within = c === '(';
     } else if ('[|:'.includes(c)) {
       const bar = createBar(
         c === ':' ? BarRole.Subdivision : BarRole.MeasureEdge,
-        { startsMeasure: c === '[' },
+        { startsMeasure: c === '[', startOnly: c === '[' && !open },
       );
+      open = c === ':' ? open : c === '[';
       if (within) {
         held = bar;
       } else if (elements.length === 0) {
@@ -56,6 +71,7 @@ function parse(text: string): BarList & { elements: ScoreElement[] } {
       elements.push(new MartyriaElement());
     } else if (c === 'S') {
       const marker = new TextBoxElement();
+      open = false;
       marker.runningMarkerRole = 'section';
       marker.content = 'Section';
       elements.push(marker);
@@ -113,10 +129,64 @@ function edit(
   return draw(list);
 }
 
-const toggle = (text: string, start: number, end = start) =>
-  edit(text, (list) => toggleMarkedMeasure(list, start, end));
+// Makes the neumes of the elements start..end a measure, or removes it.
+function toggleRange(list: BarList, start: number, end: number) {
+  const analysis = {
+    counts: countBeats(list.elements),
+    derivation: deriveMeasures(list, style),
+  };
+  return toggleNumberedMeasure(list, analysis, start, end).bars;
+}
 
-describe('toggleMarkedMeasure', () => {
+// Deletes the bar after an element. With bars on both sides, one at the start
+// of a measure is not kept hidden.
+const deleteBar = (list: BarList, index: number) =>
+  deleteNumberedBar(
+    list,
+    { index, position: 'after' },
+    {
+      ...style,
+      barHeight: BarHeight.Full,
+      barMeasureSides: BarMeasureSides.Both,
+    },
+  ).bars;
+
+type Ends = 'start' | 'end' | 'both' | null;
+
+const toEnds = (starts: boolean, ends: boolean): Ends =>
+  starts ? (ends ? 'both' : 'start') : ends ? 'end' : null;
+
+// Which end of a marked measure the edge at a position is, as the edits find it
+// from the bars nearby.
+const getMeasureEnd = (list: BarList, position: BeatBoundary) =>
+  toEnds(
+    insertsInsideMeasure(list, position, false),
+    endsMeasureAt(list, position),
+  );
+
+// The same from the derived measures. Where bars merge, the first ends the
+// measure before them and the last starts the one after.
+function getDerivedMeasureEnd(
+  { boundaries, measures }: MeasureDerivation,
+  position: BeatBoundary,
+) {
+  const boundary = findBoundaryAt(boundaries, position)!;
+  const edges = boundary.bars.filter(
+    ({ bar }) => bar.role === BarRole.MeasureEdge,
+  );
+  const isAt = (a: BeatBoundary, b: BeatBoundary) => compare(a, b) === 0;
+  return toEnds(
+    isAt(edges.at(-1)!.position, position) &&
+      measures.some(({ start }) => isAt(start, boundary.position)),
+    isAt(edges[0].position, position) &&
+      measures.some(({ end }) => isAt(end, boundary.position)),
+  );
+}
+
+const toggle = (text: string, start: number, end = start) =>
+  edit(text, (list) => toggleRange(list, start, end));
+
+describe('toggling a measure', () => {
   it('marks only the selected neumes', () => {
     expect(toggle('xxxxx', 1, 2)).toBe('x[xx|xx');
     expect(toggle('xxxxx', 3)).toBe('xxx[x|x');
@@ -144,6 +214,9 @@ describe('toggleMarkedMeasure', () => {
     expect(toggle('xx[xx|x', 1, 2)).toBe('x[xx|xx');
     expect(toggle('[xx[xx|', 1, 2)).toBe('x[xx|x');
     expect(toggle('[xx[xx|', 0, 3)).toBe('[xxxx|');
+  });
+
+  it('marks part of a measure from its first neume', () => {
     expect(toggle('x[xxx|x', 1, 2)).toBe('x[xx|xx');
     expect(toggle('[x[xx[x|', 1)).toBe('[x[x|x[x|');
   });
@@ -167,13 +240,12 @@ describe('toggleMarkedMeasure', () => {
     expect(toggle(x(500), 0, 499)).toBe(`[${x(12)}|${x(488)}`);
   });
 
-  it('starts and ends on the beat inside a neume with a split point', () => {
+  it('ends on the beat inside a neume with a split point, but starts before one', () => {
     // The first note of the running elaphron finishes the beat before it.
     expect(toggle('xxexx', 0, 1)).toBe('[xx(|)exx');
     expect(toggle('[xx(|)exx', 0, 1)).toBe('xxexx');
-    expect(toggle('xxexx', 2, 3)).toBe('xx([)ex|x');
-    expect(toggle('xx([)ex|x', 2, 3)).toBe('xxexx');
-    expect(toggle('[xx(|)exx', 2, 4)).toBe('[xx([)exx|');
+    expect(toggle('xxexx', 2, 3)).toBe('xx[ex|x');
+    expect(toggle('xx[ex|x', 2, 3)).toBe('xxexx');
     expect(toggle('xxexx', 0, 2)).toBe('[xxe|xx');
     expect(toggle('xxexx', 1, 3)).toBe('x[xex|x');
   });
@@ -185,9 +257,9 @@ describe('toggleMarkedMeasure', () => {
   });
 });
 
-describe('deleteMarkedBar', () => {
+describe('deleting a bar', () => {
   const remove = (text: string, index: number) =>
-    edit(text, (list) => deleteMarkedBar(list, { index, position: 'after' }));
+    edit(text, (list) => deleteBar(list, index));
 
   it('takes the whole measure from either end', () => {
     expect(remove('x[xx|x', 0)).toBe('xxxx');
@@ -195,8 +267,8 @@ describe('deleteMarkedBar', () => {
     expect(remove('[xx|x', -1)).toBe('xxx');
   });
 
-  it('joins two measures, and deletes other bars alone', () => {
-    expect(remove('[x[x|', 0)).toBe('[xx|');
+  it('takes the first of two measures, and deletes other bars alone', () => {
+    expect(remove('[x[x|', 0)).toBe('x[x|');
     expect(remove('[x:x|', 0)).toBe('[xx|');
     expect(remove('x|x|x', 1)).toBe('x|xx');
   });
@@ -234,21 +306,18 @@ describe('removing and inserting elements', () => {
   function paste(text: string, index: number, pasted: string) {
     const list = parse(text);
     const { elements } = parse(pasted);
-    dropPartialMeasures(elements, list, index + 1, true);
+    fitPastedMeasures(elements, list, index + 1, true);
     applyBarChanges(
-      getBarChangesForInsertion(list, index + 1, elements, {
-        insideMeasure: true,
-        merges: true,
-      }),
+      getNumberedInsertionChanges(list, index + 1, elements, true),
     );
     list.elements.splice(index + 1, 0, ...elements);
     return draw(list);
   }
 
-  it('pastes only whole measures', () => {
+  it('pastes no start of a measure without its end', () => {
     expect(paste('xx', 0, 'x[xx|')).toBe('xx[xx|x');
     expect(paste('x', 0, 'x[xx')).toBe('xxxx');
-    expect(paste('x', 0, 'xx|x[x|x')).toBe('xxxx[x|x');
+    expect(paste('x', 0, 'xx|x[x|x')).toBe('xxx|x[x|x');
     expect(paste('x', 0, 'x[x[x')).toBe('xx[x|x');
   });
 
@@ -317,11 +386,13 @@ describe('measures that grow too long', () => {
   it('marks again a measure inside bars too far apart', () => {
     // The bar at the start would otherwise end at the new measure. It stays
     // as a bar unless it was there only to start the measure.
-    expect(toggle(`[${x(13)}|`, 5)).toBe(`|${x(5)}[x|${x(7)}|`);
+    expect(toggle(`[${x(13)}|`, 5)).toBe(`${x(5)}[x|${x(7)}|`);
     const list = parse(`x${x(13)}|`);
-    list.elements[0].barAfter = createStartBar();
-    applyBarChanges(toggleMarkedMeasure(list, 6, 6));
-    expect(draw(list)).toBe(`${x(6)}[x|${x(7)}|`);
+    list.elements[0].barAfter = createBar(BarRole.MeasureEdge, {
+      startsMeasure: true,
+    });
+    applyBarChanges(toggleRange(list, 6, 6));
+    expect(draw(list)).toBe(`x|${x(5)}[x|${x(7)}|`);
   });
 
   it('reads the bars as changed so far', () => {
@@ -343,16 +414,14 @@ describe('measures that grow too long', () => {
   });
 
   it('deletes only the bar of bars too far apart', () => {
-    expect(
-      edit(`[${x(13)}|x`, (list) =>
-        deleteMarkedBar(list, { index: 12, position: 'after' }),
-      ),
-    ).toBe(`[${x(14)}`);
+    expect(edit(`[${x(13)}|x`, (list) => deleteBar(list, 12))).toBe(
+      `[${x(14)}`,
+    );
   });
 });
 
-describe('getMeasureEnd', () => {
-  it('matches the derived measures after random edits', () => {
+describe('the ends of measures', () => {
+  it('match the derived measures after random edits', () => {
     let seed = 1;
     const rand = (n: number) => {
       seed = (seed * 48271) % 2147483647;
@@ -370,23 +439,18 @@ describe('getMeasureEnd', () => {
         list.elements.splice(start, removed.length);
       } else if (kind === 1) {
         const elements = parse(['x', 'x[xx|', 'M', 'e'][rand(4)]).elements;
-        dropPartialMeasures(elements, list, start + 1, true);
+        fitPastedMeasures(elements, list, start + 1, true);
         applyBarChanges(
-          getBarChangesForInsertion(list, start + 1, elements, {
-            insideMeasure: true,
-            merges: true,
-          }),
+          getNumberedInsertionChanges(list, start + 1, elements, true),
         );
         list.elements.splice(start + 1, 0, ...elements);
       } else if (
         kind === 2 &&
         getBarAt(list, { index: start, position: 'after' }) !== null
       ) {
-        applyBarChanges(
-          deleteMarkedBar(list, { index: start, position: 'after' }),
-        );
+        applyBarChanges(deleteBar(list, start));
       } else {
-        applyBarChanges(toggleMarkedMeasure(list, start, end));
+        applyBarChanges(toggleRange(list, start, end));
       }
       list.elements.forEach((element, index) => (element.index = index));
 

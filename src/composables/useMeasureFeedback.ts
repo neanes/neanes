@@ -5,7 +5,6 @@ import type {
   BarWarningView,
   MeasureFeedbackView,
 } from '@/components/ScorePageContent.types';
-import { barsArePrinted } from '@/models/Bar';
 import type { EditorPreferences } from '@/models/EditorPreferences';
 import type { ScoreElement } from '@/models/Element';
 import type { Page } from '@/models/Page';
@@ -50,7 +49,6 @@ export function useMeasureFeedback(
   pages: Ref<Page[]>,
   preferences: Ref<EditorPreferences>,
   measuresAreVisible: Ref<boolean>,
-  unprintedBarsAreVisible: Ref<boolean>,
 ) {
   const { t } = useTranslation();
 
@@ -330,11 +328,6 @@ export function useMeasureFeedback(
         ),
       ),
       warnings: measureWarnings.value,
-      barTicks: barsArePrinted(workspace.value.score.pageSetup.barStylePreset)
-        ? null
-        : unprintedBarsAreVisible.value
-          ? 'all'
-          : 'selected',
     };
   });
 

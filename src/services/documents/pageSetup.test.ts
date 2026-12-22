@@ -312,48 +312,45 @@ describe('focused page and header/footer settings', () => {
 });
 
 describe('bar style changes', () => {
-  it.each([BarStylePreset.NotPrinted, BarStylePreset.SimonosPetras])(
-    'removes subdivisions in %s with marked or numbered measures, with undo',
-    (preset) => {
-      const workspace = new Workspace();
-      const { score } = workspace;
-      const subdivision = createBar(BarRole.Subdivision);
-      const edge = createBar(BarRole.MeasureEdge);
-      const note = new NoteElement();
-      note.quantitativeNeume = QuantitativeNeume.RunningElaphron;
-      note.barInside = subdivision;
-      note.barAfter = edge;
-      const line = new AlternateLineElement();
-      line.elements = [new NoteElement()];
-      line.startBar = subdivision;
-      note.alternateLines = [line];
-      const footnote = new Footnote();
-      footnote.staff.elements = [new NoteElement()];
-      footnote.staff.startBar = subdivision;
-      note.footnoteId = footnote.id;
-      score.footnotes = [footnote];
-      score.staff.startBar = subdivision;
-      score.staff.elements = [note];
-      applyBarStylePreset(score.pageSetup, BarStylePreset.Karas);
-      const changes = { barStylePreset: preset };
-      const barsOf = (current: typeof score) => {
-        const first = current.staff.elements[0] as NoteElement;
-        return [
-          current.staff.startBar,
-          first.barInside,
-          first.alternateLines[0].startBar,
-          current.footnotes[0].staff.startBar,
-        ];
-      };
+  it('removes subdivisions in Simonos Petras, with undo', () => {
+    const workspace = new Workspace();
+    const { score } = workspace;
+    const subdivision = createBar(BarRole.Subdivision);
+    const edge = createBar(BarRole.MeasureEdge);
+    const note = new NoteElement();
+    note.quantitativeNeume = QuantitativeNeume.RunningElaphron;
+    note.barInside = subdivision;
+    note.barAfter = edge;
+    const line = new AlternateLineElement();
+    line.elements = [new NoteElement()];
+    line.startBar = subdivision;
+    note.alternateLines = [line];
+    const footnote = new Footnote();
+    footnote.staff.elements = [new NoteElement()];
+    footnote.staff.startBar = subdivision;
+    note.footnoteId = footnote.id;
+    score.footnotes = [footnote];
+    score.staff.startBar = subdivision;
+    score.staff.elements = [note];
+    applyBarStylePreset(score.pageSetup, BarStylePreset.Karas);
+    const changes = { barStylePreset: BarStylePreset.SimonosPetras };
+    const barsOf = (current: typeof score) => {
+      const first = current.staff.elements[0] as NoteElement;
+      return [
+        current.staff.startBar,
+        first.barInside,
+        first.alternateLines[0].startBar,
+        current.footnotes[0].staff.startBar,
+      ];
+    };
 
-      updatePageSetup(workspace, changes, 'page');
-      expect(barsOf(score)).toEqual([null, null, null, null]);
-      expect(note.barAfter).toEqual(edge);
-      workspace.commandService.undo();
-      expect(score.pageSetup.barStylePreset).toBe(BarStylePreset.Karas);
-      expect(barsOf(score)).toEqual(Array(4).fill(subdivision));
-    },
-  );
+    updatePageSetup(workspace, changes, 'page');
+    expect(barsOf(score)).toEqual([null, null, null, null]);
+    expect(note.barAfter).toEqual(edge);
+    workspace.commandService.undo();
+    expect(score.pageSetup.barStylePreset).toBe(BarStylePreset.Karas);
+    expect(barsOf(score)).toEqual(Array(4).fill(subdivision));
+  });
 
   it('set the options of the new style, except those given, in one undo step', () => {
     const workspace = new Workspace();

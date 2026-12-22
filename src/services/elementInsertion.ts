@@ -1,5 +1,4 @@
 import type { Bar } from '@/models/Bar';
-import { measuresAreMarked } from '@/models/Bar';
 import type { ScoreElement } from '@/models/Element';
 
 import type { BarChange, BarList } from './BarEditing';
@@ -39,7 +38,6 @@ export function getInsertionChanges(
   } else {
     changes = getBarChangesForInsertion(list, index, inserted, {
       insideMeasure: beforeBar,
-      merges: measuresAreMarked(style.barStylePreset),
     });
   }
   return withInsertionMarkers(list, index, inserted, changes, barBefore);

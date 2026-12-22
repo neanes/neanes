@@ -84,34 +84,25 @@ describe('applyBarStylePreset', () => {
     });
   });
 
-  it.each([BarStylePreset.None, BarStylePreset.NotPrinted])(
-    'keeps the height and martyria placement for %s',
-    (next) => {
-      for (const preset of [
-        BarStylePreset.SimonosPetras,
-        BarStylePreset.Karas,
-      ]) {
-        const before = style(preset);
-        const after = { ...before };
+  it('keeps the height and martyria placement for Bars Only', () => {
+    for (const preset of [BarStylePreset.SimonosPetras, BarStylePreset.Karas]) {
+      const before = style(preset);
+      const after = { ...before };
 
-        applyBarStylePreset(after, next);
+      applyBarStylePreset(after, BarStylePreset.None);
 
-        expect(after).toEqual({
-          ...before,
-          barStylePreset: next,
-          barMeasureSides: BarMeasureSides.End,
-          // Bars Only has a default for this one.
-          ...(next === BarStylePreset.None && {
-            barLineBreak: BarLineBreak.Both,
-          }),
-        });
-      }
-    },
-  );
+      expect(after).toEqual({
+        ...before,
+        barStylePreset: BarStylePreset.None,
+        barMeasureSides: BarMeasureSides.End,
+        barLineBreak: BarLineBreak.Both,
+      });
+    }
+  });
 });
 
 describe('barMartyriaIncludesRightAligned', () => {
-  const { Karas, SimonosPetras, None, NotPrinted } = BarStylePreset;
+  const { Karas, SimonosPetras, None } = BarStylePreset;
 
   it('is off by default and remembered for each style that offers it', () => {
     for (const preset of [Karas, SimonosPetras]) {
@@ -126,14 +117,12 @@ describe('barMartyriaIncludesRightAligned', () => {
     }
   });
 
-  it('is not an option of Bars Only or Not Printed', () => {
-    for (const preset of [None, NotPrinted]) {
-      const form = style(preset);
-      form.barMartyriaIncludesRightAligned = true;
-      expect(JSON.stringify(rememberBarStyleOptions({}, form))).not.toContain(
-        'barMartyriaIncludesRightAligned',
-      );
-    }
+  it('is not an option of Bars Only', () => {
+    const form = style(None);
+    form.barMartyriaIncludesRightAligned = true;
+    expect(JSON.stringify(rememberBarStyleOptions({}, form))).not.toContain(
+      'barMartyriaIncludesRightAligned',
+    );
   });
 });
 

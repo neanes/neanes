@@ -1,4 +1,4 @@
-import { barTypesAreChosen, cloneBar, measuresAreMarked } from '@/models/Bar';
+import { barTypesAreChosen, cloneBar } from '@/models/Bar';
 import type { ScoreElement } from '@/models/Element';
 import type { Footnote } from '@/models/Footnote';
 import type { PageSetup } from '@/models/PageSetup';
@@ -15,7 +15,6 @@ import {
   stopsChoosingBarTypes,
 } from './BarStyleChanges';
 import { cloneFootnote } from './FootnoteService';
-import { dropPartialMeasures } from './MarkedMeasures';
 import { subdivisionBarsAreAllowed } from './MeasureDerivation';
 import {
   getNumberChangesForStyle,
@@ -125,9 +124,7 @@ export function fitCopiedMeasures(
     previous,
     next,
   );
-  if (measuresAreMarked(next.barStylePreset)) {
-    dropPartialMeasures(elements, destination, index, beforeBar);
-  } else if (numbersStartMeasures(next)) {
+  if (numbersStartMeasures(next)) {
     fitPastedMeasures(elements, destination, index, beforeBar);
   }
   return bodies;

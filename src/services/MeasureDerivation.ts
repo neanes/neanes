@@ -31,8 +31,7 @@ import {
 /**
  * Measures with more than this many known beats are long. Real measures are
  * never that long, so a long measure is a warning, and counting stops there.
- * Where measures are grouped (see measuresAreGrouped), a marked measure can
- * be no longer: see isMarkedMeasureSpan.
+ * A marked measure can be no longer: see isMarkedMeasureSpan.
  */
 export const MAX_MEASURE_BEATS = 12;
 
@@ -149,10 +148,10 @@ export interface MeasureDerivation {
   /** In score order; each section's measures are together. */
   measures: Measure[];
   /**
-   * Where measures are grouped, the stretches marked as measures that are no
-   * longer measures because they grew too long (see isMarkedMeasureSpan), in
-   * score order. Each has only the `marksTooLong` warning, and is in no other
-   * list.
+   * Where only unusual measures are marked, the stretches marked as measures
+   * that are no longer measures because they grew too long (see
+   * isMarkedMeasureSpan), in score order. Each has only the `marksTooLong`
+   * warning, and is in no other list.
    */
   longMarks: Measure[];
   /**
@@ -271,7 +270,6 @@ const totalsSource = (totals: BeatTotals): BeatSource => ({
  *   stored yet (see getNumberedMeasureBars), up to the next measure edge,
  *   number or section end.
  * - The None preset has no measures.
- * - Where bars are not printed, only a bar with `startsMeasure` starts one.
  */
 export function deriveMeasures(
   { elements, startBar }: BarList,
@@ -335,16 +333,13 @@ function deriveSections(
 
 /**
  * Where the measures of a style come from: nowhere (Bars Only), every stretch
- * between bars (Karas), only the stretches the user marks (Not Printed), or
- * those and typed numbers, with two-beat measures assumed between them
- * (Simonos Petras).
+ * between bars (Karas), or the stretches the user marks and typed numbers, with
+ * two-beat measures assumed between them (Simonos Petras).
  */
 export function getMeasureSource(style: BarStyle) {
   switch (style.barStylePreset) {
     case BarStylePreset.None:
       return 'none';
-    case BarStylePreset.NotPrinted:
-      return 'marked';
     case BarStylePreset.Karas:
       return 'everyStretch';
     case BarStylePreset.SimonosPetras:
@@ -370,24 +365,14 @@ export function subdivisionBarsAreAllowed(style: BarStyle) {
 }
 
 /**
- * Whether only some stretches are measures, each grouped by the user with its
- * own start and end, rather than every stretch between bars.
- */
-export function measuresAreGrouped(style: BarStyle) {
-  const source = getMeasureSource(style);
-  return source === 'marked' || source === 'typedNumbers';
-}
-
-/**
  * Whether a bar that only starts a measure is not drawn: where only unusual
  * measures are marked, or bars are only marks, with bars only at the end.
  */
 export function hidesMeasureStarts(
   style: BarStyle & Pick<PageSetup, 'barMeasureSides'>,
 ) {
-  const source = getMeasureSource(style);
   return (
-    (source === 'typedNumbers' || source === 'none') &&
+    !beatNumbersAreCounted(style) &&
     style.barMeasureSides === BarMeasureSides.End
   );
 }
@@ -404,15 +389,12 @@ function deriveItemMeasures(
   source: BeatSource,
   longMarks: Measure[],
 ) {
-  const measureSource = getMeasureSource(style);
-  switch (measureSource) {
+  switch (getMeasureSource(style)) {
     case 'none':
       return [];
     case 'typedNumbers':
       return deriveNumbered(elements, items, section, source, longMarks);
-    case 'marked':
-      return deriveEveryStretch(items, section, source, longMarks);
-    default:
+    case 'everyStretch':
       return deriveEveryStretch(items, section, source, null);
   }
 }
@@ -876,10 +858,7 @@ function deriveOpen(
   const run = findBeatsEnd(counts, start, beats, section.end);
   if (run.kind === 'boundary') {
     const isBefore = compare(run.position, end) < 0;
-    const atEnd = isBefore
-      ? isZeroBeatsBetween(counts, run.position, end)
-      : isZeroBeatsBetween(counts, end, run.position);
-    if (atEnd) {
+    if (isZeroBeatsBetween(counts, run.position, end)) {
       measure.closesAt = !isCut && isBarItem(edge) ? end : run.position;
     } else if (isBefore) {
       measure.closesAt = run.position;

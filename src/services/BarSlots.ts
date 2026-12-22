@@ -3,7 +3,6 @@ import {
   BarHeight,
   BarLineBreak,
   BarMartyriaPlacement,
-  barsArePrinted,
   barTypesAreChosen,
 } from '@/models/Bar';
 import type { MartyriaElement, NoteElement } from '@/models/Element';
@@ -141,20 +140,16 @@ interface BarGlyphs extends BoundaryGlyphs {
 
 const barGlyphs = new WeakMap<Bar, BarGlyphs>();
 
-const noGlyphs: BoundaryGlyphs = { inline: null, end: null, start: null };
-
 // Records the glyphs of the boundaries' bars, using the measures on their
-// sides. Bars that are not printed have none.
+// sides.
 export function resolveGlyphs(
   derivation: Pick<MeasureDerivation, 'boundaries' | 'measures'>,
   style: BarDrawingStyle,
 ) {
-  const printed = barsArePrinted(style.barStylePreset);
   const hidesStarts = hidesMeasureStarts(style);
   const boundaries = derivation.boundaries.flatMap((boundary) => {
     const bars = boundary.bars.filter(({ bar }) => {
-      const hidden =
-        printed && bar.startOnly && (hidesStarts || boundary.startsSection);
+      const hidden = bar.startOnly && (hidesStarts || boundary.startsSection);
       recordHiddenBar(bar, hidden);
       if (hidden) {
         barGlyphs.delete(bar);
@@ -163,11 +158,12 @@ export function resolveGlyphs(
     });
     return bars.length === 0 ? [] : [{ ...boundary, bars }];
   });
-  const resolved = printed
-    ? resolveBarGlyphs({ boundaries, measures: derivation.measures }, style)
-    : null;
+  const resolved = resolveBarGlyphs(
+    { boundaries, measures: derivation.measures },
+    style,
+  );
   for (const boundary of boundaries) {
-    const glyphs = resolved === null ? noGlyphs : resolved.get(boundary)!;
+    const glyphs = resolved.get(boundary)!;
     const bars = boundary.bars;
     bars.forEach(({ bar }, i) => {
       barGlyphs.set(bar, {

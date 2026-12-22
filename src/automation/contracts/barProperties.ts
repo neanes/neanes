@@ -61,7 +61,7 @@ function barShape(slot: BarSlot) {
     [`${slot}StartsMeasure`]: z
       .boolean()
       .optional()
-      .describe('NotPrinted or SimonosPetras: a measure starts here.'),
+      .describe('SimonosPetras: a measure starts here.'),
     [`${slot}StartOnly`]: z
       .boolean()
       .optional()

@@ -262,14 +262,6 @@
       :class="band.classes"
       :style="band.style"
     />
-    <span
-      v-for="tick in getLineBarTicks(line)"
-      :key="tick.key"
-      class="bar-tick"
-      :class="tick.classes"
-      :style="tick.style"
-      @mousedown.left.exact.stop="emit('selectBar', tick.bar)"
-    />
     <div
       v-for="element in elementsToRender(line.elements)"
       :id="element.id === null ? undefined : `element-${element.id}`"
@@ -811,9 +803,7 @@ import {
   resolveParagraphStyle,
 } from '@/models/ParagraphStyle';
 import type { Score } from '@/models/Score';
-import { getBarAt, holdsBars } from '@/services/BarEditing';
-import { getLastBarAnalysis } from '@/services/BarPass';
-import type { BeatBoundary } from '@/services/BeatCounting';
+import { holdsBars } from '@/services/BarEditing';
 import {
   FOOTNOTE_OVERFLOW_NOTICE_HEIGHT,
   footnoteBodyMarkerText,
@@ -822,13 +812,7 @@ import {
 } from '@/services/FootnoteLayout';
 import { LayoutService } from '@/services/LayoutService';
 import { getLyricsBaseline } from '@/services/LyricsLayout';
-import { getMeasureEnd } from '@/services/MarkedMeasures';
-import {
-  findMeasureSpans,
-  getBarTicks,
-  getDerivedMeasureEnd,
-  getMeasureBand,
-} from '@/services/MeasureFeedback';
+import { findMeasureSpans, getMeasureBand } from '@/services/MeasureFeedback';
 import type {
   MeasuredTextBox,
   TextBoxHeightMeasurement,
@@ -1556,75 +1540,6 @@ function getMeasureBands(line: Line) {
   );
 }
 
-// Editor-only marks for bars that the style does not print.
-function getLineBarTicks(line: Line) {
-  const { measureFeedback, selectedBar = null } = props.interaction ?? {};
-  const show = measureFeedback?.barTicks;
-  if (
-    props.printMode ||
-    show == null ||
-    (show === 'selected' && selectedBar == null) ||
-    line.elements.length === 0
-  ) {
-    return [];
-  }
-
-  const { elements } = line;
-  const tickElements = elements.map((element) => {
-    const { x, width } = holdsBars(element) ? getNeumeExtent(element) : element;
-    return { element, left: x, right: x + width };
-  });
-  // A line's first element can start a measure.
-  const staff = props.score.getStaffForElement(elements[0]);
-  const barBefore =
-    staff === undefined
-      ? null
-      : getBarAt(staff, { index: elements[0].index - 1, position: 'after' });
-  const neumes = elements.filter(holdsBars);
-  const top = Math.min(
-    ...(neumes.length > 0 ? neumes : elements).map((element) => element.y),
-  );
-  const { neumeDefaultFontSize } = score.value.pageSetup;
-  const fontSize = withZoom(neumeDefaultFontSize);
-
-  // The measures of the last layout, if it covered this staff, else the bars.
-  const derivation =
-    staff === undefined
-      ? undefined
-      : getLastBarAnalysis(toRaw(staff.elements))?.derivation;
-  const measureEnd =
-    staff === undefined
-      ? () => null
-      : derivation === undefined
-        ? (position: BeatBoundary) => getMeasureEnd(staff, position)
-        : (position: BeatBoundary) =>
-            getDerivedMeasureEnd(derivation, position);
-  return getBarTicks(
-    tickElements,
-    barBefore,
-    measureEnd,
-    neumeDefaultFontSize / 2,
-  ).flatMap(({ bar, kind, inside, x }, i) => {
-    const selected = toRaw(bar) === toRaw(selectedBar);
-    if (show === 'selected' && !selected) {
-      return [];
-    }
-    return [
-      {
-        key: `bar-tick-${i}`,
-        bar,
-        classes: [kind, { inside, selected }],
-        style: {
-          [rtl.value ? 'right' : 'left']: withZoom(x),
-          direction: rtl.value ? 'rtl' : undefined,
-          top: withZoom(top),
-          fontSize,
-        } as StyleValue,
-      },
-    ];
-  });
-}
-
 function getBarWarning(element: ScoreElement) {
   return props.printMode
     ? null
@@ -1803,59 +1718,6 @@ defineExpose({
   border-inline-end: 1px dashed var(--chrome-paper-measure-edge);
   border-start-end-radius: 0;
   border-end-end-radius: 0;
-}
-
-/* Editor-only mark for a bar that is not printed. It takes no room; the box
-   around the line is only easier to click. */
-.bar-tick {
-  position: absolute;
-  z-index: 1;
-  width: calc(9px * var(--zoom, 1));
-  height: 1lh;
-  margin-inline-start: calc(-4.5px * var(--zoom, 1));
-  cursor: pointer;
-}
-
-/* Above the neume, where a printed bar would be. */
-.bar-tick.inside {
-  height: 0.45lh;
-}
-
-/* A bracket at each end of a measure, opening toward it. The end of one is
-   before the middle, and the start of the next after it. */
-.bar-tick::before,
-.bar-tick::after {
-  content: '';
-  position: absolute;
-  inset-block: 0;
-  box-sizing: border-box;
-  width: calc(4px * var(--zoom, 1));
-  border: 0 solid var(--chrome-paper-bar-tick);
-}
-
-.bar-tick.end::before,
-.bar-tick.both::before {
-  inset-inline-end: 50%;
-  border-block-width: calc(1px * var(--zoom, 1));
-  border-inline-end-width: calc(1px * var(--zoom, 1));
-}
-
-.bar-tick.start::after,
-.bar-tick.both::after {
-  inset-inline-start: 50%;
-  border-block-width: calc(1px * var(--zoom, 1));
-  border-inline-start-width: calc(1px * var(--zoom, 1));
-}
-
-/* A bar from another style, which marks nothing here. */
-.bar-tick.other::after {
-  inset-inline-start: 50%;
-  border-inline-start-width: calc(1px * var(--zoom, 1));
-  opacity: 0.5;
-}
-
-.bar-tick.selected {
-  background-color: rgb(238, 232, 170, 0.7);
 }
 
 .footnote-rule {

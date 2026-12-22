@@ -270,9 +270,6 @@ const styles = [
     barStylePreset: BarStylePreset.Karas,
   },
   {
-    barStylePreset: BarStylePreset.NotPrinted,
-  },
-  {
     barStylePreset: BarStylePreset.SimonosPetras,
     barMeasureSides: BarMeasureSides.End,
     barPrintBeatNumbers: false,

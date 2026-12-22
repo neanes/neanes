@@ -102,11 +102,10 @@ only in Bars Only (`barStylePreset: None`) or Karas (`barStylePreset: Karas`),
 where every stretch between bars is a measure. Other
 styles discard subdivisions on paste and page setup changes.
 
-Bars are not drawn or exported while `barStylePreset` is `NotPrinted`
-(classical scores). There, the only measures are those the user marks: `barAfterStartsMeasure`
-(also on `barInside` and `startBar`) is true on the `MeasureEdge` at the start
-of one, which runs to the next `MeasureEdge`. Removing elements keeps what is
-left of such a measure, and copying drops bars that mark no whole measure (see
+In Simonos Petras (`barStylePreset: SimonosPetras`), only unusual measures are
+marked: `barAfterStartsMeasure` (also on `barInside` and `startBar`) is true on
+the `MeasureEdge` at the start of one, which runs to the next `MeasureEdge`.
+Removing elements keeps what is left of such a measure (see
 `src/services/MarkedMeasures.ts`). Other styles keep the field but ignore it.
 Measures, beat counts and drawn glyphs derive from bars and the
 page setup bar style (`barStylePreset` and its options), so the legacy

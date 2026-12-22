@@ -124,22 +124,6 @@ describe('getOverwriteChanges', () => {
     });
   });
 
-  describe('Not Printed', () => {
-    const { NotPrinted } = BarStylePreset;
-
-    it('keeps measures when the passage has none', () => {
-      expect(paste(NotPrinted, 'x[xx|x', 1, 'x')).toBe('x[xx|x');
-      expect(paste(NotPrinted, 'x[xx|x', 0, 'xxx')).toBe('x[xx|x');
-      expect(paste(NotPrinted, 'x[xix', 2, 'x')).toBe('x[x|xx');
-    });
-
-    it('replaces the measures that a passage with measures touches', () => {
-      expect(paste(NotPrinted, 'x[xxx|xxx', 3, 'x[xx|x')).toBe('xxxx[xx|x');
-      expect(paste(NotPrinted, 'xxxx[xxx|', 1, 'x[xx|x')).toBe('xx[xx|xxx');
-      expect(paste(NotPrinted, 'x[xx|xxxxx', 3, 'x[xx|x')).toBe('x[xx|x[xx|xx');
-    });
-  });
-
   describe('Simonos Petras', () => {
     const { SimonosPetras } = BarStylePreset;
 

@@ -222,8 +222,7 @@ function getHiddenNumberRemovals(
  *   measure keeps its length. A number already there keeps its offsets. A
  *   measure starting inside a neume is left unnumbered (see
  *   getMeasureStartNumbers).
- * - Otherwise (None, or bars not printed) every drawn number is written where
- *   it is drawn.
+ * - Otherwise (Bars Only) every drawn number is written where it is drawn.
  *
  * Every other typed number is removed with its offsets: it draws nothing
  * while counted, and would draw or start a measure once typed. Covers the

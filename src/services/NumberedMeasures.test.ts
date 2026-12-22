@@ -199,6 +199,18 @@ function document(elements: ScoreElement[]) {
   };
 }
 
+describe('pressing Bar on part of a measure', () => {
+  it('shortens the measure to its first neumes, with their count', () => {
+    const score = document(isons(5));
+    score.mark(0, 3);
+    expect(score.text()).toBe('^4x x x x| x');
+    score.mark(0, 1);
+    expect(score.text()).toBe('^2x x| x x x');
+    score.mark(0, 1);
+    expect(score.text()).toBe('x x x x x');
+  });
+});
+
 describe('typing a number', () => {
   it('stores a bar at both ends, in one undo step', () => {
     const score = document(isons(6));

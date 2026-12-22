@@ -132,7 +132,7 @@ describe('MCP bar edits', () => {
     const { workspace, notes, update, edit, ref } = document(
       Array<string>(4).fill('Ison'),
     );
-    workspace.score.pageSetup.barStylePreset = BarStylePreset.NotPrinted;
+    workspace.score.pageSetup.barStylePreset = BarStylePreset.SimonosPetras;
     const start = createBar(BarRole.MeasureEdge, { startsMeasure: true });
 
     update(0, { barAfterRole: 'MeasureEdge', barAfterStartsMeasure: true });
@@ -149,26 +149,22 @@ describe('MCP bar edits', () => {
     expect(notes().map(({ barAfter }) => barAfter)).toEqual([null, null]);
   });
 
-  it.each([BarStylePreset.NotPrinted, BarStylePreset.SimonosPetras])(
-    'rejects new subdivisions in %s with numbered or marked measures',
-    (preset) => {
-      const { edit, notes, update, workspace } = document(['RunningElaphron']);
-      const { pageSetup, staff } = workspace.score;
-      applyBarStylePreset(pageSetup, BarStylePreset.SimonosPetras);
-      applyBarStylePreset(pageSetup, preset);
+  it('rejects new subdivisions in Simonos Petras', () => {
+    const { edit, notes, update, workspace } = document(['RunningElaphron']);
+    const { pageSetup, staff } = workspace.score;
+    applyBarStylePreset(pageSetup, BarStylePreset.SimonosPetras);
 
-      const error =
-        'Subdivision bars require Bars Only or a style where every stretch between bars is a measure.';
-      expect(() => update(0, { barAfterRole: 'Subdivision' })).toThrow(error);
-      expect(() => update(0, { barInsideRole: 'Subdivision' })).toThrow(error);
-      expect(() =>
-        edit([{ action: 'set_start_bar', bar: { role: 'Subdivision' } }]),
-      ).toThrow(error);
-      expect(notes()[0].barAfter).toBeNull();
-      expect(notes()[0].barInside).toBeNull();
-      expect(staff.startBar).toBeNull();
-    },
-  );
+    const error =
+      'Subdivision bars require Bars Only or a style where every stretch between bars is a measure.';
+    expect(() => update(0, { barAfterRole: 'Subdivision' })).toThrow(error);
+    expect(() => update(0, { barInsideRole: 'Subdivision' })).toThrow(error);
+    expect(() =>
+      edit([{ action: 'set_start_bar', bar: { role: 'Subdivision' } }]),
+    ).toThrow(error);
+    expect(notes()[0].barAfter).toBeNull();
+    expect(notes()[0].barInside).toBeNull();
+    expect(staff.startBar).toBeNull();
+  });
 
   it('sets the bar before the first element', () => {
     const { discovery, edit, workspace } = document(['Ison', 'Oligon']);

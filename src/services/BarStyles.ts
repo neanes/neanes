@@ -4,8 +4,8 @@ import {
   BarMartyriaPlacement,
   BarMeasureSides,
   BarRole,
-  barsArePrinted,
   BarStylePreset,
+  barTypesAreChosen,
   createBar,
 } from '@/models/Bar';
 import { MartyriaElement, NoteElement } from '@/models/Element';
@@ -42,16 +42,12 @@ const barStyleLastUsedKey = 'barStyleLastUsed';
 
 export type BarStyleOptions = Omit<BarStyleSettings, 'barStylePreset'>;
 
-// The options that decide how measures are drawn, which Bars Only and Not
-// Printed set without offering them.
-type MeasureOption = 'barMeasureSides' | 'barPrintBeatNumbers';
-
 /**
  * The options each style sets. The style decides what a measure is; these
  * only decide how its bars and numbers are drawn. Bars Only keeps the height,
- * which bars without a glyph override have, and ignores the martyria
- * placement. Not Printed draws nothing. Simonos Petras and Karas follow the
- * conventions in neanes/neanes#151.
+ * which bars without a glyph override have, ignores the martyria placement, and
+ * sets how measures are drawn without offering it. Simonos Petras and Karas
+ * follow the conventions in neanes/neanes#151.
  */
 const barStylePresets: Record<
   BarStylePreset.SimonosPetras | BarStylePreset.Karas,
@@ -59,21 +55,17 @@ const barStylePresets: Record<
 > &
   Record<
     BarStylePreset.None,
-    Pick<BarStyleOptions, MeasureOption | 'barLineBreak'>
-  > &
-  Record<BarStylePreset.NotPrinted, Pick<BarStyleOptions, MeasureOption>> = {
+    Pick<
+      BarStyleOptions,
+      'barMeasureSides' | 'barPrintBeatNumbers' | 'barLineBreak'
+    >
+  > = {
   // Bars are marks only: no measures are derived. A bar at a line break is
   // drawn on both lines, as in scores from before bar styles.
   [BarStylePreset.None]: {
     barMeasureSides: BarMeasureSides.End,
     barPrintBeatNumbers: true,
     barLineBreak: BarLineBreak.Both,
-  },
-  // Bars are never drawn, so what they would look like does not matter; it is
-  // kept for going back to a style that draws them.
-  [BarStylePreset.NotPrinted]: {
-    barMeasureSides: BarMeasureSides.End,
-    barPrintBeatNumbers: true,
   },
   // Only unusual measures are marked, with a beat number and a full bar at
   // the end.
@@ -108,7 +100,6 @@ export const barStyleOptionKeys: Record<
   readonly (keyof BarStyleOptions)[]
 > = {
   [BarStylePreset.None]: ['barLineBreak'],
-  [BarStylePreset.NotPrinted]: [],
   [BarStylePreset.SimonosPetras]: [
     'barMeasureSides',
     'barPrintBeatNumbers',
@@ -354,11 +345,8 @@ function createSampleMartyria() {
 }
 
 function createSampleElements(style: BarStyleSettings) {
-  // Bars are marks only, or not drawn at all.
-  if (
-    style.barStylePreset === BarStylePreset.None ||
-    !barsArePrinted(style.barStylePreset)
-  ) {
+  // Bars are marks only.
+  if (barTypesAreChosen(style.barStylePreset)) {
     return [
       ...createSamplePart(4, BarRole.MeasureEdge),
       ...createSamplePart(4, BarRole.MeasureEdge),

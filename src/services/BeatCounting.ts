@@ -299,19 +299,23 @@ export function findBeatsEnd(
 }
 
 /**
- * Whether no beats lie between two boundaries, `from` before or equal to
- * `to`. Stops at the first beat.
+ * Whether no beats lie between two boundaries, in either order. Stops at the
+ * first beat.
  */
 export function isZeroBeatsBetween(
   counts: readonly ElementBeatCount[],
-  from: BeatBoundary,
-  to: BeatBoundary,
+  a: BeatBoundary,
+  b: BeatBoundary,
 ) {
-  const fromAtom = atomPosition(counts, from);
-  const toAtom = atomPosition(counts, to);
-  if (fromAtom == null || toAtom == null) {
+  const aAtom = atomPosition(counts, a);
+  const bAtom = atomPosition(counts, b);
+  if (aAtom == null || bAtom == null) {
     return false;
   }
+  const inOrder =
+    aAtom.element < bAtom.element ||
+    (aAtom.element === bAtom.element && aAtom.atom <= bAtom.atom);
+  const [fromAtom, toAtom] = inOrder ? [aAtom, bAtom] : [bAtom, aAtom];
   const last = Math.min(toAtom.element, counts.length - 1);
   for (let e = fromAtom.element; e <= last; e++) {
     const { atoms } = counts[e];

@@ -5,7 +5,6 @@ import {
   BarHeight,
   BarLineBreak,
   BarRole,
-  barsArePrinted,
   barTypesAreChosen,
 } from '@/models/Bar';
 import { isInlineMartyria, isRightAlignedMartyria } from '@/models/Element';
@@ -19,7 +18,6 @@ import {
   getBarAt,
   getBarLists,
   getBars,
-  getMissingTypeChanges,
   isNote,
   mergeBars,
   toBarChange,
@@ -141,8 +139,6 @@ export function getCopiedBarChanges(
  *   there, because Bars Only draws each bar on its own side, and one drawn
  *   above a martyria is marked as placed on it (see getPlaceInBarsOnly). Bars
  *   that meet there merge.
- * - Where bars are not printed, they have no look to keep: each stays where it
- *   is and gets a plain type.
  *
  * What follows a passage (`isPassage`) is unknown, and it has no start bar.
  */
@@ -152,9 +148,6 @@ function getBarsOnlyChanges(
   next: BarsOnlySettings,
   { isPassage = false } = {},
 ): BarChange[] {
-  if (!barsArePrinted(previous.barStylePreset)) {
-    return getMissingTypeChanges(list, previous.barHeight);
-  }
   const changes = new BarChangeSet(list);
   const moves: { from: number; to: number; bar: Bar }[] = [];
 

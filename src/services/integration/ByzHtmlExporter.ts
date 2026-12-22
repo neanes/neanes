@@ -182,6 +182,7 @@ export class ByzHtmlExporter {
     defaultTextBoxStyle: ResolvedParagraphStyle;
     lyricsStyle: ResolvedParagraphStyle;
     defaultDropCapStyle: ResolvedParagraphStyle;
+    beatNumberStyle: ResolvedParagraphStyle;
   } | null = null;
 
   config: ByzHtmlExporterConfig = {
@@ -243,6 +244,7 @@ export class ByzHtmlExporter {
           paragraphStyles,
           BUILT_IN_PARAGRAPH_STYLE_IDS.DropCap,
         ),
+        beatNumberStyle: resolveBeatNumberStyle(paragraphStyles),
       };
     }
 
@@ -312,15 +314,6 @@ export class ByzHtmlExporter {
     ).replaceAll('"', "'");
     const defaultInlineRichTextBoxFontFamily = getFontFamilyWithFallback(
       lyricsStyle.fontFamily,
-    ).replaceAll('"', "'");
-
-    const beatNumberStyle = resolveBeatNumberStyle(paragraphStyles);
-    const beatNumberFont = resolveFontStyle(
-      beatNumberStyle.fontFamily,
-      beatNumberStyle.fontStyle,
-    );
-    const beatNumberFontFamily = getFontFamilyWithFallback(
-      beatNumberFont.cssFontFamily,
     ).replaceAll('"', "'");
 
     const style = `:root {
@@ -426,29 +419,6 @@ export class ByzHtmlExporter {
         ${fontVariantCssDeclarations(defaultDropCapStyle).join('\n        ')}
         -webkit-text-stroke-width: ${defaultDropCapStyle.strokeWidth};
         -webkit-text-stroke-color: ${defaultDropCapStyle.strokeColor};
-      }
-
-      ${this.config.tagBeatNumber} {
-        position: relative;
-        display: inline-block;
-        width: 0;
-        font-size: var(--byz-neume-font-size);
-        line-height: 0;
-        white-space: nowrap;
-      }
-
-      ${this.config.tagBeatNumber} > span {
-        display: inline-block;
-        transform: translateX(-50%);
-        font-family: ${beatNumberFontFamily};
-        font-size: ${Unit.toPt(beatNumberStyle.fontSize)}pt;
-        font-weight: ${beatNumberFont.cssFontWeight};
-        font-style: ${beatNumberFont.cssFontStyle};
-        ${fontVariantCssDeclarations(beatNumberStyle).join('\n        ')}
-        color: ${beatNumberStyle.color};
-        -webkit-text-stroke-width: ${Unit.toPt(beatNumberStyle.strokeWidth)}pt;
-        -webkit-text-stroke-color: ${beatNumberStyle.strokeColor};
-        text-decoration: ${beatNumberStyle.textDecoration ?? 'none'};
       }
 
       ${this.getTag('gorthmikon')}, ${this.getTag('pelastikon')} {
@@ -932,7 +902,12 @@ export class ByzHtmlExporter {
       });
     }
 
-    inner += this.exportBeatNumber(element, pageSetup, indentation + 2);
+    inner += this.exportBeatNumber(
+      element,
+      pageSetup,
+      paragraphStyles,
+      indentation + 2,
+    );
 
     inner += this.exportNeume(element.quantitativeNeume, indentation + 2);
 
@@ -1523,11 +1498,14 @@ export class ByzHtmlExporter {
 
   /**
    * A beat number: a point without width before the neume, moved to the neume's
-   * anchor, with the text centered on it (as NeumeBoxSyllable draws it).
+   * anchor, with the text centered on it (as NeumeBoxSyllable draws it). The
+   * styles are inline because byzhtml does not know this tag, and Copy as HTML
+   * has no style sheet.
    */
   exportBeatNumber(
     element: NoteElement,
     pageSetup: PageSetup,
+    paragraphStyles: ParagraphStyle[],
     indentation: number,
   ) {
     if (element.drawnMeasureNumber == null) {
@@ -1541,9 +1519,44 @@ export class ByzHtmlExporter {
     );
     const tag = this.config.tagBeatNumber;
 
-    return `<${tag} style="left: ${roundEm(x)}em; top: ${roundEm(y)}em;"><span>${getBeatNumberText(
+    const position = [
+      'position: relative;',
+      'display: inline-block;',
+      `left: ${roundEm(x)}em;`,
+      `top: ${roundEm(y)}em;`,
+      'width: 0;',
+      'font-size: var(--byz-neume-font-size);',
+      'line-height: 0;',
+      'white-space: nowrap;',
+    ].join(' ');
+
+    return `<${tag} style="${position}"><span style="${this.getBeatNumberTextCss(
+      paragraphStyles,
+    )}">${getBeatNumberText(
       element.drawnMeasureNumber,
     )}</span></${tag}\n${this.getIndentationString(indentation)}>`;
+  }
+
+  private getBeatNumberTextCss(paragraphStyles: ParagraphStyle[]) {
+    const { beatNumberStyle: style } =
+      this.getResolvedDefaultStyles(paragraphStyles);
+    const font = resolveFontStyle(style.fontFamily, style.fontStyle);
+
+    return [
+      'display: inline-block;',
+      'transform: translateX(-50%);',
+      `font-family: ${getFontFamilyWithFallback(font.cssFontFamily)};`,
+      `font-size: ${Unit.toPt(style.fontSize)}pt;`,
+      `font-weight: ${font.cssFontWeight};`,
+      `font-style: ${font.cssFontStyle};`,
+      ...fontVariantCssDeclarations(style),
+      `color: ${style.color};`,
+      `-webkit-text-stroke-width: ${Unit.toPt(style.strokeWidth)}pt;`,
+      `-webkit-text-stroke-color: ${style.strokeColor};`,
+      `text-decoration: ${style.textDecoration ?? 'none'};`,
+    ]
+      .join(' ')
+      .replaceAll('"', "'");
   }
 
   exportNeume(

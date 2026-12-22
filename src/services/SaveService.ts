@@ -317,7 +317,10 @@ function applyLegacyModeKeyStyleDefaults(
 // the sizes above, these do not follow later changes to the default style.
 const LEGACY_BEAT_NUMBER_FONT_SIZE_RATIO = Unit.fromPt(9.5) / Unit.fromPt(20);
 
-/** Gives a score saved before the Beat Number style one that looks alike. */
+/**
+ * Gives a score saved before the Beat Number style one that looks alike. The
+ * glyphs did not follow Default Text, so its effects are not inherited.
+ */
 function applyLegacyBeatNumberStyle(
   styles: ParagraphStyle[],
   saved: PageSetup_v1,
@@ -333,6 +336,13 @@ function applyLegacyBeatNumberStyle(
       color: saved.measureNumberDefaultColor ?? '#000000',
       fontSize: saved.neumeDefaultFontSize * LEGACY_BEAT_NUMBER_FONT_SIZE_RATIO,
       strokeWidth: saved.measureNumberDefaultStrokeWidth ?? 0,
+      strokeColor: 'currentcolor',
+      fontStyle: DEFAULT_FONT_STYLE,
+      textDecoration: null,
+      fontVariantCaps: null,
+      fontVariantNumeric: null,
+      fontVariantLigatures: null,
+      fontVariantAlternates: null,
     },
   );
 }
@@ -1463,6 +1473,24 @@ export class SaveService {
     }
 
     return result;
+  }
+
+  /**
+   * The page setup defaults to store for new scores. Beat number styling from
+   * defaults saved by earlier versions is kept, since it has no other home
+   * until the user saves paragraph style defaults (see
+   * CreateDefaultParagraphStylesForPageSetupDefault).
+   */
+  public static CreatePageSetupDefault(
+    pageSetup: PageSetup,
+    previous: PageSetup_v1 | null,
+  ) {
+    const saved = new PageSetup_v1();
+    this.SavePageSetup(saved, pageSetup);
+    saved.measureNumberDefaultColor = previous?.measureNumberDefaultColor;
+    saved.measureNumberDefaultStrokeWidth =
+      previous?.measureNumberDefaultStrokeWidth;
+    return saved;
   }
 
   public static SavePageSetup(pageSetup: PageSetup_v1, p: PageSetup) {

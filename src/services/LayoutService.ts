@@ -11132,10 +11132,13 @@ export class LayoutService {
     pageSetup: PageSetup,
   ) {
     const inkBounds = this.getNoteInkBoundsFromCache(noteElement, pageSetup);
+    const leftOverhang = Math.max(
+      inkBounds.leftOverhang,
+      -(noteElement.computedMeasureNumberBox?.left ?? 0),
+    );
     return Math.max(
       0,
-      inkBounds.leftOverhang -
-        this.getVareiaPrefixWidth(noteElement, pageSetup),
+      leftOverhang - this.getVareiaPrefixWidth(noteElement, pageSetup),
     );
   }
 

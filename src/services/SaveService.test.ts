@@ -549,6 +549,59 @@ describe('SaveService font styles', () => {
     expect(style.color).toBe('#123456');
   });
 
+  it('keeps old beat number defaults when page setup defaults are saved again', () => {
+    const previous = new PageSetup_v1();
+    previous.measureNumberDefaultColor = '#123456';
+    previous.measureNumberDefaultStrokeWidth = 0.5;
+    const pageSetup = new PageSetup();
+    pageSetup.neumeDefaultFontSize = Unit.fromPt(40);
+
+    const style = resolveParagraphStyle(
+      SaveService.CreateDefaultParagraphStylesForPageSetupDefault(
+        SaveService.CreatePageSetupDefault(pageSetup, previous),
+      ),
+      BUILT_IN_PARAGRAPH_STYLE_IDS.BeatNumber,
+    );
+    const fresh = SaveService.CreatePageSetupDefault(pageSetup, null);
+
+    expect(Unit.toPt(style.fontSize)).toBeCloseTo(19);
+    expect(style.color).toBe('#123456');
+    expect(style.strokeWidth).toBe(0.5);
+    expect(fresh.measureNumberDefaultColor).toBeUndefined();
+  });
+
+  it('does not give old beat numbers the effects of Default Text', () => {
+    const score = new Score();
+    score.paragraphStyles = createParagraphStylesWithBuiltInOverrides({
+      [BUILT_IN_PARAGRAPH_STYLE_IDS.DefaultText]: {
+        fontStyle: 'Bold Italic',
+        strokeColor: '#0000ff',
+        textDecoration: 'underline',
+        fontVariantNumeric: 'oldstyle-nums',
+      },
+    });
+    const saved = SaveService.SaveScoreToJson(score);
+    saved.paragraphStyles = saved.paragraphStyles!.filter(
+      (style) => style.id !== BUILT_IN_PARAGRAPH_STYLE_IDS.BeatNumber,
+    );
+
+    const loaded = SaveService.LoadScoreFromJson(
+      JSON.parse(JSON.stringify(saved)),
+    );
+
+    expect(
+      resolveParagraphStyle(
+        loaded.paragraphStyles,
+        BUILT_IN_PARAGRAPH_STYLE_IDS.BeatNumber,
+      ),
+    ).toMatchObject({
+      fontStyle: 'Regular',
+      strokeColor: 'currentcolor',
+      textDecoration: null,
+      fontVariantNumeric: null,
+    });
+  });
+
   it('keeps a saved Beat Number style and drops the old page setup fields', () => {
     const score = new Score();
     const style = score.paragraphStyles.find(

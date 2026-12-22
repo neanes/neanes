@@ -1992,7 +1992,7 @@ import {
   type ParagraphStyle,
   resolveParagraphStyle,
 } from '@/models/ParagraphStyle';
-import { PageSetup as PageSetup_v1 } from '@/models/save/v1/PageSetup';
+import type { PageSetup as PageSetup_v1 } from '@/models/save/v1/PageSetup';
 import type {
   BarStyleOptions,
   RememberedBarStyleOptions,
@@ -2948,8 +2948,13 @@ function saveAsDefault() {
     return;
   }
   normalizeDirection();
-  const defaults = new PageSetup_v1();
-  SaveService.SavePageSetup(defaults, form.value);
+  let previous: PageSetup_v1 | null = null;
+  try {
+    previous = JSON.parse(localStorage.getItem('pageSetupDefault') ?? 'null');
+  } catch (error) {
+    console.error(error);
+  }
+  const defaults = SaveService.CreatePageSetupDefault(form.value, previous);
 
   localStorage.setItem('pageSetupDefault', JSON.stringify(defaults));
 }

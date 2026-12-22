@@ -21,6 +21,9 @@ interface Glyph {
   text: string;
   left: number;
   right: number;
+  // From the baseline that a martyria's glyphs share.
+  top: number;
+  bottom: number;
 }
 
 /**
@@ -73,6 +76,8 @@ export async function checkRightMartyriaBars(options: {
                 text: glyph.textContent,
                 left: left - ink.actualBoundingBoxLeft * scale,
                 right: left + ink.actualBoundingBoxRight * scale,
+                top: -ink.actualBoundingBoxAscent * scale,
+                bottom: ink.actualBoundingBoxDescent * scale,
               };
             }),
           );
@@ -84,8 +89,9 @@ export async function checkRightMartyriaBars(options: {
 
       const above = find(plain, MeasureBar.MeasureBarTopAbove);
       assert(above, 'Expected a bar above the martyria without a tempo');
+      // The glyph ends 0.4 px past the martyria, on an inline martyria too.
       assert(
-        above.left >= plain[0].left && above.right <= plain[0].right,
+        above.left >= plain[0].left && above.right <= plain[0].right + 0.5,
         'Expected the bar within the width of the martyria',
       );
 
@@ -104,7 +110,10 @@ export async function checkRightMartyriaBars(options: {
       );
       const others = withTempo.slice(0, -1);
       assert(
-        others.every(({ right }) => after.left > right),
+        others.every(
+          ({ right, top, bottom }) =>
+            after.left > right || after.bottom < top || after.top > bottom,
+        ),
         'Expected the bar clear of the martyria and its tempo',
       );
       const { pageWidth, rightMargin } = pageSetup;

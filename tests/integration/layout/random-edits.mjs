@@ -1247,7 +1247,10 @@ async function runSequence(fixture, seed) {
         { kind: 'martyria', target: martyria(index) },
         { kind: 'martyria', target: martyria(index) },
         ...toggled(index, { tempo: 'QuickAbove' }),
-        ...toggled(index, { fthora: 'SoftChromaticThi_Top' }),
+        // Not the one the martyria has.
+        ...toggled(index, {
+          fthora: index === 26 ? 'HardChromaticPa_Top' : 'SoftChromaticThi_Top',
+        }),
         ...toggled(index, { tempo: null, tempoLeft: 'Quick' }),
         ...toggled(index, { fthora: null }),
       ]),

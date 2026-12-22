@@ -18,7 +18,7 @@ import {
 } from '@/models/Neumes';
 
 import type { BeatBoundary, ElementBeatCount } from './BeatCounting';
-import { beatsBetween, countBeats } from './BeatCounting';
+import { beatsBetween, countBeats, getTotalBeats } from './BeatCounting';
 
 // Beats from the start of the sequence to element `index`.
 function startOf(counts: readonly ElementBeatCount[], index: number) {
@@ -398,6 +398,34 @@ describe('beatsBetween', () => {
     const counts = count([note(Ison), note(Ison)]);
 
     expect(() => beatsBetween(counts, after(1), after(0))).toThrow();
+  });
+});
+
+describe('getTotalBeats', () => {
+  it('adds the beats as counted with the notes around them', () => {
+    const counts = count([
+      note(Ison, { time: TimeNeume.Klasma_Top }),
+      martyria(),
+      note(Ison),
+      note(Apostrophos, { gorgon: GorgonNeume.Gorgon_Top }),
+    ]);
+
+    expect(getTotalBeats(counts)).toBe(3);
+    expect(getTotalBeats(counts.slice(0, 3))).toBe(2.5);
+  });
+
+  it('is unknown if any beats are', () => {
+    const counts = count([
+      note(Ison),
+      note(Apostrophos, { gorgon: GorgonNeume.Digorgon }),
+    ]);
+
+    expect(getTotalBeats(counts)).toBeNull();
+  });
+
+  it('is undefined if nothing takes time', () => {
+    expect(getTotalBeats(count([martyria()]))).toBeUndefined();
+    expect(getTotalBeats([])).toBeUndefined();
   });
 });
 

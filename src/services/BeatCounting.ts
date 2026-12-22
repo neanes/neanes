@@ -583,6 +583,18 @@ function atomPosition(
   return { element: boundary.index, atom: SPLIT_ATOM_INDEX };
 }
 
+/**
+ * The total beats of counted elements, or undefined if none of them takes
+ * time, as with martyriae alone.
+ */
+export function getTotalBeats(
+  counts: readonly ElementBeatCount[],
+): Beats | undefined {
+  return counts.some(({ atoms }) => atoms.length > 0)
+    ? sum(counts.map(({ duration }) => duration))
+    : undefined;
+}
+
 function sum(values: readonly Beats[]): Beats {
   let total = 0;
   for (const value of values) {

@@ -10,7 +10,11 @@ import type { MeasureDisplay } from '@/models/MeasureDisplay';
 import type { Page } from '@/models/Page';
 import type { Workspace } from '@/models/Workspace';
 import { getLastBarAnalysis } from '@/services/BarPass';
-import { countBeats } from '@/services/BeatCounting';
+import {
+  countBeats,
+  countBeatsAround,
+  getTotalBeats,
+} from '@/services/BeatCounting';
 import type { Measure } from '@/services/MeasureDerivation';
 import {
   deriveMeasures,
@@ -178,6 +182,43 @@ export function useMeasureFeedback(
           of: status.of,
         });
   });
+
+  // The beats of the selected range. They do not depend on measures, so they
+  // are shown with any bar style, and in footnotes too.
+  const statusSelectedBeatsLabel = computed(() => {
+    const range = workspace.value.selectionRange;
+    if (range == null) {
+      return null;
+    }
+    const start = Math.min(range.start, range.end);
+    const end = Math.max(range.start, range.end) + 1;
+    const beats = getTotalBeats(getBeatCounts(start, end));
+    return beats === undefined
+      ? null
+      : t(($) => $.toolbar.status.selectedBeats, {
+          ns: 'toolbar',
+          beats: formatBeats(beats),
+          // Plural form; unknown beats use the general form.
+          count: beats ?? Number.NaN,
+        });
+  });
+
+  // The counts of the elements from `start` to just before `end` in the active
+  // staff. Only the main staff is already counted.
+  function getBeatCounts(start: number, end: number) {
+    const { activeStaff, score } = workspace.value;
+    if (activeStaff === score.staff) {
+      return measureAnalysis.value.counts.slice(start, end);
+    }
+    // Count again after each layout.
+    void pages.value;
+    const elements = toRaw(activeStaff.elements);
+    const countAt = countBeatsAround(elements, start, end);
+    return elements
+      .slice(start, end)
+      .map((_, i) => countAt(start + i))
+      .filter((count) => count !== undefined);
+  }
 
   const measureWarningAnchors = computed(() => {
     if (!showWarnings.value) {
@@ -351,6 +392,7 @@ export function useMeasureFeedback(
   return {
     measureAnalysis,
     statusMeasureLabel,
+    statusSelectedBeatsLabel,
     measureWarningAnchors,
     measureFeedback,
     findNextMeasureWarning,

@@ -1689,6 +1689,7 @@ const measureDisplay = shallowRef<MeasureDisplay>({
 const {
   measureAnalysis,
   statusMeasureLabel,
+  statusSelectedBeatsLabel,
   measureWarningAnchors,
   measureFeedback,
   findNextMeasureWarning,
@@ -12462,6 +12463,12 @@ function renderTabLabel(tab: Tab) {
             data-slot="button-group-text"
           >
             {{ statusMeasureLabel }}
+          </ButtonGroupText>
+          <ButtonGroupText
+            v-if="statusSelectedBeatsLabel != null"
+            data-slot="button-group-text"
+          >
+            {{ statusSelectedBeatsLabel }}
           </ButtonGroupText>
         </template>
         <ButtonGroupText

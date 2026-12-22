@@ -10,11 +10,7 @@ import type { MeasureDisplay } from '@/models/MeasureDisplay';
 import type { Page } from '@/models/Page';
 import type { Workspace } from '@/models/Workspace';
 import { getLastBarAnalysis } from '@/services/BarPass';
-import {
-  countBeats,
-  countBeatsAround,
-  getTotalBeats,
-} from '@/services/BeatCounting';
+import { countBeats, getTotalBeats } from '@/services/BeatCounting';
 import type { Measure } from '@/services/MeasureDerivation';
 import {
   deriveMeasures,
@@ -44,6 +40,13 @@ interface EditorBarAnalysis extends BarAnalysis {
   analysis: BarAnalysis | null;
 }
 
+// Counts a staff that has had no layout: its indices are not yet assigned, and
+// beat counting identifies elements by index.
+function countStaffBeats(elements: ScoreElement[]) {
+  elements.forEach((element, index) => (element.index = index));
+  return countBeats(elements);
+}
+
 /**
  * What the editor says about measures: the status bar text, the warnings with
  * their fixes, and the highlighted spans. Never printed or exported.
@@ -68,10 +71,7 @@ export function useMeasureFeedback(
         ? previous
         : { elements, analysis, ...analysis };
     }
-    // Before the first layout, indices are not yet assigned, and beat
-    // counting identifies elements by index.
-    elements.forEach((element, index) => (element.index = index));
-    const counts = countBeats(elements);
+    const counts = countStaffBeats(elements);
     const derivation = deriveMeasures(
       { elements, startBar: toRaw(workspace.value.score.staff.startBar) },
       toRaw(workspace.value.score.pageSetup),
@@ -190,9 +190,14 @@ export function useMeasureFeedback(
     if (range == null) {
       return null;
     }
+    // Layout has counted every staff, so read its counts again after each one.
+    void pages.value;
+    const elements = toRaw(workspace.value.activeStaff.elements);
+    const counts =
+      getLastBarAnalysis(elements)?.counts ?? countStaffBeats(elements);
     const start = Math.min(range.start, range.end);
     const end = Math.max(range.start, range.end) + 1;
-    const beats = getTotalBeats(getBeatCounts(start, end));
+    const beats = getTotalBeats(counts.slice(start, end));
     return beats === undefined
       ? null
       : t(($) => $.toolbar.status.selectedBeats, {
@@ -202,23 +207,6 @@ export function useMeasureFeedback(
           count: beats ?? Number.NaN,
         });
   });
-
-  // The counts of the elements from `start` to just before `end` in the active
-  // staff. Only the main staff is already counted.
-  function getBeatCounts(start: number, end: number) {
-    const { activeStaff, score } = workspace.value;
-    if (activeStaff === score.staff) {
-      return measureAnalysis.value.counts.slice(start, end);
-    }
-    // Count again after each layout.
-    void pages.value;
-    const elements = toRaw(activeStaff.elements);
-    const countAt = countBeatsAround(elements, start, end);
-    return elements
-      .slice(start, end)
-      .map((_, i) => countAt(start + i))
-      .filter((count) => count !== undefined);
-  }
 
   const measureWarningAnchors = computed(() => {
     if (!showWarnings.value) {

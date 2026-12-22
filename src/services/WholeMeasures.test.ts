@@ -9,7 +9,7 @@ import {
   NoteElement,
   TextBoxElement,
 } from '@/models/Element';
-import { QuantitativeNeume } from '@/models/Neumes';
+import { MeasureBar, QuantitativeNeume } from '@/models/Neumes';
 
 import type { BarList } from './BarEditing';
 import { applyBarChanges, hasSplitPoint } from './BarEditing';
@@ -123,6 +123,11 @@ describe('toggleRangeAsMeasure', () => {
     expect(press('x|[xx|xx]|x')).toBe('x|xx|xx|x');
   });
 
+  it('leaves the bars of neumes in two sections', () => {
+    expect(press('x|[xKx]|x')).toBe('x|xKx|x');
+    expect(press('x|[xtKx]|x')).toBe('x|xtKx|x');
+  });
+
   it('undoes itself where the closing bar is above the next neume', () => {
     expect(press('x|[xx]e', BarHeight.Half)).toBe('x|xx^e');
     expect(press('x|[xx]^e', BarHeight.Half)).toBe('xxxe');
@@ -130,9 +135,14 @@ describe('toggleRangeAsMeasure', () => {
 });
 
 describe('getCopiedEndBar', () => {
-  function copiesBar(text: string, barStylePreset = Karas) {
+  function copiesBar(
+    text: string,
+    barStylePreset = Karas,
+    barHeight = BarHeight.Full,
+  ) {
     const { list, start, end } = parse(text);
-    return getCopiedEndBar(list, start, end, { barStylePreset }) !== null;
+    const style = { barStylePreset, barHeight };
+    return getCopiedEndBar(list, start, end, style) !== null;
   }
 
   it.each([
@@ -143,6 +153,8 @@ describe('getCopiedEndBar', () => {
     ['a measure after a martyria with a bar before it', 'x|M[xx]|'],
     ['a measure with the martyria before it', 'x|[Mxx]|'],
     ['a measure opened by a bar above its first neume', 'x^[ex]|'],
+    ['a measure closed after a martyria', 'xx|[xx]M|xx'],
+    ['a measure with the martyria after it', 'xx|[xxM]|xx'],
   ])('copies the closing bar with %s', (_, text) => {
     expect(copiesBar(text)).toBe(true);
     expect(copiesBar(text, None)).toBe(true);
@@ -154,8 +166,25 @@ describe('getCopiedEndBar', () => {
     ['a group of a measure', 'xx|[xx]:xx|'],
     ['an open measure', 'xx|[xx]'],
     ['a martyria alone', 'xx|[M]|xx'],
+    ['a measure copied with its bar', 'xx|[xx|M]xx|'],
   ])('leaves the bar after %s', (_, text) => {
     expect(copiesBar(text)).toBe(false);
+  });
+
+  it('copies a half-height bar above the next neume', () => {
+    const text = 'x|[xx]^ex|';
+    expect(copiesBar(text, Karas, BarHeight.Half)).toBe(true);
+    // At full height, the bar divides that neume.
+    expect(copiesBar(text, Karas, BarHeight.Full)).toBe(false);
+
+    // In Bars Only, the height is that of the bar.
+    const { list, start, end } = parse(text);
+    const neume = list.elements[end + 1] as NoteElement;
+    const style = { barStylePreset: None, barHeight: BarHeight.Full };
+    neume.barInside!.glyph = MeasureBar.MeasureBarTop;
+    expect(getCopiedEndBar(list, start, end, style)).toEqual(neume.barInside);
+    neume.barInside!.glyph = MeasureBar.MeasureBarRight;
+    expect(getCopiedEndBar(list, start, end, style)).toBeNull();
   });
 
   it('leaves the bars of Simonos Petras to the numbers', () => {
@@ -166,7 +195,10 @@ describe('getCopiedEndBar', () => {
     const { list, start, end } = parse('x|[xx]|x');
     list.elements[end].barAfter!.startsMeasure = true;
     expect(
-      getCopiedEndBar(list, start, end, { barStylePreset: Karas }),
+      getCopiedEndBar(list, start, end, {
+        barStylePreset: Karas,
+        barHeight: BarHeight.Full,
+      }),
     ).toEqual(createBar(BarRole.MeasureEdge));
   });
 

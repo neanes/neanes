@@ -718,9 +718,14 @@ export function planElementEdits(
           workspace.score.pageSetup,
         );
       } else if (
-        !(replacement instanceof NoteElement) ||
-        replacement.barInside == null
+        action.action === 'replace' &&
+        !(
+          element instanceof NoteElement &&
+          Object.hasOwn(action.element.properties, 'barInsideRole')
+        )
       ) {
+        // A replaced neume passes on the bar inside it, unless the replacement
+        // sets or clears that bar. A replaced martyria unmarks the bar on it.
         applyBarChanges(
           getBarChangesForReplacement(
             barListOf(collection),

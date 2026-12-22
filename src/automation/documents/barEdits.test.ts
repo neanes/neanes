@@ -424,6 +424,56 @@ describe('MCP bar edits', () => {
     );
   });
 
+  it('keeps the bar inside a replaced neume unless told otherwise', () => {
+    const replace = (quantitativeNeume: string, properties: object) => {
+      const { edit, notes, ref, update } = document([
+        'Ison',
+        'RunningElaphron',
+      ]);
+      update(1, singleInside);
+      edit([
+        {
+          action: 'replace',
+          elementRef: ref(1),
+          element: {
+            elementType: 'Note',
+            properties: { quantitativeNeume, ...properties },
+          },
+        },
+      ]);
+      return [notes()[0].barAfter, notes()[1].barInside];
+    };
+    const none = { barInsideRole: null };
+    expect(replace('RunningElaphron', {})).toEqual([null, single()]);
+    expect(replace('RunningElaphron', none)).toEqual([null, null]);
+    expect(replace('Ison', {})).toEqual([single(), null]);
+    expect(replace('Ison', none)).toEqual([null, null]);
+  });
+
+  it('unmarks the bar on a martyria that a neume replaces', () => {
+    const replace = (quantitativeNeume: string, properties: object) => {
+      const { edit, notes, ref, update } = document(['Ison']);
+      edit([{ action: 'insert', elements: [{ elementType: 'Martyria' }] }]);
+      update(0, { ...singleAfter, barAfterOnMartyria: true });
+      edit([
+        {
+          action: 'replace',
+          elementRef: ref(1),
+          element: {
+            elementType: 'Note',
+            properties: { quantitativeNeume, ...properties },
+          },
+        },
+      ]);
+      return [notes()[0].barAfter, notes()[1].barInside];
+    };
+    const none = { barInsideRole: null };
+    expect(replace('Ison', {})).toEqual([single(), null]);
+    expect(replace('Ison', none)).toEqual([single(), null]);
+    // The half-height bar settles above the split point.
+    expect(replace('RunningElaphron', none)).toEqual([null, single()]);
+  });
+
   it('reads bars as flat properties', () => {
     const { discovery, workspace, update } = document(['Ison']);
     update(0, { ...singleAfter, barAfterOffsetX: 1 });

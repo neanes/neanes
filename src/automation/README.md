@@ -88,7 +88,9 @@ except that a bar after a martyria that starts the passage stays after it. Bars 
 `barMartyriaIncludesRightAligned`: a bar after a martyria is drawn after it. A
 bar before a martyria is drawn after the element before it, unless it was placed
 on the martyria (`barAfterOnMartyria`, or `onMartyria` on the start bar). Then it
-is drawn directly before the martyria, or above it at half height. The other
+is drawn directly before the martyria, or above it at half height. Martyriae
+ignore bar offsets, so a bar with one, unless placed on the martyria, is drawn
+after the neume before it. The other
 styles keep that field but ignore it. There, `barMartyriaPlacement` applies to
 right-aligned martyriae only if `barMartyriaIncludesRightAligned` is true;
 otherwise a bar beside one is drawn after the last neume before it. Copying
@@ -120,7 +122,8 @@ bar is that element's `barAfter`.
 Edits follow the editor's rules (`src/services/BarEditing.ts`,
 `src/services/elementRemoval.ts`): removing elements keeps bars in place,
 changing a neume to one without a split point moves the bar inside it to
-before it, a printed half-height bar directly before a neume with a split point goes
+before it (replacing one also keeps that bar, unless the replacement gives a
+`barInsideRole`, null included), a printed half-height bar directly before a neume with a split point goes
 inside it (except one after a martyria), a bar that could not be drawn
 where it is goes just before the next neume or martyria (see
 `getBarSettlements` in `src/services/BarSettlement.ts`), and in the Simonos Petras

@@ -259,6 +259,7 @@ import {
   toggleBarBefore,
 } from '@/services/BarEditing';
 import { getBarTypeGlyph } from '@/services/BarGlyphs';
+import { getBarOffsetChanges, getNoteBars } from '@/services/BarOffsets';
 import { getLastBarAnalysis, pickBarStyle } from '@/services/BarPass';
 import {
   getBarStyle,
@@ -8014,18 +8015,53 @@ function updateNoteAndSave(
   }
 }
 
-function updateNote(element: NoteElement, newValues: Partial<NoteElement>) {
+// The list of a note. The inspector can edit a note outside the active staff,
+// and alternate-line notes are in no staff.
+function barListForNote(note: NoteElement): BarList {
+  return (
+    staffForElement(note) ??
+    selectedWorkspace.value.selectedAlternateLineElement ??
+    activeStaff.value
+  );
+}
+
+function updateNotePositioning(element: NoteElement, form: NoteElement) {
+  const list = barListForNote(element);
+  // Layout sets the note's own bar offsets from those of the bars.
+  const {
+    measureBarLeftOffsetX,
+    measureBarLeftOffsetY,
+    measureBarRightOffsetX,
+    measureBarRightOffsetY,
+    ...newValues
+  } = form;
+  const changes = getBarOffsetChanges(
+    list,
+    getNoteBars(list, element, score.value.pageSetup),
+    {
+      measureBarLeftOffsetX,
+      measureBarLeftOffsetY,
+      measureBarRightOffsetX,
+      measureBarRightOffsetY,
+    },
+  );
+  if (updateNote(element, newValues, changes)) {
+    save();
+  }
+}
+
+function updateNote(
+  element: NoteElement,
+  newValues: Partial<NoteElement>,
+  barOffsetChanges: readonly BarChange[] = [],
+) {
   const workspace = selectedWorkspace.value;
   const revision = workspace.contentRevision;
   const barChanges =
     newValues.quantitativeNeume === undefined
       ? []
       : getBarChangesForNeumeChange(
-          // The note's own list: the inspector can edit a note outside the
-          // active staff, and alternate-line notes are in no staff.
-          staffForElement(element) ??
-            selectedWorkspace.value.selectedAlternateLineElement ??
-            activeStaff.value,
+          barListForNote(element),
           element,
           newValues.quantitativeNeume,
         );
@@ -8035,6 +8071,8 @@ function updateNote(element: NoteElement, newValues: Partial<NoteElement>) {
       target: element,
       newValues: newValues,
     }),
+    // After the note, as `newValues` can be a whole note with its old bars.
+    ...createBarChangeCommands(barOffsetChanges),
   ]);
 
   // History records no edit when the submitted values leave the note unchanged.
@@ -12492,7 +12530,14 @@ function renderTabLabel(tab: Tab) {
       :previous-element="previousElementOnLine ?? undefined"
       :next-element="nextElementOnLine ?? undefined"
       :page-setup="score.pageSetup"
-      @update="updateNoteAndSave(selectedElement as NoteElement, $event)"
+      :bars="
+        getNoteBars(
+          barListForNote(selectedElement as NoteElement),
+          selectedElement as NoteElement,
+          score.pageSetup,
+        )
+      "
+      @update="updateNotePositioning(selectedElement as NoteElement, $event)"
     />
     <PlaybackSettingsDialog
       v-if="playbackSettingsDialogIsOpen"

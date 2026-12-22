@@ -25,6 +25,7 @@ import {
   strongerGlyph,
   withGlyphHeight,
 } from './BarGlyphs';
+import { staysOnNoteForOffset } from './BarOffsets';
 import type { BarStyle, Measure, MeasureDerivation } from './MeasureDerivation';
 import {
   beatNumbersAreCounted,
@@ -199,7 +200,8 @@ export function resolveGlyphs(
 // where it was placed: one after a martyria is drawn after it, and one before
 // it goes in the martyria's left slot if it was placed on the martyria (see
 // Bar.onMartyria), where a short one is drawn above. Otherwise it is drawn
-// between the martyria and the neume before it.
+// between the martyria and the neume before it: on the martyria, or on the
+// neume if the bar has an offset (see staysOnNoteForOffset).
 //
 // A bar that only starts a measure (see Bar.startOnly) is not drawn where
 // bars are only at the end of measures, nor at the start of a section.
@@ -411,6 +413,14 @@ export function placeSlots(
       if (current != null) {
         addToSlot(current, 'left', glyph, bar);
       }
+    } else if (
+      current != null &&
+      current.right == null &&
+      barsStayPut &&
+      staysOnNoteForOffset(elements, index, bar)
+    ) {
+      current.right = glyph;
+      current.rightBar = bar;
     } else if (
       next != null &&
       next.left == null &&

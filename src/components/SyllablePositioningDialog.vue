@@ -324,6 +324,7 @@
               :min="min"
               :max="max"
               :step="stepSize"
+              :disabled="isRowDisabled(row)"
               :format-options="fraction2FormatOptions"
               @update:model-value="updateOffsetValue(row.xKey, $event)"
             />
@@ -338,6 +339,7 @@
               :min="min"
               :max="max"
               :step="stepSize"
+              :disabled="isRowDisabled(row)"
               :format-options="fraction2FormatOptions"
               @update:model-value="updateOffsetValue(row.yKey, $event)"
             />
@@ -390,6 +392,7 @@ import type {
 import { ElementType, NoteElement } from '@/models/Element';
 import { TimeNeume, VocalExpressionNeume } from '@/models/Neumes';
 import type { PageSetup } from '@/models/PageSetup';
+import type { NoteBars } from '@/services/BarOffsets';
 import { TextMeasurementService } from '@/services/TextMeasurementService';
 import { fraction2FormatOptions } from '@/utils/numberFormatOptions';
 
@@ -411,6 +414,10 @@ const props = defineProps({
   },
   pageSetup: {
     type: Object as PropType<PageSetup>,
+    required: true,
+  },
+  bars: {
+    type: Object as PropType<NoteBars>,
     required: true,
   },
 });
@@ -679,7 +686,12 @@ const topPaneStyle = computed(() => {
   } as StyleValue;
 });
 
-Object.assign(form.value, props.element);
+Object.assign(form.value, props.element, {
+  measureBarLeftOffsetX: props.bars.left?.bar.offsetX ?? null,
+  measureBarLeftOffsetY: props.bars.left?.bar.offsetY ?? null,
+  measureBarRightOffsetX: props.bars.right?.bar.offsetX ?? null,
+  measureBarRightOffsetY: props.bars.right?.bar.offsetY ?? null,
+});
 
 function update() {
   emit('update', form.value as NoteElement);
@@ -692,6 +704,14 @@ function getOffsetRowLabelId(row: OffsetRow) {
 
 function getOffsetInputId(row: OffsetRow, axis: OffsetAxis) {
   return `syllable-positioning-${row.id}-${axis}`;
+}
+
+// The offsets of a bar are stored on the bar, so there must be one.
+function isRowDisabled({ id }: OffsetRow) {
+  return (
+    (id === 'measure-bar-left' && props.bars.left === null) ||
+    (id === 'measure-bar-right' && props.bars.right === null)
+  );
 }
 
 function getOffsetValue(key: NoteOffsetKey) {

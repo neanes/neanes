@@ -14,6 +14,7 @@ Enable the pinned npm first with `corepack enable npm`.
 - `npm run dev` - run the Electron app in dev mode with hot reload (Vite).
 - `npm run web:dev` - run the browser (web) build in dev mode.
 - `npm run build` - type-check (`vue-tsc --noEmit`), Vite build, then `electron-builder` package into `release/` (no publish).
+- `npm run build:app` - type-check and Vite build only, without packaging.
 - `npm run lint` - `eslint` plus `prettier --check`. `npm run lint:fix` autofixes both.
 - `npm test` - run the full Vitest suite once. `npm run test:dev` watches.
 - `npm run test:integration:mcp` - run self-launching Electron MCP scenarios after `npx vite build`; append `-- --list` to list scenarios.

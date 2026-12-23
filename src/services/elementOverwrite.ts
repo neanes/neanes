@@ -17,7 +17,7 @@ import { BarChangeSet } from './MarkedMeasures';
 import { after, findFirstNote } from './MeasureDerivation';
 import type { MeasureNumberChange, MeasureNumberStyle } from './MeasureNumbers';
 import { numbersStartMeasures } from './MeasureNumbers';
-import { getStartBarPlace } from './WholeMeasures';
+import { needsStartBar } from './WholeMeasures';
 
 const inside = (index: number): BeatBoundary => ({ index, position: 'inside' });
 
@@ -33,7 +33,7 @@ const inside = (index: number): BeatBoundary => ({ index, position: 'inside' });
  *   martyria pasted over another replaces its bars too, also with none, but
  *   not the bars of its neighbors, with which its own merge.
  * - `startBar` is the bar that pasted measures bring for before the first, used
- *   only if there is none (see getStartBarPlace).
+ *   only if there is none (see needsStartBar).
  * - A bar placed on a martyria loses its marker when a neume replaces the
  *   martyria.
  * - Where numbers start measures (see numbersStartMeasures), pasted measures
@@ -50,8 +50,10 @@ export function getOverwriteChanges(
   index: number,
   pasted: readonly ScoreElement[],
   style: MeasureNumberStyle & BarGlyphStyle,
-  barBefore?: Bar | null,
-  startBar: Bar | null = null,
+  {
+    barBefore,
+    startBar = null,
+  }: { barBefore?: Bar | null; startBar?: Bar | null } = {},
 ): { bars: BarChange[]; numbers: MeasureNumberChange[] } {
   const { elements } = list;
   const numbered = numbersStartMeasures(style);
@@ -144,23 +146,11 @@ export function getOverwriteChanges(
     }
   }
 
-  if (startBar !== null) {
-    const place = getStartBarPlace(
-      list,
-      index,
-      pasted[0],
-      startBar,
-      style,
-      (position) => changes.get(position),
-    );
-    if (place === 'after') {
-      put(first, startBar);
-    } else if (place === 'inside') {
-      (pasted[0] as NoteElement).barInside = startBar;
-      if (index < end && isNote(elements[index])) {
-        put(inside(index), startBar);
-      }
-    }
+  if (
+    startBar !== null &&
+    needsStartBar(list, index, style, (position) => changes.get(position))
+  ) {
+    put(first, startBar);
   }
 
   const bars = changes.toBarChanges();

@@ -18,6 +18,7 @@ import { Footnote } from '@/models/Footnote';
 import { MeasureBar, MeasureNumber, QuantitativeNeume } from '@/models/Neumes';
 import { PageSetup } from '@/models/PageSetup';
 
+import type { BarList } from './BarEditing';
 import { applyBarChanges } from './BarEditing';
 import { getNumberBarsInList } from './BarSettlement';
 import { applyBarStylePreset, parseSourceBarStyle } from './BarStyles';
@@ -49,6 +50,11 @@ function neumes(count: number) {
   return elements;
 }
 
+const passageOf = (elements: readonly ScoreElement[]): BarList => ({
+  elements: [...elements],
+  startBar: null,
+});
+
 const textOf = (elements: readonly NoteElement[]) =>
   elements
     .map(
@@ -72,13 +78,7 @@ describe('fitCopiedMeasures', () => {
     previous: PageSetup,
     next: PageSetup,
   ) => {
-    fitCopiedMeasures(
-      { elements: elements, startBar: null },
-      [],
-      previous,
-      next,
-      end,
-    );
+    fitCopiedMeasures(passageOf(elements), [], previous, next, end);
     return textOf(elements);
   };
 
@@ -142,7 +142,7 @@ describe('fitCopiedMeasures', () => {
     const footnote = new Footnote();
     footnote.staff.startBar = subdivision;
     const [body] = fitCopiedMeasures(
-      { elements: elements, startBar: null },
+      passageOf(elements),
       [footnote],
       previous,
       next,
@@ -169,13 +169,7 @@ describe('fitCopiedMeasures', () => {
     footnote.staff.elements = elements.map((note) => note.clone());
 
     const previous = parseSourceBarStyle(undefined);
-    fitCopiedMeasures(
-      { elements: elements, startBar: null },
-      [],
-      previous,
-      simonos,
-      end,
-    );
+    fitCopiedMeasures(passageOf(elements), [], previous, simonos, end);
     const body = fitCopiedFootnote(footnote, previous, simonos);
     for (const fitted of [elements, body.staff.elements]) {
       expect(fitted[0].barAfter).toBeNull();
@@ -193,7 +187,7 @@ describe('fitCopiedMeasures', () => {
 
     const copy = note.clone();
     const [body] = fitCopiedMeasures(
-      { elements: [copy], startBar: null },
+      passageOf([copy]),
       [footnote],
       hidden,
       style(BarStylePreset.None),
@@ -227,7 +221,7 @@ describe('fitCopiedMeasures', () => {
     footnote.staff.elements[0].barAfter = double;
 
     const [body] = fitCopiedMeasures(
-      { elements: [owner], startBar: null },
+      passageOf([owner]),
       [footnote],
       style(BarStylePreset.None),
       style(BarStylePreset.Karas),
@@ -257,7 +251,7 @@ describe('fitCopiedMeasures', () => {
       footnotes: Footnote[] = [],
     ) =>
       fitCopiedMeasures(
-        { elements: elements, startBar: null },
+        passageOf(elements),
         footnotes,
         style(preset),
         style(None),
@@ -294,7 +288,7 @@ describe('fitCopiedMeasures', () => {
         const elements = [note(), martyria, note()];
         elements[index].barAfter = edge();
         fitCopiedMeasures(
-          { elements: elements, startBar: null },
+          passageOf(elements),
           [],
           Object.assign(style(Karas), {
             barMartyriaIncludesRightAligned: true,
@@ -374,7 +368,7 @@ describe('fitCopiedMeasures', () => {
             elements[0].barAfter =
               preset === None ? typed(MeasureBarTop) : edge();
             fitCopiedMeasures(
-              { elements: elements, startBar: null },
+              passageOf(elements),
               [],
               Object.assign(style(preset), { barHeight: source }),
               Object.assign(style(None), { barHeight: target }),

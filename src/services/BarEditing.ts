@@ -774,6 +774,19 @@ export function getBarChangesForInsertion(
   ];
 }
 
+/** Whether a change is to the bar before the element at `index`. */
+export function changesBarBefore(
+  list: BarList,
+  index: number,
+  change: BarChange,
+) {
+  return change.key === 'startBar'
+    ? index === 0
+    : change.key === 'barAfter' &&
+        index > 0 &&
+        change.element === list.elements[index - 1];
+}
+
 /**
  * `changes`, the bar changes for elements inserted at `index`, with the marker
  * of a bar placed on the martyria after it (see Bar.onMartyria) kept only if
@@ -795,16 +808,12 @@ export function withInsertionMarkers(
   }
   const position: BeatBoundary = { index: index - 1, position: 'after' };
   const before = getBarAt(list, position);
-  const isBefore = (change: BarChange) =>
-    change.key === 'startBar'
-      ? index === 0
-      : change.key === 'barAfter' &&
-        index > 0 &&
-        change.element === list.elements[index - 1];
   const isLast = (change: BarChange) =>
     change.key === 'barAfter' && change.element === last;
 
-  const beforeChange = changes.find(isBefore);
+  const beforeChange = changes.find((change) =>
+    changesBarBefore(list, index, change),
+  );
   const lastChange = changes.find(isLast);
   const stays = beforeChange === undefined ? before : beforeChange.value;
   const moves = beforeChange !== undefined && stays === null;

@@ -353,8 +353,7 @@ import { SaveService } from '@/services/SaveService';
 import { TextMeasurementService } from '@/services/TextMeasurementService';
 import type { CopiedMeasureBars } from '@/services/WholeMeasures';
 import {
-  dropBarAbove,
-  getCopiedMeasureBars,
+  takeCopiedMeasureBars,
   toggleRangeAsMeasure,
 } from '@/services/WholeMeasures';
 import { collectClipboardInitialMartyriaStylesFromElements } from '@/utils/clipboardInitialMartyriaStyles';
@@ -3807,8 +3806,7 @@ function insertsBeforeSelectedBar(index: number) {
 function barMoveCommandsForInsertion(
   insertAtIndex: number,
   inserted: readonly ScoreElement[],
-  barBefore: Bar | null = null,
-  startBar: Bar | null = null,
+  pastedBars: { barBefore?: Bar | null; startBar?: Bar | null } = {},
 ): Command[] {
   return createBarChangeCommands(
     getInsertionChanges(
@@ -3819,8 +3817,7 @@ function barMoveCommandsForInsertion(
       {
         beforeBar: insertsBeforeSelectedBar(insertAtIndex),
         keepsStartBar: selectedBarOwner.value instanceof Staff,
-        barBefore,
-        startBar,
+        ...pastedBars,
       },
     ),
   );
@@ -4005,16 +4002,7 @@ function addQuantitativeNeume(
 }
 
 function addNeumeCombination(combo: NeumeCombination) {
-  const backup: ClipboardState = {
-    barStyle: clipboard.value.barStyle,
-    footnotes: clipboard.value.footnotes.slice(),
-    elements: clipboard.value.elements.slice(),
-    martyriaBars: clipboard.value.martyriaBars,
-    startBar: clipboard.value.startBar,
-    paragraphStyleIds: clipboard.value.paragraphStyleIds.slice(),
-    paragraphStyles: clipboard.value.paragraphStyles.slice(),
-    initialMartyriaStyles: clipboard.value.initialMartyriaStyles.slice(),
-  };
+  const backup = clipboard.value;
   clipboard.value = {
     barStyle: combo.barStyle ?? null,
     footnotes: [],
@@ -5719,9 +5707,11 @@ function flushAndCloneForClipboard(
 }
 
 // The bars at the edges of the selection that go with it: those that belong to
-// a martyria there, and those at the ends of whole measures.
-function getEdgeBarsToCopy(
+// a martyria there, and those at the ends of whole measures. Removes from
+// `copies` the one that takeCopiedMeasureBars does.
+function takeEdgeBars(
   elementsToCopy: readonly ScoreElement[],
+  copies: readonly ScoreElement[],
 ): CopiedMeasureBars & { martyriaBars: MartyriaEdgeBars | null } {
   if (elementsToCopy.length === 0) {
     return { martyriaBars: null, startBar: null, endBar: null };
@@ -5731,16 +5721,18 @@ function getEdgeBarsToCopy(
   const last = first + elementsToCopy.length - 1;
   return {
     martyriaBars: getMartyriaEdgeBars(list, first, last),
-    ...getCopiedMeasureBars(list, first, last, score.value.pageSetup),
+    ...takeCopiedMeasureBars(copies, list, first, score.value.pageSetup),
   };
 }
 
 function createClipboardState(elementsToCopy: ScoreElement[]): ClipboardState {
   const elements = flushAndCloneForClipboard(elementsToCopy);
   // Interior bars are copied. The bars before and after the elements are edges
-  // of the selection, not part of it, except as getEdgeBarsToCopy says.
-  const { martyriaBars, startBar, endBar } = getEdgeBarsToCopy(elementsToCopy);
-  dropBarAbove(elements, startBar);
+  // of the selection, not part of it, except as takeEdgeBars says.
+  const { martyriaBars, startBar, endBar } = takeEdgeBars(
+    elementsToCopy,
+    elements,
+  );
   const last = elements.at(-1);
   if (last !== undefined) {
     last.barAfter = endBar;
@@ -6009,12 +6001,10 @@ function onPasteScoreElementsInsert(includeLyrics: boolean) {
   }
 
   commands.push(
-    ...barMoveCommandsForInsertion(
-      insertAtIndex,
-      newElements,
+    ...barMoveCommandsForInsertion(insertAtIndex, newElements, {
       barBefore,
       startBar,
-    ),
+    }),
     scoreElementCommandFactory.create('add-to-collection', {
       elements: newElements,
       collection: activeElements.value,
@@ -6069,8 +6059,7 @@ function onPasteScoreElementsEdit(includeLyrics: boolean) {
     currentIndex,
     pastedElements,
     score.value.pageSetup,
-    barBefore,
-    startBar,
+    { barBefore, startBar },
   );
   commands.push(...createNumberedMeasureCommands({ bars, numbers }));
 

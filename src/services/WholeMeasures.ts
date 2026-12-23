@@ -138,7 +138,7 @@ export function toggleRangeAsMeasure(
 
 /** The bars that copied measures bring; null for none. */
 export interface CopiedMeasureBars {
-  /** The bar before the first element, for getStartBarPlace. */
+  /** The bar before the first element, for needsStartBar. */
   startBar: Bar | null;
   /** The bar after the last element. */
   endBar: Bar | null;
@@ -153,8 +153,9 @@ export interface CopiedMeasureBars {
  * - The end bar can be after an element that is not copied, or above the next
  *   neume. One before the last element is copied with the elements.
  * - The start bar can be before a martyria that is not copied, or above the first
- *   element (see dropBarAbove). At the start of a section, where no bar is
- *   needed, it is a new one, except in Bars Only, where the user places each bar.
+ *   element (see takeCopiedMeasureBars). At the start of a section, where no
+ *   bar is needed, it is a new one, except in Bars Only, where the user places
+ *   each bar.
  */
 export function getCopiedMeasureBars(
   list: BarList,
@@ -223,47 +224,46 @@ function copyEdge(bar: Bar | null): Bar | null {
 }
 
 /**
- * Removes the bar above the first of the copied elements if `startBar` (see
- * getCopiedMeasureBars) is a copy of it.
+ * The bars that go with `copies`, copies of the elements from `first` on (see
+ * getCopiedMeasureBars). A start bar above the first of them is removed from it.
  */
-export function dropBarAbove(
-  copied: readonly ScoreElement[],
-  startBar: Bar | null,
-) {
-  const [first] = copied;
-  if (startBar !== null && isNote(first) && isMeasureEdge(first.barInside)) {
-    first.barInside = null;
+export function takeCopiedMeasureBars(
+  copies: readonly ScoreElement[],
+  list: BarList,
+  first: number,
+  style: BarGlyphStyle,
+): CopiedMeasureBars {
+  const bars = getCopiedMeasureBars(
+    list,
+    first,
+    first + copies.length - 1,
+    style,
+  );
+  const [copy] = copies;
+  if (bars.startBar !== null && isNote(copy) && isMeasureEdge(copy.barInside)) {
+    copy.barInside = null;
   }
+  return bars;
 }
 
 /**
- * Where the start bar of copied measures (see getCopiedMeasureBars) goes when
- * they are pasted at `index`: inside the `first` of them if it is at half height
- * and that can hold it, else after the element before them. Null if a measure
- * starts there already: at a bar, also before a martyria, or at the start of a
- * section. `getBar` gives the bars before `index` as the paste leaves them. In
- * Bars Only a bar that is there stays, whatever its type; elsewhere the start
- * bar replaces a subdivision.
+ * Whether copied measures pasted at `index` need their start bar (see
+ * getCopiedMeasureBars) after the element before them. Not if a measure starts
+ * there already: at a bar, also before a martyria, or at the start of a section.
+ * `getBar` gives the bars before `index` as the paste leaves them. In Bars Only a
+ * bar that is there stays, whatever its type; elsewhere the start bar replaces a
+ * subdivision. A half-height bar then settles above the first neume if that can
+ * hold it (see getBarSettlements).
  */
-export function getStartBarPlace(
+export function needsStartBar(
   list: BarList,
   index: number,
-  first: ScoreElement,
-  startBar: Bar,
   style: BarGlyphStyle,
   getBar: (position: BeatBoundary) => Bar | null,
-): BeatBoundary['position'] | null {
-  if (findEdgesBefore(list, index, getBar) !== null) {
-    return null;
-  }
-  const existing = getBar(after(index - 1));
-  if (existing !== null && barTypesAreChosen(style.barStylePreset)) {
-    return null;
-  }
-  return existing === null &&
-    hasSplitPoint(first) &&
-    !isMartyria(list.elements[index - 1]) &&
-    isHalfHeight(startBar, style)
-    ? 'inside'
-    : 'after';
+) {
+  return (
+    findEdgesBefore(list, index, getBar) === null &&
+    (getBar(after(index - 1)) === null ||
+      !barTypesAreChosen(style.barStylePreset))
+  );
 }

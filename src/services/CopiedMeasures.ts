@@ -105,7 +105,7 @@ function fitCopiedBars(
  * Makes the bars and numbers of a copied passage fit the score of the style
  * `next` that it is about to be pasted into: into `destination` at `index`,
  * before the bar there if `beforeBar`. The start bar of the passage is the one
- * that goes before it (see getStartBarPlace). Changes `passage`, and returns the
+ * that goes before it (see needsStartBar). Changes `passage`, and returns the
  * footnotes changed the same way.
  */
 export function fitCopiedMeasures(

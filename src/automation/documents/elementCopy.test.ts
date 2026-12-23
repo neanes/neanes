@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { reactive, toRaw } from 'vue';
 
-import { BarRole, BarStylePreset, createBar } from '@/models/Bar';
+import { BarHeight, BarRole, BarStylePreset, createBar } from '@/models/Bar';
 import {
   AlternateLineElement,
   AnnotationElement,
@@ -418,6 +418,46 @@ describe('copying staff ranges', () => {
     destination.commandService.undo();
     expect(saved(destination)).toBe(before);
   });
+
+  it.each(['after a martyria', 'above the next neume'])(
+    'copies whole measures with a closing bar %s',
+    (place) => {
+      const isAbove = place === 'above the next neume';
+      const source = workspace();
+      const destination = workspace();
+      const note = (neume = QuantitativeNeume.Ison) => {
+        const element = new NoteElement();
+        element.quantitativeNeume = neume;
+        return element;
+      };
+      for (const { score } of [source, destination]) {
+        applyBarStylePreset(score.pageSetup, BarStylePreset.Karas);
+        score.pageSetup.barHeight = isAbove ? BarHeight.Half : BarHeight.Full;
+        score.staff.elements = [note(), note()];
+      }
+      const { elements } = source.score.staff;
+      const edge = createBar(BarRole.MeasureEdge);
+      elements[0].barAfter = edge;
+      if (isAbove) {
+        const next = note(QuantitativeNeume.RunningElaphron);
+        next.barInside = edge;
+        elements.push(next);
+      } else {
+        const martyria = new MartyriaElement();
+        martyria.barAfter = edge;
+        elements.push(martyria, note());
+      }
+
+      applyElementEdits(
+        destination,
+        planElementCopy(source, destination, { start: 1, end: 2, index: 1 }),
+      );
+      const bars = destination.score.staff.elements.map(
+        ({ barAfter }) => barAfter !== null,
+      );
+      expect(bars).toEqual([true, true, false]);
+    },
+  );
 
   it('keeps the bars of numbered measures in a score of another bar style', () => {
     const source = workspace();

@@ -18,7 +18,7 @@ import {
   prepareFootnotePaste,
 } from '@/services/FootnoteService';
 import { CommandFactory } from '@/services/history/CommandService';
-import { dropBarAbove, getCopiedMeasureBars } from '@/services/WholeMeasures';
+import { takeCopiedMeasureBars } from '@/services/WholeMeasures';
 import { collectClipboardInitialMartyriaStylesFromElements } from '@/utils/clipboardInitialMartyriaStyles';
 import {
   collectClipboardParagraphStyleIdsFromElements,
@@ -117,15 +117,15 @@ export function planElementCopy(
   const copies = elements.map((element) =>
     copyElement(element, range.includeLyrics ?? true),
   );
-  // As in the editor, except that the bar after the last element is always
-  // copied too, not only with whole measures.
-  const { startBar } = getCopiedMeasureBars(
+  // As in the editor, except that the last element always keeps the bar after
+  // it, not only with whole measures.
+  const { startBar, endBar } = takeCopiedMeasureBars(
+    copies,
     toRaw(source.score.staff),
     range.start,
-    end - 1,
     source.score.pageSetup,
   );
-  dropBarAbove(copies, startBar);
+  copies.at(-1)!.barAfter ??= endBar;
   const passage: BarList = { elements: copies, startBar };
   const capturedFootnotes = fitCopiedMeasures(
     passage,

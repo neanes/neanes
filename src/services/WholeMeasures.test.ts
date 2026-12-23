@@ -11,16 +11,18 @@ import {
 } from '@/models/Element';
 import { MeasureBar, QuantitativeNeume } from '@/models/Neumes';
 import { PageSetup } from '@/models/PageSetup';
+import { Score } from '@/models/Score';
 
 import type { BarList } from './BarEditing';
 import { applyBarChanges, hasSplitPoint } from './BarEditing';
+import { getBarSettlements } from './BarSettlement';
 import { applyBarStylePreset } from './BarStyles';
 import { fitCopiedMeasures } from './CopiedMeasures';
 import { getInsertionChanges } from './elementInsertion';
 import { getOverwriteChanges } from './elementOverwrite';
 import {
-  dropBarAbove,
   getCopiedMeasureBars,
+  takeCopiedMeasureBars,
   toggleRangeAsMeasure,
 } from './WholeMeasures';
 
@@ -245,17 +247,16 @@ describe('pasting whole measures', () => {
     }: { overwrite?: boolean; source?: PageSetup; target?: PageSetup } = {},
   ) {
     const { list: copied, start, end } = parse(from);
-    const { startBar, endBar } = getCopiedMeasureBars(
-      copied,
-      start,
-      end,
-      source,
-    );
     const elements = copied.elements
       .slice(start, end + 1)
       .map((element) => element.clone());
+    const { startBar, endBar } = takeCopiedMeasureBars(
+      elements,
+      copied,
+      start,
+      source,
+    );
     elements.at(-1)!.barAfter = endBar;
-    dropBarAbove(elements, startBar);
 
     const { list, end: selected } = parse(into);
     const index = selected + 1;
@@ -266,14 +267,9 @@ describe('pasting whole measures', () => {
       beforeBar: true,
     });
     if (overwrite) {
-      const changes = getOverwriteChanges(
-        list,
-        index,
-        elements,
-        target,
-        undefined,
-        passage.startBar,
-      );
+      const changes = getOverwriteChanges(list, index, elements, target, {
+        startBar: passage.startBar,
+      });
       applyBarChanges(changes.bars);
       // Neumes keep their place and take the bars from the changes.
       list.elements.push(
@@ -288,7 +284,13 @@ describe('pasting whole measures', () => {
       );
       list.elements.splice(index, 0, ...elements);
     }
-    return { list, text: draw(list) };
+    // As the workspace does after every edit.
+    const score = new Score();
+    score.pageSetup = target;
+    score.staff.elements = list.elements;
+    score.staff.startBar = list.startBar;
+    applyBarChanges(getBarSettlements(score));
+    return { list, text: draw(score.staff) };
   }
 
   it.each([
@@ -332,14 +334,14 @@ describe('pasting whole measures', () => {
     const from = 'x^[ex]|';
     expect(paste(from, 'x[x]x', { source }).text).toBe('xx^ex|x');
     expect(paste('[ex]|', 'x[x]x', { source }).text).toBe('xx^ex|x');
-    // Never two bars in one gap, and none at the start of a section.
-    expect(paste(from, 'x[x]|x', { source }).text).toBe('xx|ex|x');
+    // Never two bars at one boundary, and none at the start of a section.
+    expect(paste(from, 'x[x]|x', { source }).text).toBe('xx^ex|x');
     expect(paste(from, 'x[K]x', { source }).text).toBe('xKex|x');
     expect(paste(from, 'x[M]x', { source }).text).toBe('xM|ex|x');
 
     const overwrite = { source, overwrite: true };
     expect(paste(from, 'x[x]exx', overwrite).text).toBe('xx^ex|x');
-    expect(paste(from, 'x[x]|^exx', overwrite).text).toBe('xx|ex|x');
+    expect(paste(from, 'x[x]|^exx', overwrite).text).toBe('xx^ex|x');
 
     // At full height, the bar divides that neume and stays in it.
     expect(paste(from, 'x[x]x').text).toBe('xx^ex|x');

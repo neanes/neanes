@@ -31,12 +31,7 @@ const MINIMUM_GAP = 0.02;
 const SHIFTED_GAP = 0.04;
 const MAXIMUM_SHIFT = 0.6;
 
-interface Box {
-  left: number;
-  right: number;
-  top: number;
-  bottom: number;
-}
+type InkBox = NonNullable<NoteElement['computedMeasureNumberBox']>;
 
 export function getBeatNumberText(number: MeasureNumber) {
   return String(measureNumberBeats[number]);
@@ -100,9 +95,12 @@ export function getBeatNumberAnchor(
   };
 }
 
-/** Whether the user placed the number, so that it does not move by itself. */
+/**
+ * Whether the user placed the number, so that it does not move by itself. An
+ * offset of 0 places it at its anchor.
+ */
 export function hasManualBeatNumberOffset(note: NoteElement) {
-  return !!note.measureNumberOffsetX || !!note.measureNumberOffsetY;
+  return note.measureNumberOffsetX != null || note.measureNumberOffsetY != null;
 }
 
 /**
@@ -130,11 +128,11 @@ export function getBeatNumberPosition(note: NoteElement, neumeFont: string) {
  * neume size. The boxes are in pixels, from the same origin.
  */
 export function getBeatNumberShift(
-  number: Box,
-  neumes: readonly Box[],
+  number: InkBox,
+  neumes: readonly InkBox[],
   neumeSize: number,
 ) {
-  const isNear = (box: Box, shift: number, gap: number) =>
+  const isNear = (box: InkBox, shift: number, gap: number) =>
     number.left - shift < box.right + gap &&
     number.right - shift > box.left - gap &&
     number.top < box.bottom + gap &&

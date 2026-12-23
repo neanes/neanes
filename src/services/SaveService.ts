@@ -1877,8 +1877,9 @@ export class SaveService {
 
     if (e.measureNumber != null) {
       element.measureNumber = e.measureNumber;
-      element.measureNumberOffsetX = e.measureNumberOffsetX || undefined;
-      element.measureNumberOffsetY = e.measureNumberOffsetY || undefined;
+      // An offset of 0 keeps the number from moving by itself.
+      element.measureNumberOffsetX = e.measureNumberOffsetX ?? undefined;
+      element.measureNumberOffsetY = e.measureNumberOffsetY ?? undefined;
     }
 
     if (e.noteIndicator != null) {

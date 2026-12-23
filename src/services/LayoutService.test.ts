@@ -2475,6 +2475,12 @@ describe('beat number layout', () => {
     ],
   ]);
 
+  // A note whose ison touches a number at its anchor.
+  const touching = {
+    quantitativeNeume: QuantitativeNeume.Apostrophos,
+    ison: Ison.Thi,
+  };
+
   function createNote(values: Partial<NoteElement>) {
     const note = new NoteElement();
     note.measureNumber = MeasureNumber.Four;
@@ -2483,8 +2489,12 @@ describe('beat number layout', () => {
   }
 
   // A digit about as large as in the default style.
-  function place(note: NoteElement, digitWidth = size * 0.2) {
-    LayoutService['placeBeatNumber'](note, setup, bars, {
+  function place(
+    note: NoteElement,
+    digitWidth = size * 0.2,
+    pageSetup = setup,
+  ) {
+    LayoutService['placeBeatNumber'](note, pageSetup, {
       css: '',
       fontVariantCaps: 'normal',
       strokeWidth: 0,
@@ -2543,26 +2553,57 @@ describe('beat number layout', () => {
     place(clear);
     expect(clear.computedMeasureNumberShift).toBe(0);
 
-    const values = {
-      quantitativeNeume: QuantitativeNeume.Apostrophos,
-      ison: Ison.Thi,
-    };
-    const large = createNote(values);
+    const large = createNote(touching);
     place(large, size * 2);
     expect(large.computedMeasureNumberShift).toBe(0);
     expect(touchesOwnNeumes(large)).toBe(true);
 
-    const placed = createNote({ ...values, measureNumberOffsetX: 0.1 });
+    const placed = createNote({ ...touching, measureNumberOffsetX: 0.1 });
     place(placed);
     expect(placed.computedMeasureNumberShift).toBe(0);
     expect(touchesOwnNeumes(placed)).toBe(true);
   });
 
+  it('leaves a number in a Melkite RTL score', () => {
+    const rtl = new PageSetup();
+    rtl.melkiteRtl = true;
+    const note = createNote(touching);
+    place(note, undefined, rtl);
+    expect(note.computedMeasureNumberShift).toBe(0);
+  });
+
+  it('drops the shift when aligning lifts the ison clear of the number', () => {
+    const align = (...notes: NoteElement[]) => {
+      const line = new Line();
+      line.elements = notes;
+      const page = new Page();
+      page.lines = [line];
+      LayoutService.alignIsonIndicators([page], setup);
+    };
+    const note = createNote(touching);
+    place(note);
+    const { computedMeasureNumberShift: shift, computedMeasureNumberBox: box } =
+      note;
+
+    align(note);
+    expect(note.computedMeasureNumberShift).toBeCloseTo(shift);
+
+    const high = new NoteElement();
+    high.quantitativeNeume = QuantitativeNeume.Ison;
+    high.ison = Ison.Thi;
+    high.isonOffsetY = -1;
+    align(note, high);
+    expect(note.computedMeasureNumberShift).toBe(0);
+    // Spacing still has the room it reserved.
+    expect(note.computedMeasureNumberBox).toEqual(box);
+
+    // Aligned again without the high ison, as after an edit.
+    align(note);
+    expect(note.computedMeasureNumberShift).toBeCloseTo(shift);
+  });
+
   it('forgets the shift of a number that is no longer drawn', () => {
-    const note = createNote({
-      quantitativeNeume: QuantitativeNeume.Apostrophos,
-      ison: Ison.Thi,
-    });
+    const note = createNote(touching);
     place(note);
     note.measureNumber = null;
     place(note);
@@ -2575,8 +2616,7 @@ describe('beat number layout', () => {
     const left = new NoteElement();
     left.neumeWidth = size * 1.3;
     const note = createNote({
-      quantitativeNeume: QuantitativeNeume.Apostrophos,
-      ison: Ison.Thi,
+      ...touching,
       measureBarLeft: MeasureBar.MeasureBarTop,
     });
     const measure = () => {

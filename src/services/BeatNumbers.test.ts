@@ -90,9 +90,14 @@ describe('beat numbers', () => {
       y: base.y + 0.1,
     });
 
-    // As cleared in the dialog, or saved by an older version.
+    // Placed at the anchor.
     note.measureNumberOffsetX = 0;
     note.measureNumberOffsetY = 0;
+    expect(getBeatNumberPosition(note, 'Neanes')).toEqual(base);
+
+    // Reset in the dialog.
+    note.measureNumberOffsetX = null;
+    note.measureNumberOffsetY = null;
     expect(getBeatNumberPosition(note, 'Neanes').x).toBeCloseTo(base.x - 0.3);
   });
 

@@ -27,7 +27,12 @@ import {
 } from '@/models/InitialMartyriaStyle';
 import { attestedStructures } from '@/models/InitialMartyriaStyle.testData';
 import { styleFromWording } from '@/models/InitialMartyriaStyle.testHelpers';
-import { Fthora, Ison, QuantitativeNeume } from '@/models/Neumes';
+import {
+  Fthora,
+  Ison,
+  MeasureNumber,
+  QuantitativeNeume,
+} from '@/models/Neumes';
 import { PageSetup } from '@/models/PageSetup';
 import {
   BUILT_IN_PARAGRAPH_STYLE_IDS,
@@ -198,6 +203,30 @@ describe('stable lyric acceptance serialization', () => {
       ).toEqual(['', '', '', '']);
     },
   );
+});
+
+describe('beat number offset serialization', () => {
+  it.each([
+    [0, 0],
+    [null, null],
+    [0.5, null],
+  ])('round-trips %s and %s', (x, y) => {
+    const score = new Score();
+    const note = new NoteElement();
+    note.measureNumber = MeasureNumber.Four;
+    note.measureNumberOffsetX = x;
+    note.measureNumberOffsetY = y;
+    score.staff.elements = [note];
+
+    const saved = JSON.parse(
+      JSON.stringify(SaveService.SaveScoreToJson(score)),
+    );
+    const loaded = SaveService.LoadScoreFromJson(saved).staff
+      .elements[0] as NoteElement;
+
+    expect(loaded.measureNumberOffsetX).toBe(x);
+    expect(loaded.measureNumberOffsetY).toBe(y);
+  });
 });
 
 describe('reactive score serialization', () => {

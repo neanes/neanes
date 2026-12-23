@@ -16,6 +16,7 @@ import {
   LineBreakType,
 } from '@/models/Element';
 import { getModeKeyTrailingGlyphGroups } from '@/models/ModeKeys';
+import { isMeasureBarAboveVariant } from '@/models/NeumeReplacements';
 import type { Neume } from '@/models/Neumes';
 import {
   MeasureBar,
@@ -965,7 +966,7 @@ export class ByzHtmlExporter {
       y: element.tertiaryAccidentalOffsetY,
     });
 
-    inner += this.exportNeume(element.measureNumber, indentation + 2, {
+    inner += this.exportNeume(element.drawnMeasureNumber, indentation + 2, {
       x: element.measureNumberOffsetX,
       y: element.measureNumberOffsetY,
     });
@@ -1060,13 +1061,33 @@ export class ByzHtmlExporter {
   ) {
     let inner = '';
 
+    // The martyria's own bars. A bar that layout draws at the line end for the
+    // next line belongs to the note there, which exports it.
+    const measureBarAbove = isMeasureBarAboveVariant(element.measureBarLeft)
+      ? element.measureBarLeft
+      : null;
+    const measureBarBefore =
+      measureBarAbove == null ? element.measureBarLeft : null;
+    const measureBarBeforeSpacing =
+      measureBarBefore != null
+        ? element.computedMeasureBarLeftLeadingSpacing
+        : undefined;
+
+    inner += this.exportNeume(measureBarBefore, indentation + 2);
     inner += this.exportNeume(
       element.tempoLeft,
       indentation + 2,
       NoOffset,
       this.config.classTempo,
+      measureBarBeforeSpacing,
     );
-    inner += this.exportNeume(element.note, indentation + 2);
+    inner += this.exportNeume(
+      element.note,
+      indentation + 2,
+      undefined,
+      undefined,
+      element.tempoLeft == null ? measureBarBeforeSpacing : undefined,
+    );
     inner += this.exportNeume(element.rootSign, indentation + 2);
     inner += this.exportNeume(
       element.fthora,
@@ -1080,6 +1101,7 @@ export class ByzHtmlExporter {
       NoOffset,
       this.config.classTempoAbove,
     );
+    inner += this.exportNeume(measureBarAbove, indentation + 2);
 
     if (element.alignRight) {
       inner += this.exportNeume(
@@ -1103,6 +1125,13 @@ export class ByzHtmlExporter {
       NoOffset,
       this.config.classTempo,
       element.tempoRightSpacing,
+    );
+    inner += this.exportNeume(
+      element.measureBarRight,
+      indentation + 2,
+      undefined,
+      undefined,
+      element.computedMeasureBarRightTrailingSpacing,
     );
 
     let classAttribute = '';

@@ -1,4 +1,9 @@
+import {
+  barFieldKeys,
+  parseBarPropertyKey,
+} from '@/automation/contracts/barProperties';
 import { locateModeKeysInHtml } from '@/ckeditor-plugins/insertmodekey/modekeydata';
+import type { Bar } from '@/models/Bar';
 import { RichTextBoxElement, type ScoreElement } from '@/models/Element';
 import {
   activeRichTextContentKeys,
@@ -20,6 +25,14 @@ export function readElementProperty(
   element: ScoreElement,
   key: string,
 ): unknown {
+  const barKey = parseBarPropertyKey(key);
+  if (barKey !== null) {
+    const bar: Bar | null | undefined = Reflect.get(element, barKey.slot);
+    if (bar == null) {
+      return undefined;
+    }
+    return bar[barFieldKeys[barKey.field]];
+  }
   if (key === 'footnoteReferences' && element instanceof RichTextBoxElement) {
     const references = richFootnoteReferences(element);
     return references.length === 0 ? undefined : references;

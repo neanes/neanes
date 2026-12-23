@@ -19,6 +19,7 @@ import {
   Fthora,
   GorgonNeume,
   Ison,
+  MeasureBar,
   ModeSign,
   QuantitativeNeume,
   TempoSign,
@@ -87,6 +88,64 @@ describe('ByzHtmlExporter', () => {
     expect(quantitativeNeumeIndex).toBeGreaterThan(-1);
     expect(fthoraIndex).toBeGreaterThan(quantitativeNeumeIndex);
     expect(html).toContain('style="margin-left: 6pt;"');
+  });
+
+  it.each([false, true])(
+    'exports the bars of a martyria, with Align Right %s',
+    (alignRight) => {
+      const exporter = new ByzHtmlExporter();
+      const martyria = new MartyriaElement();
+      martyria.alignRight = alignRight;
+      martyria.fthora = Fthora.HardChromaticPa_Top;
+      martyria.measureBarLeft = MeasureBar.MeasureBarTheseos;
+      martyria.computedMeasureBarLeftLeadingSpacing = Unit.fromPt(5);
+      martyria.measureBarRight = MeasureBar.MeasureBarShortDouble;
+      martyria.computedMeasureBarRightTrailingSpacing = Unit.fromPt(7);
+      const pageSetup = new PageSetup();
+      const tags = () => {
+        const html = exporter.exportMartyria(martyria, pageSetup, 0);
+        // The first is the martyria's own.
+        return [...html.matchAll(/<(x-[\w-]+)([^>]*)/g)]
+          .map(
+            ([, tag, attributes]) =>
+              tag + (/margin-left: (\d+)pt/.exec(attributes)?.[1] ?? ''),
+          )
+          .slice(1);
+      };
+
+      let drawn = tags();
+      expect(drawn[0]).toBe('x-bar-th');
+      expect(drawn[1]).toMatch(/^x-m.*5$/);
+      expect(drawn.at(-1)).toBe('x-bar2-s7');
+
+      // The gap is before the first sign after the bar.
+      martyria.tempoLeft = TempoSign.Moderate;
+      drawn = tags();
+      expect(drawn[1]).toMatch(/^x-t.*5$/);
+      expect(drawn[2]).not.toMatch(/5$/);
+
+      // A bar above takes no room and follows the signs below it.
+      martyria.tempoLeft = null;
+      martyria.measureBarLeft = MeasureBar.MeasureBarTopAbove;
+      martyria.measureBarRight = null;
+      drawn = tags();
+      expect(drawn[0]).not.toMatch(/5$/);
+      expect(drawn.at(-1)).toBe('x-bar-s-a');
+    },
+  );
+
+  it('exports a bar that starts the next line once', () => {
+    const martyria = new MartyriaElement();
+    // The end-of-line copy that layout adds for the next neume's bar.
+    martyria.computedMeasureBarRight = MeasureBar.MeasureBarTop;
+
+    const html = new ByzHtmlExporter().exportMartyria(
+      martyria,
+      new PageSetup(),
+      0,
+    );
+
+    expect(html).not.toContain('<x-bar');
   });
 
   it('exports spacing before the right martyria tempo', () => {

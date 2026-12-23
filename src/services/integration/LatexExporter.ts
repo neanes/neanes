@@ -531,20 +531,18 @@ Distance Between Baselines = Lyrics Vertical Offset + Neume Descent + Lyrics Asc
                 note.noteIndicatorOffsetX,
                 note.noteIndicatorOffsetY,
               ),
-              measureNumber: glyphName(note.measureNumber),
+              measureNumber: glyphName(note.drawnMeasureNumber),
               measureNumberOffset: getOffset(
-                note.measureNumber,
+                note.drawnMeasureNumber,
                 note.measureNumberOffsetX,
                 note.measureNumberOffsetY,
               ),
-              measureBarLeft:
-                glyphName(note.measureBarLeft) ??
-                glyphName(note.computedMeasureBarLeft),
+              measureBarLeft: glyphName(note.drawnMeasureBarLeft),
               measureBarRight:
                 glyphName(note.measureBarRight) ??
                 glyphName(note.computedMeasureBarRight),
               measureBarLeftOffset: getOffset(
-                note.measureBarLeft ?? note.computedMeasureBarLeft,
+                note.drawnMeasureBarLeft,
                 note.measureBarLeftOffsetX,
                 note.measureBarLeftOffsetY,
               ),
@@ -616,7 +614,9 @@ Distance Between Baselines = Lyrics Vertical Offset + Neume Descent + Lyrics Asc
               width: toPt(
                 martyria.neumeWidth +
                   martyria.computedMeasureBarLeftLeadingSpacing +
-                  martyria.computedMeasureBarRightTrailingSpacing +
+                  (martyria.isMeasureBarRightTransferred
+                    ? 0
+                    : martyria.computedMeasureBarRightTrailingSpacing) +
                   martyria.quantitativeNeumeSpacing,
               ),
               verticalOffset:
@@ -626,8 +626,10 @@ Distance Between Baselines = Lyrics Vertical Offset + Neume Descent + Lyrics Asc
               note: glyphName(martyria.note),
               rootSign: glyphName(martyria.rootSign),
               fthora: glyphName(martyria.fthora),
-              measureBarLeft: glyphName(martyria.measureBarLeft),
-              measureBarRight: glyphName(martyria.measureBarRight),
+              measureBarLeft: glyphName(martyria.drawnMeasureBarLeft),
+              measureBarRight: glyphName(martyria.drawnMeasureBarRight),
+              measureBarRightIsTransferred:
+                martyria.isMeasureBarRightTransferred || undefined,
               computedMeasureBarLeftOffsetX:
                 martyria.computedMeasureBarLeftOffsetX != 0
                   ? toPt(martyria.computedMeasureBarLeftOffsetX)
@@ -987,6 +989,9 @@ interface LatexMartyriaElement extends LatexBaseElement {
   fthora?: SbmuflGlyphName;
   measureBarLeft?: SbmuflGlyphName;
   measureBarRight?: SbmuflGlyphName;
+  // The end-of-line glyph of a bar that starts the next line, drawn past the
+  // box (which its width and trailing spacing are not part of).
+  measureBarRightIsTransferred?: boolean;
   computedMeasureBarLeftOffsetX?: number;
   computedMeasureBarRightOffsetX?: number;
   computedMeasureBarLeftLeadingSpacing?: number;

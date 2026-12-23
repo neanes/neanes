@@ -1,5 +1,6 @@
 import type { ScoreElement } from '@/models/save/v1/Element';
 
+import type { Bar } from './Bar';
 import { Footers } from './Footers';
 import type { Footnote } from './Footnote';
 import { Headers } from './Headers';
@@ -32,6 +33,7 @@ export class Score {
 
 export class Staff {
   public elements: ScoreElement[] = [];
+  public startBar: Bar | undefined = undefined;
   public lyrics: LyricSetup = new LyricSetup();
 }
 

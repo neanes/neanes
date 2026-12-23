@@ -1484,6 +1484,251 @@
                   </FieldSet>
                 </template>
 
+                <template v-else-if="section.value === 'bars'">
+                  <FieldDescription>
+                    {{
+                      $t(($) => $.dialog.pageSetup.barsDescription, {
+                        ns: 'dialog',
+                      })
+                    }}
+                  </FieldDescription>
+                  <div
+                    class="flex min-h-18 items-center justify-center overflow-hidden whitespace-nowrap rounded-md border bg-white px-3 py-2 text-black"
+                    :style="barSampleStyle"
+                    role="img"
+                    :aria-label="
+                      $t(($) => $.dialog.pageSetup.barSample, { ns: 'dialog' })
+                    "
+                  >
+                    <div
+                      v-for="(element, index) in barSample"
+                      :key="index"
+                      class="inline-flex"
+                      :style="getPreviewGapStyle(element, index, 0)"
+                    >
+                      <NeumeBoxSyllable
+                        v-if="isSyllableElement(element.elementType)"
+                        :note="element as NoteElement"
+                        :page-setup="form"
+                      />
+                      <NeumeBoxMartyria
+                        v-else
+                        :neume="element as MartyriaElement"
+                        :page-setup="form"
+                      />
+                    </div>
+                  </div>
+                  <FieldSet>
+                    <FieldLegend variant="label">
+                      {{
+                        $t(($) => $.dialog.pageSetup.barsMeasuresGroup, {
+                          ns: 'dialog',
+                        })
+                      }}
+                    </FieldLegend>
+                    <FieldGroup class="gap-4">
+                      <Field orientation="horizontal">
+                        <FieldContent>
+                          <FieldLabel for="page-setup-bar-style">{{
+                            $t(($) => $.dialog.pageSetup.barStyle, {
+                              ns: 'dialog',
+                            })
+                          }}</FieldLabel>
+                          <FieldDescription>{{
+                            $t(
+                              barStylePresetDescriptions[form.barStylePreset],
+                              {
+                                ns: 'dialog',
+                              },
+                            )
+                          }}</FieldDescription>
+                        </FieldContent>
+                        <Select
+                          :model-value="form.barStylePreset"
+                          @update:model-value="
+                            selectBarStyle($event as BarStylePreset)
+                          "
+                        >
+                          <SelectTrigger id="page-setup-bar-style"
+                            ><SelectValue
+                          /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem
+                              v-for="[value, label] in barStylePresetOptions"
+                              :key="value"
+                              :value="value"
+                              >{{ $t(label, { ns: 'dialog' }) }}</SelectItem
+                            >
+                          </SelectContent>
+                        </Select>
+                      </Field>
+                      <Field
+                        v-if="barOptionOffered('barMeasureSides')"
+                        orientation="horizontal"
+                      >
+                        <FieldLabel for="page-setup-bar-sides">{{
+                          $t(($) => $.dialog.pageSetup.barMeasureSides, {
+                            ns: 'dialog',
+                          })
+                        }}</FieldLabel>
+                        <Select v-model="form.barMeasureSides">
+                          <SelectTrigger id="page-setup-bar-sides"
+                            ><SelectValue
+                          /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem
+                              v-for="[value, label] in barMeasureSidesOptions"
+                              :key="value"
+                              :value="value"
+                              >{{ $t(label, { ns: 'dialog' }) }}</SelectItem
+                            >
+                          </SelectContent>
+                        </Select>
+                      </Field>
+                      <Field
+                        v-if="barOptionOffered('barPrintBeatNumbers')"
+                        orientation="horizontal"
+                      >
+                        <Checkbox
+                          id="page-setup-bar-print-beat-numbers"
+                          :model-value="form.barPrintBeatNumbers"
+                          @update:model-value="
+                            form.barPrintBeatNumbers = $event === true
+                          "
+                        />
+                        <FieldLabel for="page-setup-bar-print-beat-numbers">{{
+                          $t(($) => $.dialog.pageSetup.barPrintBeatNumbers, {
+                            ns: 'dialog',
+                          })
+                        }}</FieldLabel>
+                      </Field>
+                    </FieldGroup>
+                  </FieldSet>
+                  <FieldSet>
+                    <FieldLegend variant="label">
+                      {{
+                        $t(($) => $.dialog.pageSetup.barsBarsGroup, {
+                          ns: 'dialog',
+                        })
+                      }}
+                    </FieldLegend>
+                    <FieldGroup class="gap-4">
+                      <Field
+                        v-if="barOptionOffered('barHeight')"
+                        orientation="horizontal"
+                      >
+                        <FieldLabel for="page-setup-bar-height">{{
+                          $t(($) => $.dialog.pageSetup.barHeight, {
+                            ns: 'dialog',
+                          })
+                        }}</FieldLabel>
+                        <Select v-model="form.barHeight">
+                          <SelectTrigger id="page-setup-bar-height"
+                            ><SelectValue
+                          /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem
+                              v-for="[value, label] in barHeightOptions"
+                              :key="value"
+                              :value="value"
+                              >{{ $t(label, { ns: 'dialog' }) }}</SelectItem
+                            >
+                          </SelectContent>
+                        </Select>
+                      </Field>
+                      <Field
+                        v-if="barOptionOffered('barMartyriaPlacement')"
+                        orientation="horizontal"
+                      >
+                        <FieldLabel for="page-setup-bar-martyria">{{
+                          $t(($) => $.dialog.pageSetup.barMartyriaPlacement, {
+                            ns: 'dialog',
+                          })
+                        }}</FieldLabel>
+                        <Select v-model="form.barMartyriaPlacement">
+                          <SelectTrigger id="page-setup-bar-martyria"
+                            ><SelectValue
+                          /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem
+                              v-for="[
+                                value,
+                                label,
+                              ] in barMartyriaPlacementOptions"
+                              :key="value"
+                              :value="value"
+                              >{{ $t(label, { ns: 'dialog' }) }}</SelectItem
+                            >
+                          </SelectContent>
+                        </Select>
+                      </Field>
+                      <Field
+                        v-if="
+                          barOptionOffered('barMartyriaIncludesRightAligned')
+                        "
+                        orientation="horizontal"
+                      >
+                        <Checkbox
+                          id="page-setup-bar-martyria-right-aligned"
+                          :model-value="form.barMartyriaIncludesRightAligned"
+                          @update:model-value="
+                            form.barMartyriaIncludesRightAligned =
+                              $event === true
+                          "
+                        />
+                        <FieldLabel
+                          for="page-setup-bar-martyria-right-aligned"
+                          >{{
+                            $t(
+                              ($) =>
+                                $.dialog.pageSetup
+                                  .barMartyriaIncludesRightAligned,
+                              { ns: 'dialog' },
+                            )
+                          }}</FieldLabel
+                        >
+                      </Field>
+                      <Field
+                        v-if="barOptionOffered('barLineBreak')"
+                        orientation="horizontal"
+                      >
+                        <FieldLabel for="page-setup-bar-line-break">{{
+                          $t(($) => $.dialog.pageSetup.barLineBreak, {
+                            ns: 'dialog',
+                          })
+                        }}</FieldLabel>
+                        <Select v-model="form.barLineBreak">
+                          <SelectTrigger id="page-setup-bar-line-break"
+                            ><SelectValue
+                          /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem
+                              v-for="[value, label] in barLineBreakOptions"
+                              :key="value"
+                              :value="value"
+                              >{{ $t(label, { ns: 'dialog' }) }}</SelectItem
+                            >
+                          </SelectContent>
+                        </Select>
+                      </Field>
+                    </FieldGroup>
+                  </FieldSet>
+                  <div v-if="!barStyleOptionsAreDefault(form)">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      @click="restoreBarStyleDefaults(form)"
+                    >
+                      <PhArrowCounterClockwise />
+                      {{
+                        $t(($) => $.dialog.pageSetup.barRestoreDefaults, {
+                          ns: 'dialog',
+                        })
+                      }}
+                    </Button>
+                  </div>
+                </template>
+
                 <template v-else-if="section.value === 'neumeStyles'">
                   <FieldSet>
                     <FieldLegend variant="label">
@@ -1589,7 +1834,9 @@
             v-for="(element, index) in previewNeumes"
             :key="index"
             class="inline-flex"
-            :style="getPreviewGapStyle(element, index)"
+            :style="
+              getPreviewGapStyle(element, index, form.neumeDefaultSpacing)
+            "
           >
             <template v-if="isSyllableElement(element.elementType)">
               <NeumeBoxSyllable
@@ -1658,6 +1905,7 @@ import {
   PhFile,
   PhFloppyDisk,
   PhGearFine,
+  PhLineVertical,
   PhMusicNotes,
   PhPaintBucket,
   PhPalette,
@@ -1710,6 +1958,13 @@ import {
 } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import {
+  BarHeight,
+  BarLineBreak,
+  BarMartyriaPlacement,
+  BarMeasureSides,
+  BarStylePreset,
+} from '@/models/Bar';
 import type { MartyriaElement, TempoElement } from '@/models/Element';
 import { ElementType, NoteElement } from '@/models/Element';
 import type { FootnoteSymbolSequence } from '@/models/FootnoteNumbering';
@@ -1735,6 +1990,19 @@ import {
   resolveParagraphStyle,
 } from '@/models/ParagraphStyle';
 import { PageSetup as PageSetup_v1 } from '@/models/save/v1/PageSetup';
+import type {
+  BarStyleOptions,
+  RememberedBarStyleOptions,
+} from '@/services/BarStyles';
+import {
+  barStyleOptionKeys,
+  barStyleOptionsAreDefault,
+  getBarStyle,
+  getBarStyleSample,
+  loadRememberedBarStyleOptions,
+  restoreBarStyleDefaults,
+  selectBarStylePreset,
+} from '@/services/BarStyles';
 import { fontService } from '@/services/FontService';
 import {
   isValidFootnoteStart,
@@ -1840,22 +2108,31 @@ const previewNoteConfigs = [
   },
 ];
 
+// Layout sets the space beside bars in the score; the previews have no layout.
+function setPreviewBarSpacing(
+  element: NoteElement | MartyriaElement,
+  measureBarSpacing: number,
+) {
+  element.computedMeasureBarLeftLeadingSpacing =
+    element.measureBarLeft != null ? measureBarSpacing : 0;
+  element.computedMeasureBarRightTrailingSpacing =
+    element.measureBarRight != null ? measureBarSpacing : 0;
+}
+
 function createPreviewNote(
   args: Partial<NoteElement>,
   measureBarSpacing: number,
 ): NoteElement {
   const note = new NoteElement();
   Object.assign(note, args);
-  note.computedMeasureBarLeftLeadingSpacing =
-    note.measureBarLeft != null ? measureBarSpacing : 0;
-  note.computedMeasureBarRightTrailingSpacing =
-    note.measureBarRight != null ? measureBarSpacing : 0;
+  setPreviewBarSpacing(note, measureBarSpacing);
   return note;
 }
 
 function getPreviewGapStyle(
-  element: { elementType: ElementType } & Partial<NoteElement>,
+  element: { elementType: ElementType },
   index: number | string,
+  neumeSpacing: number,
 ) {
   const numericIndex = Number(index);
   const glue =
@@ -1863,9 +2140,7 @@ function getPreviewGapStyle(
       ? fontService.getMartyriaGlue(form.value.neumeDefaultFontFamily)
       : fontService.getStandardGlue(form.value.neumeDefaultFontFamily);
 
-  const gapWidth =
-    form.value.neumeDefaultFontSize * glue.width +
-    form.value.neumeDefaultSpacing;
+  const gapWidth = form.value.neumeDefaultFontSize * glue.width + neumeSpacing;
 
   return {
     marginInlineStart: numericIndex > 0 ? withZoom(gapWidth) : undefined,
@@ -1942,6 +2217,11 @@ const sections = [
     icon: PhMusicNotes,
   },
   {
+    value: 'bars',
+    labelSelector: ($) => $.dialog.pageSetup.bars,
+    icon: PhLineVertical,
+  },
+  {
     value: 'neumeStyles',
     labelSelector: ($) => $.dialog.pageSetup.neumeStyles,
     icon: PhPalette,
@@ -1968,6 +2248,46 @@ const directionOptions = new Map<PageDirection, DialogSelector>([
   ['rtl', ($) => $.dialog.pageSetup.rightToLeft],
 ]);
 
+const barStylePresetOptions = new Map<BarStylePreset, DialogSelector>([
+  [BarStylePreset.None, ($) => $.dialog.pageSetup.barStyleBarsOnly],
+  [
+    BarStylePreset.SimonosPetras,
+    ($) => $.dialog.pageSetup.barStyleSimonosPetras,
+  ],
+  [BarStylePreset.Karas, ($) => $.dialog.pageSetup.barStyleKaras],
+]);
+
+const barStylePresetDescriptions: Record<BarStylePreset, DialogSelector> = {
+  [BarStylePreset.None]: ($) => $.dialog.pageSetup.barStyleBarsOnlyDescription,
+  [BarStylePreset.SimonosPetras]: ($) =>
+    $.dialog.pageSetup.barStyleSimonosPetrasDescription,
+  [BarStylePreset.Karas]: ($) => $.dialog.pageSetup.barStyleKarasDescription,
+};
+
+const barHeightOptions = new Map<BarHeight, DialogSelector>([
+  [BarHeight.Half, ($) => $.dialog.pageSetup.barHeightHalf],
+  [BarHeight.Full, ($) => $.dialog.pageSetup.barHeightFull],
+]);
+
+const barMeasureSidesOptions = new Map<BarMeasureSides, DialogSelector>([
+  [BarMeasureSides.End, ($) => $.dialog.pageSetup.barSidesEnd],
+  [BarMeasureSides.Both, ($) => $.dialog.pageSetup.barSidesBoth],
+]);
+
+const barMartyriaPlacementOptions = new Map<
+  BarMartyriaPlacement,
+  DialogSelector
+>([
+  [BarMartyriaPlacement.Above, ($) => $.dialog.pageSetup.barMartyriaAbove],
+  [BarMartyriaPlacement.After, ($) => $.dialog.pageSetup.barMartyriaAfter],
+]);
+
+const barLineBreakOptions = new Map<BarLineBreak, DialogSelector>([
+  [BarLineBreak.End, ($) => $.dialog.pageSetup.barLineBreakEnd],
+  [BarLineBreak.Start, ($) => $.dialog.pageSetup.barLineBreakStart],
+  [BarLineBreak.Both, ($) => $.dialog.pageSetup.barLineBreakBoth],
+]);
+
 const numeralsOptions = new Map<PageNumerals, DialogSelector>([
   ['westernArabic', ($) => $.dialog.pageSetup.westernArabic],
   ['easternArabic', ($) => $.dialog.pageSetup.easternArabic],
@@ -1975,6 +2295,40 @@ const numeralsOptions = new Map<PageNumerals, DialogSelector>([
 
 const form = ref(new PageSetup());
 const footnoteSymbolValid = ref(true);
+// Whether the score's style offers an option (see barStyleOptionKeys).
+function barOptionOffered(key: keyof BarStyleOptions) {
+  return barStyleOptionKeys[form.value.barStylePreset].includes(key);
+}
+// The options to restore when the user selects a style again: the ones last
+// chosen in it, those chosen in it while the dialog is open, and the score's
+// own for its style. Unlike the stored options, these keep every option of a
+// style left while the dialog is open, so going back restores all of them.
+let rememberedBarStyleOptions: RememberedBarStyleOptions =
+  loadRememberedBarStyleOptions();
+function selectBarStyle(preset: BarStylePreset) {
+  rememberedBarStyleOptions = {
+    ...rememberedBarStyleOptions,
+    [form.value.barStylePreset]: getBarStyle(form.value),
+  };
+  selectBarStylePreset(form.value, preset, rememberedBarStyleOptions);
+}
+// Leaves out the score's neume spacing, which could make the sample overflow.
+const barSample = computed(() => {
+  const elements = getBarStyleSample(form.value);
+  elements.forEach((element) =>
+    setPreviewBarSpacing(element, standardGlueWidth.value),
+  );
+  return elements;
+});
+// The sample is drawn at 22px whatever the score's neume size.
+const barSampleStyle = computed(() => ({
+  '--zoom': 22 / form.value.neumeDefaultFontSize,
+}));
+const standardGlueWidth = computed(
+  () =>
+    form.value.neumeDefaultFontSize *
+    fontService.getStandardGlue(form.value.neumeDefaultFontFamily).width,
+);
 const footnoteStartValid = computed(
   () =>
     isValidFootnoteStart(
@@ -2015,9 +2369,7 @@ const neumeBulkColor = ref('#000000');
 
 const previewNeumes = computed(() => {
   const measureBarSpacing =
-    form.value.neumeDefaultFontSize *
-      fontService.getStandardGlue(form.value.neumeDefaultFontFamily).width +
-    form.value.neumeDefaultSpacing;
+    standardGlueWidth.value + form.value.neumeDefaultSpacing;
 
   return [
     {

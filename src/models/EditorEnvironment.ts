@@ -1,3 +1,8 @@
+import type { MeasureDisplay } from '@/models/MeasureDisplay';
+import {
+  DEFAULT_MEASURE_DISPLAY,
+  measureDisplayOptions,
+} from '@/models/MeasureDisplay';
 import type { ZoomFitMode } from '@/models/Workspace';
 import type { PaneEdge, WorkspacePaneId } from '@/models/WorkspacePane';
 import { workspacePaneDefinitions } from '@/models/WorkspacePane';
@@ -35,6 +40,7 @@ export type PersistedEditorEnvironment = Partial<{
   defaultZoom: number;
   defaultZoomFitMode: ZoomFitMode;
   statusBarIsVisible: false;
+  measureDisplay: MeasureDisplay;
   paneLayout: EditorPaneLayout;
   paneAccordionState: PaneAccordionState;
 }>;
@@ -43,6 +49,7 @@ export class EditorEnvironment {
   defaultZoom = 1;
   defaultZoomFitMode: ZoomFitMode | null = null;
   statusBarIsVisible = true;
+  measureDisplay: MeasureDisplay = { ...DEFAULT_MEASURE_DISPLAY };
   paneLayout: EditorPaneLayout | null = null;
   paneAccordionState: PaneAccordionState = {};
 
@@ -54,6 +61,7 @@ export class EditorEnvironment {
     return {
       ...persistZoom(this.defaultZoom, this.defaultZoomFitMode),
       ...(this.statusBarIsVisible ? {} : { statusBarIsVisible: false }),
+      ...persistMeasureDisplay(this.measureDisplay),
       ...persistPaneLayout(this.paneLayout),
       ...persistPaneAccordionState(this.paneAccordionState),
     };
@@ -68,6 +76,16 @@ function persistZoom(
     ...(defaultZoom === 1 ? {} : { defaultZoom }),
     ...(defaultZoomFitMode == null ? {} : { defaultZoomFitMode }),
   };
+}
+
+function persistMeasureDisplay(
+  measureDisplay: MeasureDisplay,
+): PersistedEditorEnvironment {
+  return measureDisplayOptions.every(
+    (option) => measureDisplay[option] === DEFAULT_MEASURE_DISPLAY[option],
+  )
+    ? {}
+    : { measureDisplay };
 }
 
 function persistPaneLayout(

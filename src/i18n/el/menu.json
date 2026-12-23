@@ -37,6 +37,7 @@
     "find": "Αναζήτηση",
     "goToStart": "Μετάβαση στην αρχή",
     "goToEnd": "Μετάβαση στο τέλος",
+    "goToNextMeasureWarning": "Επόμενη Προειδοποίηση Μέτρου",
     "copyElementLink": "Αντιγραφή Συνδέσμου Στοιχείου",
     "preferences": "Προτιμήσεις"
   },
@@ -54,7 +55,11 @@
     "image": "Εικόνα",
     "headersAndFooters": "Κεφαλίδες και Υποσέλιδα",
     "header": "Κεφαλίδα",
-    "footer": "Υποσέλιδο"
+    "footer": "Υποσέλιδο",
+    "bar": "Διαστολή",
+    "subdivision": "Υποδιαίρεση",
+    "barBefore": "Διαστολή Πριν",
+    "subdivisionBefore": "Υποδιαίρεση Πριν"
   },
   "format": {
     "root": "Μορφή",
@@ -69,6 +74,12 @@
     "properties": "Ιδιότητες",
     "lyrics": "Στίχοι",
     "statusBar": "Γραμμή Κατάστασης",
+    "measures": {
+      "root": "Μέτρα",
+      "highlightCurrent": "Επισήμανση Τρέχοντος Μέτρου",
+      "highlightAll": "Επισήμανση Όλων των Μέτρων",
+      "showWarnings": "Εμφάνιση Προειδοποιήσεων"
+    },
     "showDeveloperPanels": "Εμφάνιση Πινάκων Προγραμματιστή",
     "zoom": {
       "root": "Ζουμ",

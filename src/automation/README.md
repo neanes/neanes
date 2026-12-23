@@ -66,6 +66,80 @@ Music-font lettering is available for supported Greek sign wordings. Style
 names are unique within the score. Styles retain their lettering when saved
 and copied.
 
+## Bars and measures
+
+Bars are boundaries, not glyph slots: `barAfter` on any staff element (a bar
+after it) and `barInside` on a neume with a split point such as Running
+Elaphron. MCP exposes each as flat fields: `barAfterRole` (`MeasureEdge` or
+`Subdivision`; null removes the bar), `barAfterGlyph` (the bar's type in Bars
+Only, the one style where it can be set, with `barStylePreset` `None`; there every
+bar needs one, so set it with a new bar or role; it must fit the role: a theseos
+for a `Subdivision`, any other for a `MeasureEdge`),
+`barAfterOffsetX` and `barAfterOffsetY`, and the
+same with `barInside`. The other fields need a bar; changing the role drops the
+saved glyph. A page setup change from Bars Only to another style removes every
+saved glyph in the same undo step, because that style decides how bars look.
+Changing to Bars Only saves the glyph the old style drew on every bar, and moves
+bars to the side of an inline martyria where the old style
+drew them (see `getBarTypeChanges` in `src/services/BarStyleChanges.ts`). Bars
+Only does not use `barHeight`. Copying
+elements between scores changes the copies the same way as a style change,
+except that a bar after a martyria that starts the passage stays after it. Bars Only ignores `barMartyriaPlacement` and
+`barMartyriaIncludesRightAligned`: a bar after a martyria is drawn after it. A
+bar before a martyria is drawn after the element before it, unless it was placed
+on the martyria (`barAfterOnMartyria`, or `onMartyria` on the start bar). Then it
+is drawn directly before the martyria, or above it at half height. Martyriae
+ignore bar offsets, so a bar with one, unless placed on the martyria, is drawn
+after the neume before it. The other
+styles keep that field but ignore it. There, `barMartyriaPlacement` applies to
+right-aligned martyriae only if `barMartyriaIncludesRightAligned` is true;
+otherwise a bar beside one is drawn after the last neume before it. Copying
+elements between scores in Bars Only also copies a bar placed on a martyria that
+starts the range. Copying whole measures in Karas or Bars Only copies the bars at
+both ends, also when one is outside the range (after a martyria or above the next
+neume, say); the opening one is added only if no measure starts there already. In every
+style, a bar that would go above a right-aligned martyria with a `tempo` above it
+is drawn after the martyria.
+
+`Subdivision` is valid for `barAfterRole`, `barInsideRole`, and `set_start_bar`
+only in Bars Only (`barStylePreset: None`) or Karas (`barStylePreset: Karas`),
+where every stretch between bars is a measure. Other
+styles discard subdivisions on paste and page setup changes.
+
+In Simonos Petras (`barStylePreset: SimonosPetras`), only unusual measures are
+marked: `barAfterStartsMeasure` (also on `barInside` and `startBar`) is true on
+the `MeasureEdge` at the start of one, which runs to the next `MeasureEdge`.
+Removing elements keeps what is left of such a measure (see
+`src/services/MarkedMeasures.ts`). Other styles keep the field but ignore it.
+Measures, beat counts and drawn glyphs derive from bars and the
+page setup bar style (`barStylePreset` and its options), so the legacy
+`measureBarLeft`/`measureBarRight` fields are not exposed.
+
+A staff or alternate line that begins with a neume or martyria can also have a
+bar before it, `startBar`. It belongs to the collection, not to an element:
+`get_elements` returns it beside the page's elements, and the `edit_elements`
+action `set_start_bar` sets or clears it. After any other first element the
+bar is that element's `barAfter`.
+
+Edits follow the editor's rules (`src/services/BarEditing.ts`,
+`src/services/elementRemoval.ts`): removing elements keeps bars in place,
+changing a neume to one without a split point moves the bar inside it to
+before it (replacing one also keeps that bar, unless the replacement gives a
+`barInsideRole`, null included), a printed half-height bar directly before a neume with a split point goes
+inside it (except one after a martyria), a bar that could not be drawn
+where it is goes just before the next neume or martyria (see
+`getBarSettlements` in `src/services/BarSettlement.ts`), and in the Simonos Petras
+style a removed note's `measureNumber` moves to the next note. A `barInside` on
+a neume without a split point is rejected.
+
+Where numbers start measures (Simonos Petras), a `measureNumber` is enough to
+form a measure: once its beats are there, the same undo step stores a bar at
+both ends, the first with `barAfterStartsMeasure`. A bar that only starts a
+measure also has `barAfterStartOnly`, which hides it in styles with bars only
+at the end. A stored bar before the number's beats run out ends the measure
+there, with a warning in the editor. Without a number, two such bars mark a
+measure whose beats are drawn if they are a whole 2 to 8.
+
 ## Footnotes
 
 Clients can request `get_rich_text_format` with `topics: ["footnotes"]` for the

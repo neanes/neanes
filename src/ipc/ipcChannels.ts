@@ -1,3 +1,4 @@
+import type { MeasureDisplayOption } from '@/models/MeasureDisplay';
 import type { PageSize } from '@/models/PageSetup';
 import type { Score } from '@/models/save/v1/Score';
 import type { ZoomFitMode } from '@/models/Workspace';
@@ -52,12 +53,14 @@ export enum IpcMainChannels {
   FileMenuFind = 'FileMenuFind',
   FileMenuGoToStart = 'FileMenuGoToStart',
   FileMenuGoToEnd = 'FileMenuGoToEnd',
+  FileMenuGoToNextMeasureWarning = 'FileMenuGoToNextMeasureWarning',
 
   FileMenuWindowPreviousTab = 'FileMenuWindowPreviousTab',
   FileMenuWindowNextTab = 'FileMenuWindowNextTab',
 
   FileMenuViewPaneVisibility = 'FileMenuViewPaneVisibility',
   FileMenuViewStatusBarVisibility = 'FileMenuViewStatusBarVisibility',
+  FileMenuViewMeasureDisplay = 'FileMenuViewMeasureDisplay',
   FileMenuViewResetLayout = 'FileMenuViewResetLayout',
   FileMenuViewZoom = 'FileMenuViewZoom',
 
@@ -70,6 +73,10 @@ export enum IpcMainChannels {
   FileMenuInsertTextBox = 'FileMenuInsertTextBox',
   FileMenuInsertRichTextBox = 'FileMenuInsertRichTextBox',
   FileMenuInsertModeKey = 'FileMenuInsertModeKey',
+  FileMenuInsertBar = 'FileMenuInsertBar',
+  FileMenuInsertSubdivision = 'FileMenuInsertSubdivision',
+  FileMenuInsertBarBefore = 'FileMenuInsertBarBefore',
+  FileMenuInsertSubdivisionBefore = 'FileMenuInsertSubdivisionBefore',
   FileMenuInsertDropCapBefore = 'FileMenuInsertDropCapBefore',
   FileMenuInsertDropCapAfter = 'FileMenuInsertDropCapAfter',
   FileMenuInsertImage = 'FileMenuInsertImage',
@@ -118,9 +125,13 @@ export enum IpcRendererChannels {
   SetCanRedo = 'SetCanRedo',
   SetDeveloperPaneEnabled = 'SetDeveloperPaneEnabled',
   SetCopyElementLinkEnabled = 'SetCopyElementLinkEnabled',
+  SetInsertBarEnabled = 'SetInsertBarEnabled',
+  SetInsertBarBeforeEnabled = 'SetInsertBarBeforeEnabled',
+  SetInsertSubdivisionEnabled = 'SetInsertSubdivisionEnabled',
   SetWorkspaceTabNavigationEnabled = 'SetWorkspaceTabNavigationEnabled',
   SetWorkspacePaneVisibility = 'SetWorkspacePaneVisibility',
   SetStatusBarVisibility = 'SetStatusBarVisibility',
+  SetMeasureDisplay = 'SetMeasureDisplay',
   SetWorkspaceZoomState = 'SetWorkspaceZoomState',
 
   ShowMessageBox = 'ShowMessageBox',
@@ -225,6 +236,11 @@ export interface FileMenuViewPaneVisibilityArgs {
 }
 
 export interface FileMenuViewStatusBarVisibilityArgs {
+  visible?: boolean;
+}
+
+export interface FileMenuViewMeasureDisplayArgs {
+  option: MeasureDisplayOption;
   visible?: boolean;
 }
 

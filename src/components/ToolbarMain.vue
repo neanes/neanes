@@ -398,6 +398,22 @@
           </AppTooltip>
         </div>
       </Toolbar>
+      <div class="toolbar-bars">
+        <div class="toolbar-bars-separator" />
+        <ToolbarBarTypes
+          v-if="barTypesOffered"
+          :neume-keyboard="neumeKeyboard"
+          :selected-type="selectedBarType"
+          @select="$emit('select-bar-type', $event)"
+        />
+        <ToolbarBarButtons
+          v-else
+          :marks-measures="barMarksMeasures"
+          :can-insert-subdivision="canInsertSubdivision"
+          @toggle-after="$emit('toggle-bar', $event)"
+          @toggle-before="$emit('toggle-bar-before', $event)"
+        />
+      </div>
     </div>
     <Toolbar
       class="toolbar-playback-section chrome-toolbar-row chrome-toolbar-row-fit"
@@ -519,8 +535,11 @@ import {
   ToolbarToggleGroup,
   ToolbarToggleItem,
 } from '@/components/ui/toolbar';
+import type { BarStylePreset } from '@/models/Bar';
+import { barTypesAreChosen } from '@/models/Bar';
 import { LineBreakType } from '@/models/Element';
 import { EntryMode } from '@/models/EntryMode';
+import type { MeasureBar } from '@/models/Neumes';
 import { TempoSign } from '@/models/Neumes';
 import {
   formatZoomPercent,
@@ -535,6 +554,8 @@ import { fraction0FormatOptions } from '@/utils/numberFormatOptions';
 import type { ButtonWithMenuOption } from './ButtonWithMenu.types';
 import ButtonWithMenu from './ButtonWithMenu.vue';
 import NeumeIcon from './NeumeIcon.vue';
+import ToolbarBarButtons from './ToolbarBarButtons.vue';
+import ToolbarBarTypes from './ToolbarBarTypes.vue';
 
 const tempoOptions: ButtonWithMenuOption[] = [
   {
@@ -616,6 +637,22 @@ const props = defineProps({
     type: Boolean,
     required: true,
   },
+  barMarksMeasures: {
+    type: Boolean,
+    required: true,
+  },
+  canInsertSubdivision: {
+    type: Boolean,
+    required: true,
+  },
+  barStylePreset: {
+    type: String as PropType<BarStylePreset>,
+    required: true,
+  },
+  selectedBarType: {
+    type: String as PropType<MeasureBar | null>,
+    default: null,
+  },
 });
 
 const emit = defineEmits([
@@ -641,6 +678,9 @@ const emit = defineEmits([
   'print-score',
   'redo',
   'save-score',
+  'select-bar-type',
+  'toggle-bar',
+  'toggle-bar-before',
   'toggle-line-break',
   'toggle-page-break',
   'undo',
@@ -651,6 +691,10 @@ const emit = defineEmits([
 ]);
 
 const { t } = useTranslation();
+// Bars Only has a button for each bar type; the other styles choose the type,
+// so they have Bar and Subdivision.
+const barTypesOffered = computed(() => barTypesAreChosen(props.barStylePreset));
+
 const ZOOM_COMPARISON_EPSILON = 0.000001;
 const zoomOptions = ZOOM_LEVELS;
 const zoomText = ref('');
@@ -814,22 +858,34 @@ function resetZoomInput() {
   flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
-
-  --toolbar-left-min-width: 42rem;
 }
 
 .toolbar-left {
   display: grid;
-  flex: 0 1 var(--toolbar-left-min-width);
-  grid-template-columns: max-content max-content max-content minmax(0, 1fr);
+  flex: none;
+  grid-template-columns: repeat(5, max-content);
   row-gap: 3px;
-  max-width: 100%;
-  min-width: min(100%, var(--toolbar-left-min-width));
+}
+
+/* The bar controls of the style span both rows at the end, so the rest of the
+ * toolbar stays put when the style changes. */
+.toolbar-bars {
+  display: flex;
+  grid-column: 5;
+  grid-row: 1 / span 2;
+  align-items: center;
+}
+
+.toolbar-bars-separator {
+  align-self: stretch;
+  width: 1px;
+  margin: 2px 6px;
+  background: var(--chrome-separator);
 }
 
 .row {
   display: grid;
-  grid-column: 1 / -1;
+  grid-column: 1 / span 4;
   grid-template-columns: subgrid;
   align-items: center;
 }

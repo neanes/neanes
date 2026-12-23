@@ -210,12 +210,20 @@
         </ToolbarButton>
       </AppTooltip>
       <ToolbarSeparator />
+      <AppTooltip
+        v-if="measureNumbersCounted"
+        :tooltip="tooltip(MeasureNumber.Two)"
+      >
+        <ToolbarButton
+          variant="secondary"
+          class="chrome-button"
+          @click="$emit('update:measureNumber', MeasureNumber.Two)"
+        >
+          <NeumeIcon name="measure-number-2" />
+        </ToolbarButton>
+      </AppTooltip>
       <ButtonWithMenu
-        :options="barlineMenuOptions"
-        :tooltip="tooltip(MeasureBar.MeasureBarRight)"
-        @select="$emit('update:measureBar', $event)"
-      />
-      <ButtonWithMenu
+        v-else
         :options="measureNumberMenuOptions"
         :tooltip="tooltip(MeasureNumber.Two)"
         @select="$emit('update:measureNumber', $event)"
@@ -575,7 +583,6 @@ import {
   getFthoraLabelSelector,
   getGorgonNeumeLabelSelector,
   getIsonLabelSelector,
-  getMeasureBarLabelSelector,
   getNoteIndicatorLabelSelector,
   getTimeNeumeLabelSelector,
   getVocalExpressionNeumeLabelSelector,
@@ -592,7 +599,6 @@ import {
   Fthora,
   GorgonNeume,
   Ison,
-  MeasureBar,
   MeasureNumber,
   NeumeSelection,
   NoteIndicator,
@@ -604,6 +610,7 @@ import {
 } from '@/models/Neumes';
 import type { PageSetup } from '@/models/PageSetup';
 import { ScaleNote } from '@/models/Scales';
+import { beatNumbersAreCounted } from '@/services/MeasureDerivation';
 import type { NeumeKeyboard } from '@/services/NeumeKeyboard';
 import { isOneOf } from '@/utils/isOneOf';
 
@@ -615,7 +622,6 @@ type ToolbarNeumeTooltipNeume =
   | TimeNeume
   | VocalExpressionNeume
   | GorgonNeume
-  | MeasureBar
   | NoteIndicator
   | Ison
   | Tie.YfenBelow
@@ -627,7 +633,6 @@ const fthoraValues = Object.values(Fthora);
 const timeNeumeValues = Object.values(TimeNeume);
 const vocalExpressionNeumeValues = Object.values(VocalExpressionNeume);
 const gorgonNeumeValues = Object.values(GorgonNeume);
-const measureBarValues = Object.values(MeasureBar);
 const noteIndicatorValues = Object.values(NoteIndicator);
 const isonValues = Object.values(Ison);
 const neumeSelectionValues = Object.values(NeumeSelection);
@@ -764,33 +769,6 @@ const sharpMenuOptions: ButtonWithMenuOption[] = [
   },
 ];
 
-const barlineMenuOptions: ButtonWithMenuOption[] = [
-  {
-    neume: MeasureBar.MeasureBarShortTheseos,
-    icon: 'barline-short-theseos',
-  },
-  {
-    neume: MeasureBar.MeasureBarShortDouble,
-    icon: 'barline-short-double',
-  },
-  {
-    neume: MeasureBar.MeasureBarTop,
-    icon: 'barline-short-single',
-  },
-  {
-    neume: MeasureBar.MeasureBarTheseos,
-    icon: 'barline-theseos',
-  },
-  {
-    neume: MeasureBar.MeasureBarDouble,
-    icon: 'barline-double',
-  },
-  {
-    neume: MeasureBar.MeasureBarRight,
-    icon: 'barline-single',
-  },
-];
-
 const measureNumberMenuOptions: ButtonWithMenuOption[] = [
   {
     neume: MeasureNumber.Eight,
@@ -901,7 +879,6 @@ const emit = defineEmits([
   'update:innerNeume',
   'update:ison',
   'update:klasma',
-  'update:measureBar',
   'update:measureNumber',
   'update:secondaryAccidental',
   'update:secondaryFthora',
@@ -976,6 +953,12 @@ const argonDisabled = computed(
 
 const isonDisabled = computed(() =>
   restNeumes.includes(props.element.quantitativeNeume),
+);
+
+// Where beat numbers are counted from the bars, any number asks for the count,
+// so the button is a toggle instead of a menu of numbers.
+const measureNumbersCounted = computed(() =>
+  beatNumbersAreCounted(props.pageSetup),
 );
 
 const spathiDisabled = computed(
@@ -1067,12 +1050,10 @@ function translateNeumeDisplayName(neume: ToolbarNeumeTooltipNeume) {
       return t(($) => $.toolbar.neume.flat, { ns: 'toolbar' });
     case Accidental.Sharp_2_Left:
       return t(($) => $.toolbar.neume.sharp, { ns: 'toolbar' });
-    case MeasureBar.MeasureBarRight:
-      return t(($) => $.toolbar.common.measureBar, { ns: 'toolbar' });
     case MeasureNumber.Two:
-      return t(($) => $.toolbar.neume.measureNumber, {
-        ns: 'toolbar',
-      });
+      return measureNumbersCounted.value
+        ? t(($) => $.toolbar.neume.measureNumberCounted, { ns: 'toolbar' })
+        : t(($) => $.toolbar.neume.measureNumber, { ns: 'toolbar' });
     case NoteIndicator.Pa:
       return t(($) => $.toolbar.neume.noteIndicator, {
         ns: 'toolbar',
@@ -1099,10 +1080,6 @@ function translateNeumeDisplayName(neume: ToolbarNeumeTooltipNeume) {
 
   if (isOneOf(gorgonNeumeValues, neume)) {
     return t(getGorgonNeumeLabelSelector(neume), { ns: 'model' });
-  }
-
-  if (isOneOf(measureBarValues, neume)) {
-    return t(getMeasureBarLabelSelector(neume), { ns: 'model' });
   }
 
   if (isOneOf(noteIndicatorValues, neume)) {

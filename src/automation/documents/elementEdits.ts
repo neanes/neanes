@@ -28,10 +28,20 @@ import { modeKeyTemplateFields, modeKeyTemplates } from '@/models/ModeKeys';
 import {
   getSecondaryNeume,
   getTertiaryNeume,
+  isMeasureBarAbove,
 } from '@/models/NeumeReplacements';
-import type { Fthora } from '@/models/Neumes';
+import type { Fthora, QuantitativeNeume } from '@/models/Neumes';
+import { Staff } from '@/models/Staff';
 import type { Workspace } from '@/models/Workspace';
+import type { BarList } from '@/services/BarEditing';
 import {
+  applyBarChanges,
+  getBarChangesForNeumeChange,
+  getBarChangesForReplacement,
+  getOwnedBar,
+} from '@/services/BarEditing';
+import {
+  createBarChangeCommands,
   createMartyriaUpdateCommand,
   createNoteUpdateCommand,
 } from '@/services/elementEditing';
@@ -40,6 +50,7 @@ import {
   getFthoraChange,
   getMartyriaAlignmentChange,
 } from '@/services/elementEditing';
+import { getInsertionChanges } from '@/services/elementInsertion';
 import {
   createFootnote,
   elementFootnoteIds,
@@ -67,6 +78,7 @@ import {
   type ElementEditBatch,
   elementEditPropertySchemas,
 } from '../contracts/elementEditSchema';
+import { applyBarProperties, removalBarEdits, setStartBar } from './barEdits';
 import type { ElementDiscovery } from './elementDiscovery';
 import {
   childCollections,
@@ -158,6 +170,8 @@ export function planElementEdits(
   const collections = new Map<ScoreElement[], ScoreElement[]>();
   const refs = new Map<string, ScoreElement>();
   const created: ElementEditPlan['created'] = [];
+  // Each draft collection that can have a start bar, with it.
+  const barLists = new Map<ScoreElement[], BarList>();
   const declaredIds = new Set<string>();
   const fontFamilies = new Set<string>();
   const lyricSetup = { ...workspace.score.staff.lyrics };
@@ -191,12 +205,26 @@ export function planElementEdits(
       for (const [key, children] of Object.entries(childCollections(element))) {
         Reflect.set(copy, key, cloneCollection(children));
       }
+      if (copy instanceof AlternateLineElement) {
+        barLists.set(copy.elements, copy);
+      }
       return copy;
     });
     collections.set(elements, draft);
     return draft;
   };
-  const staff = cloneCollection(workspace.score.staff.elements);
+  const staffOriginals = new Map<BarList, Staff>();
+  const cloneStaff = (original: Staff) => {
+    const elements = cloneCollection(original.elements);
+    const list: BarList = { elements, startBar: toRaw(original.startBar) };
+    barLists.set(elements, list);
+    staffOriginals.set(list, original);
+    return elements;
+  };
+  // Headers, footers and annotations have no bars.
+  const barListOf = (elements: ScoreElement[]): BarList =>
+    barLists.get(elements) ?? { elements, startBar: null };
+  const staff = cloneStaff(workspace.score.staff);
   const roots = new Map<string, ScoreElement[]>([['staff', staff]]);
   const footnotes = [...workspace.score.footnotes];
   const markerUpdates = new Map<Footnote, string | null>();
@@ -207,7 +235,7 @@ export function planElementEdits(
     [lyricSetup, workspace.score.staff.lyrics],
   ]);
   for (const body of footnotes) {
-    const elements = cloneCollection(body.staff.elements);
+    const elements = cloneStaff(body.staff);
     roots.set(`footnotes.${body.id}`, elements);
     const setup = { ...body.staff.lyrics };
     lyricSetups.set(elements, setup);
@@ -392,6 +420,8 @@ export function planElementEdits(
     if (element instanceof ImageBoxElement && typeof update.data === 'string') {
       element.data = update.data;
     }
+    // Bar fields edit one Bar value per slot (barAfter, barInside).
+    applyBarProperties(element, update, workspace.score.pageSetup);
     // Apply setters in model-schema order, regardless of JSON key order.
     for (const key of Object.keys(schema.shape)) {
       if (Object.hasOwn(update, key)) {
@@ -440,6 +470,9 @@ export function planElementEdits(
       }
       declaredIds.add(id);
       refs.set(`@${id}`, element);
+    }
+    if (element instanceof AlternateLineElement) {
+      barLists.set(element.elements, element);
     }
     created.push({ clientId: id ?? null, element });
     return element;
@@ -586,7 +619,7 @@ export function planElementEdits(
         }
         const body = createFootnote(reference, action.elements.length === 0);
         footnotes.push(body);
-        const elements = cloneCollection(body.staff.elements);
+        const elements = cloneStaff(body.staff);
         const setup = { ...body.staff.lyrics };
         lyricSetups.set(elements, setup);
         lyricOriginals.set(setup, body.staff.lyrics);
@@ -619,11 +652,18 @@ export function planElementEdits(
       if (index > collection.length) {
         throw new Error('INVALID_ELEMENT_RANGE');
       }
-      collection.splice(
-        index,
-        0,
-        ...action.elements.map((item) => create(item, undefined, collection)),
+      const inserted = action.elements.map((item) =>
+        create(item, undefined, collection),
       );
+      applyBarChanges(
+        getInsertionChanges(
+          barListOf(collection),
+          index,
+          inserted,
+          workspace.score.pageSetup,
+        ),
+      );
+      collection.splice(index, 0, ...inserted);
     } else if (action.action === 'update') {
       const element = resolve(action.elementRef);
       if (element.elementType !== action.elementType) {
@@ -634,6 +674,23 @@ export function planElementEdits(
         action.reset.length === 0
       ) {
         throw new Error('INVALID_ELEMENT_EDIT');
+      }
+      // Like the editor: a new neume without a split point moves the bar
+      // inside it to before it, unless the patch sets that bar itself.
+      if (
+        element instanceof NoteElement &&
+        typeof action.properties.quantitativeNeume === 'string' &&
+        ![...Object.keys(action.properties), ...action.reset].some((key) =>
+          key.startsWith('barInside'),
+        )
+      ) {
+        applyBarChanges(
+          getBarChangesForNeumeChange(
+            barListOf(location(element).collection),
+            element,
+            action.properties.quantitativeNeume as QuantitativeNeume,
+          ),
+        );
       }
       applyProperties(element, action.properties, action.reset);
     } else if (action.action === 'replace' || action.action === 'remove') {
@@ -654,6 +711,29 @@ export function planElementEdits(
           action.element.properties,
         );
       }
+      if (replacement === null) {
+        removalBarEdits(
+          barListOf(collection),
+          [element],
+          workspace.score.pageSetup,
+        );
+      } else if (
+        action.action === 'replace' &&
+        !(
+          element instanceof NoteElement &&
+          Object.hasOwn(action.element.properties, 'barInsideRole')
+        )
+      ) {
+        // A replaced neume passes on the bar inside it, unless the replacement
+        // sets or clears that bar. A replaced martyria unmarks the bar on it.
+        applyBarChanges(
+          getBarChangesForReplacement(
+            barListOf(collection),
+            element,
+            replacement,
+          ),
+        );
+      }
       collection.splice(
         index,
         1,
@@ -662,7 +742,18 @@ export function planElementEdits(
     } else if (action.action === 'remove_range') {
       const collection = resolveCollection(action.collection);
       const removed = range(collection, action.start, action.end);
+      removalBarEdits(
+        barListOf(collection),
+        removed,
+        workspace.score.pageSetup,
+      );
       collection.splice(action.start, removed.length);
+    } else if (action.action === 'set_start_bar') {
+      const list = barLists.get(resolveCollection(action.collection));
+      if (list === undefined) {
+        throw new Error('INVALID_ELEMENT_COLLECTION');
+      }
+      setStartBar(list, action.bar, workspace.score.pageSetup);
     } else if (action.action === 'set_staff_lyrics') {
       const collection = resolveCollection(action.collection);
       const setup = lyricSetups.get(collection)!;
@@ -751,6 +842,14 @@ export function planElementEdits(
           (note.tertiaryAccidental != null || note.tertiaryFthora != null)
         ) {
           throw new Error('INVALID_NEUME_COMBINATION');
+        }
+        if (
+          note.barInside != null &&
+          !isMeasureBarAbove(note.quantitativeNeume)
+        ) {
+          throw new Error(
+            'INVALID_ELEMENT_EDIT: barInside needs a neume with a split point, such as RunningElaphron; use barAfter on the previous element instead.',
+          );
         }
         validate(note.annotations, [ElementType.Annotation], depth + 1);
         validate(note.alternateLines, [ElementType.AlternateLine], depth + 1);
@@ -848,6 +947,15 @@ export function planElementEdits(
           target: original,
           newValues: setup,
         }),
+      );
+    }
+  }
+  for (const [list, original] of staffOriginals) {
+    if (list.startBar !== toRaw(original.startBar)) {
+      commands.push(
+        ...createBarChangeCommands([
+          { list: original, key: 'startBar', value: list.startBar },
+        ]),
       );
     }
   }
@@ -968,6 +1076,16 @@ export function applyElementEdits(workspace: Workspace, plan: ElementEditPlan) {
     ],
     toRaw,
   );
+  const barOwner = workspace.selectedBarOwner;
+  if (
+    barOwner != null &&
+    (getOwnedBar(barOwner) == null ||
+      !(barOwner instanceof Staff
+        ? workspace.score.staves.includes(barOwner)
+        : reachable.has(toRaw(barOwner))))
+  ) {
+    workspace.selectedBarOwner = null;
+  }
   for (const key of [
     'selectedElement',
     'selectedLyrics',

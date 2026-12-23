@@ -10,6 +10,8 @@
       :neume="getMeasureBarLeft!"
       :style="measureBarLeftStyle"
       class="measure-bar"
+      :class="{ 'selected-bar': isLeftBarSelected }"
+      @mousedown.left.exact="onPressBar($event, measureBarLeftSource)"
     />
     <Neume
       v-if="note.vareia && !pageSetup.melkiteRtl"
@@ -77,19 +79,57 @@
     <Neume v-if="hasIson" :neume="note.ison!" :style="isonStyle" />
     <Neume
       v-if="hasMeasureNumber"
-      :neume="note.measureNumber!"
+      :neume="note.drawnMeasureNumber!"
       :style="measureNumberStyle"
     />
+    <Neume
+      v-else-if="unprintedNumber != null"
+      class="unprinted-number"
+      :neume="unprintedNumber"
+      :style="measureNumberStyle"
+    />
+    <span v-else-if="needsNumber" class="uncounted-number">?</span>
     <Neume
       v-if="hasMeasureBarLeft && isMeasureBarAbove"
       :neume="getMeasureBarLeft!"
       :style="measureBarLeftStyle"
+      :class="{ 'selected-bar': isLeftBarSelected }"
+      @mousedown.left.exact="onPressBar($event, measureBarLeftSource)"
     />
+    <Popover v-if="barWarning != null">
+      <PopoverTrigger as-child>
+        <button
+          type="button"
+          class="bar-warning"
+          :class="{ inside: barWarning.inside }"
+          :aria-label="barWarning.message"
+          :title="barWarning.message"
+          @mousedown.stop
+          @click.stop
+        >
+          <PhWarning weight="fill" size="100%" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent class="flex w-72 flex-col items-start gap-2 text-sm">
+        <p>{{ barWarning.message }}</p>
+        <Button
+          v-for="(action, i) in barWarning.actions"
+          :key="action.change"
+          size="sm"
+          :variant="i === 0 ? 'default' : 'outline'"
+          @click="emit('fit-measure', barWarning.measure, action.change)"
+        >
+          {{ action.label }}
+        </Button>
+      </PopoverContent>
+    </Popover>
     <Neume
       v-if="hasMeasureBarRight"
       :neume="getMeasureBarRight!"
       :style="measureBarRightStyle"
       class="measure-bar"
+      :class="{ 'selected-bar': isRightBarSelected }"
+      @mousedown.left.exact="onPressBar($event, measureBarRightSource)"
     />
     <Neume v-if="hasTie" :neume="note.tie!" :style="tieStyle" />
     <Neume
@@ -101,10 +141,19 @@
 </template>
 
 <script setup lang="ts">
+import { PhWarning } from '@phosphor-icons/vue';
 import type { PropType, StyleValue } from 'vue';
-import { computed } from 'vue';
+import { computed, toRaw } from 'vue';
 
 import Neume from '@/components/NeumeGlyph.vue';
+import type { BarWarningView } from '@/components/ScorePageContent.types';
+import { Button } from '@/components/ui/button';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
+import type { Bar } from '@/models/Bar';
 import type { NoteElement } from '@/models/Element';
 import {
   QuantitativeNeume,
@@ -112,6 +161,10 @@ import {
   VocalExpressionNeume,
 } from '@/models/Neumes';
 import type { PageSetup } from '@/models/PageSetup';
+import { fontService } from '@/services/FontService';
+import type { Measure } from '@/services/MeasureDerivation';
+import { numbersAreHidden } from '@/services/MeasureNumbers';
+import type { MeasureFix } from '@/services/NumberedMeasures';
 import { withZoom } from '@/utils/withZoom';
 
 const props = defineProps({
@@ -127,11 +180,55 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  selectedBar: {
+    type: Object as PropType<Bar | null>,
+    default: null,
+  },
+  // Whether the note is shown for editing, with marks that are not printed.
+  editing: {
+    type: Boolean,
+    default: false,
+  },
+  // Editor-only measure feedback.
+  barWarning: {
+    type: Object as PropType<BarWarningView | null>,
+    default: null,
+  },
 });
 
 // Emitted on mouse press, not click: the press blurs an edited lyric, and the
 // layout that follows can replace this element, so a click may never arrive.
-defineEmits(['select-single', 'select-range']);
+const emit = defineEmits<{
+  'select-single': [];
+  'select-range': [];
+  'select-bar': [bar: Bar];
+  'fit-measure': [measure: Measure, change: MeasureFix];
+}>();
+
+// The bars drawn in each slot, for selecting a bar from its glyph. A bar the
+// layout draws at a line start for a martyria before it has no source.
+const measureBarLeftSource = computed(() => props.note.measureBarLeftSource);
+const measureBarRightSource = computed(
+  () =>
+    props.note.measureBarRightSource ??
+    props.note.computedMeasureBarRightSource,
+);
+
+function isSameBar(bar: Bar | null) {
+  return bar != null && toRaw(bar) === toRaw(props.selectedBar);
+}
+
+const isLeftBarSelected = computed(() => isSameBar(measureBarLeftSource.value));
+const isRightBarSelected = computed(() =>
+  isSameBar(measureBarRightSource.value),
+);
+
+function onPressBar(event: MouseEvent, bar: Bar | null) {
+  if (bar != null) {
+    event.stopPropagation();
+    emit('select-bar', bar);
+  }
+}
 
 const hasVocalExpressionNeume = computed(
   () => props.note.vocalExpressionNeume != null,
@@ -152,9 +249,7 @@ const hasTertiaryAccidental = computed(
   () => props.note.tertiaryAccidental != null,
 );
 const hasMeasureBarLeft = computed(
-  () =>
-    props.note.measureBarLeft != null ||
-    props.note.computedMeasureBarLeft != null,
+  () => props.note.drawnMeasureBarLeft != null,
 );
 const hasMeasureBarRight = computed(
   () =>
@@ -166,23 +261,25 @@ const hasTransferredMeasureBarRight = computed(
     props.note.measureBarRight == null &&
     props.note.computedMeasureBarRight != null,
 );
-const getMeasureBarLeft = computed(() =>
-  props.note.measureBarLeft
-    ? props.note.measureBarLeft
-    : props.note.computedMeasureBarLeft,
-);
+const getMeasureBarLeft = computed(() => props.note.drawnMeasureBarLeft);
 const getMeasureBarRight = computed(() =>
   props.note.measureBarRight
     ? props.note.measureBarRight
     : props.note.computedMeasureBarRight,
 );
 const isMeasureBarAbove = computed(() =>
-  (props.note.measureBarLeft
-    ? props.note.measureBarLeft
-    : props.note.computedMeasureBarLeft
-  )?.endsWith('Above'),
+  props.note.drawnMeasureBarLeft?.endsWith('Above'),
 );
-const hasMeasureNumber = computed(() => props.note.measureNumber != null);
+const hasMeasureNumber = computed(() => props.note.drawnMeasureNumber != null);
+// Where the style does not print numbers, the editor still shows them.
+const unprintedNumber = computed(() =>
+  props.editing && numbersAreHidden(props.pageSetup)
+    ? props.note.measureNumber
+    : null,
+);
+const needsNumber = computed(
+  () => props.editing && props.note.needsMeasureNumber,
+);
 const hasIson = computed(() => props.note.ison != null);
 const hasTie = computed(() => props.note.tie != null);
 
@@ -297,6 +394,15 @@ const tertiaryAccidentalStyle = computed(() => {
   } as StyleValue;
 });
 
+// Layout sets the space between a neume and its bars, but it does not lay out
+// alternate lines: there it is the gap that AlternateLine puts between neumes,
+// so that a bar is centered between them.
+const alternateLineBarSpacing = computed(
+  () =>
+    fontService.getStandardGlue(props.pageSetup.neumeDefaultFontFamily).width *
+    props.pageSetup.alternateLineDefaultFontSize,
+);
+
 const measureBarLeftStyle = computed(() => {
   return {
     color: props.pageSetup.measureBarDefaultColor,
@@ -306,7 +412,11 @@ const measureBarLeftStyle = computed(() => {
     transform: `translateX(${withZoom(
       props.note.computedMeasureBarLeftOffsetX,
     )})`,
-    marginInlineEnd: withZoom(props.note.computedMeasureBarLeftLeadingSpacing),
+    marginInlineEnd: withZoom(
+      props.alternateLine && !isMeasureBarAbove.value
+        ? alternateLineBarSpacing.value
+        : props.note.computedMeasureBarLeftLeadingSpacing,
+    ),
     ...offsetStyle(
       props.note.measureBarLeftOffsetX,
       props.note.measureBarLeftOffsetY,
@@ -350,7 +460,9 @@ const measureBarRightStyle = computed(() => {
       props.note.computedMeasureBarRightOffsetX,
     )})`,
     marginInlineStart: withZoom(
-      props.note.computedMeasureBarRightTrailingSpacing,
+      props.alternateLine
+        ? alternateLineBarSpacing.value
+        : props.note.computedMeasureBarRightTrailingSpacing,
     ),
     ...offsetStyle(
       props.note.measureBarRightOffsetX,
@@ -482,6 +594,46 @@ const tieStyle = computed(() => {
 
 <!-- Add "scoped" attribute to limit CSS to this component only -->
 <style scoped>
+/* A beat number that is not printed. */
+.unprinted-number {
+  opacity: 0.35;
+}
+
+/* A measure without a number: its beats are not a whole 2 to 8. */
+.uncounted-number {
+  position: absolute;
+  inset-inline-start: 0;
+  top: 0;
+  font-family: var(--font-sans);
+  font-size: calc(14px * var(--zoom, 1));
+  line-height: 1;
+  opacity: 0.6;
+}
+
+/* A measure warning: an amber triangle above the bar or the last neume. */
+.bar-warning {
+  position: absolute;
+  z-index: 1;
+  inset-inline-start: 100%;
+  top: calc(-6px * var(--zoom, 1));
+  width: calc(12px * var(--zoom, 1));
+  height: calc(12px * var(--zoom, 1));
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--chrome-paper-warning);
+  cursor: pointer;
+  transform: translateX(-50%);
+}
+
+.bar-warning.inside {
+  inset-inline-start: 50%;
+}
+
+.selected-bar {
+  background-color: var(--chrome-paper-selection);
+}
+
 .neume {
   cursor: default;
   position: relative;

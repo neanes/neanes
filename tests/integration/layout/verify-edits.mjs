@@ -345,18 +345,21 @@ async function verifyBarNeumeClick({
   editor,
   evaluate,
   insertText,
+  key,
+  select,
 }) {
-  // The second and fourth notes in verify-layout.byzx start on the same line.
+  // The second and fifth notes in verify-layout.byzx start on the same line,
+  // and the fifth draws the bar before it.
   // Edit before the general scenario moves them.
   const { lyricId, barId, sameLine, hasBar } = await editor(`
     const notes = e.elements.value.filter((x) => x.elementType === 'Note');
     const lyric = notes[1];
-    const bar = notes[3];
+    const bar = notes[4];
     return {
       lyricId: lyric.id,
       barId: bar.id,
       sameLine: lyric.page === bar.page && lyric.line === bar.line,
-      hasBar: bar.measureBarRight != null,
+      hasBar: bar.measureBarLeft != null,
     };
   `);
   assert.ok(
@@ -366,6 +369,13 @@ async function verifyBarNeumeClick({
   const lyricBox = `document.querySelector('#element-${lyricId} .lyrics')`;
   const barNeume = `document.querySelector('#element-${barId} .syllable-box')`;
   const lyric = 'καλλιφωνότατα';
+
+  // Every layout of its line replaces the node of a note with an indicator.
+  const toggleIndicator = async () => {
+    await select(`elements.findIndex((x) => x.id === ${barId})`);
+    await key('KeyQ');
+  };
+  await edit('add a note indicator', toggleIndicator);
 
   await edit('commit lyrics by clicking a neume with a bar', async () => {
     await click(lyricBox, 'lyric before a bar');
@@ -409,6 +419,7 @@ async function verifyBarNeumeClick({
       'The bar neume was not selected after its node was replaced',
     );
   });
+  await edit('remove the note indicator', toggleIndicator);
 }
 
 // A layout can slide a pressed neume away from the pointer, so that the button

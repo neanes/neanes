@@ -27,6 +27,12 @@ export function getAffectedObjects(command: Command) {
 // null when they are unknown.
 type ChangeListener = (affected: readonly object[] | null) => void;
 
+/**
+ * Makes commands that complete an edit, after its own commands have run. They
+ * join the edit's undo step.
+ */
+type FollowUp = () => Command[];
+
 interface HistoryEntry {
   commands: Command[];
   beforeStateId: number;
@@ -88,7 +94,11 @@ export class CommandService {
   private listeners = new Set<HistoryListener>();
   private changeListeners = new Set<ChangeListener>();
 
-  constructor(private contentChanges = new ContentChangeTracker()) {}
+  constructor(
+    private contentChanges = new ContentChangeTracker(),
+    // Run in order, each after the changes of the one before.
+    private readonly followUps: readonly FollowUp[] = [],
+  ) {}
 
   private get canUndo() {
     return this.index > -1;
@@ -140,6 +150,37 @@ export class CommandService {
 
   public executeAsBatch(batch: Command[], noHistory: boolean = false) {
     const beforeStateId = this.contentChanges.stateId;
+    const applied = this.run(batch);
+    if (applied.length === 0) {
+      return;
+    }
+    try {
+      if (!noHistory) {
+        for (const followUp of this.followUps) {
+          applied.push(...this.run(followUp()));
+        }
+      }
+    } finally {
+      // The edit itself is applied, so record it even if the follow-up fails.
+      this.contentChanges.markChanged();
+
+      // Remove everything after the current index
+      // and push the new commands
+      if (!noHistory) {
+        this.commandHistory = this.commandHistory.slice(0, this.index + 1);
+        this.commandHistory.push({
+          commands: applied,
+          beforeStateId,
+          afterStateId: this.contentChanges.stateId,
+        });
+        this.index++;
+        this.notify();
+      }
+    }
+  }
+
+  // Runs the commands and returns those that changed something.
+  private run(batch: Command[]) {
     const applied: Command[] = [];
     try {
       for (const command of batch) {
@@ -158,24 +199,7 @@ export class CommandService {
     for (const command of applied) {
       this.notifyChanged(command);
     }
-
-    if (applied.length === 0) {
-      return;
-    }
-    this.contentChanges.markChanged();
-
-    // Remove everything after the current index
-    // and push the new commands
-    if (!noHistory) {
-      this.commandHistory = this.commandHistory.slice(0, this.index + 1);
-      this.commandHistory.push({
-        commands: applied,
-        beforeStateId,
-        afterStateId: this.contentChanges.stateId,
-      });
-      this.index++;
-      this.notify();
-    }
+    return applied;
   }
 
   public undo() {

@@ -170,20 +170,25 @@ export async function checkFootnoteMarkerCollisionSpacing(
 ) {
   for (const rtl of [false, true]) {
     for (const scenario of [
+      // The bar is stored after the first note (barAfter) and drawn
+      // between the two; the marker sits on the note before or after it. The
+      // bar style draws the glyph: a double bar needs a measure with a
+      // subdivision, so a third note follows the two.
       {
         bar: 'MeasureBarRight',
-        edge: 'measureBarRight',
+        role: 'MeasureEdge',
         anchor: 0,
         offsetY: 0.1,
       },
-      { bar: 'MeasureBarShortDouble', edge: 'measureBarRight', anchor: 0 },
-      { bar: 'MeasureBarShortDouble', edge: 'measureBarLeft', anchor: 1 },
-      { bar: 'MeasureBarShortTheseos', edge: 'measureBarRight', anchor: 0 },
-      { bar: 'MeasureBarShortTheseos', edge: 'measureBarRight', anchor: 1 },
+      { bar: 'MeasureBarShortDouble', role: 'MeasureEdge', anchor: 0 },
+      { bar: 'MeasureBarShortDouble', role: 'MeasureEdge', anchor: 1 },
+      { bar: 'MeasureBarShortTheseos', role: 'Subdivision', anchor: 0 },
+      { bar: 'MeasureBarShortTheseos', role: 'Subdivision', anchor: 1 },
     ]) {
+      const isDouble = scenario.bar === 'MeasureBarShortDouble';
       const doc = await call('create_document', {
         documentScope: 'editor',
-        title: `Marker barline clearance: ${scenario.edge}, ${scenario.anchor}, RTL=${rtl}`,
+        title: `Marker barline clearance: ${scenario.bar}, ${scenario.anchor}, RTL=${rtl}`,
       });
       const args = { documentScope: 'editor', documentId: doc.documentId };
       const edit = async (actions) =>
@@ -199,6 +204,15 @@ export async function checkFootnoteMarkerCollisionSpacing(
         changes: {
           melkiteRtl: rtl,
           neumeDefaultFontFamily: rtl ? 'NeanesRTL' : 'Neanes',
+          // Karas, with the end-side bars of the style this scenario was
+          // written for.
+          ...(isDouble
+            ? {
+                barStylePreset: 'Karas',
+                barHeight: 'Half',
+                barMeasureSides: 'End',
+              }
+            : {}),
         },
       });
       const initial = await call('get_elements', args);
@@ -206,7 +220,7 @@ export async function checkFootnoteMarkerCollisionSpacing(
         { action: 'remove_range', start: 0, end: initial.collectionSize },
         {
           action: 'insert',
-          elements: [0, 1].map((index) => ({
+          elements: (isDouble ? [0, 1, 2] : [0, 1]).map((index) => ({
             elementType: 'Note',
             clientId: `n${index}`,
             properties: {
@@ -214,8 +228,13 @@ export async function checkFootnoteMarkerCollisionSpacing(
               ...(index === scenario.anchor
                 ? { footnoteOffsetY: scenario.offsetY ?? 0 }
                 : {}),
-              ...(index === (scenario.edge === 'measureBarRight' ? 0 : 1)
-                ? { [scenario.edge]: scenario.bar }
+              ...(index === 0 ? { barAfterRole: scenario.role } : {}),
+              // Karas draws the double itself.
+              ...(index === 0 && !isDouble
+                ? { barAfterGlyph: scenario.bar }
+                : {}),
+              ...(index === 1 && isDouble
+                ? { barAfterRole: 'Subdivision' }
                 : {}),
             },
           })),
@@ -234,6 +253,12 @@ export async function checkFootnoteMarkerCollisionSpacing(
           marker: '††',
         },
       ]);
+      assert.equal(
+        await evaluate(
+          'window._editor.selectedWorkspace.value.score.staff.elements[1].measureBarLeft',
+        ),
+        scenario.bar,
+      );
       const distance = () =>
         evaluate(`(() => {
           const n=window._editor.selectedWorkspace.value.score.staff.elements;
@@ -251,7 +276,7 @@ export async function checkFootnoteMarkerCollisionSpacing(
       const clearDistance = await distance();
       assert.ok(
         Math.abs(collidingDistance - clearDistance) < 0.01,
-        `${scenario.bar}, ${scenario.edge}, anchor ${scenario.anchor}, RTL=${rtl}: marker placement preserves horizontal spacing (${collidingDistance}, ${clearDistance})`,
+        `${scenario.bar}, ${scenario.role}, anchor ${scenario.anchor}, RTL=${rtl}: marker placement preserves horizontal spacing (${collidingDistance}, ${clearDistance})`,
       );
       await edit([
         {
@@ -297,19 +322,23 @@ export async function checkFootnoteMarkerCollisionSpacing(
       await verifyOverride(anchor, rtl);
 
       // The same shared geometry handles neighboring neumes and other markers.
-      if (scenario.bar === 'MeasureBarShortDouble' && scenario.anchor === 0) {
+      if (isDouble && scenario.anchor === 0) {
         await edit([
+          { action: 'remove', elementRef: notes[2].elementRef },
           {
             action: 'update',
             elementType: 'Note',
             elementRef: notes[0].elementRef,
-            properties: { measureBarRight: null },
+            properties: { barAfterRole: null },
           },
           {
             action: 'update',
             elementType: 'Note',
             elementRef: notes[1].elementRef,
-            properties: { quantitativeNeume: 'OligonPlusHypsiliRight' },
+            properties: {
+              quantitativeNeume: 'OligonPlusHypsiliRight',
+              barAfterRole: null,
+            },
           },
         ]);
         // A normal manual offset places this short marker over the next note.

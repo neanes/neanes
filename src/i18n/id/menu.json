@@ -37,6 +37,7 @@
     "find": "Cari",
     "goToStart": "Pergi ke awal",
     "goToEnd": "Pergi ke akhir",
+    "goToNextMeasureWarning": "Peringatan Birama Berikutnya",
     "copyElementLink": "Salin Tautan Elemen",
     "preferences": "Preferensi"
   },
@@ -54,7 +55,11 @@
     "image": "Gambar",
     "headersAndFooters": "Header dan Footer",
     "header": "Header",
-    "footer": "Footer"
+    "footer": "Footer",
+    "bar": "Garis Birama",
+    "subdivision": "Subdivisi",
+    "barBefore": "Garis Birama Sebelum",
+    "subdivisionBefore": "Subdivisi Sebelum"
   },
   "format": {
     "root": "Format",
@@ -69,6 +74,12 @@
     "properties": "Properti",
     "lyrics": "Lirik",
     "statusBar": "Bilah Status",
+    "measures": {
+      "root": "Birama",
+      "highlightCurrent": "Sorot Birama Saat Ini",
+      "highlightAll": "Sorot Semua Birama",
+      "showWarnings": "Tampilkan Peringatan"
+    },
     "showDeveloperPanels": "Tampilkan Panel Pengembang",
     "zoom": {
       "root": "Zoom",

@@ -169,6 +169,9 @@
           <MenubarItem @select="onClickGoToEnd">
             {{ $t(($) => $.menu.edit.goToEnd, { ns: 'menu' }) }}
           </MenubarItem>
+          <MenubarItem @select="onClickGoToNextMeasureWarning">
+            {{ $t(($) => $.menu.edit.goToNextMeasureWarning, { ns: 'menu' }) }}
+          </MenubarItem>
           <MenubarSeparator />
           <MenubarItem @select="onClickCopyFormat">
             <PhPaintBrush />
@@ -199,6 +202,35 @@
             <PhNotePencil />
             {{ $t(($) => $.menu.insert.annotation, { ns: 'menu' }) }}
           </MenubarItem>
+          <MenubarItem
+            :disabled="!props.canInsertBar"
+            @select="onClickInsertBar"
+          >
+            <PhLineVertical />
+            {{ $t(($) => $.menu.insert.bar, { ns: 'menu' }) }}
+          </MenubarItem>
+          <MenubarItem
+            :disabled="!props.canInsertSubdivision"
+            @select="onClickInsertSubdivision"
+          >
+            <PhDotsSixVertical />
+            {{ $t(($) => $.menu.insert.subdivision, { ns: 'menu' }) }}
+          </MenubarItem>
+          <MenubarItem
+            :disabled="!props.canInsertBarBefore"
+            @select="onClickInsertBarBefore"
+          >
+            <PhLineVertical />
+            {{ $t(($) => $.menu.insert.barBefore, { ns: 'menu' }) }}
+          </MenubarItem>
+          <MenubarItem
+            :disabled="!props.canInsertSubdivision"
+            @select="onClickInsertSubdivisionBefore"
+          >
+            <PhDotsSixVertical />
+            {{ $t(($) => $.menu.insert.subdivisionBefore, { ns: 'menu' }) }}
+          </MenubarItem>
+          <MenubarSeparator />
           <MenubarItem @select="onClickAddDropCapBefore">
             <PhArticleNyTimes />
             {{ $t(($) => $.menu.insert.dropCapBefore, { ns: 'menu' }) }}
@@ -361,6 +393,23 @@
           >
             {{ $t(($) => $.menu.view.statusBar, { ns: 'menu' }) }}
           </MenubarCheckboxItem>
+          <MenubarSub>
+            <MenubarSubTrigger inset>
+              {{ $t(($) => $.menu.view.measures.root, { ns: 'menu' }) }}
+            </MenubarSubTrigger>
+            <MenubarSubContent class="chrome-menubar-content">
+              <MenubarCheckboxItem
+                v-for="option in measureDisplayOptions"
+                :key="option"
+                :model-value="props.measureDisplay[option]"
+                @update:model-value="
+                  onToggleMeasureDisplayClick(option, $event === true)
+                "
+              >
+                {{ $t(($) => $.menu.view.measures[option], { ns: 'menu' }) }}
+              </MenubarCheckboxItem>
+            </MenubarSubContent>
+          </MenubarSub>
           <MenubarSeparator />
           <MenubarItem @select="onResetLayoutClick">
             <PhArrowCounterClockwise />
@@ -455,6 +504,7 @@ import {
   PhClipboardText,
   PhClockCounterClockwise,
   PhCopy,
+  PhDotsSixVertical,
   PhExport,
   PhFileCode,
   PhFileHtml,
@@ -469,6 +519,7 @@ import {
   PhImageSquare,
   PhInfo,
   PhLightbulb,
+  PhLineVertical,
   PhLinkSimple,
   PhMagnifyingGlass,
   PhMagnifyingGlassMinus,
@@ -514,6 +565,7 @@ import type {
   FileMenuInsertTextboxArgs,
   FileMenuOpenImageArgs,
   FileMenuOpenScoreArgs,
+  FileMenuViewMeasureDisplayArgs,
   FileMenuViewPaneVisibilityArgs,
   FileMenuViewStatusBarVisibilityArgs,
   FileMenuViewZoomArgs,
@@ -523,6 +575,11 @@ import {
   IpcMainChannels,
   IpcRendererChannels,
 } from '@/ipc/ipcChannels';
+import type {
+  MeasureDisplay,
+  MeasureDisplayOption,
+} from '@/models/MeasureDisplay';
+import { measureDisplayOptions } from '@/models/MeasureDisplay';
 import type { ZoomFitMode } from '@/models/Workspace';
 import type {
   WorkspacePaneId,
@@ -535,10 +592,14 @@ import {
 
 const props = defineProps<{
   canCopyElementLink: boolean;
+  canInsertBar: boolean;
+  canInsertBarBefore: boolean;
+  canInsertSubdivision: boolean;
   canNavigateWorkspaceTabs: boolean;
   paneVisibility: WorkspacePaneVisibility;
   showDeveloperPanels: boolean;
   statusBarVisible: boolean;
+  measureDisplay: MeasureDisplay;
   zoom: number;
   zoomFitMode: ZoomFitMode | null;
 }>();
@@ -952,6 +1013,10 @@ function onClickGoToEnd() {
   EventBus.$emit(IpcMainChannels.FileMenuGoToEnd);
 }
 
+function onClickGoToNextMeasureWarning() {
+  EventBus.$emit(IpcMainChannels.FileMenuGoToNextMeasureWarning);
+}
+
 function onClickPreviousTab() {
   EventBus.$emit(IpcMainChannels.FileMenuWindowPreviousTab);
 }
@@ -971,6 +1036,16 @@ function onToggleStatusBarClick(visible?: boolean) {
   EventBus.$emit(IpcMainChannels.FileMenuViewStatusBarVisibility, {
     visible,
   } as FileMenuViewStatusBarVisibilityArgs);
+}
+
+function onToggleMeasureDisplayClick(
+  option: MeasureDisplayOption,
+  visible: boolean,
+) {
+  EventBus.$emit(IpcMainChannels.FileMenuViewMeasureDisplay, {
+    option,
+    visible,
+  } as FileMenuViewMeasureDisplayArgs);
 }
 
 function onResetLayoutClick() {
@@ -1035,6 +1110,23 @@ function onClickAddAlternateLine() {
 
 function onClickAddAnnotation() {
   EventBus.$emit(IpcMainChannels.FileMenuInsertAnnotation);
+}
+
+// The editor handles the shortcut itself, so text fields keep Ctrl/Cmd+B.
+function onClickInsertBar() {
+  EventBus.$emit(IpcMainChannels.FileMenuInsertBar);
+}
+
+function onClickInsertSubdivision() {
+  EventBus.$emit(IpcMainChannels.FileMenuInsertSubdivision);
+}
+
+function onClickInsertBarBefore() {
+  EventBus.$emit(IpcMainChannels.FileMenuInsertBarBefore);
+}
+
+function onClickInsertSubdivisionBefore() {
+  EventBus.$emit(IpcMainChannels.FileMenuInsertSubdivisionBefore);
 }
 
 function onClickAddDropCapBefore() {

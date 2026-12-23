@@ -263,9 +263,7 @@ function getNeumeName(neume: Neume): string {
   }
 
   if (measureBars.has(neume)) {
-    return `Measure bar: ${translate(
-      getMeasureBarLabelSelector(neume as MeasureBar),
-    )}`;
+    return translate(getMeasureBarLabelSelector(neume as MeasureBar));
   }
 
   if (isons.has(neume)) {
@@ -441,8 +439,15 @@ export function generateNeumeKeyboardDocumentation(
     '',
     `Press ${renderShortcutForCode(source.noteIndicatorKey)} to toggle the automatically calculated note indicator on the selected quantitative neume.`,
     '',
-    renderMappingTable('Measure Bars', source.measureBarMappings),
+    '## Bars',
+    '',
+    'In the Karas style, press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>B</kbd> to put a bar after the selected neume; press again to remove it. On a neume that can hold a bar above it, such as Running Elaphron, the second press moves the bar above and the third removes it. Press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Alt</kbd>+<kbd>B</kbd> to add or remove a bar before it. Add <kbd>Shift</kbd> to either for a subdivision. With several neumes selected, <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>B</kbd> puts bars at both ends to make them one measure, or removes those bars if they already are one. The bar style in Page Setup chooses how bars are drawn. In the Simonos Petras style, <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>B</kbd> numbers the selected neumes as a measure; press again to remove the measure.',
+    '',
+    'In the Bars Only style, the shortcuts below choose the type of the bar. They add a bar before the selected neume or martyria; press again to move it after, and again to remove it. A half-height bar goes above a martyria, or a neume that can hold one, such as Running Elaphron, instead of before it. A bar added after a neume stays between the neume and the martyria that follows. With a bar selected, they change its type. They do nothing in the other styles, and the <kbd>B</kbd> shortcuts above do nothing in Bars Only.',
+    '',
+    renderMappingTable('Bar Types', source.measureBarMappings),
     renderMappingTable('Measure Numbers', source.measureNumberMappings),
+    'In the Simonos Petras style, a measure number starts a measure of that many beats at its neume, and the bar that ends it appears by itself.',
   ];
 
   return `${result.join('\n').trim()}\n`;

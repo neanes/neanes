@@ -37,6 +37,7 @@
     "find": "Căutare",
     "goToStart": "Salt la început",
     "goToEnd": "Salt la sfârșit",
+    "goToNextMeasureWarning": "Următorul avertisment de măsură",
     "copyElementLink": "Copiază linkul elementului",
     "preferences": "Preferințe"
   },
@@ -54,7 +55,11 @@
     "image": "Imagine",
     "headersAndFooters": "Antete și subsoluri",
     "header": "Antet",
-    "footer": "Subsol"
+    "footer": "Subsol",
+    "bar": "Bară de măsură",
+    "subdivision": "Subdiviziune",
+    "barBefore": "Bară de măsură înainte",
+    "subdivisionBefore": "Subdiviziune înainte"
   },
   "format": {
     "root": "Format",
@@ -69,6 +74,12 @@
     "properties": "Proprietăți",
     "lyrics": "Versuri",
     "statusBar": "Bară de stare",
+    "measures": {
+      "root": "Măsuri",
+      "highlightCurrent": "Evidențiază măsura curentă",
+      "highlightAll": "Evidențiază toate măsurile",
+      "showWarnings": "Afișează avertismentele"
+    },
     "showDeveloperPanels": "Arată panourile pentru dezvoltatori",
     "zoom": {
       "root": "Zoom",

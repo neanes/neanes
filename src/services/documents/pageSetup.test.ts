@@ -1,7 +1,18 @@
 import { describe, expect, it } from 'vitest';
 
+import {
+  BarLineBreak,
+  BarMartyriaPlacement,
+  BarRole,
+  BarStylePreset,
+  createBar,
+} from '@/models/Bar';
+import { AlternateLineElement, NoteElement } from '@/models/Element';
+import { Footnote } from '@/models/Footnote';
+import { MeasureNumber, QuantitativeNeume } from '@/models/Neumes';
 import { PageSetup } from '@/models/PageSetup';
 import { Workspace } from '@/models/Workspace';
+import { applyBarStylePreset } from '@/services/BarStyles';
 import { fontService } from '@/services/FontService';
 import { footnoteStartMax } from '@/services/FootnoteMarker';
 import { SaveService } from '@/services/SaveService';
@@ -297,5 +308,120 @@ describe('focused page and header/footer settings', () => {
     expect(readHeaderFooterSettings(loaded.pageSetup)).toEqual(
       readHeaderFooterSettings(workspace.score.pageSetup),
     );
+  });
+});
+
+describe('bar style changes', () => {
+  it('removes subdivisions in Simonos Petras, with undo', () => {
+    const workspace = new Workspace();
+    const { score } = workspace;
+    const subdivision = createBar(BarRole.Subdivision);
+    const edge = createBar(BarRole.MeasureEdge);
+    const note = new NoteElement();
+    note.quantitativeNeume = QuantitativeNeume.RunningElaphron;
+    note.barInside = subdivision;
+    note.barAfter = edge;
+    const line = new AlternateLineElement();
+    line.elements = [new NoteElement()];
+    line.startBar = subdivision;
+    note.alternateLines = [line];
+    const footnote = new Footnote();
+    footnote.staff.elements = [new NoteElement()];
+    footnote.staff.startBar = subdivision;
+    note.footnoteId = footnote.id;
+    score.footnotes = [footnote];
+    score.staff.startBar = subdivision;
+    score.staff.elements = [note];
+    applyBarStylePreset(score.pageSetup, BarStylePreset.Karas);
+    const changes = { barStylePreset: BarStylePreset.SimonosPetras };
+    const barsOf = (current: typeof score) => {
+      const first = current.staff.elements[0] as NoteElement;
+      return [
+        current.staff.startBar,
+        first.barInside,
+        first.alternateLines[0].startBar,
+        current.footnotes[0].staff.startBar,
+      ];
+    };
+
+    updatePageSetup(workspace, changes, 'page');
+    expect(barsOf(score)).toEqual([null, null, null, null]);
+    expect(note.barAfter).toEqual(edge);
+    workspace.commandService.undo();
+    expect(score.pageSetup.barStylePreset).toBe(BarStylePreset.Karas);
+    expect(barsOf(score)).toEqual(Array(4).fill(subdivision));
+  });
+
+  it('set the options of the new style, except those given, in one undo step', () => {
+    const workspace = new Workspace();
+    const setup = workspace.score.pageSetup;
+    const original = { ...setup };
+    updatePageSetup(
+      workspace,
+      { barStylePreset: BarStylePreset.SimonosPetras },
+      'page',
+    );
+    expect(setup).toMatchObject({
+      barLineBreak: BarLineBreak.End,
+      barMartyriaPlacement: BarMartyriaPlacement.After,
+    });
+
+    updatePageSetup(workspace, { barStylePreset: BarStylePreset.None }, 'page');
+    expect(setup.barLineBreak).toBe(BarLineBreak.Both);
+    workspace.commandService.undo();
+    expect(setup.barLineBreak).toBe(BarLineBreak.End);
+    workspace.commandService.undo();
+    expect({ ...setup }).toEqual(original);
+
+    updatePageSetup(
+      workspace,
+      { barStylePreset: BarStylePreset.None, barLineBreak: BarLineBreak.Start },
+      'page',
+    );
+    expect(setup.barLineBreak).toBe(BarLineBreak.Start);
+    updatePageSetup(
+      workspace,
+      {
+        barStylePreset: BarStylePreset.Karas,
+        barMartyriaIncludesRightAligned: true,
+      },
+      'page',
+    );
+    expect(setup.barMartyriaIncludesRightAligned).toBe(true);
+    workspace.commandService.undo();
+    expect(setup.barMartyriaIncludesRightAligned).toBe(false);
+    // The style the score already has keeps the score's own options.
+    updatePageSetup(workspace, { barStylePreset: BarStylePreset.None }, 'page');
+    expect(setup.barLineBreak).toBe(BarLineBreak.Start);
+  });
+});
+
+describe('counted beat numbers', () => {
+  it('keeps counted numbers in one undo step when counting stops', () => {
+    const workspace = new Workspace();
+    const setup = workspace.score.pageSetup;
+    setup.barStylePreset = BarStylePreset.Karas;
+    const notes = [0, 1].map(() => {
+      const note = new NoteElement();
+      note.quantitativeNeume = QuantitativeNeume.Ison;
+      return note;
+    });
+    notes[0].measureNumber = MeasureNumber.Five;
+    notes[1].barAfter = createBar(BarRole.MeasureEdge);
+    workspace.score.staff.elements.unshift(...notes);
+
+    updatePageSetup(
+      workspace,
+      { barStylePreset: BarStylePreset.SimonosPetras },
+      'page',
+    );
+
+    expect(notes[0].measureNumber).toBe(MeasureNumber.Two);
+    expect(setup.barStylePreset).toBe(BarStylePreset.SimonosPetras);
+
+    workspace.commandService.undo();
+
+    expect(notes[0].measureNumber).toBe(MeasureNumber.Five);
+    expect(setup.barStylePreset).toBe(BarStylePreset.Karas);
   });
 });

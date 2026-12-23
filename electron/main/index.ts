@@ -43,6 +43,7 @@ import type {
   FileMenuInsertTextboxArgs,
   FileMenuOpenImageArgs,
   FileMenuOpenScoreArgs,
+  FileMenuViewMeasureDisplayArgs,
   FileMenuViewPaneVisibilityArgs,
   FileMenuViewStatusBarVisibilityArgs,
   FileMenuViewZoomArgs,
@@ -62,6 +63,14 @@ import {
   IpcMainChannels,
   IpcRendererChannels,
 } from '../../src/ipc/ipcChannels';
+import type {
+  MeasureDisplay,
+  MeasureDisplayOption,
+} from '../../src/models/MeasureDisplay';
+import {
+  DEFAULT_MEASURE_DISPLAY,
+  measureDisplayOptions,
+} from '../../src/models/MeasureDisplay';
 import type { ZoomFitMode } from '../../src/models/Workspace';
 import {
   createDefaultPaneVisibility,
@@ -176,8 +185,12 @@ let creatingWindow = false;
 let quitting = false;
 let developerPaneEnabled = false;
 let copyElementLinkMenuEnabled = false;
+let insertBarMenuEnabled = true;
+let insertBarBeforeMenuEnabled = true;
+let insertSubdivisionMenuEnabled = false;
 let paneMenuVisibility = createDefaultPaneVisibility();
 let statusBarMenuVisible = true;
+let measureDisplayMenuState: MeasureDisplay = { ...DEFAULT_MEASURE_DISPLAY };
 let workspaceTabNavigationMenuEnabled = false;
 let zoomMenuState: WorkspaceZoomState = {
   zoom: 1,
@@ -200,7 +213,16 @@ const zoomFitMenuItemIds: Record<ZoomFitMode, string> = {
   'whole-page': 'view-zoom-whole-page',
 };
 const copyElementLinkMenuItemId = 'edit-copy-element-link';
+const insertBarMenuItemId = 'insert-bar';
+const insertSubdivisionMenuItemId = 'insert-subdivision';
+const insertSubdivisionBeforeMenuItemId = 'insert-subdivision-before';
+const insertBarBeforeMenuItemId = 'insert-bar-before';
 const statusBarMenuItemId = 'view-status-bar';
+const measureDisplayMenuItemIds: Record<MeasureDisplayOption, string> = {
+  highlightCurrent: 'view-measures-highlight-current',
+  highlightAll: 'view-measures-highlight-all',
+  showWarnings: 'view-measures-show-warnings',
+};
 const workspaceTabNavigationMenuItemIds = [
   'window-previous-tab',
   'window-next-tab',
@@ -1607,38 +1629,62 @@ function syncStatusBarMenuItem(isVisible: boolean) {
   }
 }
 
-function syncCopyElementLinkMenuItemEnabled(isEnabled: boolean) {
-  copyElementLinkMenuEnabled = isEnabled;
+function syncMeasureDisplayMenuItems(display: MeasureDisplay) {
+  measureDisplayMenuState = display;
 
   const menu = Menu.getApplicationMenu();
 
-  if (menu == null) {
-    return;
-  }
+  for (const option of measureDisplayOptions) {
+    const item = menu?.getMenuItemById(measureDisplayMenuItemIds[option]);
 
-  const item = menu.getMenuItemById(copyElementLinkMenuItemId);
-
-  if (item != null) {
-    item.enabled = isEnabled;
+    if (item != null) {
+      item.checked = display[option];
+    }
   }
 }
 
-function syncWorkspaceTabNavigationMenuItemsEnabled(isEnabled: boolean) {
-  workspaceTabNavigationMenuEnabled = isEnabled;
-
+function setMenuItemsEnabled(ids: readonly string[], isEnabled: boolean) {
   const menu = Menu.getApplicationMenu();
 
   if (menu == null) {
     return;
   }
 
-  for (const id of workspaceTabNavigationMenuItemIds) {
+  for (const id of ids) {
     const item = menu.getMenuItemById(id);
 
     if (item != null) {
       item.enabled = isEnabled;
     }
   }
+}
+
+function syncCopyElementLinkMenuItemEnabled(isEnabled: boolean) {
+  copyElementLinkMenuEnabled = isEnabled;
+  setMenuItemsEnabled([copyElementLinkMenuItemId], isEnabled);
+}
+
+function syncInsertBarMenuItemEnabled(isEnabled: boolean) {
+  insertBarMenuEnabled = isEnabled;
+  setMenuItemsEnabled([insertBarMenuItemId], isEnabled);
+}
+
+function syncInsertBarBeforeMenuItemEnabled(isEnabled: boolean) {
+  insertBarBeforeMenuEnabled = isEnabled;
+  setMenuItemsEnabled([insertBarBeforeMenuItemId], isEnabled);
+}
+
+function syncInsertSubdivisionMenuItemsEnabled(isEnabled: boolean) {
+  insertSubdivisionMenuEnabled = isEnabled;
+  setMenuItemsEnabled(
+    [insertSubdivisionMenuItemId, insertSubdivisionBeforeMenuItemId],
+    isEnabled,
+  );
+}
+
+function syncWorkspaceTabNavigationMenuItemsEnabled(isEnabled: boolean) {
+  workspaceTabNavigationMenuEnabled = isEnabled;
+  setMenuItemsEnabled(workspaceTabNavigationMenuItemIds, isEnabled);
 }
 
 const ZOOM_COMPARISON_EPSILON = 0.000001;
@@ -1787,6 +1833,26 @@ function createStatusBarMenuItem(label: string): MenuItemConstructorOptions {
       win?.webContents.send(IpcMainChannels.FileMenuViewStatusBarVisibility, {
         visible: requestedVisibility,
       } as FileMenuViewStatusBarVisibilityArgs);
+    },
+  };
+}
+
+function createMeasureDisplayMenuItem(
+  option: MeasureDisplayOption,
+): MenuItemConstructorOptions {
+  return {
+    checked: measureDisplayMenuState[option],
+    id: measureDisplayMenuItemIds[option],
+    label: i18next.t(($) => $.menu.view.measures[option]),
+    type: 'checkbox',
+    click(menuItem) {
+      const requestedVisibility = menuItem.checked;
+
+      menuItem.checked = measureDisplayMenuState[option];
+      win?.webContents.send(IpcMainChannels.FileMenuViewMeasureDisplay, {
+        option,
+        visible: requestedVisibility,
+      } as FileMenuViewMeasureDisplayArgs);
     },
   };
 }
@@ -2172,6 +2238,14 @@ function createMenu() {
             }
           },
         },
+        {
+          label: i18next.t(($) => $.menu.edit.goToNextMeasureWarning),
+          click() {
+            win?.webContents.send(
+              IpcMainChannels.FileMenuGoToNextMeasureWarning,
+            );
+          },
+        },
         { type: 'separator' },
         {
           label: i18next.t(($) => $.menu.edit.copyFormat),
@@ -2212,6 +2286,55 @@ function createMenu() {
             win?.webContents.send(IpcMainChannels.FileMenuInsertAnnotation);
           },
         },
+        {
+          id: insertBarMenuItemId,
+          enabled: insertBarMenuEnabled,
+          label: i18next.t(($) => $.menu.insert.bar),
+          accelerator: 'CmdOrCtrl+B',
+          click(menuItem, browserWindow, event) {
+            // The renderer handles the accelerator so that text fields keep
+            // their own Ctrl/Cmd+B (bold) behavior.
+            if (!event.triggeredByAccelerator) {
+              win?.webContents.send(IpcMainChannels.FileMenuInsertBar);
+            }
+          },
+        },
+        {
+          id: insertSubdivisionMenuItemId,
+          enabled: insertSubdivisionMenuEnabled,
+          label: i18next.t(($) => $.menu.insert.subdivision),
+          accelerator: 'CmdOrCtrl+Shift+B',
+          click(menuItem, browserWindow, event) {
+            if (!event.triggeredByAccelerator) {
+              win?.webContents.send(IpcMainChannels.FileMenuInsertSubdivision);
+            }
+          },
+        },
+        {
+          id: insertBarBeforeMenuItemId,
+          enabled: insertBarBeforeMenuEnabled,
+          label: i18next.t(($) => $.menu.insert.barBefore),
+          accelerator: 'CmdOrCtrl+Alt+B',
+          click(menuItem, browserWindow, event) {
+            if (!event.triggeredByAccelerator) {
+              win?.webContents.send(IpcMainChannels.FileMenuInsertBarBefore);
+            }
+          },
+        },
+        {
+          id: insertSubdivisionBeforeMenuItemId,
+          enabled: insertSubdivisionMenuEnabled,
+          label: i18next.t(($) => $.menu.insert.subdivisionBefore),
+          accelerator: 'CmdOrCtrl+Alt+Shift+B',
+          click(menuItem, browserWindow, event) {
+            if (!event.triggeredByAccelerator) {
+              win?.webContents.send(
+                IpcMainChannels.FileMenuInsertSubdivisionBefore,
+              );
+            }
+          },
+        },
+        { type: 'separator' },
         {
           label: i18next.t(($) => $.menu.insert.dropCapBefore),
           accelerator: 'CmdOrCtrl+D',
@@ -2378,6 +2501,10 @@ function createMenu() {
         ),
         { type: 'separator' },
         createStatusBarMenuItem(i18next.t(($) => $.menu.view.statusBar)),
+        {
+          label: i18next.t(($) => $.menu.view.measures.root),
+          submenu: measureDisplayOptions.map(createMeasureDisplayMenuItem),
+        },
         { type: 'separator' },
         {
           label: i18next.t(($) => $.menu.view.resetLayout),
@@ -2643,6 +2770,27 @@ ipcMain.on(
 );
 
 ipcMain.on(
+  IpcRendererChannels.SetInsertBarEnabled,
+  (event, isEnabled: boolean) => {
+    syncInsertBarMenuItemEnabled(isEnabled);
+  },
+);
+
+ipcMain.on(
+  IpcRendererChannels.SetInsertBarBeforeEnabled,
+  (event, isEnabled: boolean) => {
+    syncInsertBarBeforeMenuItemEnabled(isEnabled);
+  },
+);
+
+ipcMain.on(
+  IpcRendererChannels.SetInsertSubdivisionEnabled,
+  (event, isEnabled: boolean) => {
+    syncInsertSubdivisionMenuItemsEnabled(isEnabled);
+  },
+);
+
+ipcMain.on(
   IpcRendererChannels.SetWorkspaceTabNavigationEnabled,
   (event, isEnabled: boolean) => {
     syncWorkspaceTabNavigationMenuItemsEnabled(isEnabled);
@@ -2660,6 +2808,13 @@ ipcMain.on(
   IpcRendererChannels.SetStatusBarVisibility,
   (event, isVisible: boolean) => {
     syncStatusBarMenuItem(isVisible);
+  },
+);
+
+ipcMain.on(
+  IpcRendererChannels.SetMeasureDisplay,
+  (event, display: MeasureDisplay) => {
+    syncMeasureDisplayMenuItems(display);
   },
 );
 

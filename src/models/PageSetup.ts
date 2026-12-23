@@ -1,4 +1,11 @@
 import { Unit } from '../utils/Unit';
+import {
+  BarHeight,
+  BarLineBreak,
+  BarMartyriaPlacement,
+  BarMeasureSides,
+  BarStylePreset,
+} from './Bar';
 import type {
   FootnoteFormat,
   FootnoteLocation,
@@ -186,6 +193,22 @@ export class PageSetup {
   public measureBarDefaultStrokeWidth = 0;
   public measureNumberDefaultColor = '#000000';
   public measureNumberDefaultStrokeWidth = 0;
+
+  // Bar style (Barlines v2). Glyphs for bars without an override are derived
+  // from these. Legacy scores load with the None preset; their bars keep the
+  // glyphs they were drawn with as overrides.
+  public barStylePreset: BarStylePreset = BarStylePreset.None;
+  public barHeight: BarHeight = BarHeight.Half;
+  // Whether typed beat numbers are drawn where they start measures (see
+  // numbersStartMeasures). Otherwise only the editor shows them.
+  public barPrintBeatNumbers = true;
+  public barLineBreak: BarLineBreak = BarLineBreak.Both;
+  public barMeasureSides: BarMeasureSides = BarMeasureSides.End;
+  public barMartyriaPlacement: BarMartyriaPlacement =
+    BarMartyriaPlacement.Above;
+  // Whether barMartyriaPlacement applies to right-aligned martyriae too.
+  // Otherwise a bar beside one is drawn after the last neume.
+  public barMartyriaIncludesRightAligned = false;
   public noteIndicatorDefaultColor = '#ED0000';
   public noteIndicatorDefaultStrokeWidth = 0;
   public isonDefaultColor = '#ED0000';

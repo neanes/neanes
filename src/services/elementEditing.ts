@@ -1,12 +1,16 @@
+import { reactive } from 'vue';
+
 import type { MartyriaElement, NoteElement } from '@/models/Element';
 import { getDefaultChromaticFthoraNote } from '@/models/NeumeReplacements';
 import type { Fthora } from '@/models/Neumes';
+import type { BarChange, BarList } from '@/services/BarEditing';
 import { CompositeCommand } from '@/services/history/commands/CompositeCommand';
 import type { StateEdit } from '@/services/history/commands/StateEditCommand';
 import { StateEditCommand } from '@/services/history/commands/StateEditCommand';
 import type { UpdatePropertiesCommandArgs } from '@/services/history/commands/UpdatePropertiesCommand';
 import { UpdatePropertiesCommand } from '@/services/history/commands/UpdatePropertiesCommand';
 import type { Command } from '@/services/history/CommandService';
+import type { NumberedMeasureEdit } from '@/services/NumberedMeasures';
 
 // Only notation edits capture notation. Lyrics, formatting, and collections keep
 // their ordinary property commands so undo does not overwrite unrelated edits.
@@ -71,6 +75,40 @@ export function createMartyriaUpdateCommand(
     capture: () => args.target.captureNotationState(),
     restore: (state) => args.target.restoreNotationState(state),
   });
+}
+
+// The editor watches elements through their reactive proxies, so the commands
+// write through them.
+export function createBarChangeCommands(
+  changes: readonly BarChange[],
+): Command[] {
+  return changes.map((change) =>
+    change.key === 'startBar'
+      ? new UpdatePropertiesCommand<BarList>({
+          target: reactive(change.list) as BarList,
+          newValues: { startBar: change.value },
+        })
+      : new UpdatePropertiesCommand<NoteElement>({
+          target: reactive(change.element) as NoteElement,
+          newValues: { [change.key]: change.value },
+        }),
+  );
+}
+
+export function createNumberedMeasureCommands({
+  bars,
+  numbers,
+}: NumberedMeasureEdit): Command[] {
+  return [
+    ...createBarChangeCommands(bars),
+    ...numbers.map(
+      ({ note, ...newValues }) =>
+        new UpdatePropertiesCommand<NoteElement>({
+          target: reactive(note) as NoteElement,
+          newValues,
+        }),
+    ),
+  ];
 }
 
 export const fthoraInterpretationKeys = {

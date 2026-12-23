@@ -2,7 +2,11 @@ import { v4 as uuidv4 } from 'uuid';
 import { toRaw } from 'vue';
 
 import { EntryMode } from '@/models/EntryMode';
+import { getOwnedBar } from '@/services/BarEditing';
+import { recordBarEdits } from '@/services/BarPass';
+import { getBarSettlements, getNumberBars } from '@/services/BarSettlement';
 import { ContentChangeTracker } from '@/services/ContentChangeTracker';
+import { createBarChangeCommands } from '@/services/elementEditing';
 import {
   CommandFactory,
   CommandService,
@@ -17,7 +21,7 @@ import type {
 import type { LyricSetup } from './LyricSetup';
 import { Score } from './Score';
 import type { ScoreElementSelectionRange } from './ScoreElementSelectionRange';
-import type { Staff } from './Staff';
+import { Staff } from './Staff';
 
 export type ZoomFitMode = 'page-width' | 'text-width' | 'whole-page';
 
@@ -74,8 +78,18 @@ export class Workspace {
   public sourceSize: number | null = null;
   public commandService: CommandService = new CommandService(
     this.contentChanges,
+    [
+      // A bar that cannot stay where an edit left it moves to where it can.
+      () => createBarChangeCommands(getBarSettlements(this._score)),
+      // A number gets its bars once its beats are there.
+      () => createBarChangeCommands(getNumberBars(this._score)),
+    ],
   );
   public selectedElement: ScoreElement | null = null;
+  // A selected bar, by its owner: the element it follows (see getOwnedBar), or
+  // the staff whose startBar it is. Never set together with selectedElement or
+  // selectionRange.
+  public selectedBarOwner: ScoreElement | Staff | null = null;
   public selectedAnnotationElement: AnnotationElement | null = null;
   public selectedAlternateLineElement: AlternateLineElement | null = null;
   public selectedHeaderFooterElement: ScoreElement | null = null;
@@ -94,6 +108,12 @@ export class Workspace {
   public playbackBpm: number = 0;
   public exportPageRange: string = '';
 
+  constructor() {
+    this.commandService.subscribeChanges((affected) =>
+      recordBarEdits(this._score, affected),
+    );
+  }
+
   public get score() {
     return this._score;
   }
@@ -104,6 +124,32 @@ export class Workspace {
         (footnote) => footnote.id === this.activeFootnoteId,
       )?.staff ?? this.score.staff
     );
+  }
+
+  /**
+   * The index of the element the selected bar follows in the active staff, or
+   * -1 for the bar before the first element.
+   */
+  public indexOfSelectedBar() {
+    const owner = this.selectedBarOwner!;
+    return owner instanceof Staff
+      ? -1
+      : this.activeStaff.elements.indexOf(owner);
+  }
+
+  /**
+   * Call after an edit that can move the selected bar. One that went above the
+   * next neume (see getBarSettlements) is no longer a stop, so select that
+   * neume instead.
+   */
+  public reselectMovedBar() {
+    const owner = this.selectedBarOwner;
+    if (owner == null || getOwnedBar(owner) != null) {
+      return;
+    }
+    this.selectedElement =
+      this.activeStaff.elements[this.indexOfSelectedBar() + 1] ?? null;
+    this.selectedBarOwner = null;
   }
 
   public selectContentForElement(element: ScoreElement) {

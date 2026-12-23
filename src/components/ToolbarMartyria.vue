@@ -174,12 +174,6 @@
     </AppTooltip>
     <ToolbarSeparator />
     <ButtonWithMenu
-      :options="barlineMenuOptions"
-      :tooltip="tooltip(MeasureBar.MeasureBarRight)"
-      @select="$emit('update:measureBar', $event)"
-    />
-    <ToolbarSeparator />
-    <ButtonWithMenu
       class="btnMenuTempoLeft"
       img-size="28px"
       :options="tempoMenuOptions"
@@ -278,7 +272,6 @@ import type { MartyriaElement } from '@/models/Element';
 import { getFthoraLabelSelector } from '@/models/NeumeI18nMappings';
 import {
   Fthora,
-  MeasureBar,
   NeumeSelection,
   Note,
   QuantitativeNeume,
@@ -385,33 +378,6 @@ const tempoMenuOptionsAbove: ButtonWithMenuOption[] = [
   },
 ];
 
-const barlineMenuOptions: ButtonWithMenuOption[] = [
-  {
-    neume: MeasureBar.MeasureBarShortTheseos,
-    icon: 'barline-short-theseos',
-  },
-  {
-    neume: MeasureBar.MeasureBarShortDouble,
-    icon: 'barline-short-double',
-  },
-  {
-    neume: MeasureBar.MeasureBarTop,
-    icon: 'barline-short-single',
-  },
-  {
-    neume: MeasureBar.MeasureBarTheseos,
-    icon: 'barline-theseos',
-  },
-  {
-    neume: MeasureBar.MeasureBarDouble,
-    icon: 'barline-double',
-  },
-  {
-    neume: MeasureBar.MeasureBarRight,
-    icon: 'barline-single',
-  },
-];
-
 const props = defineProps({
   element: {
     type: Object as PropType<MartyriaElement>,
@@ -439,7 +405,6 @@ const emit = defineEmits([
   'update',
   'update:fthora',
   'update:innerNeume',
-  'update:measureBar',
   'update:quantitativeNeume',
   'update:tempoLeft',
   'update:tempo',
@@ -592,16 +557,8 @@ const alignRightTooltip = computed((): AppTooltipValue => ({
   shortcut: props.neumeKeyboard.getMartyriaRightAlignTooltipKeys(),
 }));
 
-function translateNeumeDisplayName(neume: Fthora | MeasureBar.MeasureBarRight) {
-  if (neume === MeasureBar.MeasureBarRight) {
-    return t(($) => $.toolbar.common.measureBar, { ns: 'toolbar' });
-  }
-
-  return t(getFthoraLabelSelector(neume), { ns: 'model' });
-}
-
-function tooltip(neume: Fthora | MeasureBar.MeasureBarRight): AppTooltipValue {
-  const label = translateNeumeDisplayName(neume);
+function tooltip(neume: Fthora): AppTooltipValue {
+  const label = t(getFthoraLabelSelector(neume), { ns: 'model' });
   const mapping = props.neumeKeyboard.findMappingForNeume(neume);
   if (mapping) {
     return {

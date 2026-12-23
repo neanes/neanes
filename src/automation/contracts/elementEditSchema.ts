@@ -6,6 +6,7 @@ import { normalizeFootnoteMarker } from '@/services/FootnoteMarker';
 
 import { paragraphStyleOverridesSchema } from '../../services/documents/paragraphStyleSchema';
 import { headerFooterVariants } from '../documents/elementDiscovery';
+import { startBarSchema } from './barProperties';
 import { elementPropertySchemas } from './elementPropertySchemas';
 import {
   literalLyricsDescription,
@@ -415,6 +416,15 @@ const elementEditActionSchema = z.discriminatedUnion('action', [
     collection: editCollectionSchema.default({ kind: 'staff' }),
     start: index,
     end: index,
+  }),
+  z.strictObject({
+    action: z.literal('set_start_bar'),
+    collection: editCollectionSchema.default({ kind: 'staff' }),
+    bar: startBarSchema
+      .nullable()
+      .describe(
+        'Bar before the first Note or Martyria; null removes it. Subdivision needs Bars Only or every stretch a measure.',
+      ),
   }),
   z.strictObject({
     action: z.literal('set_staff_lyrics'),

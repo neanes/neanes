@@ -22,6 +22,7 @@ import { checkBackgroundPng } from './backgroundPngChecks';
 import { checkPrintPreparation } from './backgroundPrintChecks';
 import { checkClassicModeKeys } from './classicModeKeyChecks';
 import { checkRichTextDrift } from './richTextDriftChecks';
+import { checkRightMartyriaBars } from './rightMartyriaBarChecks';
 
 const root = process.env.NEANES_PDF_SMOKE_ROOT!;
 const output = process.env.NEANES_PDF_SMOKE_OUTPUT!;
@@ -141,6 +142,8 @@ async function run() {
   await checkAlternateLineSpacing(english, owner);
   assert.equal(BrowserWindow.getAllWindows().length, startCount);
   await checkClassicModeKeys({ snapshot: english, root, output, owner });
+  assert.equal(BrowserWindow.getAllWindows().length, startCount);
+  await checkRightMartyriaBars({ snapshot: english, root, owner });
   assert.equal(BrowserWindow.getAllWindows().length, startCount);
   const results = await Promise.all([render(english), render(arabic)]);
   const richPdf = await render(rich);

@@ -100,7 +100,17 @@ after an ison edit and layout after deleting the opening block; lines moved to
 later and earlier pages; and, in LTR and Arabic RTL, a footnote on a page-1
 note with body notes and a martyria, a pitch change that the body's martyria
 must follow during a reused layout, custom and automatic markers, removal and
-undo. Use `--facing` to exercise unequal inside and outside margins on the
+undo; and bars after inline martyriae that end lines, for each Bar at a line
+break setting and on narrow lines (`martyria-bars-end`, `-both`, `-start`,
+`-end-narrow`), which also check that each such martyria draws the bar with
+at least the terminal spacing and is not followed by an empty line; and
+martyriae with a fthora and their own right bar, before an inline text box,
+broken automatically (`martyria-own-bar-breaks`), which checks that each such
+bar ends inside the right margin; and bars beside right-aligned martyriae, with
+a neume before, alone on a line, and after an automatic break
+(`right-martyria-bars-above`, `-after`, `-only`), which toggle the option, the
+alignment, the bars, a fthora and tempos, and check that such a bar ends inside
+the right margin and never meets the tempo. Use `--facing` to exercise unequal inside and outside margins on the
 bundled fixtures or on a supplied `.byzx` file. Repeat `--seed` and
 `--score` to run a matrix. Supplied `.byz` and
 `.byzx` scores are copied and used with their saved direction. The runner selects
@@ -193,6 +203,42 @@ in `examples/`, the scripted fixtures, and the book. Pass
 The JSONL report includes each difference and its approval status. An approved
 difference must also be reproduced by the reference build. Use `--only` to
 rerun an individual score by its printed name.
+
+## Bar parity against master
+
+Bars Only keeps what master does with bars, except for approved differences.
+`bar-parity.mjs` runs master's own code and this checkout's on the same input
+and compares the bars drawn: which glyph, on which line, between, above, before
+or after which elements, and the x position. It has four parts:
+
+- `editing`: every result that master reaches in two presses of the bar type
+  buttons must be reachable here in three, with some line-break setting.
+- `loading`: one bar on every side of every element, for every sequence of 2 to
+  4 neumes, neumes with a split point, martyriae (inline, right-aligned, and with
+  a tempo above) and drop caps, on one line, with a line break, and on narrow
+  lines. Each score is saved by master and opened in both.
+- `pairs`: the same for two bars, without x positions.
+- `corpus`: the bars of a folder of scores.
+
+Two bars in one gap are a bug in master, and the test fails if this checkout
+ever draws them, with any line-break setting. Every other difference must match
+a rule in `barParityCompare.mjs`, which gives its reason. A rule that no longer
+matches anything fails too. Do not add a rule for a difference that nobody
+approved.
+
+Use an unchanged checkout of master `81aeab59` as the baseline, the last commit
+before bars were stored between elements.
+
+```sh
+PARITY_BUILD="$PWD/tests/integration/layout/parity-build.mjs"
+(cd /path/to/master-81aeab59 && node "$PARITY_BUILD")
+node "$PARITY_BUILD"
+node tests/integration/layout/bar-parity.mjs \
+  --baseline /path/to/master-81aeab59 --corpus /path/to/basil/byzantine-music
+```
+
+Use `--part` to run some of the parts. On macOS, run it outside the agent command
+sandbox.
 
 ## Phase C layout corpus and metrics
 

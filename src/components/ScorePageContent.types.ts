@@ -1,4 +1,5 @@
 import type InlineEditor from '@/customEditor';
+import type { Bar } from '@/models/Bar';
 import type {
   AlternateLineElement,
   AnnotationElement,
@@ -9,6 +10,9 @@ import type {
   ScoreElement,
   TextBoxElement,
 } from '@/models/Element';
+import type { Measure } from '@/services/MeasureDerivation';
+import type { MeasureSpanIndex } from '@/services/MeasureFeedback';
+import type { MeasureFix } from '@/services/NumberedMeasures';
 
 // The caret is anchored to an element, the start of a page, or an empty footnote.
 export type InsertionCaret =
@@ -27,6 +31,29 @@ export interface ScorePageInteraction {
   // With nothing selected, the insertion caret of the active staff.
   insertionCaret: InsertionCaret | null;
   isLyricsLocked(element: ScoreElement): boolean;
+  // The selected bar, highlighted where its glyph is drawn.
+  selectedBar: Bar | null;
+  measureFeedback: MeasureFeedbackView | null;
+}
+
+// A measure warning marker drawn on a note: after it, or at its split point.
+export interface BarWarningView {
+  inside: boolean;
+  message: string;
+  // The fixes that apply, such as "Fit bar to N beats"; the first is the main
+  // one.
+  actions: { label: string; change: MeasureFix }[];
+  measure: Measure;
+}
+
+// Editor-only measure feedback; never printed or exported. The warnings are
+// keyed by raw elements.
+export interface MeasureFeedbackView {
+  // Every measure, with Highlight All Measures.
+  spans: MeasureSpanIndex;
+  // The current measures, drawn on top of `spans`.
+  currentSpans: MeasureSpanIndex;
+  warnings: ReadonlyMap<ScoreElement, BarWarningView>;
 }
 
 // Explicit events preserve the editor's existing mutation and focus operations.
@@ -34,6 +61,9 @@ export interface ScorePageEvents {
   selectElement: [element: ScoreElement];
   pressNeume: [element: ScoreElement];
   pressNeumeRange: [element: ScoreElement];
+  selectBar: [bar: Bar];
+  // Applies a fix offered on a measure warning.
+  fitMeasure: [measure: Measure, change: MeasureFix];
   returnToFootnoteReference: [element: ScoreElement];
   activateFootnote: [id: string];
   selectLyrics: [element: NoteElement];

@@ -162,9 +162,11 @@ process each privately, saving to a separate output path when copies are wanted.
   Search predicates have no not-equal operator. Font sizes use CSS pixels;
   36 pt is 48 CSS pixels. Update only differing drop caps' `fontSize` values.
   This changes the letter size; `lineSpan` controls Lines to Drop separately.
-- **Barlines:** find `Note` and `Martyria` elements where `measureBarLeft` or
-  `measureBarRight` is not null, then set both properties to null. Use document
-  search scope to include alternate lines as well as the main staff.
+- **Barlines:** find elements where `barAfterRole` or (on notes)
+  `barInsideRole` is not null, then set those properties to null. Use document
+  search scope to include alternate lines as well as the main staff. A bar
+  before the first neume is the collection's `startBar` in `get_elements`;
+  clear it with the `set_start_bar` action.
 - **Ison indicators:** find `Note` elements with
   `where: { field: "ison", op: "isNotNull" }` and update each with
   `properties: { ison: null }`. This clears the indicators; the quantitative
@@ -291,7 +293,7 @@ Document tools default to private documents in the MCP process. Set
 - `get_staff_lyrics`: read the staff lyrics manager text and lock state in bounded chunks, independently of element content. Supply `documentId`, `offset`/`limit` (default/max 8000; minimum 2), and `expectedRevision` for continuations. Returns `text`, `locked`, `offset`, `nextOffset`, `totalLength`, document ID and revision. Offsets count UTF-16 code units and chunks never split surrogate pairs. Concatenate `text` chunks in order; pass the first returned revision as `expectedRevision` to reject mixed-revision reads. Empty text returns an empty final chunk. Does not edit or save.
 - `get_document_properties`: title and author in `properties`, plus the document summary. Pairs with `replace_document_properties`.
 - `get_page_setup`: live page geometry, notation defaults and layout settings in `settings`. Optional `properties` selects fields; `[]` returns only the summary with empty settings. Dimensions are CSS pixels. Typography is managed through paragraph styles; header/footer configuration has its own reader.
-- `update_page_setup`: partial `changes` in one undo step. Requires `expectedRevision`. Omitted fields stay unchanged. `pageWidth`/`pageHeight` are read-only and computed from `pageSize`, `landscape`, and (for `Custom`) `pageWidthCustom`/`pageHeightCustom`. Custom dimensions are before orientation. Margins must leave positive content area. Unknown fields, invalid types and nonpositive dimensions are rejected before mutation. Does not save.
+- `update_page_setup`: partial `changes` in one undo step. Requires `expectedRevision`. Omitted fields stay unchanged, except that changing `barStylePreset` also sets that style's default options that are not given (not the options last chosen in Page Setup). `pageWidth`/`pageHeight` are read-only and computed from `pageSize`, `landscape`, and (for `Custom`) `pageWidthCustom`/`pageHeightCustom`. Custom dimensions are before orientation. Margins must leave positive content area. Unknown fields, invalid types and nonpositive dimensions are rejected before mutation. Does not save.
 - `get_header_footer_settings`: visibility, template selection flags, margins, horizontal rules, `firstPageNumber`, `numerals`, and `richHeaderFooter` in `settings`. Supports the same `properties` projection as `get_page_setup`.
 - `update_header_footer_settings`: partial `changes` in one undo step; requires `expectedRevision`. Preserves template content, including when changing `richHeaderFooter` (the generation preference). Use `get_elements`/`edit_elements` with header/footer collections for content and template type changes. Does not save.
 
@@ -449,11 +451,11 @@ Dimensions, including font sizes, use CSS pixels.
   "elementTypes": ["Note", "Martyria"],
   "where": {
     "or": [
-      { "field": "measureBarLeft", "op": "isNotNull" },
-      { "field": "measureBarRight", "op": "isNotNull" }
+      { "field": "barAfterRole", "op": "isNotNull" },
+      { "field": "barInsideRole", "op": "isNotNull" }
     ]
   },
-  "properties": ["measureBarLeft", "measureBarRight"],
+  "properties": ["barAfterRole", "barInsideRole"],
   "limit": 100
 }
 ```
@@ -612,6 +614,15 @@ destination before copying; omission appends. At most 1000
 top-level elements can be copied per call. Invalid ranges and out-of-bounds insertion positions return `INVALID_ELEMENT_RANGE`.
 An empty range is a no-op, without a history entry or style imports.
 
+When numbers start measures in the source's bar style but not in the
+destination's, the copies get the bars of their numbered measures as stored
+bars and lose hidden beat numbers, as a bar style change does. When only the
+destination's style is Bars Only (`None`), the copied bars also keep the glyphs
+and places that the source's style draws. A bar after a martyria that starts the
+passage stays after it. When only the source's style is Bars Only, the copied
+bars lose their saved glyphs, because the destination's style decides how bars
+look.
+
 Copies have fresh identities and include lyrics and their flags, break state,
 annotations, alternate lines and their notes, text-box panels, and embedded
 images. Calculated pitches and layout are recomputed in the destination.
@@ -658,6 +669,7 @@ Actions:
 - `remove`: supplies `elementRef`.
 - `remove_range`: supplies `collection`, `start`, and `end` (inclusive/exclusive). Ranges and insertion indexes refer to the current draft after earlier actions, not the original document.
 - `assign_lyrics`: supplies `text` and optional `collection`, `start` (default zero), and `end` (default collection size). It uses the same lyric tokenizer, melisma/hyphen handling, RTL rules, and Greek handling as the editor. Supports staff or alternate-line note collections; preserves explicit element formatting. Locked staff lyrics reject assignments to the main staff; alternate-line assignments remain independent.
+- `set_start_bar`: supplies `collection` and `bar`, the bar before the first neume or martyria of a staff or alternate line; `bar: null` removes it.
 - `set_staff_lyrics`: supplies the complete lyrics-manager state, `text` and `locked`. Assigns that text across the staff using the shared lyric service in the same undo step. When locked, later structural changes reassign the authoritative text; direct main-staff note lyric/melisma and drop-cap content edits are rejected. Alternate-line notes remain independently editable. Unlock with this action before editing individual main-staff lyrics. Unlocked staff text is derived from element lyrics during normal settlement.
 
 On creation/replacement of `Tempo`, `Martyria`, or `ModeKey`, a supplied tempo

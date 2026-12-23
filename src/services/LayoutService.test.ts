@@ -17,10 +17,10 @@ import {
   TempoElement,
   TextBoxElement,
 } from '../models/Element';
-import type { MeasureBar } from '../models/Neumes';
 import {
   Fthora,
   GorgonNeume,
+  MeasureBar,
   Note,
   QuantitativeNeume,
   restNeumes,
@@ -65,6 +65,31 @@ describe('reference marker layout geometry', () => {
       expect(position().top).toBe(automatic.top);
     },
   );
+
+  it('removes a left bar from the start of a line unless bars repeat', () => {
+    const setup = new PageSetup();
+    const note = new NoteElement();
+    note.measureBarLeft = 'MeasureBarTop' as MeasureBar;
+    note.computedMeasureBarLeftLeadingSpacing = 2;
+    const bars = new Map<MeasureBar, number>([[note.measureBarLeft, 5]]);
+    const reduction = () =>
+      LayoutService['getLineStartBarReduction'](note, setup, bars);
+
+    // Not at a boundary (a bar inside a neume, say): nothing changes.
+    expect(reduction()).toBe(0);
+
+    note.lineBreakBarEnd = note.measureBarLeft;
+    expect(reduction()).toBe(7);
+
+    // Repeated with the same glyph: the bar keeps its room.
+    note.lineBreakBarStart = note.measureBarLeft;
+    expect(reduction()).toBe(0);
+
+    // Drawn at the line start, the note shows the start-of-line glyph.
+    note.computedMeasureBarLeft = null;
+    note.computedMeasureBarLeftAtLineStart = true;
+    expect(note.drawnMeasureBarLeft).toBeNull();
+  });
 
   it.each([false, true])(
     'excludes markers and their offsets from musical collision geometry (RTL=%s)',
@@ -820,6 +845,196 @@ describe('LayoutService.applyRuntPenalty', () => {
     // would strand the trailing rest.
     expect(terminalBreakPenalty!.cost).toBe(0);
   });
+});
+
+describe('a note that starts a line at a reduced left bar', () => {
+  // The inline double takes 8 px plus 2 px of leading spacing. Karas starts a
+  // line with a single; a style that does not repeat bars starts it with none.
+  const bars = new Map<MeasureBar, number>([
+    [MeasureBar.MeasureBarDouble, 8],
+    [MeasureBar.MeasureBarRight, 3],
+  ]);
+  const previousNoteWidth = 40;
+  const previousPostBreakGlue = 12;
+  const hyphenWidth = 4;
+
+  type Workspace = Parameters<
+    (typeof LayoutService)['addNoteLineStartItems']
+  >[1];
+
+  function barredNote(lyricsWidth: number, start: MeasureBar | null) {
+    const note = new NoteElement();
+    note.measureBarLeft = MeasureBar.MeasureBarDouble;
+    note.computedMeasureBarLeftLeadingSpacing = 2;
+    note.lineBreakBarEnd = MeasureBar.MeasureBarDouble;
+    note.lineBreakBarStart = start;
+    // A 20 px body after the 10 px bar, with the lyric centered under it.
+    note.neumeWidth = 30;
+    note.lyricsHorizontalOffset = 10;
+    note.lyricsWidth = lyricsWidth;
+    return note;
+  }
+
+  // Encode the note as Phase 1 does after a previous note, or at the start of
+  // a paragraph, then position it the way positionLine does. Positions are
+  // relative to the start of the note's line.
+  function layOut(
+    note: NoteElement,
+    {
+      hyphen = false,
+      lineBreak = true,
+      startsParagraph = false,
+      setup = new PageSetup(),
+    } = {},
+  ) {
+    const geometry = hyphen
+      ? LayoutService['getLeadingLyricHyphenGeometry'](note, setup, hyphenWidth)
+      : null;
+    note.leadingLyricHyphenOffset = geometry?.hyphenOffset ?? 0;
+    const reservation = geometry?.reservationWidth ?? 0;
+    const workspace: Workspace = {
+      pageSetup: setup,
+      pendingParagraph: [],
+      neumesEndPx: 0,
+      lyricsEndPx: 0,
+      melismaLyricsEndPx: null,
+      completedParagraphs: [],
+      pendingDropCapWidthPx: 0,
+      pendingDropCapContinuationLines: 0,
+      pendingMartyriaBarTransferWidth: 0,
+      pendingLeadingLyricHyphen: null,
+      diagnostics: null,
+      loggingEnabled: false,
+    };
+    const items = workspace.pendingParagraph;
+    if (!startsParagraph) {
+      // The previous note, its breakpoint, and its post-break glue, which
+      // gives up the room the spacer reserves.
+      items.push(
+        { type: 'box', width: previousNoteWidth },
+        penaltyItem(0),
+        glueItem(previousPostBreakGlue - reservation, 0, 0),
+      );
+    }
+    const leftProjection = LayoutService['getLyricProjections'](
+      note,
+      note.alignLeft,
+    ).leftProjection;
+    LayoutService['addNoteLineStartItems'](
+      note,
+      workspace,
+      reservation,
+      leftProjection,
+      LayoutService['getLineStartContentLeft'](
+        note,
+        undefined,
+        geometry?.hyphenOffset,
+      ),
+      setup,
+      bars,
+    );
+    if (leftProjection > 0) {
+      items.push(penaltyItem(MAX_COST), glueItem(leftProjection, 0, 0));
+    }
+    const noteItem = items.length;
+    items.push(
+      { type: 'box', width: note.neumeWidth },
+      penaltyItem(MAX_COST),
+      glueItem(0, MAX_COST, 0),
+      penaltyItem(-MAX_COST),
+    );
+    const breakpoints =
+      lineBreak && !startsParagraph
+        ? [0, 1, items.length - 1]
+        : [0, items.length - 1];
+    const position = positionItems(items, [1000], breakpoints).find(
+      (p) => p.item === noteItem,
+    )!;
+    let x = position.xOffset;
+    const startsLine = startsParagraph || lineBreak;
+    if (startsLine && note.computedLineStartBarReduction !== 0) {
+      x += LayoutService['applyLineStartBarReduction'](note, setup, bars);
+    }
+    const lyricLeft = x + LayoutService['getLyricTextLeft'](note);
+    return {
+      x,
+      lyricLeft,
+      hyphenLeft: x + note.leadingLyricHyphenOffset,
+      hyphenGap: lyricLeft - (x + note.leadingLyricHyphenOffset + hyphenWidth),
+      reservation,
+      setup,
+    };
+  }
+
+  it.each([MeasureBar.MeasureBarRight, null])(
+    'draws the start-of-line bar after a leading hyphen (start bar %s)',
+    (start) => {
+      // The hyphen needs room before the note, so a spacer precedes it.
+      const note = barredNote(24, start);
+      const { lyricLeft, hyphenLeft, hyphenGap, reservation, setup } = layOut(
+        note,
+        { hyphen: true },
+      );
+
+      expect(reservation).toBeGreaterThan(0);
+      expect(note.drawnMeasureBarLeft).toBe(start);
+      expect(hyphenLeft).toBeGreaterThanOrEqual(-1e-6);
+      expect(hyphenGap).toBeCloseTo(setup.lyricsMinimumSpacing, 6);
+      expect(lyricLeft).toBeGreaterThan(hyphenLeft);
+    },
+  );
+
+  it('draws the start-of-line bar without a leading hyphen', () => {
+    const note = barredNote(12, MeasureBar.MeasureBarRight);
+    layOut(note);
+
+    expect(note.drawnMeasureBarLeft).toBe(MeasureBar.MeasureBarRight);
+  });
+
+  it('pulls a note as far left with a hyphen as without when the hyphen fits', () => {
+    const withHyphen = layOut(barredNote(6, MeasureBar.MeasureBarRight), {
+      hyphen: true,
+    });
+    const without = layOut(barredNote(6, MeasureBar.MeasureBarRight));
+
+    expect(withHyphen.hyphenLeft).toBeGreaterThanOrEqual(0);
+    expect(withHyphen.x).toBeCloseTo(without.x, 6);
+  });
+
+  it.each([MeasureBar.MeasureBarRight, null])(
+    'keeps a wide lyric inside the line (start bar %s)',
+    (start) => {
+      for (const lyricsWidth of [24, 30, 50]) {
+        const { lyricLeft } = layOut(barredNote(lyricsWidth, start));
+        expect(lyricLeft).toBeGreaterThanOrEqual(-1e-6);
+      }
+    },
+  );
+
+  it('keeps a wide lyric inside the line at the start of a paragraph', () => {
+    const { lyricLeft } = layOut(barredNote(30, null), {
+      startsParagraph: true,
+    });
+
+    expect(lyricLeft).toBeGreaterThanOrEqual(-1e-6);
+  });
+
+  it.each([false, true])(
+    'leaves a note where it was when no line starts there (hyphen=%s)',
+    (hyphen) => {
+      for (const lyricsWidth of [6, 12, 50]) {
+        const note = barredNote(lyricsWidth, MeasureBar.MeasureBarRight);
+        const leftProjection = Math.max(0, (lyricsWidth - 30 - 10) / 2);
+        const { x } = layOut(note, { hyphen, lineBreak: false });
+
+        expect(x).toBeCloseTo(
+          previousNoteWidth + previousPostBreakGlue + leftProjection,
+          6,
+        );
+        expect(note.drawnMeasureBarLeft).toBe(MeasureBar.MeasureBarDouble);
+      }
+    },
+  );
 });
 
 describe('LayoutService.mayShowLeadingLyricHyphen', () => {
@@ -2009,3 +2224,236 @@ function getMockPageSetup() {
   pageSetup.neumeDefaultFontFamily = 'MockFont';
   return pageSetup;
 }
+
+describe('a line break after an inline martyria', () => {
+  function lines(martyria: MartyriaElement, note: NoteElement) {
+    const previous = new Line();
+    previous.elements = [new NoteElement(), martyria];
+    const line = new Line();
+    line.elements = [note];
+    return { previous, line };
+  }
+
+  it('draws the end-of-line glyph of the next bar after the martyria', () => {
+    const martyria = new MartyriaElement();
+    const note = new NoteElement();
+    note.measureBarLeft = MeasureBar.MeasureBarDouble;
+    note.lineBreakBarEnd = MeasureBar.MeasureBarTop;
+    const { previous, line } = lines(martyria, note);
+
+    LayoutService['transferLineStartBar'](previous, line);
+
+    expect(martyria.computedMeasureBarRight).toBe(MeasureBar.MeasureBarTop);
+    expect(martyria.drawnMeasureBarRight).toBe(MeasureBar.MeasureBarTop);
+
+    // Where bars are drawn only at the start of a line, nothing is added.
+    note.lineBreakBarEnd = null;
+    LayoutService['transferLineStartBar'](previous, line);
+
+    expect(martyria.drawnMeasureBarRight).toBeNull();
+  });
+
+  it('leaves the bar to the next line after a right-aligned martyria', () => {
+    const martyria = new MartyriaElement();
+    martyria.alignRight = true;
+    const note = new NoteElement();
+    note.measureBarLeft = MeasureBar.MeasureBarDouble;
+    note.lineBreakBarEnd = MeasureBar.MeasureBarTop;
+    const { previous, line } = lines(martyria, note);
+
+    LayoutService['transferLineStartBar'](previous, line);
+
+    expect(martyria.drawnMeasureBarRight).toBeNull();
+  });
+
+  it('hides a bar above it when bars at a break start the next line only', () => {
+    const martyria = new MartyriaElement();
+    martyria.measureBarLeft = MeasureBar.MeasureBarShortDouble;
+    martyria.lineBreakBarStart = MeasureBar.MeasureBarShortDouble;
+    const note = new NoteElement();
+    // Phase 2 moved the bar to the start of the next line.
+    note.computedMeasureBarLeft = MeasureBar.MeasureBarShortDouble;
+    const { previous, line } = lines(martyria, note);
+
+    LayoutService['transferLineStartBar'](previous, line);
+
+    expect(martyria.measureBarLeft).toBe(MeasureBar.MeasureBarShortDoubleAbove);
+    expect(martyria.drawnMeasureBarLeft).toBeNull();
+
+    // Drawn at the end of the line too, it stays above the martyria.
+    martyria.lineBreakBarEnd = MeasureBar.MeasureBarShortDouble;
+    LayoutService['transferLineStartBar'](previous, line);
+
+    expect(martyria.drawnMeasureBarLeft).toBe(
+      MeasureBar.MeasureBarShortDoubleAbove,
+    );
+  });
+});
+
+describe('the bar after an inline martyria that ends a line', () => {
+  // The glyphs a line break draws, per Bar at a line break, as the bar slots
+  // set them on the element that opens the next line.
+  const styles = {
+    end: { end: MeasureBar.MeasureBarTop, start: null },
+    both: {
+      end: MeasureBar.MeasureBarTop,
+      start: MeasureBar.MeasureBarShortDouble,
+    },
+    start: { end: null, start: MeasureBar.MeasureBarShortDouble },
+  } as const;
+  type Style = keyof typeof styles;
+
+  function opening(
+    kind: 'neume' | 'above martyria' | 'full-height martyria',
+    style: Style,
+  ) {
+    const element =
+      kind === 'neume' ? new NoteElement() : new MartyriaElement();
+    element.measureBarLeft =
+      kind === 'full-height martyria'
+        ? MeasureBar.MeasureBarDouble
+        : MeasureBar.MeasureBarShortDouble;
+    element.lineBreakBarEnd = styles[style].end;
+    element.lineBreakBarStart = styles[style].start;
+    return element;
+  }
+
+  const moved = (martyria: MartyriaElement, first: ScoreElement | null) =>
+    LayoutService['getMovedLineEndBar'](martyria, first);
+
+  it('is drawn where the opening element can drop its copy', () => {
+    const expected: Record<
+      Style,
+      Record<Parameters<typeof opening>[0], MeasureBar | null>
+    > = {
+      end: {
+        neume: MeasureBar.MeasureBarTop,
+        'above martyria': MeasureBar.MeasureBarTop,
+        // A full-height bar stays at the start of the next line alone.
+        'full-height martyria': null,
+      },
+      both: {
+        neume: MeasureBar.MeasureBarTop,
+        'above martyria': MeasureBar.MeasureBarTop,
+        'full-height martyria': MeasureBar.MeasureBarTop,
+      },
+      start: {
+        neume: null,
+        'above martyria': null,
+        'full-height martyria': null,
+      },
+    };
+
+    for (const style of Object.keys(styles) as Style[]) {
+      for (const kind of [
+        'neume',
+        'above martyria',
+        'full-height martyria',
+      ] as const) {
+        expect(
+          moved(new MartyriaElement(), opening(kind, style)),
+          `${style}, ${kind}`,
+        ).toBe(expected[style][kind]);
+      }
+    }
+  });
+
+  it('gives way to the martyria own right bar', () => {
+    const martyria = new MartyriaElement();
+    martyria.measureBarRight = MeasureBar.MeasureBarDouble;
+
+    for (const style of Object.keys(styles) as Style[]) {
+      expect(moved(martyria, opening('neume', style))).toBeNull();
+    }
+  });
+
+  it('is not drawn after a right-aligned martyria or at the score end', () => {
+    const martyria = new MartyriaElement();
+    expect(moved(martyria, null)).toBeNull();
+
+    martyria.alignRight = true;
+    expect(moved(martyria, opening('neume', 'both'))).toBeNull();
+  });
+
+  it('is drawn after a right-aligned martyria only from its own bar', () => {
+    const martyria = new MartyriaElement();
+    martyria.alignRight = true;
+    const atLineEnd = (next: ScoreElement | null) =>
+      LayoutService['getMartyriaLineEndBar'](martyria, next);
+    expect(atLineEnd(opening('neume', 'both'))).toBeNull();
+
+    martyria.measureBarRight = MeasureBar.MeasureBarDouble;
+    for (const next of [null, opening('neume', 'both')]) {
+      expect(atLineEnd(next)).toEqual({
+        measureBar: MeasureBar.MeasureBarDouble,
+        owned: true,
+      });
+    }
+  });
+
+  it('leaves the next line to the bar above, not the one before', () => {
+    const transferred = (kind: Parameters<typeof opening>[0]) =>
+      LayoutService['getMartyriaTransferBar'](
+        opening(kind, 'both') as MartyriaElement,
+      );
+    expect(transferred('above martyria')).toBe(
+      MeasureBar.MeasureBarShortDouble,
+    );
+    expect(transferred('full-height martyria')).toBeNull();
+  });
+
+  it('hides a bar before a martyria that starts a line, without its room', () => {
+    const martyria = opening('full-height martyria', 'end') as MartyriaElement;
+    const widths = new Map([[MeasureBar.MeasureBarDouble, 4]]);
+    const hide = () =>
+      LayoutService['applyMartyriaLineStartBarReduction'](martyria, widths);
+    martyria.neumeWidth = 20;
+    martyria.computedMeasureBarLeftLeadingSpacing = 3;
+
+    // Phase 1 leaves the bar where another style draws it.
+    martyria.computedLineStartBarReduction = 0;
+    hide();
+    expect(martyria.drawnMeasureBarLeft).toBe(MeasureBar.MeasureBarDouble);
+    expect(martyria.neumeWidth).toBe(20);
+
+    martyria.computedLineStartBarReduction = 7;
+    // A line placed again does not lose the room twice.
+    for (let pass = 0; pass < 2; pass++) {
+      hide();
+      expect(martyria.drawnMeasureBarLeft).toBeNull();
+      expect(martyria.neumeWidth).toBe(16);
+      expect(martyria.computedMeasureBarLeftLeadingSpacing).toBe(0);
+    }
+  });
+
+  it('hides an opening Above bar only when the previous line drew it', () => {
+    const line = (elements: ScoreElement[]) => {
+      const result = new Line();
+      result.elements = elements;
+      return result;
+    };
+    const first = opening('above martyria', 'end') as MartyriaElement;
+    const transfer = (previous: Line | null) => {
+      LayoutService['transferLineStartBar'](previous, line([first]));
+      return first.computedMeasureBarLeftAtLineStart;
+    };
+
+    expect(transfer(line([new NoteElement()]))).toBe(true);
+    expect(transfer(line([new MartyriaElement()]))).toBe(true);
+    // A martyria with its own right bar does not draw this one.
+    const owning = new MartyriaElement();
+    owning.measureBarRight = MeasureBar.MeasureBarDouble;
+    expect(transfer(line([owning]))).toBe(false);
+    const rightAligned = new MartyriaElement();
+    rightAligned.alignRight = true;
+    expect(transfer(line([rightAligned]))).toBe(false);
+    expect(transfer(line([new TextBoxElement()]))).toBe(false);
+    // Decided again on a reused line, and with no previous line.
+    first.computedMeasureBarLeftAtLineStart = true;
+    expect(transfer(null)).toBe(false);
+
+    // Drawn at both ends, it stays.
+    first.lineBreakBarStart = MeasureBar.MeasureBarShortDouble;
+    expect(transfer(line([new NoteElement()]))).toBe(false);
+  });
+});

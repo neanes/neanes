@@ -1,3 +1,4 @@
+import { theseosGlyphs } from '@/models/Bar';
 import type {
   DropCapElement,
   MartyriaElement,
@@ -8,7 +9,8 @@ import type {
   TempoElement,
 } from '@/models/Element';
 import { ElementType } from '@/models/Element';
-import { MeasureBar, QuantitativeNeume } from '@/models/Neumes';
+import { isMeasureBarAboveVariant } from '@/models/NeumeReplacements';
+import { QuantitativeNeume } from '@/models/Neumes';
 import {
   getScaleNoteFromValue,
   getScaleNoteValue,
@@ -16,6 +18,7 @@ import {
   ScaleNote,
 } from '@/models/Scales';
 import type { Score } from '@/models/Score';
+import { applyBarSlots } from '@/services/BarPass';
 import { getLastEmbeddedModeKey } from '@/utils/richTextModeKeys';
 
 import type {
@@ -223,6 +226,16 @@ export class MusicXmlExporter {
 
     this.pitchOfThi = this.getAbsolutePitch(new MusicXmlPitch('G', 4));
 
+    // Measures follow the bars layout draws (measureBarLeft/Right), which
+    // derive from the stored boundaries and the bar style. Derive them here
+    // too, so the export does not depend on a layout having run.
+    applyBarSlots(
+      score.staff.elements,
+      score.pageSetup,
+      undefined,
+      score.staff.startBar,
+    );
+
     workspace.nodes = AnalysisService.analyze(
       score.staff.elements,
       score.pageSetup.chrysanthineAccidentals,
@@ -291,9 +304,9 @@ export class MusicXmlExporter {
         case ElementType.Note:
           const noteElement = element as NoteElement;
 
-          // Determine whether the left barline should be before the first or
-          // second note in the group
-          const leftBarIndex = [
+          // A neume with two notes can hold a bar between them, and a measure
+          // that reaches the configured length ends there too.
+          const splitIndex = [
             QuantitativeNeume.Hyporoe,
             QuantitativeNeume.OligonPlusHyporoe,
             QuantitativeNeume.OligonPlusHyporoePlusKentemata,
@@ -312,27 +325,29 @@ export class MusicXmlExporter {
             workspace,
           );
 
+          // Only a bar inside a neume is drawn above it.
+          const leftBarIndex = isMeasureBarAboveVariant(
+            noteElement.measureBarLeft,
+          )
+            ? splitIndex
+            : 0;
+          const { needNewMeasure } = workspace;
+          workspace.needNewMeasure = false;
+
           workspace.dropCap = '';
           for (let i = 0; i < notes.length; i++) {
+            const leftBar =
+              i === leftBarIndex ? noteElement.measureBarLeft : null;
             if (
-              i == leftBarIndex &&
-              (currentMeasure.notes.length >= workspace.options.measureLength ||
-                (noteElement.measureBarLeft != null &&
-                  currentMeasure.notes.length > 0) ||
-                (workspace.needNewMeasure && currentMeasure.notes.length > 0))
+              ((leftBar != null || (i === 0 && needNewMeasure)) &&
+                currentMeasure.notes.length > 0) ||
+              (i === splitIndex &&
+                currentMeasure.notes.length >= workspace.options.measureLength)
             ) {
               // Cut off the measure as close to the configured measureLength
               // option as we can. If a left barline is present, end the measure
               // before processing the current note.
-              if (
-                noteElement.measureBarLeft &&
-                [
-                  MeasureBar.MeasureBarTheseos,
-                  MeasureBar.MeasureBarShortTheseos,
-                  MeasureBar.MeasureBarTheseosAbove,
-                  MeasureBar.MeasureBarShortTheseosAbove,
-                ].includes(noteElement.measureBarLeft)
-              ) {
+              if (leftBar != null && theseosGlyphs.has(leftBar)) {
                 const barline = new MusicXmlBarline();
                 barline.barStyle = new MusicXmlBarStyle(
                   workspace.options.displayMeasureSubdivisions
@@ -343,7 +358,6 @@ export class MusicXmlExporter {
               }
               currentMeasure = new MusicXmlMeasure(measureNumber++);
               measures.push(currentMeasure);
-              workspace.needNewMeasure = false;
             }
             currentMeasure.contents.push(notes[i]);
           }

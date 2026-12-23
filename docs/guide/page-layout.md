@@ -87,6 +87,32 @@ The **Miscellaneous** section contains score-wide notation and layout choices:
 - **Melkite RTL** lays out the music from right to left and uses the specialized RTL neume font for Melkite scores in Arabic.
 - **Disable Greek Melismata** prevents Neanes from applying the Greek melismatic convention automatically.
 
+### Choose a bar style
+
+The **Bars and Measures** section chooses how bars are drawn and measures are counted throughout the score. You place bars where measures start and end; the style decides their glyphs, except in **Bars Only**, where you choose them. The style decides what a measure is; its options only change how bars and numbers are drawn. Pick a style, then adjust its options. When you click **Update** after changing the style or its options, Neanes remembers the options of the style you chose and uses them the next time you choose that style. New scores also start with that style and its options. Options you change in a style that you then leave are not remembered. **Restore Style Defaults** puts the options of the current style back to the style's own. The sample shows the result.
+
+- **Bars Only:** bars appear where you place them, and you choose the type of each one: single, double, or theseos, at full or half height. The bars do not form measures, so Neanes does not count beats, and any numbers you add are only marks. When you switch to it from another style, double bars stay double, and bars above a neume or martyria stay at half height and bars after a martyria stay after it. Bars at a line break are drawn on both lines, unless you change that option. There, a bar that the other style drew as a single on one line and a double on the other becomes double on both. The same happens when you paste bars from a score with another style, except that a bar after a martyria stays after it if the martyria is the first element you paste.
+- **Simonos Petras:** measures have two beats unless they are numbered. Only unusual measures are marked, with a number on their first neume and a full bar after their last beat.
+- **Karas:** every stretch between bars is a measure, and every measure is marked, with half-height bars on both sides.
+
+**Bars Only** has one option, where a bar at a line break is drawn, since line breaks can move as you edit. You choose everything else for each bar. A bar beside a martyria is drawn on the side where you put it, except that a half-height bar you put before the martyria goes above it. This includes martyriae that are aligned right.
+
+In **Karas**, a measure with a subdivision gets double bars around it, unless it is longer than 12 beats. If your scores use single bars only, mark two measures instead of a subdivided one. The options in **Simonos Petras** and **Karas** choose the bar height, where a bar beside a martyria goes, and where a bar at a line break is drawn. **Simonos Petras** also lets you choose whether bars go at the end or on both sides of a measure.
+
+Switching to **Simonos Petras** removes subdivisions. Undo restores them along with the previous style. Neanes also drops subdivisions when you paste a passage into a score using this style.
+
+In **Simonos Petras** and **Karas**, a bar above a neume such as Running Elaphron, or above a martyria, is always at half height, even when the other bars are full height.
+
+A bar right after a martyria follows **Bar at a line break** when the line breaks there, as a bar after a neume does: at the end of the line it is drawn after the martyria. A bar above a martyria that ends a line counts as a bar at the break: it stays above the martyria when bars are drawn at the end of the line, and moves to the start of the next line when they are drawn only at the start.
+
+In **Simonos Petras** and **Karas**, a bar before a right-aligned martyria is drawn after the last neume before it. Turn on **Apply to right-aligned martyriae** to draw it where **Bar beside a martyria** puts it instead: above the martyria, or after it at the right margin. If the martyria has a tempo sign above it, the bar goes after the martyria, so the two do not overlap.
+
+A score from an earlier version opens with **Bars Only** and keeps the bars you placed. Some bars and the neumes beside them may shift slightly, and occasionally a line breaks in a different place. If you then choose another style, that style decides how every bar looks: bars lose the types you chose for them, such as double bars or bars of a different height. Keep a copy of the score if you may want those back.
+
+In **Simonos Petras**, turn off **Print beat numbers** to leave the numbers out of the printed score and every export. They still place the bars, and show faintly while you edit. If you then choose a style in which numbers do not start measures, the hidden numbers are removed. In such a style, the bars that ended the numbered measures stay where they were as ordinary bars. If every stretch between bars is a measure there, as in **Karas**, each numbered measure also gets a bar at its start, so it keeps its length. The same happens when you paste numbered measures into a score with such a style.
+
+The style also decides where beat numbers come from. In **Karas**, you choose which neumes show a number, and Neanes counts its value from the bars; otherwise you type the value. When you switch from counted to typed numbers (including to **Bars Only**), Neanes writes the numbers it shows onto the neumes and removes the typed numbers it does not show, so the numbers look the same. In **Simonos Petras**, each numbered measure gets its count on its first neume, since that is where a typed number starts a measure. A number that moves there loses its position adjustments. The same happens when you paste counted numbers into a score with such a style. A measure that starts at a bar inside a neume cannot start at a typed number, so it is left without a number.
+
 ### Choose how accidentals are interpreted
 
 Byzantine accidentals can be interpreted using either of two systems. Chrysanthos's system determines an accidental's effect in proportion to the next interval, while the system formalized by the Patriarchal Committee of 1881 assigns each accidental a fixed value. Neanes supports both systems.

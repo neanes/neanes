@@ -9,9 +9,11 @@
     <template v-else>
       <Neume
         v-if="hasMeasureBarLeft && !isMeasureBarAbove"
-        :neume="neume.measureBarLeft!"
+        :neume="neume.drawnMeasureBarLeft!"
         :style="measureBarLeftStyle"
         class="measure-bar"
+        :class="{ 'selected-bar': isSameBar(neume.measureBarLeftSource) }"
+        @mousedown.left.exact="onPressBar($event, neume.measureBarLeftSource)"
       />
       <Neume
         v-if="hasTempoLeft"
@@ -24,8 +26,10 @@
       <Neume v-if="hasTempo" :neume="neume.tempo!" :style="tempoStyle" />
       <Neume
         v-if="hasMeasureBarLeft && isMeasureBarAbove"
-        :neume="neume.measureBarLeft!"
+        :neume="neume.drawnMeasureBarLeft!"
         :style="measureBarStyle"
+        :class="{ 'selected-bar': isSameBar(neume.measureBarLeftSource) }"
+        @mousedown.left.exact="onPressBar($event, neume.measureBarLeftSource)"
       />
       <Neume
         v-if="hasQuantitativeNeume"
@@ -44,9 +48,13 @@
       />
       <Neume
         v-if="hasMeasureBarRight"
-        :neume="neume.measureBarRight!"
+        :neume="neume.drawnMeasureBarRight!"
         :style="measureBarRightStyle"
         class="measure-bar"
+        :class="{ 'selected-bar': isSameBar(neume.drawnMeasureBarRightSource) }"
+        @mousedown.left.exact="
+          onPressBar($event, neume.drawnMeasureBarRightSource)
+        "
       />
     </template>
   </div>
@@ -54,9 +62,10 @@
 
 <script setup lang="ts">
 import type { CSSProperties, PropType, StyleValue } from 'vue';
-import { computed } from 'vue';
+import { computed, toRaw } from 'vue';
 
 import Neume from '@/components/NeumeGlyph.vue';
+import type { Bar } from '@/models/Bar';
 import type { MartyriaElement } from '@/models/Element';
 import type { PageSetup } from '@/models/PageSetup';
 import { withZoom } from '@/utils/withZoom';
@@ -70,18 +79,41 @@ const props = defineProps({
     type: Object as PropType<PageSetup>,
     required: true,
   },
+  selectedBar: {
+    type: Object as PropType<Bar | null>,
+    default: null,
+  },
 });
 
 // Emitted on mouse press, not click: the press blurs an edited lyric, and the
 // layout that follows can replace this element, so a click may never arrive.
-defineEmits(['select-single', 'select-range']);
+const emit = defineEmits<{
+  'select-single': [];
+  'select-range': [];
+  'select-bar': [bar: Bar];
+}>();
+
+function isSameBar(bar: Bar | null) {
+  return bar != null && toRaw(bar) === toRaw(props.selectedBar);
+}
+
+function onPressBar(event: MouseEvent, bar: Bar | null) {
+  if (bar != null) {
+    event.stopPropagation();
+    emit('select-bar', bar);
+  }
+}
 
 const hasFthora = computed(() => props.neume.fthora != null);
 const hasTempoLeft = computed(() => props.neume.tempoLeft != null);
 const hasTempo = computed(() => props.neume.tempo != null);
 const hasTempoRight = computed(() => props.neume.tempoRight != null);
-const hasMeasureBarLeft = computed(() => props.neume.measureBarLeft != null);
-const hasMeasureBarRight = computed(() => props.neume.measureBarRight != null);
+const hasMeasureBarLeft = computed(
+  () => props.neume.drawnMeasureBarLeft != null,
+);
+const hasMeasureBarRight = computed(
+  () => props.neume.drawnMeasureBarRight != null,
+);
 const hasQuantitativeNeume = computed(
   () => props.neume.quantitativeNeume != null && props.neume.alignRight,
 );
@@ -90,7 +122,7 @@ const hasQuantitativeNeumeFthora = computed(
     hasQuantitativeNeume.value && props.neume.quantitativeNeumeFthora != null,
 );
 const isMeasureBarAbove = computed(() =>
-  props.neume.measureBarLeft?.endsWith('Above'),
+  props.neume.drawnMeasureBarLeft?.endsWith('Above'),
 );
 
 const style = computed(() => {
@@ -166,6 +198,21 @@ const measureBarLeftStyle = computed(() => {
 });
 
 const measureBarRightStyle = computed(() => {
+  // The end-of-line glyph of a bar that starts the next line takes no room in
+  // the box, so it is drawn just past it.
+  if (props.neume.isMeasureBarRightTransferred) {
+    return {
+      ...getMeasureBarStyle(),
+      position: 'absolute',
+      insetInlineStart: `calc(100% + ${withZoom(
+        props.neume.computedMeasureBarRightTrailingSpacing,
+      )})`,
+      transform: `translateX(${withZoom(
+        props.neume.computedMeasureBarRightOffsetX,
+      )})`,
+    } as StyleValue;
+  }
+
   return {
     ...getMeasureBarStyle(),
     transform: `translateX(${withZoom(
@@ -179,7 +226,12 @@ const measureBarRightStyle = computed(() => {
 </script>
 
 <style scoped>
+.selected-bar {
+  background-color: var(--chrome-paper-selection);
+}
+
 .neume {
+  position: relative;
   cursor: default;
   user-select: none;
 }

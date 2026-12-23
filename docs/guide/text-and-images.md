@@ -142,6 +142,12 @@ Click an existing alternate line to select it. Enter another quantitative neume 
 
 Press <kbd>Backspace</kbd> to remove the last neume. You can then enter its replacement or continue removing neumes from the end. To rebuild material in the middle of an alternate line, remove neumes back to that point and enter the revised ending.
 
+### Add bars to an alternate line
+
+With the alternate line selected, the bar buttons, menu commands, and shortcuts act on its last neume, in every bar style. To put a bar in the middle, add it before you enter the neumes that follow; new neumes go after it.
+
+In the **Simonos Petras** style, **Bar** makes the last neume a measure of its own. For a longer measure, choose the **Measure Number** on its first neume, then enter the rest: the bar appears once the measure has all its beats. See [Add barlines and measure numbers](/guide/writing-music.html#add-barlines-and-measure-numbers) for what each style draws.
+
 ### Move, style, or remove an alternate line
 
 Drag the alternate line to place it on the page. Neanes keeps it within the page bounds and attached to its original note.

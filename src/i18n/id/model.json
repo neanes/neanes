@@ -136,12 +136,12 @@
       "spathi": "Spathi"
     },
     "measureBar": {
-      "right": "Kanan",
-      "top": "Atas",
-      "double": "Ganda",
-      "shortDouble": "Ganda Pendek",
-      "theseos": "Theseos",
-      "shortTheseos": "Theseos Pendek"
+      "right": "Garis Tunggal",
+      "top": "Garis Tunggal Setengah Tinggi",
+      "double": "Garis Ganda",
+      "shortDouble": "Garis Ganda Setengah Tinggi",
+      "theseos": "Garis Theseos",
+      "shortTheseos": "Garis Theseos Setengah Tinggi"
     },
     "tempoSign": {
       "verySlow": "Sangat Lambat",

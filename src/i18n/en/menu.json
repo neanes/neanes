@@ -37,6 +37,7 @@
     "find": "Find",
     "goToStart": "Go to Start",
     "goToEnd": "Go to End",
+    "goToNextMeasureWarning": "Next Measure Warning",
     "copyElementLink": "Copy Element Link",
     "preferences": "Preferences"
   },
@@ -54,7 +55,11 @@
     "image": "Image",
     "headersAndFooters": "Headers and Footers",
     "header": "Header",
-    "footer": "Footer"
+    "footer": "Footer",
+    "bar": "Bar",
+    "subdivision": "Subdivision",
+    "barBefore": "Bar Before",
+    "subdivisionBefore": "Subdivision Before"
   },
   "format": {
     "root": "Format",
@@ -69,6 +74,12 @@
     "properties": "Properties",
     "lyrics": "Lyrics",
     "statusBar": "Status Bar",
+    "measures": {
+      "root": "Measures",
+      "highlightCurrent": "Highlight Current Measure",
+      "highlightAll": "Highlight All Measures",
+      "showWarnings": "Show Warnings"
+    },
     "showDeveloperPanels": "Show Developer Panels",
     "zoom": {
       "root": "Zoom",

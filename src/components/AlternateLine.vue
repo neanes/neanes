@@ -12,6 +12,7 @@
         :note="childElement as NoteElement"
         :page-setup="pageSetup"
         :alternate-line="true"
+        :editing="editing"
       />
     </template>
   </div>
@@ -45,6 +46,10 @@ const props = defineProps({
   pageSetup: {
     type: Object as PropType<PageSetup>,
     required: true,
+  },
+  editing: {
+    type: Boolean,
+    default: false,
   },
 });
 

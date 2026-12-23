@@ -21,6 +21,8 @@ import {
 import { isFontVariantNormal } from '@/utils/fontVariants';
 import { Unit } from '@/utils/Unit';
 
+import type { Bar } from './Bar';
+import { cloneBar } from './Bar';
 import type { InitialMartyriaLayout } from './InitialMartyriaLayout';
 import type { ModeKeyTemplate } from './ModeKeys';
 import {
@@ -109,6 +111,17 @@ export abstract class ScoreElement {
     this.pageBreak = source.pageBreak;
     this.lineBreak = source.lineBreak;
     this.lineBreakType = source.lineBreakType;
+    this.barAfter = cloneBar(source.barAfter);
+  }
+
+  /**
+   * The boundary after this element (see Bar). Bars belong to the position
+   * between neumes, so replacing an element keeps it.
+   */
+  public barAfter: Bar | null = null;
+
+  public copyBarsTo(target: ScoreElement) {
+    target.barAfter = cloneBar(this.barAfter);
   }
 
   public static isShort(measureBar: MeasureBar): boolean {
@@ -257,6 +270,17 @@ export class NoteElement extends FootnoteAnchorElement {
   public secondaryFthoraCarry: Fthora | null = null;
   public tertiaryFthoraCarry: Fthora | null = null;
 
+  /**
+   * The boundary at this neume's split point. Only neumes with a split point
+   * (isMeasureBarAbove) hold one.
+   */
+  public barInside: Bar | null = null;
+
+  public override copyBarsTo(target: NoteElement) {
+    super.copyBarsTo(target);
+    target.barInside = cloneBar(this.barInside);
+  }
+
   public clone(args?: ElementCloneArgs) {
     const clone = new NoteElement();
 
@@ -264,6 +288,7 @@ export class NoteElement extends FootnoteAnchorElement {
       clone,
       this.getClipboardProperties(args?.includeLyrics ?? true),
     );
+    this.copyBarsTo(clone);
 
     return clone;
   }
@@ -545,6 +570,13 @@ export class NoteElement extends FootnoteAnchorElement {
     this.replaceNeumes();
   }
 
+  /** The left bar as drawn, after layout's line-start choice. */
+  public get drawnMeasureBarLeft() {
+    return this.computedMeasureBarLeftAtLineStart
+      ? this.computedMeasureBarLeft
+      : (this.measureBarLeft ?? this.computedMeasureBarLeft);
+  }
+
   // Used for display
   public melismaText: string = '';
   public lyricsFontHeight: number = 0;
@@ -573,8 +605,42 @@ export class NoteElement extends FootnoteAnchorElement {
   public noteIndicatorNeume: NoteIndicator | null = null;
   public scaleNotes: ScaleNote[] = [];
   public scaleNotesVirtual: ScaleNote[] = [];
+  // The bars drawn in the left and right slots (set by applyBarSlots), so the
+  // editor can select and highlight a bar from its glyph.
+  public measureBarLeftSource: Bar | null = null;
+  public measureBarRightSource: Bar | null = null;
+  // Barlines v2: the glyphs drawn at a line break at the bar in the left
+  // slot, at the end of the previous line and at the start of this one
+  // (null when the style draws bars at a break only at the end of the
+  // line). Set by applyBarSlots.
+  public lineBreakBarEnd: MeasureBar | null = null;
+  public lineBreakBarStart: MeasureBar | null = null;
+  // Whether the editor shows that a number is missing here: the marked measure
+  // this note starts needs one that its beats do not give (see
+  // Measure.needsNumber), or the note's counted number has no glyph or no
+  // measure. Set by applyBarSlots.
+  public needsMeasureNumber: boolean = false;
+  // The measure number drawn above the note: typed or counted, by the bar
+  // style (set by applyBarSlots; see getDrawnMeasureNumbers).
+  // Undefined until set: notes that layout never sees (previews) draw their
+  // typed number.
+  public computedMeasureNumber: MeasureNumber | null | undefined = undefined;
+
+  public get drawnMeasureNumber() {
+    return this.computedMeasureNumber === undefined
+      ? this.measureNumber
+      : this.computedMeasureNumber;
+  }
   public computedMeasureBarLeft: MeasureBar | null = null;
   public computedMeasureBarRight: MeasureBar | null = null;
+  // Set by layout when the note starts a line at its left bar: the bar then
+  // draws computedMeasureBarLeft, its start-of-line glyph or nothing.
+  public computedMeasureBarLeftAtLineStart: boolean = false;
+  public computedMeasureBarLeftAtLineStartPrevious: boolean = false;
+  // The bar computedMeasureBarRight draws for the line that follows.
+  public computedMeasureBarRightSource: Bar | null = null;
+  // How much narrower the left bar is at a line start (see LayoutService).
+  public computedLineStartBarReduction: number = 0;
   public computedMeasureBarLeftOffsetX: number = 0;
   public computedMeasureBarRightOffsetX: number = 0;
   public computedMeasureBarLeftLeadingSpacing: number = 0;
@@ -883,12 +949,71 @@ export class MartyriaElement extends FootnoteAnchorElement {
     this.replaceMeasureBars();
   }
 
+  /**
+   * The left bar as drawn: it is hidden when the martyria starts a line and the
+   * style draws bars at a break only at the end of the line. An Above bar is
+   * also hidden when the martyria ends a line and the style draws them only at
+   * the start.
+   */
+  public get drawnMeasureBarLeft() {
+    return this.computedMeasureBarLeftAtLineStart ||
+      this.computedMeasureBarLeftAtLineEnd
+      ? null
+      : this.measureBarLeft;
+  }
+
+  /** The right bar as drawn: its own, or the one layout adds at a line end. */
+  public get drawnMeasureBarRight() {
+    return this.measureBarRight ?? this.computedMeasureBarRight;
+  }
+
+  /** The bar drawnMeasureBarRight draws, for selecting it from its glyph. */
+  public get drawnMeasureBarRightSource() {
+    return this.measureBarRightSource ?? this.computedMeasureBarRightSource;
+  }
+
+  /**
+   * Whether the right bar drawn is the end-of-line glyph of a bar that starts
+   * the next line, which takes no room in the martyria's box.
+   */
+  public get isMeasureBarRightTransferred() {
+    return this.measureBarRight == null && this.computedMeasureBarRight != null;
+  }
+
   // Used for display
   public neumeWidth: number = 0;
   public quantitativeNeumeSpacing: number = 0;
   public tempoLeftSpacing: number = 0;
   public tempoRightSpacing: number = 0;
   public computedTempoLeftOffsetX: number = 0;
+  // Set by layout when the left bar is hidden at a line start (see
+  // drawnMeasureBarLeft).
+  public computedMeasureBarLeftAtLineStart: boolean = false;
+  // The room a left bar that takes any gives back when it is hidden at a line
+  // start (see LayoutService).
+  public computedLineStartBarReduction: number = 0;
+  public computedMeasureBarLeftAtLineStartPrevious: boolean = false;
+  // Set by layout when an Above left bar is hidden at a line end because the
+  // next line starts with it (see drawnMeasureBarLeft).
+  public computedMeasureBarLeftAtLineEnd: boolean = false;
+  public computedMeasureBarLeftAtLineEndPrevious: boolean = false;
+  // The end-of-line glyph of the bar that starts the next line, when this
+  // martyria ends a line (set by layout; see drawnMeasureBarRight). It takes
+  // no room in the martyria's box.
+  public computedMeasureBarRight: MeasureBar | null = null;
+  public computedMeasureBarRightPrevious: MeasureBar | null = null;
+  // The bar computedMeasureBarRight draws for the line that follows.
+  public computedMeasureBarRightSource: Bar | null = null;
+  // The bars drawn in the left and right slots (set by applyBarSlots), so the
+  // editor can select and highlight a bar from its glyph.
+  public measureBarLeftSource: Bar | null = null;
+  public measureBarRightSource: Bar | null = null;
+  // Barlines v2: the glyphs drawn at a line break at the bar in the left
+  // slot, at the end of the previous line and at the start of this one
+  // (null when the style draws bars at a break only at the end of the
+  // line). Set by applyBarSlots.
+  public lineBreakBarEnd: MeasureBar | null = null;
+  public lineBreakBarStart: MeasureBar | null = null;
   public computedMeasureBarLeftOffsetX: number = 0;
   public computedMeasureBarRightOffsetX: number = 0;
   public computedMeasureBarLeftLeadingSpacing: number = 0;
@@ -969,6 +1094,7 @@ export class MartyriaElement extends FootnoteAnchorElement {
     const clone = new MartyriaElement();
 
     Object.assign(clone, this.getClipboardProperties());
+    this.copyBarsTo(clone);
 
     return clone;
   }
@@ -1012,6 +1138,7 @@ export class TempoElement extends ScoreElement {
     const clone = new TempoElement();
 
     Object.assign(clone, this.getClipboardProperties());
+    this.copyBarsTo(clone);
 
     return clone;
   }
@@ -1125,6 +1252,7 @@ export class TextBoxElement extends ScoreElement {
     const clone = new TextBoxElement();
 
     Object.assign(clone, this.getClipboardProperties());
+    this.copyBarsTo(clone);
 
     return clone;
   }
@@ -1247,6 +1375,7 @@ export class RichTextBoxElement extends ScoreElement {
     const clone = new RichTextBoxElement();
 
     Object.assign(clone, this.getClipboardProperties());
+    this.copyBarsTo(clone);
 
     return clone;
   }
@@ -1407,6 +1536,7 @@ export class ModeKeyElement extends ScoreElement {
     const clone = new ModeKeyElement();
 
     Object.assign(clone, this.getClipboardProperties());
+    this.copyBarsTo(clone);
 
     return clone;
   }
@@ -1464,6 +1594,7 @@ export class AnnotationElement extends ScoreElement {
     const clone = new AnnotationElement();
 
     Object.assign(clone, this.getClipboardProperties());
+    this.copyBarsTo(clone);
 
     return clone;
   }
@@ -1482,11 +1613,15 @@ export class AnnotationElement extends ScoreElement {
 export class AlternateLineElement extends ScoreElement {
   public readonly elementType: ElementType = ElementType.AlternateLine;
   public elements: ScoreElement[] = [];
+  // The bar before the first neume (see Staff.startBar).
+  public startBar: Bar | null = null;
 
   public clone() {
     const clone = new AlternateLineElement();
 
     Object.assign(clone, this.getClipboardProperties());
+    this.copyBarsTo(clone);
+    clone.startBar = cloneBar(this.startBar);
 
     return clone;
   }
@@ -1561,6 +1696,7 @@ export class DropCapElement extends ScoreElement {
     const clone = new DropCapElement();
 
     Object.assign(clone, this.getClipboardProperties());
+    this.copyBarsTo(clone);
 
     return clone;
   }
@@ -1621,6 +1757,7 @@ export class ImageBoxElement extends ScoreElement {
     const clone = new ImageBoxElement();
 
     Object.assign(clone, this.getClipboardProperties());
+    this.copyBarsTo(clone);
 
     return clone;
   }
@@ -1649,10 +1786,19 @@ export function isBlockElement(element: ScoreElement | null): boolean {
   );
 }
 
-export function isRightAlignedMartyria(element: ScoreElement | null): boolean {
+export function isRightAlignedMartyria(
+  element: ScoreElement | null | undefined,
+): boolean {
   return (
     element?.elementType === ElementType.Martyria &&
     (element as MartyriaElement).alignRight
+  );
+}
+
+export function isInlineMartyria(element: ScoreElement | null | undefined) {
+  return (
+    element?.elementType === ElementType.Martyria &&
+    !(element as MartyriaElement).alignRight
   );
 }
 

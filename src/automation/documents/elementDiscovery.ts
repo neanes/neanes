@@ -5,6 +5,7 @@ import {
   findTextMatches,
   type TextSearchMatch,
 } from '@/automation/documents/textSearch';
+import type { Bar } from '@/models/Bar';
 import { RichTextBoxElement, TextBoxElement } from '@/models/Element';
 import {
   type AlternateLineElement,
@@ -187,12 +188,14 @@ export class ElementDiscovery {
     throw new Error('ELEMENT_NOT_FOUND');
   }
 
+  // The elements of a collection and, for a staff or alternate line, the bar
+  // before the first of them.
   private collection(
     score: Score,
     selector: ElementCollection,
-  ): ScoreElement[] {
+  ): { elements: ScoreElement[]; startBar: Bar | null } {
     if (selector.kind === 'staff') {
-      return score.staff.elements;
+      return score.staff;
     }
     if (selector.kind === 'footnote') {
       const footnote = score.footnotes.find(
@@ -201,10 +204,11 @@ export class ElementDiscovery {
       if (footnote === undefined) {
         throw new Error('INVALID_ELEMENT_COLLECTION');
       }
-      return footnote.staff.elements;
+      return footnote.staff;
     }
     if (selector.kind === 'headers' || selector.kind === 'footers') {
-      return score[selector.kind][selector.variant].elements;
+      const { elements } = score[selector.kind][selector.variant];
+      return { elements, startBar: null };
     }
     const pending = [
       ...score.staves.map((staff) => staff.elements),
@@ -217,7 +221,9 @@ export class ElementDiscovery {
           if (!Object.hasOwn(children, selector.collection)) {
             throw new Error('INVALID_ELEMENT_COLLECTION');
           }
-          return children[selector.collection];
+          return selector.collection === 'elements'
+            ? (element as AlternateLineElement)
+            : { elements: children[selector.collection], startBar: null };
         }
         pending.push(...Object.values(children));
       }
@@ -349,7 +355,7 @@ export class ElementDiscovery {
     return scope.kind === 'document'
       ? this.entries(score)
       : this.walk(
-          this.collection(score, scope.collection),
+          this.collection(score, scope.collection).elements,
           scope.collection,
           scope.includeDescendants,
         );
@@ -468,7 +474,10 @@ export class ElementDiscovery {
       includeContent?: boolean;
     },
   ) {
-    const collection = this.collection(score, query.collection);
+    const { elements: collection, startBar } = this.collection(
+      score,
+      query.collection,
+    );
     const end = query.end ?? collection.length;
     if (query.start > end || end > collection.length) {
       throw new Error('INVALID_ELEMENT_RANGE');
@@ -507,6 +516,7 @@ export class ElementDiscovery {
               number: entry.number,
             },
           }),
+      ...(startBar === null ? {} : { startBar }),
       collection: query.collection,
       collectionSize: collection.length,
       start: query.start,

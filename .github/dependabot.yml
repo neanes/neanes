@@ -5,7 +5,7 @@ updates:
   - package-ecosystem: 'npm'
     directory: '/'
     schedule:
-      interval: 'weekly'
+      interval: 'daily'
     commit-message:
       prefix: 'chore'
     cooldown:
@@ -29,27 +29,13 @@ updates:
         patterns:
           - 'vue-component-type-helpers'
           - 'vue-tsc'
-      # Must stay last: a dependency joins the first group it matches.
-      npm-minor-and-patch:
-        patterns:
-          - '*'
-        update-types:
-          - 'minor'
-          - 'patch'
   - package-ecosystem: 'github-actions'
     directory: '/'
     schedule:
-      interval: 'weekly'
+      interval: 'daily'
     commit-message:
       prefix: 'chore'
     cooldown:
       default-days: 7
     labels:
       - 'Type: Dependencies'
-    groups:
-      actions-minor-and-patch:
-        patterns:
-          - '*'
-        update-types:
-          - 'minor'
-          - 'patch'

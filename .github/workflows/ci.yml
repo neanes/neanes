@@ -99,16 +99,17 @@ jobs:
           sudo install -m 644 "$RUNNER_TEMP/neanes-ci-electron" /etc/apparmor.d/neanes-ci-electron
           sudo apparmor_parser --replace /etc/apparmor.d/neanes-ci-electron
 
+      # Intel macOS runners take about twice as long as the others.
       - name: MCP integration tests
-        timeout-minutes: 15
+        timeout-minutes: 30
         run: ${{ matrix.display }} npm run test:integration:mcp
 
       - name: Rendering integration tests
-        timeout-minutes: 5
+        timeout-minutes: 10
         run: ${{ matrix.display }} npm run test:integration:rendering -- "${{ runner.temp }}/neanes-integration/rendering"
 
       - name: Saving integration tests
-        timeout-minutes: 5
+        timeout-minutes: 10
         run: ${{ matrix.display }} npm run test:integration:saving -- "${{ runner.temp }}/neanes-integration/saving"
 
       - name: Upload integration artifacts

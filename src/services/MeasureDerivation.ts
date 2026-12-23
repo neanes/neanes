@@ -124,7 +124,7 @@ export interface Measure {
   expectedBeats: number | null;
   /**
    * Whether it has no number but needs one: it is marked, and its beats are
-   * not 1 or a whole 2 to 8.
+   * not 1 or a whole 2 to 12.
    */
   needsNumber: boolean;
   /**

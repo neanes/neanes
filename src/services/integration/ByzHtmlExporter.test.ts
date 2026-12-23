@@ -108,6 +108,29 @@ describe('ByzHtmlExporter', () => {
     expect(text).toContain('color: #123456;');
   });
 
+  it('exports the beat numbers without a glyph in the neume fonts', () => {
+    const { Nine, Ten, Eleven, Twelve } = MeasureNumber;
+    const notes = [Nine, Ten, Eleven, Twelve].map((number) => {
+      const note = new NoteElement();
+      note.quantitativeNeume = QuantitativeNeume.Ison;
+      note.measureNumber = number;
+      return note;
+    });
+
+    const html = new ByzHtmlExporter().exportElements(
+      notes,
+      new PageSetup(),
+      createDefaultParagraphStyles(),
+      0,
+      true,
+    );
+
+    expect(
+      [...html.matchAll(/>(\d+)<\/span><\/x-bn/g)].map((match) => match[1]),
+    ).toEqual(['9', '10', '11', '12']);
+    expect(html).not.toContain('undefined');
+  });
+
   it('exports a right-aligned martyria fthora after its quantitative neume', () => {
     const exporter = new ByzHtmlExporter();
     const martyria = new MartyriaElement();

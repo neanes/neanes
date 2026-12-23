@@ -5,6 +5,24 @@
     font-family: Neanes;
     font-size: 20pt;
 }
+
+/* Text on the ison's anchor for it, as in a score. */
+.beat-number {
+    position: relative;
+    display: inline-block;
+    left: 0.172em;
+    top: -0.753em;
+    width: 0;
+    line-height: 0;
+    white-space: nowrap;
+}
+
+.beat-number span {
+    display: inline-block;
+    transform: translateX(-50%);
+    font-family: 'Times New Roman', serif;
+    font-size: 0.475em;
+}
 </style>
 
 Most common neumes have a keyboard shortcut. The layout is designed so that your right hand enters neumes while your left hand selects a category or variation.
@@ -313,15 +331,21 @@ In the Bars Only style, the shortcuts below choose the type of the bar. They add
 
 ## Measure Numbers
 
-|                             Symbol                             | Name                 | Keyboard shortcut |
-| :------------------------------------------------------------: | -------------------- | ----------------- |
-| <span class="neume" aria-hidden="true">&#xe000;&#xe220;</span> | Measure number two   | <kbd>2</kbd>      |
-| <span class="neume" aria-hidden="true">&#xe000;&#xe221;</span> | Measure number three | <kbd>3</kbd>      |
-| <span class="neume" aria-hidden="true">&#xe000;&#xe222;</span> | Measure number four  | <kbd>4</kbd>      |
-| <span class="neume" aria-hidden="true">&#xe000;&#xe223;</span> | Measure number five  | <kbd>5</kbd>      |
-| <span class="neume" aria-hidden="true">&#xe000;&#xe224;</span> | Measure number six   | <kbd>6</kbd>      |
-| <span class="neume" aria-hidden="true">&#xe000;&#xe225;</span> | Measure number seven | <kbd>7</kbd>      |
-| <span class="neume" aria-hidden="true">&#xe000;&#xe226;</span> | Measure number eight | <kbd>8</kbd>      |
+|                                                 Symbol                                                 | Name                  | Keyboard shortcut        |
+| :----------------------------------------------------------------------------------------------------: | --------------------- | ------------------------ |
+| <span class="neume" aria-hidden="true"><span class="beat-number"><span>2</span></span>&#xe000;</span>  | Measure number two    | <kbd>2</kbd>             |
+| <span class="neume" aria-hidden="true"><span class="beat-number"><span>3</span></span>&#xe000;</span>  | Measure number three  | <kbd>3</kbd>             |
+| <span class="neume" aria-hidden="true"><span class="beat-number"><span>4</span></span>&#xe000;</span>  | Measure number four   | <kbd>4</kbd>             |
+| <span class="neume" aria-hidden="true"><span class="beat-number"><span>5</span></span>&#xe000;</span>  | Measure number five   | <kbd>5</kbd>             |
+| <span class="neume" aria-hidden="true"><span class="beat-number"><span>6</span></span>&#xe000;</span>  | Measure number six    | <kbd>6</kbd>             |
+| <span class="neume" aria-hidden="true"><span class="beat-number"><span>7</span></span>&#xe000;</span>  | Measure number seven  | <kbd>7</kbd>             |
+| <span class="neume" aria-hidden="true"><span class="beat-number"><span>8</span></span>&#xe000;</span>  | Measure number eight  | <kbd>8</kbd>             |
+| <span class="neume" aria-hidden="true"><span class="beat-number"><span>9</span></span>&#xe000;</span>  | Measure number nine   | <kbd>9</kbd>             |
+| <span class="neume" aria-hidden="true"><span class="beat-number"><span>10</span></span>&#xe000;</span> | Measure number ten    | <kbd>1</kbd>             |
+| <span class="neume" aria-hidden="true"><span class="beat-number"><span>11</span></span>&#xe000;</span> | Measure number eleven | <kbd>1</kbd> twice       |
+| <span class="neume" aria-hidden="true"><span class="beat-number"><span>12</span></span>&#xe000;</span> | Measure number twelve | <kbd>1</kbd> three times |
+
+<kbd>1</kbd> steps through 10, 11, and 12, then removes the number. Each of the other keys removes its number when you press it again.
 
 In the Simonos Petras style, a measure number starts a measure of that many beats at its neume, and the bar that ends it appears by itself.
 <!-- END GENERATED KEYBOARD REFERENCE -->

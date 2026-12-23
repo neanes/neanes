@@ -618,7 +618,7 @@ export class NoteElement extends FootnoteAnchorElement {
   public lineBreakBarStart: MeasureBar | null = null;
   // Whether the editor shows that a number is missing here: the marked measure
   // this note starts needs one that its beats do not give (see
-  // Measure.needsNumber), or the note's counted number has no glyph or no
+  // Measure.needsNumber), or the note's count has no number or no
   // measure. Set by applyBarSlots.
   public needsMeasureNumber: boolean = false;
   // The measure number drawn above the note: typed or counted, by the bar

@@ -107,7 +107,7 @@
     "numberCutShort_few": "Ada angka lain sebelum {{count}} ketukan ini lengkap.",
     "numberCutShort_many": "Ada angka lain sebelum {{count}} ketukan ini lengkap.",
     "numberCutShort_other": "Ada angka lain sebelum {{count}} ketukan ini lengkap.",
-    "noNumber": "Angka ketukan harus bilangan bulat dari 2 sampai 8, tetapi birama ini memiliki {{beats}} ketukan.",
+    "noNumber": "Angka ketukan harus bilangan bulat dari 2 sampai 12, tetapi birama ini memiliki {{beats}} ketukan.",
     "notWhole": "Jumlah ketukan birama ini bukan bilangan bulat: {{beats}}.",
     "oddBeats": "Birama tanpa angka memiliki 2 ketukan, tetapi jumlahnya di sini {{beats}}.",
     "heldOverBar": "Birama tanpa angka memiliki 2 ketukan, tetapi sebuah neuma ditahan melewati tempat garis birama, sehingga jumlahnya menjadi {{beats}}.",

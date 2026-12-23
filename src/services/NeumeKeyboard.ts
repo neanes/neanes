@@ -24,6 +24,8 @@ export interface KeyboardMapping {
   shiftKey?: boolean;
   neume?: Neume;
   neumes?: Neume[];
+  /** The key steps through them, then removes the number. */
+  measureNumbers?: MeasureNumber[];
   note?: Note;
   scale?: Scale;
   martyriaAlignmentToggle?: boolean;
@@ -871,37 +873,51 @@ export class NeumeKeyboard {
   private initMeasureNumberKeyboardMap() {
     this.measureNumberKeyboardMap.push({
       code: 'Digit2',
-      neume: MeasureNumber.Two,
+      measureNumbers: [MeasureNumber.Two],
     });
 
     this.measureNumberKeyboardMap.push({
       code: 'Digit3',
-      neume: MeasureNumber.Three,
+      measureNumbers: [MeasureNumber.Three],
     });
 
     this.measureNumberKeyboardMap.push({
       code: 'Digit4',
-      neume: MeasureNumber.Four,
+      measureNumbers: [MeasureNumber.Four],
     });
 
     this.measureNumberKeyboardMap.push({
       code: 'Digit5',
-      neume: MeasureNumber.Five,
+      measureNumbers: [MeasureNumber.Five],
     });
 
     this.measureNumberKeyboardMap.push({
       code: 'Digit6',
-      neume: MeasureNumber.Six,
+      measureNumbers: [MeasureNumber.Six],
     });
 
     this.measureNumberKeyboardMap.push({
       code: 'Digit7',
-      neume: MeasureNumber.Seven,
+      measureNumbers: [MeasureNumber.Seven],
     });
 
     this.measureNumberKeyboardMap.push({
       code: 'Digit8',
-      neume: MeasureNumber.Eight,
+      measureNumbers: [MeasureNumber.Eight],
+    });
+
+    this.measureNumberKeyboardMap.push({
+      code: 'Digit9',
+      measureNumbers: [MeasureNumber.Nine],
+    });
+
+    this.measureNumberKeyboardMap.push({
+      code: 'Digit1',
+      measureNumbers: [
+        MeasureNumber.Ten,
+        MeasureNumber.Eleven,
+        MeasureNumber.Twelve,
+      ],
     });
   }
 
@@ -1581,11 +1597,16 @@ export class NeumeKeyboard {
       this.martyriaTempoKeyboardMap.find((x) => x.neume === neume) ||
       this.fthoraKeyboardMap.find((x) => x.neumes?.includes(neume)) ||
       this.measureBarKeyboardMap.find((x) => x.neume === neume) ||
-      this.measureNumberKeyboardMap.find((x) => x.neume === neume) ||
       this.martyriaConfigKeyboardMap.find((x) => x.note === neume) ||
       this.vocalExpressionKeyboardMap.find((x) => x.neume === neume) ||
       this.tieKeyboardMap.find((x) => x.neumes?.includes(neume)) ||
       this.quantitativeNeumeKeyboardMap.find((x) => x.neume === neume)
+    );
+  }
+
+  public findMappingForMeasureNumber(number: MeasureNumber) {
+    return this.measureNumberKeyboardMap.find((x) =>
+      x.measureNumbers!.includes(number),
     );
   }
 

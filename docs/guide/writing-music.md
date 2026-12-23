@@ -144,10 +144,10 @@ In the styles that mark measures, Neanes chooses how each bar is drawn from the 
 
 To change how a bar looks, choose its type in **Bars Only**. The other styles decide this themselves: in **Karas**, add a subdivision to a measure to give it double bars.
 
-On a selected quantitative neume, the **Measure Number** control adds a number above the music; choose the same number again to remove it. What the number means depends on the bar style:
+On a selected quantitative neume, the **Measure Number** control adds a number from 2 to 12 above the music; choose the same number again to remove it. What the number means depends on the bar style:
 
 - **Simonos Petras**: you choose the number. It starts a measure of that many beats at its neume, and Neanes adds the bar where those beats end. See [Number measures as in the Simonos Petras scores](#number-measures-as-in-the-simonos-petras-scores).
-- **Karas**: Neanes counts the number. **Measure Number** is a single button that adds a number above the selected neume, or removes it. You decide which neumes of a measure show one. It shows the beats of the whole measure that the neume starts in, and it updates when you move the bars. While you edit, a question mark shows where there is no number to draw: outside a measure, or where the beats are not a whole number from 2 to 8.
+- **Karas**: Neanes counts the number. **Measure Number** is a single button that adds a number above the selected neume, or removes it. You decide which neumes of a measure show one. It shows the beats of the whole measure that the neume starts in, and it updates when you move the bars. While you edit, a question mark shows where there is no number to draw: outside a measure, or where the beats are not a whole number from 2 to 12.
 - With the **Bars Only** style, the number is printed as you typed it.
 
 ### Number measures as in the Simonos Petras scores
@@ -167,7 +167,7 @@ The music between numbered measures goes by twos, so a two-beat measure needs no
 
 Some measures cannot be numbered right away:
 
-- **The beats are not a whole number from 2 to 8:** a measure made from selected neumes shows a gray question mark in place of the number. The question mark is not printed. Once you correct the beats, the number takes its place.
+- **The beats are not a whole number from 2 to 12:** a measure made from selected neumes shows a gray question mark in place of the number. The question mark is not printed. Once you correct the beats, the number takes its place.
 - **The number's beats end where no bar can go:** for example, in the middle of a held note. Neanes shows a warning and draws no bar. Correct the beats or the number, or add a bar yourself.
 - **A bar you added comes too early:** it stays and ends the measure there, with a warning. Click the warning to move the bar to where the number says, or to change the number.
 

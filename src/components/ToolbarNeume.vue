@@ -771,6 +771,22 @@ const sharpMenuOptions: ButtonWithMenuOption[] = [
 
 const measureNumberMenuOptions: ButtonWithMenuOption[] = [
   {
+    neume: MeasureNumber.Twelve,
+    icon: 'measure-number-12',
+  },
+  {
+    neume: MeasureNumber.Eleven,
+    icon: 'measure-number-11',
+  },
+  {
+    neume: MeasureNumber.Ten,
+    icon: 'measure-number-10',
+  },
+  {
+    neume: MeasureNumber.Nine,
+    icon: 'measure-number-9',
+  },
+  {
     neume: MeasureNumber.Eight,
     icon: 'measure-number-8',
   },
@@ -1151,7 +1167,10 @@ function updateAccidental(args: string) {
 
 function tooltip(neume: ToolbarNeumeTooltipNeume): AppTooltipValue {
   const label = translateNeumeDisplayName(neume);
-  const mapping = props.neumeKeyboard.findMappingForNeume(neume);
+  const mapping =
+    neume === MeasureNumber.Two
+      ? props.neumeKeyboard.findMappingForMeasureNumber(neume)
+      : props.neumeKeyboard.findMappingForNeume(neume);
   if (mapping) {
     return {
       label,

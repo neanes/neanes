@@ -17,7 +17,6 @@ import {
   GorgonNeume,
   Ison,
   MeasureBar,
-  MeasureNumber,
   Note,
   QuantitativeNeume,
   TempoSign,
@@ -26,6 +25,7 @@ import {
   VocalExpressionNeume,
 } from '@/models/Neumes';
 
+import { getBeatNumberText } from './BeatNumbers';
 import type { KeyboardMapping } from './NeumeKeyboard';
 import { NeumeMappingService } from './NeumeMappingService';
 
@@ -276,10 +276,6 @@ function getNeumeName(neume: Neume): string {
     return getNoteName(neume as Note);
   }
 
-  if (Object.values(MeasureNumber).includes(neume as MeasureNumber)) {
-    return `Measure number ${humanizeIdentifier(neume).toLowerCase()}`;
-  }
-
   if (Object.values(Accidental).includes(neume as Accidental)) {
     return humanizeIdentifier(neume).replace(
       / (Left|Right)$/,
@@ -307,6 +303,29 @@ function renderMappingTable(
 
   return [
     `## ${title}`,
+    '',
+    '| Symbol | Name | Keyboard shortcut |',
+    '| :----: | ---- | ----------------- |',
+    ...rows,
+    '',
+  ].join('\n');
+}
+
+// The numbers are text, as in the score. A key with several steps through them.
+function renderMeasureNumberTable(mappings: readonly KeyboardMapping[]) {
+  const ison = toCharacterReferences(
+    NeumeMappingService.getMapping(QuantitativeNeume.Ison).text,
+  );
+  const presses = ['', ' twice', ' three times'];
+  const rows = mappings.flatMap((mapping) =>
+    mapping.measureNumbers!.map(
+      (number, index) =>
+        `| <span class="neume" aria-hidden="true"><span class="beat-number"><span>${getBeatNumberText(number)}</span></span>${ison}</span> | Measure number ${number.toLowerCase()} | ${renderShortcut(mapping)}${presses[index]} |`,
+    ),
+  );
+
+  return [
+    '## Measure Numbers',
     '',
     '| Symbol | Name | Keyboard shortcut |',
     '| :----: | ---- | ----------------- |',
@@ -446,7 +465,9 @@ export function generateNeumeKeyboardDocumentation(
     'In the Bars Only style, the shortcuts below choose the type of the bar. They add a bar before the selected neume or martyria; press again to move it after, and again to remove it. A half-height bar goes above a martyria, or a neume that can hold one, such as Running Elaphron, instead of before it. A bar added after a neume stays between the neume and the martyria that follows. With a bar selected, they change its type. They do nothing in the other styles, and the <kbd>B</kbd> shortcuts above do nothing in Bars Only.',
     '',
     renderMappingTable('Bar Types', source.measureBarMappings),
-    renderMappingTable('Measure Numbers', source.measureNumberMappings),
+    renderMeasureNumberTable(source.measureNumberMappings),
+    `${renderShortcutForCode('Digit1')} steps through 10, 11, and 12, then removes the number. Each of the other keys removes its number when you press it again.`,
+    '',
     'In the Simonos Petras style, a measure number starts a measure of that many beats at its neume, and the bar that ends it appears by itself.',
   ];
 

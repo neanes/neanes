@@ -321,7 +321,10 @@ import {
   beatNumbersAreCounted,
   subdivisionBarsAreAllowed,
 } from '@/services/MeasureDerivation';
-import { numbersStartMeasures } from '@/services/MeasureNumbers';
+import {
+  getNextMeasureNumber,
+  numbersStartMeasures,
+} from '@/services/MeasureNumbers';
 import type {
   MeasureFix,
   NumberedMeasureEdit,
@@ -5224,7 +5227,10 @@ function onKeydownNeume(event: KeyboardEvent) {
         handled = true;
         throttled.setMeasureNumber(
           noteElement,
-          measureNumberMapping.neume as MeasureNumber,
+          getNextMeasureNumber(
+            noteElement.measureNumber,
+            measureNumberMapping.measureNumbers!,
+          ),
         );
       }
 

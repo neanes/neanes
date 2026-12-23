@@ -9,7 +9,12 @@ import {
 } from '@/automation/contracts/elementSchemas';
 import { elementSearchShape } from '@/automation/contracts/elementSearchSchema';
 import type { Bar } from '@/models/Bar';
-import { BarRole, BarStylePreset, createBar } from '@/models/Bar';
+import {
+  BarRole,
+  BarStylePreset,
+  createBar,
+  measureNumberBeats,
+} from '@/models/Bar';
 import type { NoteElement } from '@/models/Element';
 import { MeasureBar, MeasureNumber } from '@/models/Neumes';
 import { Workspace } from '@/models/Workspace';
@@ -378,6 +383,16 @@ describe('MCP bar edits', () => {
 
     expect(notes()[1].measureNumber).toBe(MeasureNumber.Three);
     expect(notes()[1].measureNumberOffsetY).toBe(-0.2);
+  });
+
+  it.each(Object.values(MeasureNumber))('sets the number %s', (number) => {
+    const { workspace, notes, update } = document(Array(14).fill('Ison'));
+    workspace.score.pageSetup.barStylePreset = BarStylePreset.SimonosPetras;
+    update(0, { measureNumber: number });
+    expect(notes()[0].measureNumber).toBe(number);
+    expect(
+      notes().findIndex((note) => note.barAfter?.role === BarRole.MeasureEdge),
+    ).toBe(measureNumberBeats[number] - 1);
   });
 
   it('marks a bar placed on the martyria after it', () => {

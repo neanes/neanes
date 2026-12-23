@@ -37,6 +37,9 @@ jobs:
           # 15 minutes in the queue, so use Intel.
           - os: macos-26-intel
             display: ''
+            # These runners are slow, so run only the scenarios that depend on
+            # the platform. The other platforms run them all.
+            mcp-scenarios: bridge-protocol headless-launch macos-reopen agent-access shutdown
     steps:
       - name: Check out
         uses: actions/checkout@v7.0.1
@@ -99,10 +102,9 @@ jobs:
           sudo install -m 644 "$RUNNER_TEMP/neanes-ci-electron" /etc/apparmor.d/neanes-ci-electron
           sudo apparmor_parser --replace /etc/apparmor.d/neanes-ci-electron
 
-      # Intel macOS runners take about twice as long as the others.
       - name: MCP integration tests
-        timeout-minutes: 30
-        run: ${{ matrix.display }} npm run test:integration:mcp
+        timeout-minutes: 15
+        run: ${{ matrix.display }} npm run test:integration:mcp -- ${{ matrix.mcp-scenarios }}
 
       - name: Rendering integration tests
         timeout-minutes: 10

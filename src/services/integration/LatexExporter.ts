@@ -398,14 +398,23 @@ Distance Between Baselines = Lyrics Vertical Offset + Neume Descent + Lyrics Asc
         page.physicalPageNumber,
       );
       for (const line of page.lines) {
-        let resultLine: LatexLine = { elements: [] };
+        // x is where an element is drawn. Everything measured inside a note,
+        // martyria or tempo is unscaled.
+        const createLine = (): LatexLine => ({
+          elements: [],
+          horizontalScale:
+            line.glyphScale !== 1
+              ? Number(line.glyphScale.toFixed(6))
+              : undefined,
+        });
+        let resultLine = createLine();
 
         const pushCurrentLine = () => {
           if (resultLine.elements.length > 0) {
             const exportedLine = resultLine;
             section.lines.push(resultLine);
             lastExportedLine = resultLine;
-            resultLine = { elements: [] };
+            resultLine = createLine();
             return exportedLine;
           }
 
@@ -452,7 +461,7 @@ Distance Between Baselines = Lyrics Vertical Offset + Neume Descent + Lyrics Asc
             const note = element as NoteElement;
             const noteInfo = {
               type: 'note',
-              x: toPt(element.x - resolvedMargins.left),
+              x: toPt(element.drawnX - resolvedMargins.left),
               width: toPt(note.neumeWidth),
               quantitativeNeume: glyphName(note.quantitativeNeume),
               vareia: note.vareia || undefined,
@@ -635,7 +644,7 @@ Distance Between Baselines = Lyrics Vertical Offset + Neume Descent + Lyrics Asc
 
             pushExportedElement({
               type: 'martyria',
-              x: toPt(element.x - resolvedMargins.left),
+              x: toPt(element.drawnX - resolvedMargins.left),
               width: toPt(
                 martyria.neumeWidth +
                   martyria.computedMeasureBarLeftLeadingSpacing +
@@ -703,7 +712,7 @@ Distance Between Baselines = Lyrics Vertical Offset + Neume Descent + Lyrics Asc
             const tempo = element as TempoElement;
             pushExportedElement({
               type: 'tempo',
-              x: toPt(element.x - resolvedMargins.left),
+              x: toPt(element.drawnX - resolvedMargins.left),
               width: toPt(tempo.neumeWidth),
               neume: glyphName(tempo.neume),
             } as LatexTempoElement);
@@ -732,7 +741,7 @@ Distance Between Baselines = Lyrics Vertical Offset + Neume Descent + Lyrics Asc
 
             pushExportedElement({
               type: 'dropcap',
-              x: toPt(element.x - resolvedMargins.left),
+              x: toPt(element.drawnX - resolvedMargins.left),
               width: toPt(dropCap.contentWidth),
               verticalAdjustment:
                 verticalAdjustment != 0 ? toPt(verticalAdjustment) : undefined,
@@ -815,7 +824,7 @@ Distance Between Baselines = Lyrics Vertical Offset + Neume Descent + Lyrics Asc
             const textBox = element as TextBoxElement;
             pushExportedElement({
               type: 'textbox',
-              x: toPt(element.x - resolvedMargins.left),
+              x: toPt(element.drawnX - resolvedMargins.left),
               width: toPt(textBox.width),
               height: toPt(textBox.height),
               inline: textBox.inline || undefined,
@@ -917,6 +926,8 @@ interface LatexPageSetup {
 
 interface LatexLine {
   elements: LatexElement[];
+  // The width notes, martyriae and tempos are drawn at; omitted at 1.
+  horizontalScale?: number;
   paragraphEnd?: boolean;
 }
 

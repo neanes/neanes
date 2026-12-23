@@ -1607,6 +1607,7 @@ export class SaveService {
     pageSetup.measureBarDefaultColor = p.measureBarDefaultColor;
     pageSetup.measureBarDefaultStrokeWidth = p.measureBarDefaultStrokeWidth;
     this.SaveBarStyle(pageSetup, p);
+    this.SaveGlyphScaling(pageSetup, p);
     pageSetup.noteIndicatorDefaultColor = p.noteIndicatorDefaultColor;
     pageSetup.noteIndicatorDefaultStrokeWidth =
       p.noteIndicatorDefaultStrokeWidth;
@@ -2409,6 +2410,19 @@ export class SaveService {
     );
   }
 
+  public static SaveGlyphScaling(pageSetup: PageSetup_v1, p: PageSetup) {
+    const defaults = new PageSetup();
+    pageSetup.glyphScaling = p.glyphScaling || undefined;
+    pageSetup.glyphScalingMinimum =
+      p.glyphScalingMinimum !== defaults.glyphScalingMinimum
+        ? p.glyphScalingMinimum
+        : undefined;
+    pageSetup.glyphScalingMaximum =
+      p.glyphScalingMaximum !== defaults.glyphScalingMaximum
+        ? p.glyphScalingMaximum
+        : undefined;
+  }
+
   public static SaveBarStyle(pageSetup: PageSetup_v1, p: PageSetup) {
     const defaults = new PageSetup();
     const ifChanged = <T>(value: T, defaultValue: T) =>
@@ -2629,6 +2643,11 @@ export class SaveService {
     pageSetup.measureBarDefaultStrokeWidth =
       p.measureBarDefaultStrokeWidth ?? pageSetup.measureBarDefaultStrokeWidth;
     this.LoadBarStyle_v1(pageSetup, p);
+    pageSetup.glyphScaling = p.glyphScaling === true;
+    pageSetup.glyphScalingMinimum =
+      p.glyphScalingMinimum ?? pageSetup.glyphScalingMinimum;
+    pageSetup.glyphScalingMaximum =
+      p.glyphScalingMaximum ?? pageSetup.glyphScalingMaximum;
     pageSetup.noteIndicatorDefaultColor =
       p.noteIndicatorDefaultColor ?? pageSetup.noteIndicatorDefaultColor;
     pageSetup.noteIndicatorDefaultStrokeWidth =

@@ -56,7 +56,8 @@ describe('MCP token efficiency contracts', () => {
     // Includes the Print beat numbers page setting.
     // Includes startOnly on the start bar.
     // Includes the marker of a bar placed on the martyria after it.
-    expect(sizes.inventory).toBeLessThan(169700);
+    // Includes the glyph scaling page settings.
+    expect(sizes.inventory).toBeLessThan(169900);
     expect(sizes.inputs).toBeLessThan(57300);
     expect(sizes.outputs).toBeLessThan(86500);
     expect(sizes.inputView).toBeLessThan(79900);

@@ -267,7 +267,13 @@
       :id="element.id === null ? undefined : `element-${element.id}`"
       :key="`element-${workspaceId}-${element.id}-${element.keyHelper}`"
       class="element-box"
-      :class="caretElement === element ? caretClass : undefined"
+      :class="[
+        caretElement === element ? caretClass : undefined,
+        {
+          'glyph-scaled': element.glyphScale !== 1,
+          'has-bar-warning': getBarWarning(element) != null,
+        },
+      ]"
       :style="getElementStyle(element)"
       @contextmenu="emit('onScoreElementContextMenu', element)"
     >
@@ -321,6 +327,7 @@
               .alternateLines"
             :key="index"
             :element="alternateLine"
+            :glyph-scale="element.glyphScale"
             :page-setup="score.pageSetup"
             :beat-number-css="beatNumberCss"
             :editing="!printMode && interaction != null"
@@ -340,6 +347,7 @@
               setTemplateRef(`annotation-${getElementKey(element)}-${index}`)
             "
             :element="annotation"
+            :glyph-scale="element.glyphScale"
             :page-setup="score.pageSetup"
             :fonts="fonts"
             :paragraph-styles="score.paragraphStyles"
@@ -830,6 +838,7 @@ import {
   isTempoElement,
   isTextBoxElement,
 } from '@/utils/elementTypeGuards';
+import { toDrawnX } from '@/utils/glyphScale';
 import type { resolvePageMargins } from '@/utils/PageMargins';
 import { getParagraphStyleCss } from '@/utils/paragraphStyleCss';
 import type { TokenMetadata } from '@/utils/replaceTokens';
@@ -1377,15 +1386,28 @@ function getDeveloperGlueOverlayFrame(
   const normalizedLogicalLeft = Math.min(logicalLeft, logicalRight);
   const normalizedLogicalRight = Math.max(logicalLeft, logicalRight);
   const normalizedWidth = normalizedLogicalRight - normalizedLogicalLeft;
-  const physicalLeft = rtl.value
-    ? resolvedMargins.contentRight - line.indentation - normalizedLogicalRight
-    : resolvedMargins.contentLeft + line.indentation + normalizedLogicalLeft;
+  if (rtl.value) {
+    return {
+      height,
+      left:
+        resolvedMargins.contentRight -
+        line.indentation -
+        normalizedLogicalRight,
+      top,
+      width: normalizedWidth,
+    };
+  }
+  // A drop cap and its gap, before the origin of the scale, are not scaled.
+  const lineLeft = resolvedMargins.contentLeft + line.indentation;
+  const toDrawn = (x: number) =>
+    x < line.glyphScaleOrigin ? x : toDrawnX(line, x);
+  const left = toDrawn(lineLeft + normalizedLogicalLeft);
 
   return {
     height,
-    left: physicalLeft,
+    left,
     top,
-    width: normalizedWidth,
+    width: toDrawn(lineLeft + normalizedLogicalRight) - left,
   };
 }
 
@@ -1466,8 +1488,8 @@ function richTextGeometry({ width, height, y }: RichTextBoxElement) {
 function getNeumeExtent(element: ScoreElement) {
   const { neumeWidth } = element as NoteElement | MartyriaElement;
   return {
-    x: element.x + (element.width - neumeWidth) / 2,
-    width: neumeWidth,
+    x: element.drawnX + ((element.width - neumeWidth) / 2) * element.glyphScale,
+    width: neumeWidth * element.glyphScale,
   };
 }
 
@@ -2044,6 +2066,18 @@ defineExpose({
 .page.print .element-box :deep(.text-box.multipanel) {
   border: none;
   outline: none;
+}
+
+/* The scale makes the element a stacking context, so raise a bar warning over
+   the next note with its element (see getScaledElementLevel). */
+.element-box.glyph-scaled.has-bar-warning {
+  z-index: 1;
+}
+
+/* Chromium writes everything under a CSS scale to a PDF as its own group,
+   which makes large files. In a 3D rendering context it does not. */
+.page.print .element-box.glyph-scaled {
+  transform-style: preserve-3d;
 }
 
 .page.print .page-break,

@@ -39,6 +39,9 @@ export class Line {
   public elements: ScoreElement[] = [];
   public paragraphEnd: boolean = false;
   public indentation = 0;
+  // How the line's notes, martyriae and tempos are drawn (see GlyphScale).
+  public glyphScale = 1;
+  public glyphScaleOrigin = 0;
   public adjustmentRatio: number | null = null;
   public diagnostics: LineLayoutDiagnostics | null = null;
 }

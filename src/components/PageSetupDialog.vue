@@ -546,6 +546,78 @@
                       </span>
                     </div>
                   </Field>
+
+                  <Field orientation="horizontal">
+                    <Checkbox
+                      id="page-setup-dialog-glyph-scaling"
+                      :model-value="form.glyphScaling"
+                      :disabled="form.melkiteRtl"
+                      @update:model-value="form.glyphScaling = $event === true"
+                    />
+                    <FieldContent>
+                      <FieldLabel for="page-setup-dialog-glyph-scaling">
+                        {{
+                          $t(($) => $.dialog.pageSetup.glyphScaling, {
+                            ns: 'dialog',
+                          })
+                        }}
+                      </FieldLabel>
+                      <FieldDescription>
+                        {{
+                          $t(
+                            ($) => $.dialog.pageSetup.glyphScalingDescription,
+                            { ns: 'dialog' },
+                          )
+                        }}
+                      </FieldDescription>
+                    </FieldContent>
+                  </Field>
+
+                  <Field orientation="horizontal">
+                    <FieldLabel for="page-setup-dialog-glyph-scaling-minimum">
+                      {{
+                        $t(($) => $.dialog.pageSetup.glyphScalingMinimum, {
+                          ns: 'dialog',
+                        })
+                      }}
+                    </FieldLabel>
+                    <div class="flex items-center gap-2">
+                      <InputUnit
+                        id="page-setup-dialog-glyph-scaling-minimum"
+                        v-model="form.glyphScalingMinimum"
+                        unit="percent"
+                        :min="95"
+                        :max="100"
+                        :step="0.5"
+                        :disabled="!form.glyphScaling || form.melkiteRtl"
+                        :format-options="fraction1FormatOptions"
+                      />
+                      <span class="text-xs text-muted-foreground">%</span>
+                    </div>
+                  </Field>
+
+                  <Field orientation="horizontal">
+                    <FieldLabel for="page-setup-dialog-glyph-scaling-maximum">
+                      {{
+                        $t(($) => $.dialog.pageSetup.glyphScalingMaximum, {
+                          ns: 'dialog',
+                        })
+                      }}
+                    </FieldLabel>
+                    <div class="flex items-center gap-2">
+                      <InputUnit
+                        id="page-setup-dialog-glyph-scaling-maximum"
+                        v-model="form.glyphScalingMaximum"
+                        unit="percent"
+                        :min="100"
+                        :max="105"
+                        :step="0.5"
+                        :disabled="!form.glyphScaling || form.melkiteRtl"
+                        :format-options="fraction1FormatOptions"
+                      />
+                      <span class="text-xs text-muted-foreground">%</span>
+                    </div>
+                  </Field>
                 </template>
 
                 <template v-else-if="section.value === 'footnotes'">

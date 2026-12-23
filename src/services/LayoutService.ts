@@ -130,6 +130,7 @@ import {
   elementFootnoteIds,
   orderedFootnotes,
 } from '@/services/FootnoteService';
+import { createElasticItems, scaleLines } from '@/services/GlyphScaling';
 import {
   getLineEndBarReservation,
   getLineEndBarSnapOffset,
@@ -146,6 +147,7 @@ import { DEFAULT_FONT_STYLE } from '@/utils/fontConstants';
 import type { ResolvedFontStyle } from '@/utils/fontStyle';
 import { resolveFontCss, resolveFontStyle } from '@/utils/fontStyle';
 import { getFontFamilyWithFallback } from '@/utils/getFontFamilyWithFallback';
+import { toUnscaledX } from '@/utils/glyphScale';
 import { accumulate, now, profile, startSpan } from '@/utils/layoutProfiler';
 import { lowRootSignMap } from '@/utils/NeumeUtils';
 import type { ResolvedPageMargins } from '@/utils/PageMargins';
@@ -357,6 +359,8 @@ interface CompletedParagraph {
   positions: PositionedItem[];
   ratios: number[];
   lineHeights: number[];
+  // The width each line's music is drawn at (see GlyphScaling).
+  lineScales: number[];
   dropCapWidthPx: number;
   dropCapContinuationLines: number;
 }
@@ -1872,6 +1876,7 @@ export class LayoutService {
       ratios,
       diagnostics,
       lineHeights,
+      lineScales,
       dropCapWidthPx,
       dropCapContinuationLines,
     } = completedParagraph;
@@ -1880,6 +1885,14 @@ export class LayoutService {
     currentLine.adjustmentRatio = ratios[paragraphLineIndex]!;
     currentLine.diagnostics = diagnostics?.[paragraphLineIndex] ?? null;
     currentLine.paragraphEnd = paragraphLineIndex === lineHeights.length - 1;
+    const lineScale = lineScales[paragraphLineIndex];
+    if (lineScale !== 1) {
+      currentLine.glyphScale = lineScale;
+      // A drop cap is not scaled, so scale from after its gap.
+      currentLine.glyphScaleOrigin =
+        resolvedMargins.contentLeft +
+        (paragraphLineIndex <= dropCapContinuationLines ? dropCapWidthPx : 0);
+    }
     let centerOffsetPx = 0;
     for (const { index: posIndex, position } of candidate.positions) {
       const item = paragraph[position.item];
@@ -1921,6 +1934,9 @@ export class LayoutService {
       }
 
       element.x = contentStart + position.xOffset + currentLine.indentation;
+      const isScaled = element.elementType !== ElementType.DropCap;
+      element.glyphScale = isScaled ? currentLine.glyphScale : 1;
+      element.glyphScaleOrigin = isScaled ? currentLine.glyphScaleOrigin : 0;
 
       // marginTop offsets the element within its line's allocated space
       // (whose height already includes marginTop + marginBottom).
@@ -2079,8 +2095,10 @@ export class LayoutService {
                 ).reservation;
         element.x = pageSetup.melkiteRtl
           ? resolvedMargins.right + rightInkReservation
-          : pageSetup.pageWidth -
-            resolvedMargins.right -
+          : toUnscaledX(
+              currentLine,
+              pageSetup.pageWidth - resolvedMargins.right,
+            ) -
             element.width -
             rightInkReservation;
       }
@@ -7532,6 +7550,82 @@ export class LayoutService {
     return this.breakParagraphWithRatioCap(items, lineLengths, relaxedCap);
   }
 
+  // Whether glyph scaling applies to a paragraph: left to right, not
+  // centered, and only notes, martyriae and tempos, after an optional drop cap.
+  private static canScaleParagraph(items: InputItem[], pageSetup: PageSetup) {
+    if (!pageSetup.glyphScaling || pageSetup.melkiteRtl) {
+      return false;
+    }
+    return items
+      .filter(
+        (item): item is ElementBox => item.type === 'box' && 'element' in item,
+      )
+      .every(
+        ({ element }, index) =>
+          (element.elementType === ElementType.Note ||
+            element.elementType === ElementType.Martyria ||
+            element.elementType === ElementType.Tempo ||
+            (element.elementType === ElementType.DropCap && index === 0)) &&
+          element.lineBreakType !== LineBreakType.Center,
+      );
+  }
+
+  // Breaks a paragraph whose lines may be scaled, or returns null if glyph
+  // scaling does not apply to it. The breaks are chosen with elastic glyphs,
+  // then each line gets its own scale (see scaleLines).
+  private static breakScaledParagraph(
+    items: InputItem[],
+    lineLengths: number | number[],
+    pageSetup: PageSetup,
+    dropCapWidthPx: number,
+  ) {
+    if (!this.canScaleParagraph(items, pageSetup)) {
+      return null;
+    }
+    const limits = {
+      minimum: pageSetup.glyphScalingMinimum,
+      maximum: pageSetup.glyphScalingMaximum,
+    };
+    const dropCapIndex = items.findIndex(
+      (item) =>
+        item.type === 'box' &&
+        'element' in item &&
+        (item as ElementBox).element.elementType === ElementType.DropCap,
+    );
+    // The drop cap's gap is the first glue after it.
+    const start =
+      dropCapIndex === -1
+        ? 0
+        : items.findIndex(
+            (item, index) => index > dropCapIndex && item.type === 'glue',
+          ) + 1;
+    const elastic = createElasticItems(items, limits, start);
+    const found = this.breakParagraphOptimally(elastic.items, lineLengths);
+    // The first breakpoint is the start of the paragraph.
+    const breakpoints = found.breakpoints.map(
+      (breakpoint) => elastic.sources[breakpoint],
+    );
+    const {
+      scales,
+      lineLengths: unscaledLengths,
+      ratios,
+    } = scaleLines(
+      items,
+      breakpoints,
+      lineLengths,
+      found.ratios,
+      limits,
+      dropCapWidthPx,
+    );
+    const solution: LineBreakSolution = {
+      breakpoints,
+      ratios,
+      maxPositiveAdjustmentRatio: this.getMaxPositiveAdjustmentRatio(ratios),
+      requestedMaxAdjustmentRatio: found.requestedMaxAdjustmentRatio,
+    };
+    return { solution, scales, lineLengths: unscaledLengths };
+  }
+
   private static isNoteBox(
     item: InputItem,
   ): item is ElementBox & { element: NoteElement } {
@@ -7734,10 +7828,17 @@ export class LayoutService {
       console.log('Breaking lines', pendingParagraph);
     }
     const breakStart = now();
-    const solution = this.breakParagraphOptimally(
+    const scaled = this.breakScaledParagraph(
       pendingParagraph,
       lineLengths,
+      pageSetup,
+      workspace.pendingDropCapWidthPx,
     );
+    const solution =
+      scaled?.solution ??
+      this.breakParagraphOptimally(pendingParagraph, lineLengths);
+    // From here on, line lengths are in each line's unscaled coordinates.
+    lineLengths = scaled?.lineLengths ?? lineLengths;
     accumulate('breakParagraph', breakStart);
     const { breakpoints, ratios } = solution;
 
@@ -7801,6 +7902,7 @@ export class LayoutService {
       positions,
       ratios,
       lineHeights,
+      lineScales: scaled?.scales ?? ratios.map(() => 1),
       dropCapWidthPx: workspace.pendingDropCapWidthPx,
       dropCapContinuationLines: workspace.pendingDropCapContinuationLines,
     });
@@ -9004,7 +9106,7 @@ export class LayoutService {
                   page.physicalPageNumber,
                 );
                 owner.computedMeasureBarLeftOffsetX =
-                  resolvedMargins.left - owner.x;
+                  toUnscaledX(owner, resolvedMargins.left) - owner.x;
               } else if (previousAnchor) {
                 const previousBounds = this.getMeasureBarAnchorBounds(
                   previousAnchor,
@@ -9176,7 +9278,10 @@ export class LayoutService {
               );
               martyria.computedMeasureBarRightOffsetX = getLineEndBarSnapOffset(
                 martyria.x + this.getMeasureBarOwnerWidth(martyria) + gap,
-                pageSetup.pageWidth - resolvedMargins.right - barExtent,
+                toUnscaledX(
+                  martyria,
+                  pageSetup.pageWidth - resolvedMargins.right,
+                ) - barExtent,
               );
             }
           } else if (
@@ -9212,7 +9317,10 @@ export class LayoutService {
                   this.getMeasureBarOwnerWidth(owner) +
                   owner.computedMeasureBarRightTrailingSpacing;
                 const targetLeft =
-                  pageSetup.pageWidth - resolvedMargins.right - barWidth;
+                  toUnscaledX(
+                    owner,
+                    pageSetup.pageWidth - resolvedMargins.right,
+                  ) - barWidth;
                 owner.computedMeasureBarRightOffsetX = targetLeft - naturalLeft;
               }
             }
@@ -11937,7 +12045,7 @@ export class LayoutService {
     }> = [];
     const gap = pageSetup.lyricsMinimumSpacing;
     const leftLimit = resolvedMargins.contentLeft + line.indentation;
-    const rightLimit = resolvedMargins.contentRight;
+    const rightLimit = toUnscaledX(line, resolvedMargins.contentRight);
     const followingStarts = this.getFollowingLyricStarts(line);
     const firstNote = line.elements.find(
       (element) => element.elementType === ElementType.Note,

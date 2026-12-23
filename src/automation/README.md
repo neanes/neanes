@@ -146,6 +146,17 @@ except in Melkite RTL scores. Setting `measureNumberOffsetX` or
 turns that off for the note, also with 0. Clear both with null to turn it on
 again.
 
+## Glyph scaling
+
+`glyphScaling` (off by default) lets each justified line's notes, martyriae and
+tempos, with their lyrics and other attachments, be drawn slightly narrower or
+wider to improve line breaks and spacing. Heights do not change.
+`glyphScalingMinimum` (0.95 to 1, default 0.98) and `glyphScalingMaximum` (1 to
+1.05, default 1.02) are the narrowest and widest; 1 turns off that direction.
+They have no effect while `glyphScaling` is false, in right-to-left scores, in
+footnote text, on centered lines, or in paragraphs with inline text boxes or
+images. A very tight line may be drawn slightly narrower than the minimum.
+
 ## Footnotes
 
 Clients can request `get_rich_text_format` with `topics: ["footnotes"]` for the

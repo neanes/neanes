@@ -19,6 +19,7 @@ import {
   VocalExpressionNeume,
 } from '@/models/Neumes';
 import { isFontVariantNormal } from '@/utils/fontVariants';
+import { toDrawnX } from '@/utils/glyphScale';
 import { Unit } from '@/utils/Unit';
 
 import type { Bar } from './Bar';
@@ -104,6 +105,15 @@ export abstract class ScoreElement {
   // Used internally, not saved
   public line: number = 0;
   public page: number = 0;
+
+  // How the element's line is drawn (see GlyphScale). x and width are
+  // unscaled; drawnX is where the element is drawn.
+  public glyphScale: number = 1;
+  public glyphScaleOrigin: number = 0;
+
+  public get drawnX() {
+    return toDrawnX(this, this.x);
+  }
 
   // Break state belongs to the position, so it transfers when one element
   // replaces another at the same position.

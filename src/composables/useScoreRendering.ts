@@ -2,6 +2,7 @@ import { computed, type CSSProperties, type Ref, type StyleValue } from 'vue';
 
 import {
   type DropCapElement,
+  FootnoteAnchorElement,
   type NoteElement,
   type ScoreElement,
 } from '@/models/Element';
@@ -19,7 +20,7 @@ import {
 } from '@/services/TextMeasurementService';
 import { TATWEEL } from '@/utils/constants';
 import { toCssText } from '@/utils/cssText';
-import { isDropCapElement } from '@/utils/elementTypeGuards';
+import { isDropCapElement, isSyllableElement } from '@/utils/elementTypeGuards';
 import { resolveFontCss, resolveFontStyle } from '@/utils/fontStyle';
 import { getFontFamilyWithFallback } from '@/utils/getFontFamilyWithFallback';
 import { resolvePageMargins } from '@/utils/PageMargins';
@@ -328,9 +329,29 @@ export function useScoreRendering(score: Ref<Score>, zoom: Ref<number>) {
     });
   }
 
+  // A transform makes the element a stacking context, so an annotation that
+  // overlaps the next note would be below it. Raise the element instead, to
+  // the level the part has inside it.
+  function getScaledElementLevel(element: ScoreElement) {
+    if (isSyllableElement(element)) {
+      const { annotations, alternateLines } = element as NoteElement;
+      if (annotations.length > 0 || alternateLines.length > 0) {
+        return 42;
+      }
+    }
+    return element instanceof FootnoteAnchorElement &&
+      element.footnoteMarker !== null
+      ? 1
+      : undefined;
+  }
+
   function getElementStyle(element: ScoreElement) {
+    const isScaled = element.glyphScale !== 1;
     return toCssText({
-      left: !rtl.value ? withZoom(element.x) : undefined,
+      transform: isScaled ? `scaleX(${element.glyphScale})` : undefined,
+      transformOrigin: isScaled ? '0 0' : undefined,
+      zIndex: isScaled ? getScaledElementLevel(element) : undefined,
+      left: !rtl.value ? withZoom(element.drawnX) : undefined,
       right: rtl.value ? withZoom(element.x) : undefined,
       top: isDropCapElement(element)
         ? getDisplayedDropCapTop(element)

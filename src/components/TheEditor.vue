@@ -1449,6 +1449,7 @@ const developerInspectorRows = computed(() => {
     { label: 'Width', value: formatDeveloperNumber(element.width) },
     { label: 'X', value: formatDeveloperNumber(element.x) },
     { label: 'Y', value: formatDeveloperNumber(element.y) },
+    { label: 'Glyph Scale', value: element.glyphScale.toFixed(4) },
   ];
 
   if (overlayDiagnostics?.glyph != null) {
@@ -2831,11 +2832,12 @@ function formatDeveloperCollisionBoxes(
 function getDeveloperPageBox(element: ScoreElement, box: ElementOverlayBox) {
   const elementLeft = rtl.value
     ? score.value.pageSetup.pageWidth - element.x - element.width
-    : element.x;
+    : element.drawnX;
 
   return {
     ...box,
-    left: elementLeft + box.left,
+    left: elementLeft + box.left * element.glyphScale,
+    width: box.width * element.glyphScale,
     top: element.y + box.top,
   };
 }

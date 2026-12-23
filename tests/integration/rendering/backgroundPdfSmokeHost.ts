@@ -21,6 +21,7 @@ import {
 import { checkBackgroundPng } from './backgroundPngChecks';
 import { checkPrintPreparation } from './backgroundPrintChecks';
 import { checkClassicModeKeys } from './classicModeKeyChecks';
+import { checkGlyphScaling } from './glyphScalingChecks';
 import { checkRichTextDrift } from './richTextDriftChecks';
 import { checkRightMartyriaBars } from './rightMartyriaBarChecks';
 
@@ -144,6 +145,8 @@ async function run() {
   await checkClassicModeKeys({ snapshot: english, root, output, owner });
   assert.equal(BrowserWindow.getAllWindows().length, startCount);
   await checkRightMartyriaBars({ snapshot: english, root, owner });
+  assert.equal(BrowserWindow.getAllWindows().length, startCount);
+  await checkGlyphScaling({ snapshot: english, render, root, output, owner });
   assert.equal(BrowserWindow.getAllWindows().length, startCount);
   const results = await Promise.all([render(english), render(arabic)]);
   const richPdf = await render(rich);

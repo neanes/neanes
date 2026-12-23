@@ -111,6 +111,11 @@ export class PageSetup {
   public neumeDefaultSpacing = 0;
   public neumeDefaultStrokeWidth = 0;
 
+  // Omitted at the defaults.
+  public glyphScaling: boolean | undefined = undefined;
+  public glyphScalingMinimum: number | undefined = undefined;
+  public glyphScalingMaximum: number | undefined = undefined;
+
   public alternateLineDefaultFontSize = Unit.fromPt(12);
   public alternateLineDefaultColor = '#ED0000';
 

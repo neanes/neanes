@@ -27,7 +27,12 @@ import {
 } from '@/models/InitialMartyriaStyle';
 import { attestedStructures } from '@/models/InitialMartyriaStyle.testData';
 import { styleFromWording } from '@/models/InitialMartyriaStyle.testHelpers';
-import { Fthora, Ison, QuantitativeNeume } from '@/models/Neumes';
+import {
+  Fthora,
+  Ison,
+  MeasureNumber,
+  QuantitativeNeume,
+} from '@/models/Neumes';
 import { PageSetup } from '@/models/PageSetup';
 import {
   BUILT_IN_PARAGRAPH_STYLE_IDS,
@@ -198,6 +203,32 @@ describe('stable lyric acceptance serialization', () => {
       ).toEqual(['', '', '', '']);
     },
   );
+});
+
+describe('beat number offset serialization', () => {
+  it.each([
+    [MeasureNumber.Four, 0, 0],
+    [MeasureNumber.Four, null, null],
+    [MeasureNumber.Four, 0.5, null],
+    // A number that the bar style draws is not stored.
+    [null, 0, -0.5],
+  ])('round-trips a number %s with offsets %s and %s', (number, x, y) => {
+    const score = new Score();
+    const note = new NoteElement();
+    note.measureNumber = number;
+    note.measureNumberOffsetX = x;
+    note.measureNumberOffsetY = y;
+    score.staff.elements = [note];
+
+    const saved = JSON.parse(
+      JSON.stringify(SaveService.SaveScoreToJson(score)),
+    );
+    const loaded = SaveService.LoadScoreFromJson(saved).staff
+      .elements[0] as NoteElement;
+
+    expect(loaded.measureNumberOffsetX).toBe(x);
+    expect(loaded.measureNumberOffsetY).toBe(y);
+  });
 });
 
 describe('reactive score serialization', () => {

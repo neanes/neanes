@@ -140,6 +140,12 @@ at the end. A stored bar before the number's beats run out ends the measure
 there, with a warning in the editor. Without a number, two such bars mark a
 measure whose beats are drawn if they are a whole 2 to 8.
 
+Layout moves a drawn number left when it would touch its own neume or marks,
+except in Melkite RTL scores. Setting `measureNumberOffsetX` or
+`measureNumberOffsetY` (in em of the neume size, from the number's usual place)
+turns that off for the note, also with 0. Clear both with null to turn it on
+again.
+
 ## Footnotes
 
 Clients can request `get_rich_text_format` with `topics: ["footnotes"]` for the

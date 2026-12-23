@@ -194,8 +194,8 @@
             :font-family="pageSetup.neumeDefaultFontFamily"
             :font-size="pageSetup.neumeDefaultFontSize"
             :zoom="zoom"
-            :x="form.measureNumberOffsetX"
-            :y="form.measureNumberOffsetY"
+            :x="beatNumberOffset.x"
+            :y="beatNumberOffset.y"
             @update="updateMeasureNumberOffset($event)"
           />
           <DragHandle
@@ -315,11 +315,30 @@
           </div>
 
           <template v-for="row in offsetRows" :key="row.id">
-            <div
-              :id="getOffsetRowLabelId(row)"
-              class="flex h-7 min-w-0 items-center text-xs"
-            >
-              {{ $t(row.label, { ns: ['dialog', 'model'] }) }}
+            <div class="flex h-7 min-w-0 items-center gap-1 text-xs">
+              <span :id="getOffsetRowLabelId(row)">
+                {{ $t(row.label, { ns: ['dialog', 'model'] }) }}
+              </span>
+              <Button
+                v-if="row.id === 'measure-number' && isBeatNumberPlaced"
+                type="button"
+                variant="ghost"
+                size="icon"
+                class="size-6"
+                :aria-label="
+                  $t(($) => $.dialog.footnoteProperties.resetPosition, {
+                    ns: 'dialog',
+                  })
+                "
+                :title="
+                  $t(($) => $.dialog.footnoteProperties.resetPosition, {
+                    ns: 'dialog',
+                  })
+                "
+                @click="resetBeatNumberPosition"
+              >
+                <PhArrowCounterClockwise />
+              </Button>
             </div>
             <InputUnit
               :id="getOffsetInputId(row, 'x')"
@@ -370,7 +389,7 @@
 </template>
 
 <script setup lang="ts">
-import { PhCheck } from '@phosphor-icons/vue';
+import { PhArrowCounterClockwise, PhCheck } from '@phosphor-icons/vue';
 import type { SelectorParam } from 'i18next';
 import type { PropType, StyleValue } from 'vue';
 import { computed, ref } from 'vue';
@@ -403,7 +422,11 @@ import { TimeNeume, VocalExpressionNeume } from '@/models/Neumes';
 import type { PageSetup } from '@/models/PageSetup';
 import type { ParagraphStyle } from '@/models/ParagraphStyle';
 import type { NoteBars } from '@/services/BarOffsets';
-import { getBeatNumberAnchor } from '@/services/BeatNumbers';
+import {
+  getBeatNumberAnchor,
+  getBeatNumberOffset,
+  hasManualBeatNumberOffset,
+} from '@/services/BeatNumbers';
 import { TextMeasurementService } from '@/services/TextMeasurementService';
 import { fraction2FormatOptions } from '@/utils/numberFormatOptions';
 
@@ -660,8 +683,17 @@ const hasTertiaryAccidental = computed(() => {
 });
 
 const hasMeasureNumber = computed(() => {
-  return form.value.measureNumber != null;
+  return form.value.drawnMeasureNumber != null;
 });
+
+// Where layout moved the number, until the user places it.
+const beatNumberOffset = computed(() =>
+  getBeatNumberOffset(form.value as NoteElement),
+);
+
+const isBeatNumberPlaced = computed(() =>
+  hasManualBeatNumberOffset(form.value as NoteElement),
+);
 
 const hasIson = computed(() => {
   return form.value.ison != null;
@@ -733,11 +765,24 @@ function isRowDisabled({ id }: OffsetRow) {
   );
 }
 
+// The beat number shows its offset rounded as displayed, so that leaving the
+// field without an edit does not place the number.
 function getOffsetValue(key: NoteOffsetKey) {
-  return form.value[key];
+  switch (key) {
+    case 'measureNumberOffsetX':
+      return Number(beatNumberOffset.value.x.toFixed(2));
+    case 'measureNumberOffsetY':
+      return Number(beatNumberOffset.value.y.toFixed(2));
+    default:
+      return form.value[key];
+  }
 }
 
 function updateOffsetValue(key: NoteOffsetKey, value: number | null) {
+  // An edit of one offset of the beat number keeps where it is on the other.
+  if (key === 'measureNumberOffsetX' || key === 'measureNumberOffsetY') {
+    updateMeasureNumberOffset(beatNumberOffset.value);
+  }
   form.value[key] = value;
 }
 
@@ -794,6 +839,12 @@ function updateKoronisOffset(args: ScoreElementOffset) {
 function updateMeasureNumberOffset(args: ScoreElementOffset) {
   form.value.measureNumberOffsetX = args.x;
   form.value.measureNumberOffsetY = args.y;
+}
+
+// Lets layout place the number again.
+function resetBeatNumberPosition() {
+  form.value.measureNumberOffsetX = null;
+  form.value.measureNumberOffsetY = null;
 }
 
 function updateNoteIndicatorOffset(args: ScoreElementOffset) {

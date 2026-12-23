@@ -24,6 +24,14 @@ const ANCHOR = 'measureNumber';
 // just above the neume.
 const FALLBACK_BASELINE = 0.656;
 const FALLBACK_CLEARANCE = 0.1;
+// Numbers closer than MINIMUM_GAP to the note's own neumes move left until they
+// are SHIFTED_GAP away. One that would move farther than MAXIMUM_SHIFT stays at
+// its anchor: a very large number has no good place. In em of the neume size.
+const MINIMUM_GAP = 0.02;
+const SHIFTED_GAP = 0.04;
+const MAXIMUM_SHIFT = 0.6;
+
+type InkBox = NonNullable<NoteElement['computedMeasureNumberBox']>;
 
 export function getBeatNumberText(number: MeasureNumber) {
   return String(measureNumberBeats[number]);
@@ -87,13 +95,63 @@ export function getBeatNumberAnchor(
   };
 }
 
-/** getBeatNumberAnchor with the note's own offsets. */
+/**
+ * Whether the user placed the number, so that it does not move by itself. An
+ * offset of 0 places it at its anchor.
+ */
+export function hasManualBeatNumberOffset(note: NoteElement) {
+  return note.measureNumberOffsetX != null || note.measureNumberOffsetY != null;
+}
+
+/**
+ * How far the number is from its anchor, in em: the user's offsets, or else the
+ * shift that clears the note's neumes (see getBeatNumberShift).
+ */
+export function getBeatNumberOffset(note: NoteElement) {
+  return hasManualBeatNumberOffset(note)
+    ? {
+        x: note.measureNumberOffsetX ?? 0,
+        y: note.measureNumberOffsetY ?? 0,
+      }
+    : { x: -note.computedMeasureNumberShift, y: 0 };
+}
+
+/** getBeatNumberAnchor with getBeatNumberOffset. */
 export function getBeatNumberPosition(note: NoteElement, neumeFont: string) {
   const { x, y } = getBeatNumberAnchor(note.quantitativeNeume, neumeFont);
-  return {
-    x: x + (note.measureNumberOffsetX ?? 0),
-    y: y + (note.measureNumberOffsetY ?? 0),
-  };
+  const offset = getBeatNumberOffset(note);
+  return { x: x + offset.x, y: y + offset.y };
+}
+
+/**
+ * How far left a number moves to clear the note's own neumes, in em of the
+ * neume size. The boxes are in pixels, from the same origin.
+ */
+export function getBeatNumberShift(
+  number: InkBox,
+  neumes: readonly InkBox[],
+  neumeSize: number,
+) {
+  const isNear = (box: InkBox, shift: number, gap: number) =>
+    number.left - shift < box.right + gap &&
+    number.right - shift > box.left - gap &&
+    number.top < box.bottom + gap &&
+    number.bottom > box.top - gap;
+
+  if (!neumes.some((box) => isNear(box, 0, MINIMUM_GAP * neumeSize))) {
+    return 0;
+  }
+
+  const gap = SHIFTED_GAP * neumeSize;
+  let shift = 0;
+  // Visit boxes from the right, since clearing one can reveal another to the
+  // left of it.
+  for (const box of [...neumes].sort((a, b) => b.left - a.left)) {
+    if (isNear(box, shift, gap)) {
+      shift = number.right - (box.left - gap);
+    }
+  }
+  return shift > MAXIMUM_SHIFT * neumeSize ? 0 : shift / neumeSize;
 }
 
 /** Drops the noise of adding decimals, for exports. */

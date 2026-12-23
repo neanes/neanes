@@ -20,7 +20,9 @@ import {
 import {
   Fthora,
   GorgonNeume,
+  Ison,
   MeasureBar,
+  MeasureNumber,
   Note,
   QuantitativeNeume,
   restNeumes,
@@ -34,6 +36,7 @@ import {
   ScaleNote,
 } from '../models/Scales';
 import { resolvePageMargins } from '../utils/PageMargins';
+import { fontService } from './FontService';
 import { LayoutService } from './LayoutService';
 
 const itif = (condition: boolean) => (condition ? it : it.skip);
@@ -2455,5 +2458,211 @@ describe('the bar after an inline martyria that ends a line', () => {
     // Drawn at both ends, it stays.
     first.lineBreakBarStart = MeasureBar.MeasureBarShortDouble;
     expect(transfer(line([new NoteElement()]))).toBe(false);
+  });
+});
+
+describe('beat number layout', () => {
+  const setup = new PageSetup();
+  const size = setup.neumeDefaultFontSize;
+  const bars = new Map([
+    [
+      MeasureBar.MeasureBarTop,
+      size *
+        fontService.getAdvanceWidth(
+          setup.neumeDefaultFontFamily,
+          'barlineShortSingle',
+        ),
+    ],
+  ]);
+
+  // A note whose ison touches a number at its anchor.
+  const touching = {
+    quantitativeNeume: QuantitativeNeume.Apostrophos,
+    ison: Ison.Thi,
+  };
+
+  function createNote(values: Partial<NoteElement>) {
+    const note = new NoteElement();
+    note.measureNumber = MeasureNumber.Four;
+    Object.assign(note, values);
+    return note;
+  }
+
+  // A digit about as large as in the default style.
+  function place(
+    note: NoteElement,
+    digitWidth = size * 0.2,
+    pageSetup = setup,
+  ) {
+    LayoutService['placeBeatNumber'](note, pageSetup, {
+      css: '',
+      fontVariantCaps: 'normal',
+      strokeWidth: 0,
+      inkBounds: new Map([
+        [
+          MeasureNumber.Four,
+          {
+            advanceWidth: digitWidth,
+            fontAscent: 0,
+            fontDescent: 0,
+            inkAscent: size * 0.31,
+            inkDescent: 0,
+            inkLeft: 0,
+            inkRight: digitWidth,
+            inkWidth: digitWidth,
+            leftOverhang: 0,
+            rightOverhang: 0,
+          },
+        ],
+      ]),
+    });
+  }
+
+  function touchesOwnNeumes(note: NoteElement) {
+    const boxes = LayoutService['getNoteCollisionGlyphBoxes'](
+      note,
+      setup,
+      bars,
+    );
+    const number = boxes.pop()!;
+    expect(number.collisionKind).toBe('beatNumber');
+    return boxes.some((box) =>
+      LayoutService['noteGlyphBoxesOverlap'](number, box),
+    );
+  }
+
+  it.each([
+    { ison: Ison.Thi },
+    { ison: Ison.Unison },
+    { ison: Ison.Thi, measureBarLeft: MeasureBar.MeasureBarTop },
+  ])('moves a number left of the ison of an apostrophos (%o)', (values) => {
+    const note = createNote({
+      quantitativeNeume: QuantitativeNeume.Apostrophos,
+      ...values,
+    });
+
+    place(note);
+
+    expect(note.computedMeasureNumberShift).toBeGreaterThan(0.2);
+    expect(note.computedMeasureNumberShift).toBeLessThan(0.6);
+    expect(touchesOwnNeumes(note)).toBe(false);
+  });
+
+  it('leaves a number that is clear, too large or placed by the user', () => {
+    const clear = createNote({ quantitativeNeume: QuantitativeNeume.Ison });
+    place(clear);
+    expect(clear.computedMeasureNumberShift).toBe(0);
+
+    const large = createNote(touching);
+    place(large, size * 2);
+    expect(large.computedMeasureNumberShift).toBe(0);
+    expect(touchesOwnNeumes(large)).toBe(true);
+
+    const placed = createNote({ ...touching, measureNumberOffsetX: 0.1 });
+    place(placed);
+    expect(placed.computedMeasureNumberReservedShift).toBe(0);
+    expect(touchesOwnNeumes(placed)).toBe(true);
+
+    // Resetting it shows where layout would put it.
+    const automatic = createNote(touching);
+    place(automatic);
+    expect(placed.computedMeasureNumberShift).toBe(
+      automatic.computedMeasureNumberShift,
+    );
+    expect(
+      placed.computedMeasureNumberBox!.left -
+        automatic.computedMeasureNumberBox!.left,
+    ).toBeCloseTo((0.1 + automatic.computedMeasureNumberShift) * size);
+  });
+
+  it('leaves a number in a Melkite RTL score', () => {
+    const rtl = new PageSetup();
+    rtl.melkiteRtl = true;
+    const note = createNote(touching);
+    place(note, undefined, rtl);
+    expect(note.computedMeasureNumberShift).toBe(0);
+  });
+
+  it('drops the shift when aligning lifts the ison clear of the number', () => {
+    const align = (...notes: NoteElement[]) => {
+      const line = new Line();
+      line.elements = notes;
+      const page = new Page();
+      page.lines = [line];
+      LayoutService.alignIsonIndicators([page], setup);
+    };
+    const note = createNote(touching);
+    place(note);
+    const { computedMeasureNumberShift: shift, computedMeasureNumberBox: box } =
+      note;
+
+    align(note);
+    expect(note.computedMeasureNumberShift).toBeCloseTo(shift);
+
+    const high = new NoteElement();
+    high.quantitativeNeume = QuantitativeNeume.Ison;
+    high.ison = Ison.Thi;
+    high.isonOffsetY = -1;
+    align(note, high);
+    expect(note.computedMeasureNumberShift).toBe(0);
+    // Spacing still has the room it reserved.
+    expect(note.computedMeasureNumberBox).toEqual(box);
+    const reserved = LayoutService['getNoteCollisionGlyphBoxes'](
+      note,
+      setup,
+      bars,
+    );
+    const drawn = LayoutService['getDrawnNoteBoxes'](note, reserved, size);
+    expect(drawn.at(-1)!.left - reserved.at(-1)!.left).toBeCloseTo(
+      shift * size,
+    );
+    expect(drawn.slice(0, -1)).toEqual(reserved.slice(0, -1));
+
+    // Aligned again without the high ison, as after an edit.
+    align(note);
+    expect(note.computedMeasureNumberShift).toBeCloseTo(shift);
+  });
+
+  it('forgets the shift of a number that is no longer drawn', () => {
+    const note = createNote(touching);
+    place(note);
+    note.measureNumber = null;
+    place(note);
+
+    expect(note.computedMeasureNumberShift).toBe(0);
+    expect(note.computedMeasureNumberBox).toBeNull();
+  });
+
+  it('makes room for a number beside a left bar only once', () => {
+    const left = new NoteElement();
+    left.neumeWidth = size * 1.3;
+    const note = createNote({
+      ...touching,
+      measureBarLeft: MeasureBar.MeasureBarTop,
+    });
+    const measure = () => {
+      note.computedMeasureBarLeftLeadingSpacing = LayoutService[
+        'getMeasureBarLeftLeadingSpacing'
+      ](note, setup, bars);
+      return {
+        after: note.computedMeasureBarLeftLeadingSpacing,
+        before: LayoutService['getMeasureBarMinimumGlueWidth'](
+          left,
+          note,
+          setup,
+          bars,
+        ),
+      };
+    };
+    const plain = measure();
+
+    place(note);
+    const numbered = measure();
+
+    // After the bar the neume makes room for the number that sticks out.
+    expect(numbered.after - plain.after).toBeCloseTo(
+      -note.computedMeasureNumberBox!.left,
+    );
+    expect(numbered.before).toBeCloseTo(plain.before);
   });
 });

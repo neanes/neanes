@@ -43,7 +43,7 @@ const processHandle = spawn(
     stdio: 'inherit',
   },
 );
-const timer = setTimeout(() => processHandle.kill('SIGKILL'), 120_000);
+const timer = setTimeout(() => processHandle.kill('SIGKILL'), 300_000);
 try {
   const code = await new Promise((resolve, reject) => {
     processHandle.on('error', reject);

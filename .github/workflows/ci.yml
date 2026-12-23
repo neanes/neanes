@@ -15,6 +15,12 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request replaces its running checks. Every other run
+# gets its own group, so runs on master always finish.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ${{ matrix.os }}
@@ -27,8 +33,13 @@ jobs:
             display: xvfb-run --auto-servernum
           - os: windows-latest
             display: ''
-          - os: macos-latest
+          # GitHub often has no free arm64 macOS runner and fails the job after
+          # 15 minutes in the queue, so use Intel.
+          - os: macos-26-intel
             display: ''
+            # These runners are slow, so run only the scenarios that depend on
+            # the platform. The other platforms run them all.
+            mcp-scenarios: bridge-protocol headless-launch macos-reopen agent-access shutdown
     steps:
       - name: Check out
         uses: actions/checkout@v7.0.1
@@ -93,14 +104,14 @@ jobs:
 
       - name: MCP integration tests
         timeout-minutes: 15
-        run: ${{ matrix.display }} npm run test:integration:mcp
+        run: ${{ matrix.display }} npm run test:integration:mcp -- ${{ matrix.mcp-scenarios }}
 
       - name: Rendering integration tests
-        timeout-minutes: 5
+        timeout-minutes: 10
         run: ${{ matrix.display }} npm run test:integration:rendering -- "${{ runner.temp }}/neanes-integration/rendering"
 
       - name: Saving integration tests
-        timeout-minutes: 5
+        timeout-minutes: 10
         run: ${{ matrix.display }} npm run test:integration:saving -- "${{ runner.temp }}/neanes-integration/saving"
 
       - name: Upload integration artifacts

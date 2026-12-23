@@ -60,7 +60,7 @@ try {
       stdio: 'inherit',
     },
   );
-  const timer = setTimeout(() => child.kill('SIGKILL'), 120_000);
+  const timer = setTimeout(() => child.kill('SIGKILL'), 300_000);
   try {
     const code = await new Promise((resolve, reject) => {
       child.once('error', reject);

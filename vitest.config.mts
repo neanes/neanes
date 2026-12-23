@@ -11,6 +11,8 @@ export default defineConfig({
   },
   test: {
     globals: true,
+    // CI runners can be several times slower than a development machine.
+    testTimeout: 20_000,
     exclude: [...configDefaults.exclude, '**/.claude/worktrees/**'],
     onConsoleLog(log, type, entity) {
       if (

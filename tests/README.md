@@ -13,6 +13,8 @@ Real Electron integration scenarios and their helpers live in `tests/integration
 
 These scenarios run separately from Vitest. CI runs the MCP, rendering, and saving
 scenarios on Linux, Windows, and macOS.
+On macOS, CI runs only the MCP scenarios that depend on the platform; the list is
+in `.github/workflows/ci.yml`.
 
 They use real Electron processes without mocks or DOM emulation. Use disposable
 profiles, never the normal Neanes profile. On macOS, agents must launch them

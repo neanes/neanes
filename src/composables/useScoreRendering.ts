@@ -334,7 +334,7 @@ export function useScoreRendering(score: Ref<Score>, zoom: Ref<number>) {
   // the level the part has inside it.
   function getScaledElementLevel(element: ScoreElement) {
     if (isSyllableElement(element)) {
-      const { annotations, alternateLines } = element as NoteElement;
+      const { annotations, alternateLines } = element;
       if (annotations.length > 0 || alternateLines.length > 0) {
         return 42;
       }

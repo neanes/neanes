@@ -202,6 +202,11 @@ function isTextDirection(value: unknown): value is 'ltr' | 'rtl' {
   return value === 'ltr' || value === 'rtl';
 }
 
+// Settings at their defaults are omitted from the file.
+function ifChanged<T>(value: T, defaultValue: T) {
+  return value !== defaultValue ? value : undefined;
+}
+
 function normalizeLegacySectionName(value: string | null | undefined) {
   const trimmed = value?.trim();
 
@@ -2412,21 +2417,20 @@ export class SaveService {
 
   public static SaveGlyphScaling(pageSetup: PageSetup_v1, p: PageSetup) {
     const defaults = new PageSetup();
-    pageSetup.glyphScaling = p.glyphScaling || undefined;
-    pageSetup.glyphScalingMinimum =
-      p.glyphScalingMinimum !== defaults.glyphScalingMinimum
-        ? p.glyphScalingMinimum
-        : undefined;
-    pageSetup.glyphScalingMaximum =
-      p.glyphScalingMaximum !== defaults.glyphScalingMaximum
-        ? p.glyphScalingMaximum
-        : undefined;
+
+    pageSetup.glyphScaling = ifChanged(p.glyphScaling, defaults.glyphScaling);
+    pageSetup.glyphScalingMinimum = ifChanged(
+      p.glyphScalingMinimum,
+      defaults.glyphScalingMinimum,
+    );
+    pageSetup.glyphScalingMaximum = ifChanged(
+      p.glyphScalingMaximum,
+      defaults.glyphScalingMaximum,
+    );
   }
 
   public static SaveBarStyle(pageSetup: PageSetup_v1, p: PageSetup) {
     const defaults = new PageSetup();
-    const ifChanged = <T>(value: T, defaultValue: T) =>
-      value !== defaultValue ? value : undefined;
 
     pageSetup.barStylePreset = ifChanged(
       p.barStylePreset,

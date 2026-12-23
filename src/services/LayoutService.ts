@@ -3,7 +3,6 @@ import {
   adjustmentRatios,
   breakLines,
   forcedBreak,
-  lineContentStart,
   MAX_COST,
   MaxAdjustmentExceededError,
   PARAGRAPH_START,
@@ -130,7 +129,11 @@ import {
   elementFootnoteIds,
   orderedFootnotes,
 } from '@/services/FootnoteService';
-import { createElasticItems, scaleLines } from '@/services/GlyphScaling';
+import {
+  createElasticItems,
+  measureLine,
+  scaleLines,
+} from '@/services/GlyphScaling';
 import {
   getLineEndBarReservation,
   getLineEndBarSnapOffset,
@@ -2095,10 +2098,7 @@ export class LayoutService {
                 ).reservation;
         element.x = pageSetup.melkiteRtl
           ? resolvedMargins.right + rightInkReservation
-          : toUnscaledX(
-              currentLine,
-              pageSetup.pageWidth - resolvedMargins.right,
-            ) -
+          : toUnscaledX(currentLine, resolvedMargins.contentRight) -
             element.width -
             rightInkReservation;
       }
@@ -4940,41 +4940,16 @@ export class LayoutService {
       const breakpoint = breakpoints[lineIndex + 1];
       const previousBreakpoint =
         lineIndex === 0 ? PARAGRAPH_START : breakpoints[lineIndex];
-      const contentStart = lineContentStart(
-        items,
-        previousBreakpoint,
-        breakpoint,
-      );
+      const {
+        contentStart,
+        width: naturalContentWidth,
+        stretch: totalStretch,
+        shrink: totalShrink,
+      } = measureLine(items, previousBreakpoint, breakpoint);
       const targetWidth = Array.isArray(lineLengths)
         ? lineLengths[lineIndex]
         : lineLengths;
       const adjustmentRatio = ratios[lineIndex] ?? 0;
-
-      let naturalContentWidth = 0;
-      let totalStretch = 0;
-      let totalShrink = 0;
-
-      for (let itemIndex = contentStart; itemIndex <= breakpoint; itemIndex++) {
-        const item = items[itemIndex];
-
-        if (item.type === 'box') {
-          naturalContentWidth += item.width;
-        } else if (
-          item.type === 'glue' &&
-          itemIndex !== contentStart &&
-          itemIndex !== breakpoint
-        ) {
-          naturalContentWidth += item.width;
-          totalStretch += item.stretch;
-          totalShrink += item.shrink;
-        } else if (
-          item.type === 'penalty' &&
-          itemIndex === breakpoint &&
-          item.width > 0
-        ) {
-          naturalContentWidth += item.width;
-        }
-      }
 
       const stretchUsed =
         adjustmentRatio > 0 ? adjustmentRatio * totalStretch : 0;
@@ -7557,9 +7532,7 @@ export class LayoutService {
       return false;
     }
     return items
-      .filter(
-        (item): item is ElementBox => item.type === 'box' && 'element' in item,
-      )
+      .filter((item) => this.isElementBox(item))
       .every(
         ({ element }, index) =>
           (element.elementType === ElementType.Note ||
@@ -7570,35 +7543,29 @@ export class LayoutService {
       );
   }
 
-  // Breaks a paragraph whose lines may be scaled, or returns null if glyph
-  // scaling does not apply to it. The breaks are chosen with elastic glyphs,
-  // then each line gets its own scale (see scaleLines).
-  private static breakScaledParagraph(
+  // Breaks a paragraph into lines. If glyph scaling applies to it, the breaks
+  // are chosen with elastic glyphs, then each line gets its own scale (see
+  // scaleLines). The returned line lengths are in each line's unscaled
+  // coordinates.
+  private static breakParagraph(
     items: InputItem[],
     lineLengths: number | number[],
     pageSetup: PageSetup,
     dropCapWidthPx: number,
   ) {
     if (!this.canScaleParagraph(items, pageSetup)) {
-      return null;
+      const solution = this.breakParagraphOptimally(items, lineLengths);
+      return { solution, scales: solution.ratios.map(() => 1), lineLengths };
     }
     const limits = {
       minimum: pageSetup.glyphScalingMinimum,
       maximum: pageSetup.glyphScalingMaximum,
     };
-    const dropCapIndex = items.findIndex(
-      (item) =>
-        item.type === 'box' &&
-        'element' in item &&
-        (item as ElementBox).element.elementType === ElementType.DropCap,
-    );
-    // The drop cap's gap is the first glue after it.
+    // A drop cap comes first, and its gap is the first glue.
     const start =
-      dropCapIndex === -1
-        ? 0
-        : items.findIndex(
-            (item, index) => index > dropCapIndex && item.type === 'glue',
-          ) + 1;
+      dropCapWidthPx > 0
+        ? items.findIndex((item) => item.type === 'glue') + 1
+        : 0;
     const elastic = createElasticItems(items, limits, start);
     const found = this.breakParagraphOptimally(elastic.items, lineLengths);
     // The first breakpoint is the start of the paragraph.
@@ -7626,13 +7593,15 @@ export class LayoutService {
     return { solution, scales, lineLengths: unscaledLengths };
   }
 
+  private static isElementBox(item: InputItem): item is ElementBox {
+    return item.type === 'box' && 'element' in item;
+  }
+
   private static isNoteBox(
     item: InputItem,
   ): item is ElementBox & { element: NoteElement } {
     return (
-      item.type === 'box' &&
-      'element' in item &&
-      (item as ElementBox).element.elementType === ElementType.Note
+      this.isElementBox(item) && item.element.elementType === ElementType.Note
     );
   }
 
@@ -7802,7 +7771,7 @@ export class LayoutService {
     );
 
     // Compute per-line widths for multiline drop caps
-    let lineLengths: number | number[];
+    let targetLengths: number | number[];
     if (workspace.pendingDropCapContinuationLines > 0) {
       const widths = new Array(pendingParagraph.length + 1).fill(
         pageSetup.innerPageWidth,
@@ -7818,9 +7787,9 @@ export class LayoutService {
         widths[j] = reducedWidth;
       }
 
-      lineLengths = widths;
+      targetLengths = widths;
     } else {
-      lineLengths = pageSetup.innerPageWidth;
+      targetLengths = pageSetup.innerPageWidth;
     }
 
     // Run the ratio-capped optimal line breaker.
@@ -7828,17 +7797,12 @@ export class LayoutService {
       console.log('Breaking lines', pendingParagraph);
     }
     const breakStart = now();
-    const scaled = this.breakScaledParagraph(
+    const { solution, scales, lineLengths } = this.breakParagraph(
       pendingParagraph,
-      lineLengths,
+      targetLengths,
       pageSetup,
       workspace.pendingDropCapWidthPx,
     );
-    const solution =
-      scaled?.solution ??
-      this.breakParagraphOptimally(pendingParagraph, lineLengths);
-    // From here on, line lengths are in each line's unscaled coordinates.
-    lineLengths = scaled?.lineLengths ?? lineLengths;
     accumulate('breakParagraph', breakStart);
     const { breakpoints, ratios } = solution;
 
@@ -7872,8 +7836,8 @@ export class LayoutService {
     const lineElements = ratios.map(() => [] as ScoreElement[]);
     for (const position of positions) {
       const item = pendingParagraph[position.item];
-      if (item.type === 'box' && 'element' in item) {
-        lineElements[position.line].push((item as ElementBox).element);
+      if (this.isElementBox(item)) {
+        lineElements[position.line].push(item.element);
       }
     }
     const lineHeights = lineElements.map((elements) =>
@@ -7902,7 +7866,7 @@ export class LayoutService {
       positions,
       ratios,
       lineHeights,
-      lineScales: scaled?.scales ?? ratios.map(() => 1),
+      lineScales: scales,
       dropCapWidthPx: workspace.pendingDropCapWidthPx,
       dropCapContinuationLines: workspace.pendingDropCapContinuationLines,
     });
@@ -9106,7 +9070,7 @@ export class LayoutService {
                   page.physicalPageNumber,
                 );
                 owner.computedMeasureBarLeftOffsetX =
-                  toUnscaledX(owner, resolvedMargins.left) - owner.x;
+                  toUnscaledX(owner, resolvedMargins.contentLeft) - owner.x;
               } else if (previousAnchor) {
                 const previousBounds = this.getMeasureBarAnchorBounds(
                   previousAnchor,
@@ -9278,10 +9242,7 @@ export class LayoutService {
               );
               martyria.computedMeasureBarRightOffsetX = getLineEndBarSnapOffset(
                 martyria.x + this.getMeasureBarOwnerWidth(martyria) + gap,
-                toUnscaledX(
-                  martyria,
-                  pageSetup.pageWidth - resolvedMargins.right,
-                ) - barExtent,
+                toUnscaledX(martyria, resolvedMargins.contentRight) - barExtent,
               );
             }
           } else if (
@@ -9317,10 +9278,7 @@ export class LayoutService {
                   this.getMeasureBarOwnerWidth(owner) +
                   owner.computedMeasureBarRightTrailingSpacing;
                 const targetLeft =
-                  toUnscaledX(
-                    owner,
-                    pageSetup.pageWidth - resolvedMargins.right,
-                  ) - barWidth;
+                  toUnscaledX(owner, resolvedMargins.contentRight) - barWidth;
                 owner.computedMeasureBarRightOffsetX = targetLeft - naturalLeft;
               }
             }

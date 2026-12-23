@@ -71,7 +71,7 @@ const props = defineProps({
   // The horizontal scale the note is drawn with. x is unscaled.
   glyphScale: {
     type: Number,
-    default: 1,
+    required: true,
   },
   pageSetup: {
     type: Object as PropType<PageSetup>,

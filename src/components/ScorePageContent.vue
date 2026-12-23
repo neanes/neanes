@@ -271,7 +271,8 @@
         caretElement === element ? caretClass : undefined,
         {
           'glyph-scaled': element.glyphScale !== 1,
-          'has-bar-warning': getBarWarning(element) != null,
+          'has-bar-warning':
+            element.glyphScale !== 1 && getBarWarning(element) != null,
         },
       ]"
       :style="getElementStyle(element)"

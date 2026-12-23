@@ -55,12 +55,16 @@ function breakParagraph(
   dropCapWidthPx = 0,
   lineLengths: number | number[] = setup.innerPageWidth,
 ) {
-  return LayoutService['breakScaledParagraph'](
+  return LayoutService['breakParagraph'](
     items,
     lineLengths,
     setup,
     dropCapWidthPx,
   );
+}
+
+function isScaled(items: InputItem[], setup: PageSetup) {
+  return breakParagraph(items, setup).scales.some((scale) => scale !== 1);
 }
 
 // Places a paragraph's lines on one page, as processPages does.
@@ -76,7 +80,7 @@ function placeLines(
       ? setup.innerPageWidth - dropCapWidthPx
       : setup.innerPageWidth,
   );
-  const scaled = breakParagraph(items, setup, dropCapWidthPx, lineLengths)!;
+  const scaled = breakParagraph(items, setup, dropCapWidthPx, lineLengths);
   const { ratios, breakpoints } = scaled.solution;
   const paragraph = {
     diagnostics: null,
@@ -122,8 +126,8 @@ describe('glyph scaling in layout', () => {
   it('applies only when the setting is on', () => {
     const items = createParagraph(createNotes(60));
 
-    expect(breakParagraph(items, new PageSetup())).toBeNull();
-    expect(breakParagraph(items, createPageSetup())).not.toBeNull();
+    expect(isScaled(items, new PageSetup())).toBe(false);
+    expect(isScaled(items, createPageSetup())).toBe(true);
   });
 
   it('does not change the paragraph items', () => {
@@ -141,13 +145,13 @@ describe('glyph scaling in layout', () => {
     setup.glyphScalingMinimum = 1;
     setup.glyphScalingMaximum = 1;
     const items = createParagraph(createNotes(60));
-    const scaled = breakParagraph(items, setup)!;
+    const scaled = breakParagraph(items, setup);
 
     expect(scaled.solution).toEqual(
       LayoutService['breakParagraphOptimally'](items, setup.innerPageWidth),
     );
     expect(new Set(scaled.scales)).toEqual(new Set([1]));
-    expect(new Set(scaled.lineLengths)).toEqual(
+    expect(new Set([scaled.lineLengths].flat())).toEqual(
       new Set([setup.innerPageWidth]),
     );
   });
@@ -181,9 +185,9 @@ describe('glyph scaling in layout', () => {
     const items = createParagraph(createNotes(60));
     const setup = createPageSetup();
 
-    expect(breakParagraph(items, footnotePageSetup(setup, 10, 1))).toBeNull();
+    expect(isScaled(items, footnotePageSetup(setup, 10, 1))).toBe(false);
     setup.melkiteRtl = true;
-    expect(breakParagraph(items, setup)).toBeNull();
+    expect(isScaled(items, setup)).toBe(false);
   });
 
   it.each([1, 2])(

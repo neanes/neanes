@@ -65,7 +65,12 @@ export function createElasticItems(
   return { items: elastic, sources };
 }
 
-function measureLine(
+/**
+ * The totals of a line's items, counted as the line breaker does: glue at
+ * either end of the line does not count, nor does a penalty unless the line
+ * breaks at it.
+ */
+export function measureLine(
   items: readonly InputItem[],
   previousBreakpoint: number,
   breakpoint: number,
@@ -76,6 +81,7 @@ function measureLine(
     breakpoint,
   );
   let width = 0;
+  let stretch = 0;
   let shrink = 0;
   for (let index = contentStart; index <= breakpoint; index++) {
     const item = items[index];
@@ -84,18 +90,14 @@ function measureLine(
     } else if (item.type === 'glue') {
       if (index !== contentStart && index !== breakpoint) {
         width += item.width;
+        stretch += item.stretch;
         shrink += item.shrink;
       }
     } else if (index === breakpoint) {
       width += item.width;
     }
   }
-  // Glue dropped at the start of the line counts too: it is all there is
-  // before a right-aligned martyria that is alone on its line.
-  const hasUnlimitedStretch = items
-    .slice(Math.max(previousBreakpoint, 0), breakpoint)
-    .some((item) => item.type === 'glue' && item.stretch >= MAX_COST);
-  return { width, shrink, hasUnlimitedStretch };
+  return { contentStart, width, stretch, shrink };
 }
 
 /**
@@ -122,11 +124,17 @@ export function scaleLines(
   for (let line = 0; line < breakpoints.length - 1; line++) {
     const length = Array.isArray(lineLengths) ? lineLengths[line] : lineLengths;
     const fixed = line === 0 ? capWidth : 0;
-    const { width, shrink, hasUnlimitedStretch } = measureLine(
+    const breakpoint = breakpoints[line + 1];
+    const { width, shrink } = measureLine(
       items,
       line === 0 ? PARAGRAPH_START : breakpoints[line],
-      breakpoints[line + 1],
+      breakpoint,
     );
+    // Glue dropped at the start of the line counts too: it is all there is
+    // before a right-aligned martyria that is alone on its line.
+    const hasUnlimitedStretch = items
+      .slice(breakpoints[line], breakpoint)
+      .some((item) => item.type === 'glue' && item.stretch >= MAX_COST);
     const available = length - fixed;
     const natural = width - fixed;
     let scale = 1;

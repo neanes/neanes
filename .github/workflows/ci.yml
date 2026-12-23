@@ -10,10 +10,19 @@ on:
       - opened
       - reopened
       - synchronize
+  schedule:
+    # Test on Apple silicon every day at 07:00 UTC.
+    - cron: '0 7 * * *'
   workflow_dispatch:
 
 permissions:
   contents: read
+
+# A new push to a pull request replaces its running checks. Every other run
+# gets its own group, so runs on master always finish.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -22,13 +31,17 @@ jobs:
       # Keep other platforms running so a flake reruns only its own job.
       fail-fast: false
       matrix:
-        include:
-          - os: ubuntu-latest
-            display: xvfb-run --auto-servernum
-          - os: windows-latest
-            display: ''
-          - os: macos-latest
-            display: ''
+        # GitHub often has no free arm64 macOS runner and fails the job after
+        # 15 minutes in the queue. Pushes and pull requests use Intel instead,
+        # and the scheduled run covers arm64.
+        include: >-
+          ${{ fromJSON(github.event_name == 'schedule'
+            && '[{ "os": "macos-latest", "display": "" }]'
+            || '[
+              { "os": "ubuntu-latest", "display": "xvfb-run --auto-servernum" },
+              { "os": "windows-latest", "display": "" },
+              { "os": "macos-26-intel", "display": "" }
+            ]') }}
     steps:
       - name: Check out
         uses: actions/checkout@v7.0.1

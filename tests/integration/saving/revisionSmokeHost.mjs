@@ -22,8 +22,8 @@ app.setPath('sessionData', profile);
 const loadApplication = createRequire(import.meta.url);
 loadApplication(path.join(root, 'dist-electron/main/index.js'));
 
-async function waitFor(description, check) {
-  const deadline = Date.now() + 60_000;
+async function waitFor(description, check, timeoutMs = 60_000) {
+  const deadline = Date.now() + timeoutMs;
   for (;;) {
     const result = await check();
     if (result) {
@@ -167,14 +167,36 @@ async function run() {
     assert.ok(!result.error, `${result.error}\nRenderer operation:\n${source}`);
     return result.value;
   };
-  await waitFor('interactive editor initialization', async () => {
-    if (window.webContents.isLoading()) {
-      return false;
-    }
-    return evaluate(
-      `Boolean(document.querySelector('.editor')?.__vueParentComponent?.setupState?.isLoading === false)`,
+  try {
+    await waitFor(
+      'interactive editor initialization',
+      async () => {
+        if (window.webContents.isLoading()) {
+          return false;
+        }
+        return evaluate(
+          `Boolean(document.querySelector('.editor')?.__vueParentComponent?.setupState?.isLoading === false)`,
+        );
+      },
+      // Cold macOS CI runners can take well over 30 s to start the editor.
+      90_000,
     );
-  });
+  } catch (error) {
+    const loading = window.webContents.isLoading();
+    console.error(`Editor startup: page loading: ${loading}`);
+    if (!loading) {
+      const state = await evaluate(`({
+        url: location.href,
+        readyState: document.readyState,
+        visibilityState: document.visibilityState,
+        fontStatus: document.fonts.status,
+        editorMounted: Boolean(document.querySelector('.editor')),
+        editorLoading: document.querySelector('.editor')?.__vueParentComponent?.setupState?.isLoading ?? null
+      })`);
+      console.error(`Editor startup state: ${JSON.stringify(state)}`);
+    }
+    throw error;
+  }
   await evaluate(
     `window.__saveSmoke = document.querySelector('.editor').__vueParentComponent.setupState; true`,
   );

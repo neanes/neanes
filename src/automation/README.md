@@ -95,7 +95,9 @@ styles keep that field but ignore it. There, `barMartyriaPlacement` applies to
 right-aligned martyriae only if `barMartyriaIncludesRightAligned` is true;
 otherwise a bar beside one is drawn after the last neume before it. Copying
 elements between scores in Bars Only also copies a bar placed on a martyria that
-starts the range. In every
+starts the range. Copying whole measures in Karas or Bars Only copies the bars at
+both ends, also when one is outside the range (after a martyria or above the next
+neume, say); the opening one is added only if no measure starts there already. In every
 style, a bar that would go above a right-aligned martyria with a `tempo` above it
 is drawn after the martyria.
 
@@ -138,9 +140,11 @@ at the end. A stored bar before the number's beats run out ends the measure
 there, with a warning in the editor. Without a number, two such bars mark a
 measure whose beats are drawn if they are a whole 2 to 12.
 
-Layout moves a drawn number left when it would touch its own neume or marks. A
-nonzero `measureNumberOffsetX` or `measureNumberOffsetY` (in em of the neume
-size, from the number's usual place) turns that off for the note.
+Layout moves a drawn number left when it would touch its own neume or marks,
+except in Melkite RTL scores. Setting `measureNumberOffsetX` or
+`measureNumberOffsetY` (in em of the neume size, from the number's usual place)
+turns that off for the note, also with 0. Clear both with null to turn it on
+again.
 
 ## Footnotes
 

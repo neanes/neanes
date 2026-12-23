@@ -156,9 +156,10 @@ import { Unit } from '@/utils/Unit';
 
 import {
   type BeatNumberFont,
+  getBeatNumberAnchor,
   getBeatNumberBox,
   getBeatNumberFont,
-  getBeatNumberPosition,
+  getBeatNumberOffset,
   getBeatNumberShift,
   hasManualBeatNumberOffset,
   measureBeatNumber,
@@ -3548,7 +3549,13 @@ export class LayoutService {
         measureBarWidthMap,
       );
 
-      const noteInkBox = this.getOverlayBoundsFromBoxes(collisionBoxes);
+      const noteInkBox = this.getOverlayBoundsFromBoxes(
+        this.getDrawnNoteBoxes(
+          noteElement,
+          collisionBoxes,
+          pageSetup.neumeDefaultFontSize,
+        ),
+      );
       const noteAdvanceBox = this.getNoteOverlayAdvanceBox(
         noteElement,
         measureBarWidthMap,
@@ -3672,6 +3679,27 @@ export class LayoutService {
     };
   }
 
+  // A note's collision boxes with its beat number where it is drawn, not where
+  // spacing reserves room. A number placed by the user reserves no shift and is
+  // drawn at its box.
+  private static getDrawnNoteBoxes(
+    note: NoteElement,
+    boxes: NoteGlyphBox[],
+    neumeSize: number,
+  ) {
+    const offset =
+      Math.max(
+        0,
+        note.computedMeasureNumberReservedShift -
+          note.computedMeasureNumberShift,
+      ) * neumeSize;
+    return boxes.map((box) =>
+      box.collisionKind === 'beatNumber'
+        ? { ...box, left: box.left + offset, right: box.right + offset }
+        : box,
+    );
+  }
+
   // Finished-line obstacles use the rendered glyph origins, including barline
   // spacing. They are separate from the geometry used to break musical lines.
   private static getReferenceMarkerObstacles(
@@ -3696,10 +3724,14 @@ export class LayoutService {
         this.getMeasureBarOwnerWidth(owner) +
         (transferred ? 0 : owner.computedMeasureBarRightTrailingSpacing);
       boxes = isNote
-        ? this.getNoteCollisionGlyphBoxes(
+        ? this.getDrawnNoteBoxes(
             owner as NoteElement,
-            pageSetup,
-            measureBarWidthMap,
+            this.getNoteCollisionGlyphBoxes(
+              owner as NoteElement,
+              pageSetup,
+              measureBarWidthMap,
+            ),
+            size,
           )
         : this.getMartyriaCollisionGlyphBoxes(
             owner as MartyriaElement,
@@ -8330,12 +8362,7 @@ export class LayoutService {
     }
 
     // Needs the vareia's spacing, and the left bar's spacing needs it.
-    this.placeBeatNumber(
-      noteElement,
-      pageSetup,
-      measureBarWidthMap,
-      beatNumberFont,
-    );
+    this.placeBeatNumber(noteElement, pageSetup, beatNumberFont);
 
     // Handle special case for measure bars: adjust the lyric offset so that
     // the lyrics remain centered beneath the main neume.
@@ -8389,11 +8416,11 @@ export class LayoutService {
   private static placeBeatNumber(
     note: NoteElement,
     pageSetup: PageSetup,
-    measureBarWidthMap: Map<MeasureBar, number>,
     font: BeatNumberFont,
   ) {
     note.computedMeasureNumberBox = null;
     note.computedMeasureNumberShift = 0;
+    note.computedMeasureNumberReservedShift = 0;
 
     const number = note.drawnMeasureNumber;
     if (number == null) {
@@ -8402,30 +8429,73 @@ export class LayoutService {
 
     const size = pageSetup.neumeDefaultFontSize;
     const box = getBeatNumberBox(
-      getBeatNumberPosition(note, pageSetup.neumeDefaultFontFamily),
+      getBeatNumberAnchor(
+        note.quantitativeNeume,
+        pageSetup.neumeDefaultFontFamily,
+      ),
       size,
       measureBeatNumber(number, font),
       font.strokeWidth,
     );
 
-    if (!hasManualBeatNumberOffset(note)) {
-      // As if there were no left bar, whose spacing is not known yet.
-      const bodyLeft = this.getNoteBodyLeft(note, pageSetup, 0);
-      note.computedMeasureNumberShift = getBeatNumberShift(
-        { ...box, left: box.left + bodyLeft, right: box.right + bodyLeft },
-        this.getCachedNoteCollisionGlyphBoxes(
-          note,
-          pageSetup,
-          measureBarWidthMap,
-          0,
-        ),
-        size,
-      );
-      box.left -= note.computedMeasureNumberShift * size;
-      box.right -= note.computedMeasureNumberShift * size;
+    // Spacing does not make room for a number that moves left in RTL, where
+    // the next neume is on that side.
+    if (!pageSetup.melkiteRtl) {
+      const shift = this.getOwnBeatNumberShift(note, box, pageSetup);
+      note.computedMeasureNumberShift = shift;
+      if (!hasManualBeatNumberOffset(note)) {
+        note.computedMeasureNumberReservedShift = shift;
+      }
     }
 
-    note.computedMeasureNumberBox = box;
+    const offset = getBeatNumberOffset(note);
+    note.computedMeasureNumberBox = {
+      left: box.left + offset.x * size,
+      right: box.right + offset.x * size,
+      top: box.top + offset.y * size,
+      bottom: box.bottom + offset.y * size,
+    };
+  }
+
+  // The shift that clears the note's own neumes, for a number whose ink at its
+  // anchor is `box`.
+  private static getOwnBeatNumberShift(
+    note: NoteElement,
+    box: NonNullable<NoteElement['computedMeasureNumberBox']>,
+    pageSetup: PageSetup,
+  ) {
+    // As if there were no left bar, whose spacing may not be known yet.
+    const bodyLeft = this.getNoteBodyLeft(note, pageSetup, 0);
+    const neumes = this.getCachedNoteCollisionGlyphBoxes(
+      note,
+      pageSetup,
+      new Map(),
+      0,
+    ).filter((neume) => neume.collisionKind !== 'beatNumber');
+    return getBeatNumberShift(
+      { ...box, left: box.left + bodyLeft, right: box.right + bodyLeft },
+      neumes,
+      pageSetup.neumeDefaultFontSize,
+    );
+  }
+
+  // Aligning can lift an ison clear of the number's anchor. Spacing keeps the
+  // room it reserved, so that line breaks do not depend on the alignment.
+  private static relaxBeatNumberShift(note: NoteElement, pageSetup: PageSetup) {
+    const reserved = note.computedMeasureNumberReservedShift;
+    const box = note.computedMeasureNumberBox;
+    if (box === null || reserved === 0) {
+      return;
+    }
+    const offset = reserved * pageSetup.neumeDefaultFontSize;
+    note.computedMeasureNumberShift = Math.min(
+      reserved,
+      this.getOwnBeatNumberShift(
+        note,
+        { ...box, left: box.left + offset, right: box.right + offset },
+        pageSetup,
+      ),
+    );
   }
 
   public static getMartyriaWidth(
@@ -10713,6 +10783,7 @@ export class LayoutService {
             minOffset -
             note.isonOffsetYBeforeAdjustment +
             (note.isonOffsetY ?? 0);
+          this.relaxBeatNumberShift(note, pageSetup);
         }
       }
     }

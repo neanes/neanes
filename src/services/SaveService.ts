@@ -1877,9 +1877,11 @@ export class SaveService {
 
     if (e.measureNumber != null) {
       element.measureNumber = e.measureNumber;
-      element.measureNumberOffsetX = e.measureNumberOffsetX || undefined;
-      element.measureNumberOffsetY = e.measureNumberOffsetY || undefined;
     }
+    // Not only with a stored number: the bar style can draw one on any note. An
+    // offset of 0 keeps the number from moving by itself.
+    element.measureNumberOffsetX = e.measureNumberOffsetX ?? undefined;
+    element.measureNumberOffsetY = e.measureNumberOffsetY ?? undefined;
 
     if (e.noteIndicator != null) {
       element.noteIndicatorOffsetX = e.noteIndicatorOffsetX || undefined;
@@ -3077,9 +3079,9 @@ export class SaveService {
 
     if (e.measureNumber != null) {
       element.measureNumber = e.measureNumber;
-      element.measureNumberOffsetX = e.measureNumberOffsetX ?? null;
-      element.measureNumberOffsetY = e.measureNumberOffsetY ?? null;
     }
+    element.measureNumberOffsetX = e.measureNumberOffsetX ?? null;
+    element.measureNumberOffsetY = e.measureNumberOffsetY ?? null;
 
     element.barInside = this.LoadBar_v1(e.barInside);
 

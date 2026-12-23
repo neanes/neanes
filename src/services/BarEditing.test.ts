@@ -487,7 +487,7 @@ describe('bars that a martyria takes along (Bars Only)', () => {
     const list = parse(text);
     const { elements, barBefore } = copy(parse('x!M|'), 1, 1, false);
     applyBarChanges(
-      getOverwriteChanges(list, 1, elements, pageSetup, barBefore).bars,
+      getOverwriteChanges(list, 1, elements, pageSetup, { barBefore }).bars,
     );
     if (list.elements[1] instanceof NoteElement) {
       list.elements[1] = elements[0];
@@ -508,7 +508,7 @@ describe('bars that a martyria takes along (Bars Only)', () => {
       const list = parse(text);
       const { elements, barBefore } = copy(parse(from), 1, 1, false);
       applyBarChanges(
-        getOverwriteChanges(list, 1, elements, pageSetup, barBefore).bars,
+        getOverwriteChanges(list, 1, elements, pageSetup, { barBefore }).bars,
       );
       expect(draw(list)).toBe(expected);
     },

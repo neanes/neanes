@@ -628,7 +628,8 @@ export class NoteElement extends FootnoteAnchorElement {
   public computedMeasureNumber: MeasureNumber | null | undefined = undefined;
 
   // The ink of the drawn number, from the left of the neume and down from its
-  // baseline (set by layout). Null when no number is drawn.
+  // baseline (set by layout). Null when no number is drawn. It is where spacing
+  // reserves room, moved by computedMeasureNumberReservedShift.
   public computedMeasureNumberBox: {
     left: number;
     right: number;
@@ -636,8 +637,12 @@ export class NoteElement extends FootnoteAnchorElement {
     bottom: number;
   } | null = null;
   // How far left of its anchor the drawn number moves to clear the note's own
-  // neumes, in em (set by layout; see getBeatNumberOffset).
+  // neumes, in em (set by layout; see getBeatNumberOffset). Also set for a
+  // number the user placed, which does not use it until it is reset.
   public computedMeasureNumberShift: number = 0;
+  // The shift before ison indicators are aligned, which can only reduce it.
+  // 0 for a number the user placed.
+  public computedMeasureNumberReservedShift: number = 0;
 
   public get drawnMeasureNumber() {
     return this.computedMeasureNumber === undefined

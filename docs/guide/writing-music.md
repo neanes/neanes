@@ -26,7 +26,7 @@ As an alternative to clicking the Neume Selector, you may use the shortcuts in t
 
 ## Add supporting signs
 
-Select a quantitative neume to show its toolbar along the bottom of the editor. This toolbar contains the signs and settings that belong to that neume, including time signs, gorgons, vocal-expression signs, accidentals, fthoræ, barlines, measure numbers, note indicators, and ison indicators.
+Select a quantitative neume to show its toolbar along the bottom of the editor. This toolbar contains the signs and settings that belong to that neume, including time signs, gorgons, vocal-expression signs, accidentals, fthoræ, measure numbers, note indicators, and ison indicators. The controls for bars are in the main toolbar; see [Add barlines and measure numbers](#add-barlines-and-measure-numbers).
 
 ![The selected-neume toolbar in dark mode](./images/guide-neume-toolbar-dark.png)
 
@@ -90,7 +90,7 @@ Choose the martyria manually when it needs to introduce what follows instead. Fo
 
 Select the martyria and open `View > Properties`. Turn off **Auto**, then choose its **Note** and **Scale**. Use **Martyria Sign Override** when the displayed martyria sign itself needs a different form.
 
-The bottom toolbar for a selected martyria also lets you add a fthora or tempo sign, which belong to that martyria rather than becoming separate score elements, or a bar after it.
+The bottom toolbar for a selected martyria also lets you add a fthora or tempo sign, which belong to that martyria rather than becoming separate score elements. To add a bar beside a martyria, use the main toolbar; see [Add barlines and measure numbers](#add-barlines-and-measure-numbers).
 
 To end a line with the martyria against the right margin, select it and choose **Align Right** <PhAlignRight class="guide-action-icon" weight="duotone" aria-hidden="true" /> in its bottom toolbar. You can also right-click the martyria and enable **Align Right**. Neanes moves the martyria to the right edge and begins the following material on a new line.
 

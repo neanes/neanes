@@ -51,10 +51,7 @@ import { ButtonMenuMode } from '@/models/EditorPreferences';
 
 import type { AppTooltipValue } from './AppTooltip.types';
 import AppTooltip from './AppTooltip.vue';
-import type {
-  ButtonWithMenuOption,
-  ButtonWithMenuValue,
-} from './ButtonWithMenu.types';
+import type { ButtonWithMenuOption } from './ButtonWithMenu.types';
 import NeumeIcon from './NeumeIcon.vue';
 import { ToolbarButton } from './ui/toolbar';
 
@@ -90,9 +87,7 @@ const editorPreferences = inject(editorPreferencesKey)!;
 
 const menu = useTemplateRef<HTMLElement>('menu');
 const showMenu = ref(false);
-const selectedOption = ref<ButtonWithMenuValue | ButtonWithMenuValue[] | null>(
-  null,
-);
+const selectedOption = ref<ButtonWithMenuOption['neume'] | null>(null);
 
 const menuMode = computed(() => editorPreferences.value.buttonMenuMode);
 
@@ -149,7 +144,7 @@ function handleButtonClick(event: MouseEvent) {
   showMenu.value = false;
 }
 
-function handleMouseEnter(option: ButtonWithMenuValue | ButtonWithMenuValue[]) {
+function handleMouseEnter(option: ButtonWithMenuOption['neume']) {
   if (menuMode.value === ButtonMenuMode.Hold) {
     selectedOption.value = option;
   }
@@ -170,9 +165,7 @@ function handleGlobalPointerDown(e: MouseEvent) {
   }
 }
 
-function handleChoiceClick(
-  option: ButtonWithMenuValue | ButtonWithMenuValue[],
-) {
+function handleChoiceClick(option: ButtonWithMenuOption['neume']) {
   if (menuMode.value === ButtonMenuMode.Click) {
     emit('select', option);
 

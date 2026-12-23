@@ -1,6 +1,6 @@
 import { measureNumberBeats } from '@/models/Bar';
 import type { NoteElement, ScoreElement } from '@/models/Element';
-import { MeasureNumber } from '@/models/Neumes';
+import type { MeasureNumber } from '@/models/Neumes';
 import type { PageSetup } from '@/models/PageSetup';
 
 import type { BarChange, BarList } from './BarEditing';
@@ -41,6 +41,7 @@ import {
   isMarkedMeasureSpan,
   isMeasureBreak,
   lowerBound,
+  MAX_MEASURE_BEATS,
 } from './MeasureDerivation';
 import { findMeasureAtElement, findMeasuresAroundBar } from './MeasureFeedback';
 import type { MeasureNumberChange } from './MeasureNumbers';
@@ -515,9 +516,7 @@ export function insertsBeforeBar(
     return false;
   }
   // One that needs a number can get one while it has fewer than the most.
-  const most = measure.needsNumber
-    ? measureNumberBeats[MeasureNumber.Twelve]
-    : 0;
+  const most = measure.needsNumber ? MAX_MEASURE_BEATS : 0;
   return measure.beats < (measure.expectedBeats ?? most);
 }
 

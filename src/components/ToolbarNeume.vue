@@ -210,10 +210,7 @@
         </ToolbarButton>
       </AppTooltip>
       <ToolbarSeparator />
-      <AppTooltip
-        v-if="measureNumbersCounted"
-        :tooltip="tooltip(MeasureNumber.Two)"
-      >
+      <AppTooltip v-if="measureNumbersCounted" :tooltip="measureNumberTooltip">
         <ToolbarButton
           variant="secondary"
           class="chrome-button"
@@ -225,7 +222,7 @@
       <ButtonWithMenu
         v-else
         :options="measureNumberMenuOptions"
-        :tooltip="tooltip(MeasureNumber.Two)"
+        :tooltip="measureNumberTooltip"
         @select="$emit('update:measureNumber', $event)"
       />
       <AppTooltip :tooltip="tooltip(NoteIndicator.Pa)">
@@ -578,6 +575,7 @@ import {
   ToolbarToggleGroup,
   ToolbarToggleItem,
 } from '@/components/ui/toolbar';
+import { measureNumberBeats } from '@/models/Bar';
 import type { NoteElement } from '@/models/Element';
 import {
   getFthoraLabelSelector,
@@ -626,8 +624,7 @@ type ToolbarNeumeTooltipNeume =
   | Ison
   | Tie.YfenBelow
   | Accidental.Flat_2_Right
-  | Accidental.Sharp_2_Left
-  | MeasureNumber.Two;
+  | Accidental.Sharp_2_Left;
 
 const fthoraValues = Object.values(Fthora);
 const timeNeumeValues = Object.values(TimeNeume);
@@ -769,52 +766,15 @@ const sharpMenuOptions: ButtonWithMenuOption[] = [
   },
 ];
 
-const measureNumberMenuOptions: ButtonWithMenuOption[] = [
-  {
-    neume: MeasureNumber.Twelve,
-    icon: 'measure-number-12',
-  },
-  {
-    neume: MeasureNumber.Eleven,
-    icon: 'measure-number-11',
-  },
-  {
-    neume: MeasureNumber.Ten,
-    icon: 'measure-number-10',
-  },
-  {
-    neume: MeasureNumber.Nine,
-    icon: 'measure-number-9',
-  },
-  {
-    neume: MeasureNumber.Eight,
-    icon: 'measure-number-8',
-  },
-  {
-    neume: MeasureNumber.Seven,
-    icon: 'measure-number-7',
-  },
-  {
-    neume: MeasureNumber.Six,
-    icon: 'measure-number-6',
-  },
-  {
-    neume: MeasureNumber.Five,
-    icon: 'measure-number-5',
-  },
-  {
-    neume: MeasureNumber.Four,
-    icon: 'measure-number-4',
-  },
-  {
-    neume: MeasureNumber.Three,
-    icon: 'measure-number-3',
-  },
-  {
-    neume: MeasureNumber.Two,
-    icon: 'measure-number-2',
-  },
-];
+// Highest first: the menu opens upward.
+const measureNumberMenuOptions: ButtonWithMenuOption[] = Object.values(
+  MeasureNumber,
+)
+  .reverse()
+  .map((number) => ({
+    neume: number,
+    icon: `measure-number-${measureNumberBeats[number]}`,
+  }));
 
 const isonMenuOptions: ButtonWithMenuOption[] = [
   {
@@ -1058,6 +1018,15 @@ const generalSharpTitle = computed(() =>
     : tooltip(Fthora.GeneralSharp_Top),
 );
 
+const measureNumberTooltip = computed<AppTooltipValue>(() => ({
+  label: measureNumbersCounted.value
+    ? t(($) => $.toolbar.neume.measureNumberCounted, { ns: 'toolbar' })
+    : t(($) => $.toolbar.neume.measureNumber, { ns: 'toolbar' }),
+  shortcut: props.neumeKeyboard.generateTooltipKeys(
+    props.neumeKeyboard.findMappingForMeasureNumber(MeasureNumber.Two)!,
+  ),
+}));
+
 function translateNeumeDisplayName(neume: ToolbarNeumeTooltipNeume) {
   switch (neume) {
     case Tie.YfenBelow:
@@ -1066,10 +1035,6 @@ function translateNeumeDisplayName(neume: ToolbarNeumeTooltipNeume) {
       return t(($) => $.toolbar.neume.flat, { ns: 'toolbar' });
     case Accidental.Sharp_2_Left:
       return t(($) => $.toolbar.neume.sharp, { ns: 'toolbar' });
-    case MeasureNumber.Two:
-      return measureNumbersCounted.value
-        ? t(($) => $.toolbar.neume.measureNumberCounted, { ns: 'toolbar' })
-        : t(($) => $.toolbar.neume.measureNumber, { ns: 'toolbar' });
     case NoteIndicator.Pa:
       return t(($) => $.toolbar.neume.noteIndicator, {
         ns: 'toolbar',
@@ -1167,10 +1132,7 @@ function updateAccidental(args: string) {
 
 function tooltip(neume: ToolbarNeumeTooltipNeume): AppTooltipValue {
   const label = translateNeumeDisplayName(neume);
-  const mapping =
-    neume === MeasureNumber.Two
-      ? props.neumeKeyboard.findMappingForMeasureNumber(neume)
-      : props.neumeKeyboard.findMappingForNeume(neume);
+  const mapping = props.neumeKeyboard.findMappingForNeume(neume);
   if (mapping) {
     return {
       label,

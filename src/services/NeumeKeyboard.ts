@@ -24,13 +24,16 @@ export interface KeyboardMapping {
   shiftKey?: boolean;
   neume?: Neume;
   neumes?: Neume[];
-  /** The key steps through them, then removes the number. */
-  measureNumbers?: MeasureNumber[];
   note?: Note;
   scale?: Scale;
   martyriaAlignmentToggle?: boolean;
   martyriaAutoToggle?: boolean;
   acceptsLyricsOption?: AcceptsLyricsOption;
+}
+
+export interface MeasureNumberKeyboardMapping extends KeyboardMapping {
+  /** The key steps through them, then removes the number. */
+  measureNumbers: MeasureNumber[];
 }
 
 export class NeumeKeyboard {
@@ -80,7 +83,7 @@ export class NeumeKeyboard {
   private tieKeyboardMap: KeyboardMapping[] = [];
   private accidentalKeyboardMap: KeyboardMapping[] = [];
   private hapliKeyboardMap: KeyboardMapping[] = [];
-  private measureNumberKeyboardMap: KeyboardMapping[] = [];
+  private measureNumberKeyboardMap: MeasureNumberKeyboardMapping[] = [];
   private isonKeyboardMap: KeyboardMapping[] = [];
   private tempoKeyboardMap: KeyboardMapping[] = [];
   private martyriaTempoKeyboardMap: KeyboardMapping[] = [];
@@ -1476,8 +1479,8 @@ export class NeumeKeyboard {
     });
   }
 
-  private findMapping(
-    mapping: KeyboardMapping[],
+  private findMapping<T extends KeyboardMapping>(
+    mapping: T[],
     event: KeyboardEvent,
     activeModifier: string | null,
   ) {
@@ -1606,7 +1609,7 @@ export class NeumeKeyboard {
 
   public findMappingForMeasureNumber(number: MeasureNumber) {
     return this.measureNumberKeyboardMap.find((x) =>
-      x.measureNumbers!.includes(number),
+      x.measureNumbers.includes(number),
     );
   }
 

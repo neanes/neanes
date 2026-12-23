@@ -26,7 +26,10 @@ import {
 } from '@/models/Neumes';
 
 import { getBeatNumberText } from './BeatNumbers';
-import type { KeyboardMapping } from './NeumeKeyboard';
+import type {
+  KeyboardMapping,
+  MeasureNumberKeyboardMapping,
+} from './NeumeKeyboard';
 import { NeumeMappingService } from './NeumeMappingService';
 
 export interface NeumeKeyboardDocumentationSource {
@@ -46,7 +49,7 @@ export interface NeumeKeyboardDocumentationSource {
   accidentalMappings: readonly KeyboardMapping[];
   isonMappings: readonly KeyboardMapping[];
   measureBarMappings: readonly KeyboardMapping[];
-  measureNumberMappings: readonly KeyboardMapping[];
+  measureNumberMappings: readonly MeasureNumberKeyboardMapping[];
 }
 
 const quantitativeNeumes = new Set<string>(Object.values(QuantitativeNeume));
@@ -290,6 +293,17 @@ function getNeumeName(neume: Neume): string {
   return humanizeIdentifier(neume);
 }
 
+function renderSymbolTable(title: string, rows: readonly string[]): string {
+  return [
+    `## ${title}`,
+    '',
+    '| Symbol | Name | Keyboard shortcut |',
+    '| :----: | ---- | ----------------- |',
+    ...rows,
+    '',
+  ].join('\n');
+}
+
 function renderMappingTable(
   title: string,
   mappings: readonly KeyboardMapping[],
@@ -301,37 +315,25 @@ function renderMappingTable(
       return `| ${renderGlyph(mapping)} | ${getNeumeName(neume)} | ${renderShortcut(mapping)} |`;
     });
 
-  return [
-    `## ${title}`,
-    '',
-    '| Symbol | Name | Keyboard shortcut |',
-    '| :----: | ---- | ----------------- |',
-    ...rows,
-    '',
-  ].join('\n');
+  return renderSymbolTable(title, rows);
 }
 
 // The numbers are text, as in the score. A key with several steps through them.
-function renderMeasureNumberTable(mappings: readonly KeyboardMapping[]) {
+function renderMeasureNumberTable(
+  mappings: readonly MeasureNumberKeyboardMapping[],
+) {
   const ison = toCharacterReferences(
     NeumeMappingService.getMapping(QuantitativeNeume.Ison).text,
   );
   const presses = ['', ' twice', ' three times'];
   const rows = mappings.flatMap((mapping) =>
-    mapping.measureNumbers!.map(
+    mapping.measureNumbers.map(
       (number, index) =>
         `| <span class="neume" aria-hidden="true"><span class="beat-number"><span>${getBeatNumberText(number)}</span></span>${ison}</span> | Measure number ${number.toLowerCase()} | ${renderShortcut(mapping)}${presses[index]} |`,
     ),
   );
 
-  return [
-    '## Measure Numbers',
-    '',
-    '| Symbol | Name | Keyboard shortcut |',
-    '| :----: | ---- | ----------------- |',
-    ...rows,
-    '',
-  ].join('\n');
+  return renderSymbolTable('Measure Numbers', rows);
 }
 
 function renderNamedMappingTable(

@@ -5229,7 +5229,7 @@ function onKeydownNeume(event: KeyboardEvent) {
           noteElement,
           getNextMeasureNumber(
             noteElement.measureNumber,
-            measureNumberMapping.measureNumbers!,
+            measureNumberMapping.measureNumbers,
           ),
         );
       }

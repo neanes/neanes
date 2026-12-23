@@ -68,6 +68,8 @@ export function discoverPages(
         element.y,
         element.width,
         'height' in element ? element.height : null,
+        element.glyphScale,
+        element.glyphScaleOrigin,
       ]);
     }
     if (copy.pageSetup.showHeader) {

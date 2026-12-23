@@ -4,6 +4,7 @@ import { ElementType, type ScoreElement } from '@/models/Element';
 import type { Footnote } from '@/models/Footnote';
 import type { Score } from '@/models/Score';
 import type { Workspace } from '@/models/Workspace';
+import type { BarList } from '@/services/BarEditing';
 import { getMartyriaEdgeBars } from '@/services/BarEditing';
 import { pickBarStyle } from '@/services/BarPass';
 import {
@@ -17,6 +18,7 @@ import {
   prepareFootnotePaste,
 } from '@/services/FootnoteService';
 import { CommandFactory } from '@/services/history/CommandService';
+import { dropBarAbove, getCopiedMeasureBars } from '@/services/WholeMeasures';
 import { collectClipboardInitialMartyriaStylesFromElements } from '@/utils/clipboardInitialMartyriaStyles';
 import {
   collectClipboardParagraphStyleIdsFromElements,
@@ -117,8 +119,16 @@ export function planElementCopy(
   );
   // As in the editor, except that the bar after the last element is always
   // copied too, not only with whole measures.
+  const { startBar } = getCopiedMeasureBars(
+    toRaw(source.score.staff),
+    range.start,
+    end - 1,
+    source.score.pageSetup,
+  );
+  dropBarAbove(copies, startBar);
+  const passage: BarList = { elements: copies, startBar };
   const capturedFootnotes = fitCopiedMeasures(
-    copies,
+    passage,
     captureFootnotes(source.score, elements),
     pickBarStyle(source.score.pageSetup),
     destination.score.pageSetup,
@@ -204,7 +214,10 @@ export function planElementCopy(
         index,
         copies,
         destination.score.pageSetup,
-        { barBefore: martyriaBars?.before ?? null },
+        {
+          barBefore: martyriaBars?.before ?? null,
+          startBar: passage.startBar,
+        },
       ),
     ),
     new CommandFactory<ScoreElement>().create('add-to-collection', {

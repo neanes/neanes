@@ -1,5 +1,6 @@
 import type { Bar } from '@/models/Bar';
-import { BarHeight } from '@/models/Bar';
+import { BarHeight, BarRole, barTypesAreChosen, createBar } from '@/models/Bar';
+import type { ScoreElement } from '@/models/Element';
 
 import type { BarChange, BarList } from './BarEditing';
 import {
@@ -8,10 +9,12 @@ import {
   groupAsMeasure,
   hasSplitPoint,
   isHalfHeight,
+  isMartyria,
   isMeasureEdge,
   isNote,
   toBarChange,
   visibleBar,
+  withOnMartyria,
 } from './BarEditing';
 import type { BarGlyphStyle } from './BarGlyphs';
 import type { BeatBoundary } from './BeatCounting';
@@ -32,12 +35,21 @@ const hasEdge = (list: BarList, position: BeatBoundary) =>
  * start of a section or of the list.
  */
 function findOpeningBars(list: BarList, first: number): BeatBoundary[] | null {
-  if (hasEdge(list, inside(first))) {
-    return [inside(first)];
-  }
+  return hasEdge(list, inside(first))
+    ? [inside(first)]
+    : findEdgesBefore(list, first);
+}
+
+// The same for a note that is or would be at `first`, without the bar inside
+// it. `getBar` can give the bars as they will be after an edit.
+function findEdgesBefore(
+  list: BarList,
+  first: number,
+  getBar = (position: BeatBoundary) => getBarAt(list, position),
+): BeatBoundary[] | null {
   const found: BeatBoundary[] = [];
   for (let index = first - 1; ; index--) {
-    if (hasEdge(list, after(index))) {
+    if (isMeasureEdge(getBar(after(index)))) {
       found.push(after(index));
     }
     if (index < 0 || isMeasureBreak(list.elements[index])) {
@@ -124,38 +136,134 @@ export function toggleRangeAsMeasure(
   return groupAsMeasure(list, start, end, barHeight);
 }
 
+/** The bars that copied measures bring; null for none. */
+export interface CopiedMeasureBars {
+  /** The bar before the first element, for getStartBarPlace. */
+  startBar: Bar | null;
+  /** The bar after the last element. */
+  endBar: Bar | null;
+}
+
 /**
- * A copy of the bar that closes the elements first..last, if it goes with them
- * when they are copied: when they start and end with a measure. The bar can be
- * after an element that is not copied, or above the next neume. Otherwise it is an
- * edge of the selection, not part of it. Where numbers start measures, the
- * numbers place the bars.
+ * Copies of the bars at both ends of the elements first..last that go with them
+ * when they are copied: when they start and end with a measure. Otherwise those
+ * bars are edges of the selection, not part of it. Where numbers start
+ * measures, the numbers place the bars.
+ *
+ * - The end bar can be after an element that is not copied, or above the next
+ *   neume. One before the last element is copied with the elements.
+ * - The start bar can be before a martyria that is not copied, or above the first
+ *   element (see dropBarAbove). At the start of a section, where no bar is
+ *   needed, it is a new one, except in Bars Only, where the user places each bar.
  */
-export function getCopiedEndBar(
+export function getCopiedMeasureBars(
   list: BarList,
   first: number,
   last: number,
   style: BarGlyphStyle,
-): Bar | null {
+): CopiedMeasureBars {
+  const none = { startBar: null, endBar: null };
   const firstNote = findNote(list.elements, first, last, 1);
   const lastNote = findNote(list.elements, last, first, -1);
-  if (
-    numbersStartMeasures(style) ||
-    firstNote === null ||
-    lastNote === null ||
-    findOpeningBars(list, firstNote) === null
-  ) {
+  if (numbersStartMeasures(style) || firstNote === null || lastNote === null) {
+    return none;
+  }
+  const isHalf = (bar: Bar) => isHalfHeight(bar, style);
+  const opening = findOpeningBars(list, firstNote);
+  const closing = findClosingBars(list, lastNote, isHalf);
+  if (opening === null || closing.length === 0) {
+    return none;
+  }
+  const end = closing.find(({ index }) => index >= last);
+  return {
+    startBar: getCopiedStartBar(list, first, firstNote, opening, style),
+    endBar: end === undefined ? null : copyEdge(getBarAt(list, end)),
+  };
+}
+
+function getCopiedStartBar(
+  list: BarList,
+  first: number,
+  firstNote: number,
+  opening: BeatBoundary[],
+  style: BarGlyphStyle,
+): Bar | null {
+  if (opening.length === 0) {
+    // A section that starts among the elements is copied with them.
+    return barTypesAreChosen(style.barStylePreset) ||
+      list.elements.slice(first, firstNote).some(isMeasureBreak)
+      ? null
+      : createBar(BarRole.MeasureEdge);
+  }
+  // The nearest one. It is copied with the elements if it is among them, but
+  // one above the first element is before it.
+  const [position] = opening;
+  const bar = getBarAt(list, position)!;
+  const isAboveFirst =
+    position.position === 'inside' &&
+    position.index === first &&
+    isHalfHeight(bar, style);
+  if (position.index >= first && !isAboveFirst) {
     return null;
   }
-  // A bar before the last element is copied with the elements.
-  const closing = findClosingBars(list, lastNote, (bar) =>
-    isHalfHeight(bar, style),
-  ).find(({ index }) => index >= last);
-  const bar =
-    closing === undefined ? null : visibleBar(getBarAt(list, closing));
-  if (bar === null) {
+  // One placed on a martyria that is not copied is no longer beside it.
+  return withOnMartyria(
+    copyEdge(bar),
+    bar.onMartyria && isMartyria(list.elements[first]),
+  );
+}
+
+// A copy of a bar at the edge of copied elements. The measure it starts, if it
+// is marked, is not copied.
+function copyEdge(bar: Bar | null): Bar | null {
+  const visible = visibleBar(bar);
+  return visible === null
+    ? null
+    : { ...visible, startsMeasure: false, startOnly: false };
+}
+
+/**
+ * Removes the bar above the first of the copied elements if `startBar` (see
+ * getCopiedMeasureBars) is a copy of it.
+ */
+export function dropBarAbove(
+  copied: readonly ScoreElement[],
+  startBar: Bar | null,
+) {
+  const [first] = copied;
+  if (startBar !== null && isNote(first) && isMeasureEdge(first.barInside)) {
+    first.barInside = null;
+  }
+}
+
+/**
+ * Where the start bar of copied measures (see getCopiedMeasureBars) goes when
+ * they are pasted at `index`: inside the `first` of them if it is at half height
+ * and that can hold it, else after the element before them. Null if a measure
+ * starts there already: at a bar, also before a martyria, or at the start of a
+ * section. `getBar` gives the bars before `index` as the paste leaves them. In
+ * Bars Only a bar that is there stays, whatever its type; elsewhere the start
+ * bar replaces a subdivision.
+ */
+export function getStartBarPlace(
+  list: BarList,
+  index: number,
+  first: ScoreElement,
+  startBar: Bar,
+  style: BarGlyphStyle,
+  getBar: (position: BeatBoundary) => Bar | null,
+): BeatBoundary['position'] | null {
+  if (findEdgesBefore(list, index, getBar) !== null) {
     return null;
   }
-  // The measure it starts is not copied.
-  return { ...bar, startsMeasure: false, startOnly: false };
+  const existing = getBar(after(index - 1));
+  if (existing !== null && barTypesAreChosen(style.barStylePreset)) {
+    return null;
+  }
+  return existing === null &&
+    hasSplitPoint(first) &&
+    !isMartyria(list.elements[index - 1]) &&
+    isHalfHeight(startBar, style)
+    ? 'inside'
+    : 'after';
 }

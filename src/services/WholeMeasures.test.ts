@@ -10,11 +10,19 @@ import {
   TextBoxElement,
 } from '@/models/Element';
 import { MeasureBar, QuantitativeNeume } from '@/models/Neumes';
+import { PageSetup } from '@/models/PageSetup';
 
 import type { BarList } from './BarEditing';
 import { applyBarChanges, hasSplitPoint } from './BarEditing';
+import { applyBarStylePreset } from './BarStyles';
+import { fitCopiedMeasures } from './CopiedMeasures';
+import { getInsertionChanges } from './elementInsertion';
 import { getOverwriteChanges } from './elementOverwrite';
-import { getCopiedEndBar, toggleRangeAsMeasure } from './WholeMeasures';
+import {
+  dropBarAbove,
+  getCopiedMeasureBars,
+  toggleRangeAsMeasure,
+} from './WholeMeasures';
 
 const { Karas, None, SimonosPetras } = BarStylePreset;
 
@@ -134,7 +142,7 @@ describe('toggleRangeAsMeasure', () => {
   });
 });
 
-describe('getCopiedEndBar', () => {
+describe('getCopiedMeasureBars', () => {
   function copiesBar(
     text: string,
     barStylePreset = Karas,
@@ -142,7 +150,7 @@ describe('getCopiedEndBar', () => {
   ) {
     const { list, start, end } = parse(text);
     const style = { barStylePreset, barHeight };
-    return getCopiedEndBar(list, start, end, style) !== null;
+    return getCopiedMeasureBars(list, start, end, style).endBar !== null;
   }
 
   it.each([
@@ -182,9 +190,11 @@ describe('getCopiedEndBar', () => {
     const neume = list.elements[end + 1] as NoteElement;
     const style = { barStylePreset: None, barHeight: BarHeight.Full };
     neume.barInside!.glyph = MeasureBar.MeasureBarTop;
-    expect(getCopiedEndBar(list, start, end, style)).toEqual(neume.barInside);
+    expect(getCopiedMeasureBars(list, start, end, style).endBar).toEqual(
+      neume.barInside,
+    );
     neume.barInside!.glyph = MeasureBar.MeasureBarRight;
-    expect(getCopiedEndBar(list, start, end, style)).toBeNull();
+    expect(getCopiedMeasureBars(list, start, end, style).endBar).toBeNull();
   });
 
   it('leaves the bars of Simonos Petras to the numbers', () => {
@@ -195,10 +205,10 @@ describe('getCopiedEndBar', () => {
     const { list, start, end } = parse('x|[xx]|x');
     list.elements[end].barAfter!.startsMeasure = true;
     expect(
-      getCopiedEndBar(list, start, end, {
+      getCopiedMeasureBars(list, start, end, {
         barStylePreset: Karas,
         barHeight: BarHeight.Full,
-      }),
+      }).endBar,
     ).toEqual(createBar(BarRole.MeasureEdge));
   });
 
@@ -208,9 +218,174 @@ describe('getCopiedEndBar', () => {
     applyBarChanges(
       getOverwriteChanges(list, 1, copied.elements, {
         barStylePreset: Karas,
+        barHeight: BarHeight.Full,
         barPrintBeatNumbers: true,
       }).bars,
     );
     expect(draw(list)).toBe('x|xx|xx|');
+  });
+});
+
+describe('pasting whole measures', () => {
+  function styleOf(preset: BarStylePreset, barHeight = BarHeight.Full) {
+    const pageSetup = new PageSetup();
+    applyBarStylePreset(pageSetup, preset);
+    return Object.assign(pageSetup, { barHeight });
+  }
+
+  // Copies the selection of `from`, and pastes it as the editor does with the
+  // selection of `into` selected: after it in Insert mode, or over what follows.
+  function paste(
+    from: string,
+    into: string,
+    {
+      overwrite = false,
+      source = styleOf(Karas),
+      target = source,
+    }: { overwrite?: boolean; source?: PageSetup; target?: PageSetup } = {},
+  ) {
+    const { list: copied, start, end } = parse(from);
+    const { startBar, endBar } = getCopiedMeasureBars(
+      copied,
+      start,
+      end,
+      source,
+    );
+    const elements = copied.elements
+      .slice(start, end + 1)
+      .map((element) => element.clone());
+    elements.at(-1)!.barAfter = endBar;
+    dropBarAbove(elements, startBar);
+
+    const { list, end: selected } = parse(into);
+    const index = selected + 1;
+    const passage: BarList = { elements, startBar };
+    fitCopiedMeasures(passage, [], source, target, {
+      destination: list,
+      index,
+      beforeBar: true,
+    });
+    if (overwrite) {
+      const changes = getOverwriteChanges(
+        list,
+        index,
+        elements,
+        target,
+        undefined,
+        passage.startBar,
+      );
+      applyBarChanges(changes.bars);
+      // Neumes keep their place and take the bars from the changes.
+      list.elements.push(
+        ...elements.slice(Math.max(list.elements.length - index, 0)),
+      );
+    } else {
+      applyBarChanges(
+        getInsertionChanges(list, index, elements, target, {
+          beforeBar: true,
+          startBar: passage.startBar,
+        }),
+      );
+      list.elements.splice(index, 0, ...elements);
+    }
+    return { list, text: draw(list) };
+  }
+
+  it.each([
+    ['between neumes', 'x|[xx]|', 'x[x]xx|', 'xx|xx|xx|'],
+    ['at the end', 'x|[xx]|', 'x[x]', 'xx|xx|'],
+    ['after a bar', 'x|[xx]|', 'x[x]|xx|', 'xx|xx|xx|'],
+    ['after a bar before a martyria', 'x|[xx]|', 'x|[M]xx|', 'x|Mxx|xx|'],
+    ['after a martyria', 'x|[xx]|', 'x[M]xx|', 'xM|xx|xx|'],
+    ['after a subdivision', 'x|[xx]|', '[x]:xx|', 'x|xx|xx|'],
+    ['after a mode key', 'x|[xx]|', 'xx[K]xx|', 'xxKxx|xx|'],
+    ['after a text box after a mode key', 'x|[xx]|', 'K[t]xx|', 'Ktxx|xx|'],
+    ['from the start of the staff', '[xx]|xx|', 'x[x]xx|', 'xx|xx|xx|'],
+    ['from the start of a section', 'xK[xx]|xx|', 'x[x]xx|', 'xx|xx|xx|'],
+    ['with the mode key before it', 'x|[Kxx]|xx|', 'x[x]xx|', 'xxKxx|xx|'],
+    ['from after a martyria', 'x|M[xx]|', 'x[x]xx|', 'xx|xx|xx|'],
+    ['with the martyria before it', 'x|[Mxx]|', 'x[x]xx|', 'xx|Mxx|xx|'],
+    ['with a bar after its martyria', 'x[M|xx]|', 'x[x]xx|', 'xxM|xx|xx|'],
+    ['with a bar before its last martyria', '|[xx|M]', '[x]|xx|', 'x|xx|Mxx|'],
+    ['several at once', 'x|[xx|x]|', 'x[x]xx|', 'xx|xx|x|xx|'],
+  ])('adds only the missing bars: %s', (_, from, into, expected) => {
+    expect(paste(from, into).text).toBe(expected);
+  });
+
+  it('leaves the bars of part of a measure', () => {
+    expect(paste('x|[xx]x|', 'x[x]xx|').text).toBe('xxxxxx|');
+    expect(paste('x|x[xx]|', 'x[x]xx|').text).toBe('xxxxxx|');
+    expect(paste('x|[xx]', 'x[x]xx|').text).toBe('xxxxxx|');
+  });
+
+  it.each([
+    ['between neumes', 'x[x]xxxx|', 'xx|xx|xx|'],
+    ['after a bar', 'x[x]|xxxx|', 'xx|xx|xx|'],
+    ['past the end', 'x[x]x', 'xx|xx|'],
+    ['at the start of a section', 'x[K]xxxx|', 'xKxx|xx|'],
+  ])('replaces neumes %s', (_, into, expected) => {
+    expect(paste('x|[xx]|', into, { overwrite: true }).text).toBe(expected);
+  });
+
+  it('moves a half-height bar above a first neume that can hold it', () => {
+    const source = styleOf(Karas, BarHeight.Half);
+    const from = 'x^[ex]|';
+    expect(paste(from, 'x[x]x', { source }).text).toBe('xx^ex|x');
+    expect(paste('[ex]|', 'x[x]x', { source }).text).toBe('xx^ex|x');
+    // Never two bars in one gap, and none at the start of a section.
+    expect(paste(from, 'x[x]|x', { source }).text).toBe('xx|ex|x');
+    expect(paste(from, 'x[K]x', { source }).text).toBe('xKex|x');
+    expect(paste(from, 'x[M]x', { source }).text).toBe('xM|ex|x');
+
+    const overwrite = { source, overwrite: true };
+    expect(paste(from, 'x[x]exx', overwrite).text).toBe('xx^ex|x');
+    expect(paste(from, 'x[x]|^exx', overwrite).text).toBe('xx|ex|x');
+
+    // At full height, the bar divides that neume and stays in it.
+    expect(paste(from, 'x[x]x').text).toBe('xx^ex|x');
+    expect(paste(from, 'x[x]|x').text).toBe('xx|^ex|x');
+  });
+
+  it('follows the style of the target score', () => {
+    const karas = styleOf(Karas);
+    const barsOnly = styleOf(None);
+    const simonos = styleOf(SimonosPetras);
+    const toBarsOnly = paste('x|[xx]|', 'x[x]xx', {
+      source: karas,
+      target: barsOnly,
+    });
+    expect(toBarsOnly.text).toBe('xx|xx|xx');
+    expect(toBarsOnly.list.elements[1].barAfter!.glyph).toBe(
+      MeasureBar.MeasureBarRight,
+    );
+    const options = { source: karas, target: simonos };
+    expect(
+      paste('x|[xx]|', 'x[x]xx', options).list.elements[1].barAfter,
+    ).toBeNull();
+  });
+
+  it('copies only the bars that are there in Bars Only, and replaces none', () => {
+    const source = styleOf(None);
+    expect(paste('x|[xx]|', 'x[x]xx', { source }).text).toBe('xx|xx|xx');
+    expect(paste('[xx]|xx', 'x[x]xx', { source }).text).toBe('xxxx|xx');
+    expect(paste('x|[xx]|', 'x[x]:xx', { source }).text).toBe('xx:xx|xx');
+  });
+
+  it('keeps the type of the start bar only in Bars Only', () => {
+    const { list, start, end } = parse('x|[xx]|');
+    const glyph = MeasureBar.MeasureBarDouble;
+    const double = createBar(BarRole.MeasureEdge, { glyph, onMartyria: true });
+    list.elements[0].barAfter = double;
+    const { startBar } = getCopiedMeasureBars(list, start, end, styleOf(None));
+    // No martyria follows it any more.
+    expect(startBar).toEqual({ ...double, onMartyria: false });
+
+    const passage: BarList = { elements: [], startBar };
+    fitCopiedMeasures(passage, [], styleOf(None), styleOf(Karas), {
+      destination: { elements: [], startBar: null },
+      index: 0,
+      beforeBar: false,
+    });
+    expect(passage.startBar!.glyph).toBeNull();
   });
 });

@@ -120,7 +120,7 @@ In **Simonos Petras**, **Bar** makes the selected neumes a measure instead of pl
 
 To make several neumes one measure, select them and press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>B</kbd>. Neanes puts a bar at each end that does not already have one. If they are already one measure, this removes the bars at both ends, which joins it to the measures beside it.
 
-When you cut or copy whole measures in **Karas** or **Bars Only**, the bar that ends the last one goes with them. If the selection starts or ends partway through a measure, the bar after it is not copied.
+When you cut or copy whole measures in **Karas** or **Bars Only**, the bars at both ends go with them. When you paste them, Neanes adds the bar before them only if there is not one already, and none at the start of a section. If the selection starts or ends partway through a measure, the bars at its ends are not copied.
 
 #### Add bars in the Bars Only style
 

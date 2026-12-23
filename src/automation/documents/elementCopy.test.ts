@@ -386,6 +386,39 @@ describe('copying staff ranges', () => {
     expect(copied(Karas, None)[0]).toBeNull();
   });
 
+  it('copies whole measures with the bar before them', () => {
+    const source = workspace();
+    const destination = workspace();
+    const notes = () => {
+      return Array.from({ length: 3 }, () => {
+        const note = new NoteElement();
+        note.quantitativeNeume = QuantitativeNeume.Ison;
+        return note;
+      });
+    };
+    for (const { score } of [source, destination]) {
+      applyBarStylePreset(score.pageSetup, BarStylePreset.Karas);
+      score.staff.elements = notes();
+    }
+    for (const index of [0, 1]) {
+      source.score.staff.elements[index].barAfter = createBar(
+        BarRole.MeasureEdge,
+      );
+    }
+    const before = saved(destination);
+
+    applyElementEdits(
+      destination,
+      planElementCopy(source, destination, { start: 1, end: 2, index: 1 }),
+    );
+    const bars = destination.score.staff.elements.map(
+      ({ barAfter }) => barAfter !== null,
+    );
+    expect(bars).toEqual([true, true, false, false]);
+    destination.commandService.undo();
+    expect(saved(destination)).toBe(before);
+  });
+
   it('keeps the bars of numbered measures in a score of another bar style', () => {
     const source = workspace();
     const destination = workspace();

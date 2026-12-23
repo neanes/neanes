@@ -1,5 +1,4 @@
 import { barTypesAreChosen, cloneBar } from '@/models/Bar';
-import type { ScoreElement } from '@/models/Element';
 import type { Footnote } from '@/models/Footnote';
 import type { PageSetup } from '@/models/PageSetup';
 
@@ -105,11 +104,12 @@ function fitCopiedBars(
 /**
  * Makes the bars and numbers of a copied passage fit the score of the style
  * `next` that it is about to be pasted into: into `destination` at `index`,
- * before the bar there if `beforeBar`. Changes `elements`, and returns the
+ * before the bar there if `beforeBar`. The start bar of the passage is the one
+ * that goes before it (see getStartBarPlace). Changes `passage`, and returns the
  * footnotes changed the same way.
  */
 export function fitCopiedMeasures(
-  elements: readonly ScoreElement[],
+  passage: BarList,
   footnotes: Footnote[],
   previous: CopiedStyle | null,
   next: BarDrawingStyle,
@@ -119,14 +119,11 @@ export function fitCopiedMeasures(
     beforeBar,
   }: { destination: BarList; index: number; beforeBar: boolean },
 ): Footnote[] {
-  const bodies = fitCopiedBars(
-    { elements: [...elements], startBar: null },
-    footnotes,
-    previous,
-    next,
-  );
+  const bodies = fitCopiedBars(passage, footnotes, previous, next);
   if (numbersStartMeasures(next)) {
-    fitPastedMeasures(elements, destination, index, beforeBar);
+    // The numbers place the bars.
+    passage.startBar = null;
+    fitPastedMeasures(passage.elements, destination, index, beforeBar);
   }
   return bodies;
 }

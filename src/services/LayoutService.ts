@@ -159,6 +159,8 @@ import {
   getBeatNumberBox,
   getBeatNumberFont,
   getBeatNumberPosition,
+  getBeatNumberShift,
+  hasManualBeatNumberOffset,
   measureBeatNumber,
 } from './BeatNumbers';
 import { fontService } from './FontService';
@@ -467,7 +469,7 @@ interface NoteGlyphBox {
   right: number;
   top: number;
   bottom: number;
-  collisionKind?: NoteCollisionGlyph['kind'];
+  collisionKind?: NoteCollisionGlyph['kind'] | 'beatNumber';
 }
 
 interface NoteCollisionGlyph {
@@ -6177,7 +6179,7 @@ export class LayoutService {
         ...number,
         left: number.left + bodyLeft,
         right: number.right + bodyLeft,
-        collisionKind: 'mark' as const,
+        collisionKind: 'beatNumber' as const,
       },
     ];
   }
@@ -8066,6 +8068,7 @@ export class LayoutService {
       note.computedMeasureBarRightTrailingSpacingPrevious =
         note.computedMeasureBarRightTrailingSpacing;
       note.computedIsonOffsetYPrevious = note.computedIsonOffsetY;
+      note.computedMeasureNumberShiftPrevious = note.computedMeasureNumberShift;
       note.vareiaInternalSpacingPrevious = note.vareiaInternalSpacing;
     } else if (element.elementType === ElementType.TextBox) {
       const textbox = element as TextBoxElement;
@@ -8173,6 +8176,8 @@ export class LayoutService {
         note.computedMeasureBarRightTrailingSpacingPrevious !==
           note.computedMeasureBarRightTrailingSpacing ||
         note.computedIsonOffsetYPrevious !== note.computedIsonOffsetY ||
+        note.computedMeasureNumberShiftPrevious !==
+          note.computedMeasureNumberShift ||
         note.vareiaInternalSpacingPrevious !== note.vareiaInternalSpacing;
     }
 
@@ -8262,20 +8267,6 @@ export class LayoutService {
   ) {
     const { lyricsBaseline, measureBarWidthMap, beatNumberFont } = args;
 
-    const number = noteElement.drawnMeasureNumber;
-    noteElement.computedMeasureNumberBox =
-      number == null
-        ? null
-        : getBeatNumberBox(
-            getBeatNumberPosition(
-              noteElement,
-              pageSetup.neumeDefaultFontFamily,
-            ),
-            pageSetup.neumeDefaultFontSize,
-            measureBeatNumber(number, beatNumberFont),
-            beatNumberFont.strokeWidth,
-          );
-
     noteElement.lyricsVerticalOffset = getLyricsTop(
       lyricsBaseline,
       TextMeasurementService.getCachedFontVerticalMetrics(
@@ -8338,6 +8329,14 @@ export class LayoutService {
       noteElement.neumeWidth += vareiaPrefixWidth;
     }
 
+    // Needs the vareia's spacing, and the left bar's spacing needs it.
+    this.placeBeatNumber(
+      noteElement,
+      pageSetup,
+      measureBarWidthMap,
+      beatNumberFont,
+    );
+
     // Handle special case for measure bars: adjust the lyric offset so that
     // the lyrics remain centered beneath the main neume.
     const measureBarLeft = noteElement.measureBarLeft;
@@ -8383,6 +8382,50 @@ export class LayoutService {
     }
 
     return noteElement.neumeWidth;
+  }
+
+  // Sets where the drawn number of a note is: at its anchor, or moved left to
+  // clear the note's own neumes. Spacing keeps it clear of everything else.
+  private static placeBeatNumber(
+    note: NoteElement,
+    pageSetup: PageSetup,
+    measureBarWidthMap: Map<MeasureBar, number>,
+    font: BeatNumberFont,
+  ) {
+    note.computedMeasureNumberBox = null;
+    note.computedMeasureNumberShift = 0;
+
+    const number = note.drawnMeasureNumber;
+    if (number == null) {
+      return;
+    }
+
+    const size = pageSetup.neumeDefaultFontSize;
+    const box = getBeatNumberBox(
+      getBeatNumberPosition(note, pageSetup.neumeDefaultFontFamily),
+      size,
+      measureBeatNumber(number, font),
+      font.strokeWidth,
+    );
+
+    if (!hasManualBeatNumberOffset(note)) {
+      // As if there were no left bar, whose spacing is not known yet.
+      const bodyLeft = this.getNoteBodyLeft(note, pageSetup, 0);
+      note.computedMeasureNumberShift = getBeatNumberShift(
+        { ...box, left: box.left + bodyLeft, right: box.right + bodyLeft },
+        this.getCachedNoteCollisionGlyphBoxes(
+          note,
+          pageSetup,
+          measureBarWidthMap,
+          0,
+        ),
+        size,
+      );
+      box.left -= note.computedMeasureNumberShift * size;
+      box.right -= note.computedMeasureNumberShift * size;
+    }
+
+    note.computedMeasureNumberBox = box;
   }
 
   public static getMartyriaWidth(
@@ -9171,6 +9214,7 @@ export class LayoutService {
     measureBarWidthMap: Map<MeasureBar, number>,
     measureBar: MeasureBar | null = null,
     edge: MeasureBarAnchorEdge | null = null,
+    ignoreBeatNumber = false,
   ) {
     if (
       element instanceof NoteElement ||
@@ -9188,7 +9232,13 @@ export class LayoutService {
       }
       if (owner instanceof NoteElement) {
         return this.getBoundsForMeasureBar(
-          this.getNoteCollisionGlyphBoxes(owner, pageSetup, measureBarWidthMap),
+          this.getNoteCollisionGlyphBoxes(
+            owner,
+            pageSetup,
+            measureBarWidthMap,
+          ).filter(
+            (box) => !ignoreBeatNumber || box.collisionKind !== 'beatNumber',
+          ),
           fallback,
           measureBar,
           edge,
@@ -9251,6 +9301,7 @@ export class LayoutService {
     edge: MeasureBarAnchorEdge,
     pageSetup: PageSetup,
     measureBarWidthMap: Map<MeasureBar, number>,
+    ignoreBeatNumber = false,
   ) {
     const fallback = this.getRelativeMeasureBarAnchorBounds(
       owner,
@@ -9265,6 +9316,7 @@ export class LayoutService {
             measureBarWidthMap,
             measureBar,
             edge,
+            ignoreBeatNumber,
           )
         : this.getMartyriaBoundsForMeasureBar(
             owner,
@@ -9723,6 +9775,9 @@ export class LayoutService {
             'left',
             pageSetup,
             measureBarWidthMap,
+            // The gap after the note's own left bar already has room for it
+            // (see getMeasureBarLeftLeadingSpacingForMeasureBar).
+            measureBarLeft != null,
           )
         : 0;
 

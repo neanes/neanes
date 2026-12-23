@@ -263,6 +263,7 @@ export class NoteElement extends FootnoteAnchorElement {
   public computedMeasureBarLeftLeadingSpacingPrevious: number = 0;
   public computedMeasureBarRightTrailingSpacingPrevious: number = 0;
   public computedIsonOffsetYPrevious: number | null = null;
+  public computedMeasureNumberShiftPrevious: number = 0;
   public vareiaInternalSpacingPrevious: number = 0;
 
   // Fthora helper
@@ -634,6 +635,9 @@ export class NoteElement extends FootnoteAnchorElement {
     top: number;
     bottom: number;
   } | null = null;
+  // How far left of its anchor the drawn number moves to clear the note's own
+  // neumes, in em (set by layout; see getBeatNumberOffset).
+  public computedMeasureNumberShift: number = 0;
 
   public get drawnMeasureNumber() {
     return this.computedMeasureNumber === undefined

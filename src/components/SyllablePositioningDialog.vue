@@ -194,8 +194,8 @@
             :font-family="pageSetup.neumeDefaultFontFamily"
             :font-size="pageSetup.neumeDefaultFontSize"
             :zoom="zoom"
-            :x="form.measureNumberOffsetX"
-            :y="form.measureNumberOffsetY"
+            :x="beatNumberOffset.x"
+            :y="beatNumberOffset.y"
             @update="updateMeasureNumberOffset($event)"
           />
           <DragHandle
@@ -403,7 +403,10 @@ import { TimeNeume, VocalExpressionNeume } from '@/models/Neumes';
 import type { PageSetup } from '@/models/PageSetup';
 import type { ParagraphStyle } from '@/models/ParagraphStyle';
 import type { NoteBars } from '@/services/BarOffsets';
-import { getBeatNumberAnchor } from '@/services/BeatNumbers';
+import {
+  getBeatNumberAnchor,
+  getBeatNumberOffset,
+} from '@/services/BeatNumbers';
 import { TextMeasurementService } from '@/services/TextMeasurementService';
 import { fraction2FormatOptions } from '@/utils/numberFormatOptions';
 
@@ -663,6 +666,11 @@ const hasMeasureNumber = computed(() => {
   return form.value.measureNumber != null;
 });
 
+// Where layout moved the number, until the user places it.
+const beatNumberOffset = computed(() =>
+  getBeatNumberOffset(form.value as NoteElement),
+);
+
 const hasIson = computed(() => {
   return form.value.ison != null;
 });
@@ -733,12 +741,34 @@ function isRowDisabled({ id }: OffsetRow) {
   );
 }
 
+// The beat number shows its offset rounded as displayed, so that leaving the
+// field without an edit does not place the number.
 function getOffsetValue(key: NoteOffsetKey) {
-  return form.value[key];
+  switch (key) {
+    case 'measureNumberOffsetX':
+      return Number(beatNumberOffset.value.x.toFixed(2));
+    case 'measureNumberOffsetY':
+      return Number(beatNumberOffset.value.y.toFixed(2));
+    default:
+      return form.value[key];
+  }
 }
 
 function updateOffsetValue(key: NoteOffsetKey, value: number | null) {
-  form.value[key] = value;
+  // An edit of one offset of the beat number keeps where it is on the other.
+  if (key === 'measureNumberOffsetX') {
+    updateMeasureNumberOffset({
+      x: value ?? 0,
+      y: beatNumberOffset.value.y,
+    });
+  } else if (key === 'measureNumberOffsetY') {
+    updateMeasureNumberOffset({
+      x: beatNumberOffset.value.x,
+      y: value ?? 0,
+    });
+  } else {
+    form.value[key] = value;
+  }
 }
 
 function updateAccidentalOffset(args: ScoreElementOffset) {

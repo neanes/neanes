@@ -215,7 +215,7 @@ describe('LayoutService note collision glyph box cache', () => {
         right: 5 + bodyLeft,
         top: -20,
         bottom: -9,
-        collisionKind: 'mark',
+        collisionKind: 'beatNumber',
       },
     ]);
     expect(getBoxes(note, setup)).toEqual(plain);

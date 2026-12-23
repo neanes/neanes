@@ -120,6 +120,8 @@ In **Simonos Petras**, **Bar** makes the selected neumes a measure instead of pl
 
 To make several neumes one measure, select them and press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>B</kbd>. Neanes puts a bar at each end that does not already have one. If they are already one measure, this removes the bars at both ends, which joins it to the measures beside it.
 
+A measure number that would touch its neume or one of its signs, such as an ison indicator, moves a little to the left. If a number is too large to fit there, it stays in its usual place. To place a number yourself, use the **Neume Positioning** dialog. Neanes then leaves it where you put it, until you set both of its offsets back to 0.
+
 To change the look of measure numbers, edit the **Beat Number** paragraph style. See [Style beat numbers](/guide/page-layout.html#style-beat-numbers).
 
 When you cut or copy whole measures in **Karas** or **Bars Only**, the bar that ends the last one goes with them. If the selection starts or ends partway through a measure, the bar after it is not copied.

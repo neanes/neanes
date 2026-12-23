@@ -13,6 +13,7 @@ import {
   getBeatNumberBox,
   getBeatNumberFont,
   getBeatNumberPosition,
+  getBeatNumberShift,
   getBeatNumberText,
 } from './BeatNumbers';
 import { fontService } from './FontService';
@@ -74,6 +75,27 @@ describe('beat numbers', () => {
     expect(moved.y - base.y).toBeCloseTo(-0.25);
   });
 
+  it('uses the shift from layout until the note has an offset', () => {
+    const note = new NoteElement();
+    note.quantitativeNeume = QuantitativeNeume.Ison;
+    const base = getBeatNumberPosition(note, 'Neanes');
+    note.computedMeasureNumberShift = 0.3;
+
+    expect(getBeatNumberPosition(note, 'Neanes').x).toBeCloseTo(base.x - 0.3);
+
+    // Placed by hand, on either axis.
+    note.measureNumberOffsetY = 0.1;
+    expect(getBeatNumberPosition(note, 'Neanes')).toEqual({
+      x: base.x,
+      y: base.y + 0.1,
+    });
+
+    // As cleared in the dialog, or saved by an older version.
+    note.measureNumberOffsetX = 0;
+    note.measureNumberOffsetY = 0;
+    expect(getBeatNumberPosition(note, 'Neanes').x).toBeCloseTo(base.x - 0.3);
+  });
+
   it('centers the ink box by the advance width and widens it by the outline', () => {
     const ink = {
       advanceWidth: 10,
@@ -101,5 +123,43 @@ describe('beat numbers', () => {
 
     expect(css).toContain('GFS Didot');
     expect(css).toContain(`${Unit.fromPt(9.5)}px`);
+  });
+});
+
+describe('getBeatNumberShift', () => {
+  // A neume size of 100 px, so that 1 px is 0.01 em.
+  const number = { left: 0, right: 20, top: -100, bottom: -70 };
+  const shift = (...boxes: (typeof number)[]) =>
+    getBeatNumberShift(number, boxes, 100);
+
+  it('is 0 for a number that is clear of the neumes', () => {
+    expect(shift()).toBe(0);
+    expect(shift({ left: 23, right: 60, top: -100, bottom: -70 })).toBe(0);
+    expect(shift({ left: 0, right: 60, top: -67, bottom: 0 })).toBe(0);
+  });
+
+  it('moves a number that touches or nearly touches a neume', () => {
+    expect(shift({ left: 10, right: 60, top: -90, bottom: 0 })).toBeCloseTo(
+      0.14,
+    );
+    expect(shift({ left: 21, right: 60, top: -90, bottom: 0 })).toBeCloseTo(
+      0.03,
+    );
+  });
+
+  it('clears a second neume that the move reaches, in any order', () => {
+    const near = { left: 10, right: 60, top: -90, bottom: 0 };
+    const left = { left: -20, right: -12, top: -90, bottom: 0 };
+
+    expect(shift(left)).toBe(0);
+    expect(shift(near, left)).toBeCloseTo(0.44);
+    expect(shift(left, near)).toBeCloseTo(0.44);
+  });
+
+  it('leaves a number that would move too far', () => {
+    expect(shift({ left: -35, right: 60, top: -90, bottom: 0 })).toBeCloseTo(
+      0.59,
+    );
+    expect(shift({ left: -37, right: 60, top: -90, bottom: 0 })).toBe(0);
   });
 });

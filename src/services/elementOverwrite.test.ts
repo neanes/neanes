@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Bar } from '@/models/Bar';
-import { BarRole, BarStylePreset, createBar } from '@/models/Bar';
+import { BarHeight, BarRole, BarStylePreset, createBar } from '@/models/Bar';
 import type { ScoreElement } from '@/models/Element';
 import { MartyriaElement, NoteElement } from '@/models/Element';
 import { MeasureNumber, QuantitativeNeume } from '@/models/Neumes';
@@ -73,6 +73,7 @@ function paste(
   const pasted = parse(pastedText).elements;
   const { bars, numbers } = getOverwriteChanges(list, index, pasted, {
     barStylePreset: preset,
+    barHeight: BarHeight.Full,
     barPrintBeatNumbers: true,
   });
   applyBarChanges(bars);
@@ -143,6 +144,7 @@ describe('getOverwriteChanges', () => {
     expect(
       getOverwriteChanges(list, 0, parse('xx|xx').elements, {
         barStylePreset: BarStylePreset.None,
+        barHeight: BarHeight.Full,
         barPrintBeatNumbers: true,
       }).bars,
     ).toHaveLength(1);

@@ -207,13 +207,15 @@ describe('stable lyric acceptance serialization', () => {
 
 describe('beat number offset serialization', () => {
   it.each([
-    [0, 0],
-    [null, null],
-    [0.5, null],
-  ])('round-trips %s and %s', (x, y) => {
+    [MeasureNumber.Four, 0, 0],
+    [MeasureNumber.Four, null, null],
+    [MeasureNumber.Four, 0.5, null],
+    // A number that the bar style draws is not stored.
+    [null, 0, -0.5],
+  ])('round-trips a number %s with offsets %s and %s', (number, x, y) => {
     const score = new Score();
     const note = new NoteElement();
-    note.measureNumber = MeasureNumber.Four;
+    note.measureNumber = number;
     note.measureNumberOffsetX = x;
     note.measureNumberOffsetY = y;
     score.staff.elements = [note];

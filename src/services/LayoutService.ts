@@ -156,9 +156,10 @@ import { Unit } from '@/utils/Unit';
 
 import {
   type BeatNumberFont,
+  getBeatNumberAnchor,
   getBeatNumberBox,
   getBeatNumberFont,
-  getBeatNumberPosition,
+  getBeatNumberOffset,
   getBeatNumberShift,
   hasManualBeatNumberOffset,
   measureBeatNumber,
@@ -3704,12 +3705,15 @@ export class LayoutService {
             if (box.collisionKind !== 'beatNumber') {
               return box;
             }
-            // The number is drawn here, not where spacing reserves room.
+            // The number is drawn here, not where spacing reserves room. One
+            // placed by the user reserves no shift and is drawn at its box.
             const note = owner as NoteElement;
             const offset =
-              (note.computedMeasureNumberReservedShift -
-                note.computedMeasureNumberShift) *
-              size;
+              Math.max(
+                0,
+                note.computedMeasureNumberReservedShift -
+                  note.computedMeasureNumberShift,
+              ) * size;
             return {
               ...box,
               left: box.left + offset,
@@ -8412,7 +8416,10 @@ export class LayoutService {
 
     const size = pageSetup.neumeDefaultFontSize;
     const box = getBeatNumberBox(
-      getBeatNumberPosition(note, pageSetup.neumeDefaultFontFamily),
+      getBeatNumberAnchor(
+        note.quantitativeNeume,
+        pageSetup.neumeDefaultFontFamily,
+      ),
       size,
       measureBeatNumber(number, font),
       font.strokeWidth,
@@ -8420,15 +8427,21 @@ export class LayoutService {
 
     // Spacing does not make room for a number that moves left in RTL, where
     // the next neume is on that side.
-    if (!hasManualBeatNumberOffset(note) && !pageSetup.melkiteRtl) {
+    if (!pageSetup.melkiteRtl) {
       const shift = this.getOwnBeatNumberShift(note, box, pageSetup);
       note.computedMeasureNumberShift = shift;
-      note.computedMeasureNumberReservedShift = shift;
-      box.left -= shift * size;
-      box.right -= shift * size;
+      if (!hasManualBeatNumberOffset(note)) {
+        note.computedMeasureNumberReservedShift = shift;
+      }
     }
 
-    note.computedMeasureNumberBox = box;
+    const offset = getBeatNumberOffset(note);
+    note.computedMeasureNumberBox = {
+      left: box.left + offset.x * size,
+      right: box.right + offset.x * size,
+      top: box.top + offset.y * size,
+      bottom: box.bottom + offset.y * size,
+    };
   }
 
   // The shift that clears the note's own neumes, for a number whose ink at its

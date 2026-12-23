@@ -683,7 +683,7 @@ const hasTertiaryAccidental = computed(() => {
 });
 
 const hasMeasureNumber = computed(() => {
-  return form.value.measureNumber != null;
+  return form.value.drawnMeasureNumber != null;
 });
 
 // Where layout moved the number, until the user places it.

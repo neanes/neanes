@@ -2560,8 +2560,19 @@ describe('beat number layout', () => {
 
     const placed = createNote({ ...touching, measureNumberOffsetX: 0.1 });
     place(placed);
-    expect(placed.computedMeasureNumberShift).toBe(0);
+    expect(placed.computedMeasureNumberReservedShift).toBe(0);
     expect(touchesOwnNeumes(placed)).toBe(true);
+
+    // Resetting it shows where layout would put it.
+    const automatic = createNote(touching);
+    place(automatic);
+    expect(placed.computedMeasureNumberShift).toBe(
+      automatic.computedMeasureNumberShift,
+    );
+    expect(
+      placed.computedMeasureNumberBox!.left -
+        automatic.computedMeasureNumberBox!.left,
+    ).toBeCloseTo((0.1 + automatic.computedMeasureNumberShift) * size);
   });
 
   it('leaves a number in a Melkite RTL score', () => {

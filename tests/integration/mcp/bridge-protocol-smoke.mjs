@@ -1,13 +1,36 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { promisify } from 'node:util';
 
 import { ReadBuffer } from '@modelcontextprotocol/sdk/shared/stdio.js';
 
 import compatibility from '../../../electron/main/automation/compatibility.json' with { type: 'json' };
 import { stdioConfiguration } from './smokeClient.mjs';
+
+// Name the processes that are still alive when shutdown stalls. Only Windows has
+// shown this, so there is no equivalent listing for other platforms.
+async function listWindowsProcesses() {
+  if (process.platform !== 'win32') {
+    return '';
+  }
+  try {
+    const { stdout } = await promisify(execFile)(
+      'powershell.exe',
+      [
+        '-NoProfile',
+        '-Command',
+        "Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'electron|neanes' } | ForEach-Object { '{0} parent={1} {2}' -f $_.ProcessId, $_.ParentProcessId, $_.CommandLine }",
+      ],
+      { timeout: 20_000 },
+    );
+    return stdout;
+  } catch (error) {
+    return `Could not list processes: ${error.message}`;
+  }
+}
 
 async function runScenario(protocolVersion, expectedVersion) {
   const directory = await mkdtemp(
@@ -15,13 +38,18 @@ async function runScenario(protocolVersion, expectedVersion) {
   );
   const configuration = stdioConfiguration(path.join(directory, 'profile'));
   const child = spawn(configuration.command, configuration.args, {
-    env: configuration.env,
+    env: { ...configuration.env, NEANES_MCP_TRACE_SHUTDOWN: '1' },
     stdio: ['pipe', 'pipe', 'pipe'],
   });
   let logs = '';
   child.stderr.on('data', (data) => {
     logs += data;
   });
+  const shutdownStages = () =>
+    logs
+      .split(/\r?\n/)
+      .filter((line) => line.startsWith('[mcp-shutdown '))
+      .join('\n');
   const exited = new Promise((resolve) =>
     child.once('exit', (code, signal) => resolve({ code, signal })),
   );
@@ -155,16 +183,31 @@ async function runScenario(protocolVersion, expectedVersion) {
     );
   } finally {
     child.stdin.end();
+    const endedAt = Date.now();
+    const stdinEnded = new Date(endedAt).toISOString();
+    let survivors = '';
     // Shutdown closes the server, removes the private profile, and exits
     // Electron, which can take more than 10 s on a busy CI runner.
-    const kill = setTimeout(() => child.kill('SIGKILL'), 30_000);
+    const kill = setTimeout(async () => {
+      survivors = await listWindowsProcesses();
+      child.kill('SIGKILL');
+    }, 30_000);
     try {
       const outcome = await exited;
       assert.deepEqual(
         outcome,
         { code: 0, signal: null },
-        `Bridge protocol ${protocolVersion}: stdin EOF shutdown failed; last request: ${lastRequest}; stderr: ${logs}`,
+        `Bridge protocol ${protocolVersion}: stdin EOF shutdown failed; last request: ${lastRequest}; stdin ended at ${stdinEnded}; stages reached:\n${shutdownStages()}\nprocesses before kill:\n${survivors}\nstderr: ${logs}`,
       );
+      // A slow exit or a leftover profile passes, but its stages are evidence.
+      if (
+        Date.now() - endedAt > 10_000 ||
+        logs.includes('Could not remove the private MCP profile')
+      ) {
+        console.warn(
+          `Bridge protocol ${protocolVersion}: slow or incomplete shutdown; stdin ended at ${stdinEnded}\n${shutdownStages()}`,
+        );
+      }
     } catch (error) {
       failures.push(error);
     } finally {

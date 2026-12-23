@@ -185,19 +185,24 @@ async function runScenario(protocolVersion, expectedVersion) {
     child.stdin.end();
     const endedAt = Date.now();
     const stdinEnded = new Date(endedAt).toISOString();
-    let survivors = '';
+    let timedOut;
     // Shutdown closes the server, removes the private profile, and exits
     // Electron, which can take more than 10 s on a busy CI runner.
-    const kill = setTimeout(async () => {
-      survivors = await listWindowsProcesses();
-      child.kill('SIGKILL');
+    // Missing the deadline fails even if the process exits during the listing.
+    const kill = setTimeout(() => {
+      timedOut = listWindowsProcesses().then((survivors) => {
+        child.kill('SIGKILL');
+        return survivors;
+      });
     }, 30_000);
     try {
       const outcome = await exited;
+      clearTimeout(kill);
+      const survivors = await timedOut;
       assert.deepEqual(
-        outcome,
-        { code: 0, signal: null },
-        `Bridge protocol ${protocolVersion}: stdin EOF shutdown failed; last request: ${lastRequest}; stdin ended at ${stdinEnded}; stages reached:\n${shutdownStages()}\nprocesses before kill:\n${survivors}\nstderr: ${logs}`,
+        { ...outcome, timedOut: timedOut !== undefined },
+        { code: 0, signal: null, timedOut: false },
+        `Bridge protocol ${protocolVersion}: stdin EOF shutdown failed; last request: ${lastRequest}; stdin ended at ${stdinEnded}; stages reached:\n${shutdownStages()}\nprocesses at the deadline:\n${survivors ?? 'exited in time'}\nstderr: ${logs}`,
       );
       // A slow exit or a leftover profile passes, but its stages are evidence.
       if (

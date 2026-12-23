@@ -267,7 +267,7 @@ import {
   saveBarStyleChoice,
 } from '@/services/BarStyles';
 import type { BeatBoundary } from '@/services/BeatCounting';
-import type { CopiedStyle } from '@/services/CopiedMeasures';
+import type { CopiedPassage, CopiedStyle } from '@/services/CopiedMeasures';
 import {
   fitCopiedMeasures,
   getBroughtMartyriaBars,
@@ -353,7 +353,7 @@ import { SaveService } from '@/services/SaveService';
 import { TextMeasurementService } from '@/services/TextMeasurementService';
 import type { CopiedMeasureBars } from '@/services/WholeMeasures';
 import {
-  takeCopiedMeasureBars,
+  getCopiedMeasureBars,
   toggleRangeAsMeasure,
 } from '@/services/WholeMeasures';
 import { collectClipboardInitialMartyriaStylesFromElements } from '@/utils/clipboardInitialMartyriaStyles';
@@ -3806,7 +3806,11 @@ function insertsBeforeSelectedBar(index: number) {
 function barMoveCommandsForInsertion(
   insertAtIndex: number,
   inserted: readonly ScoreElement[],
-  pastedBars: { barBefore?: Bar | null; startBar?: Bar | null } = {},
+  pastedBars: {
+    barBefore?: Bar | null;
+    startBar?: Bar | null;
+    startBarFollowsFirst?: boolean;
+  } = {},
 ): Command[] {
   return createBarChangeCommands(
     getInsertionChanges(
@@ -5707,11 +5711,9 @@ function flushAndCloneForClipboard(
 }
 
 // The bars at the edges of the selection that go with it: those that belong to
-// a martyria there, and those at the ends of whole measures. Removes from
-// `copies` the one that takeCopiedMeasureBars does.
-function takeEdgeBars(
+// a martyria there, and those at the ends of whole measures.
+function getEdgeBarsToCopy(
   elementsToCopy: readonly ScoreElement[],
-  copies: readonly ScoreElement[],
 ): CopiedMeasureBars & { martyriaBars: MartyriaEdgeBars | null } {
   if (elementsToCopy.length === 0) {
     return { martyriaBars: null, startBar: null, endBar: null };
@@ -5721,18 +5723,15 @@ function takeEdgeBars(
   const last = first + elementsToCopy.length - 1;
   return {
     martyriaBars: getMartyriaEdgeBars(list, first, last),
-    ...takeCopiedMeasureBars(copies, list, first, score.value.pageSetup),
+    ...getCopiedMeasureBars(list, first, last, score.value.pageSetup),
   };
 }
 
 function createClipboardState(elementsToCopy: ScoreElement[]): ClipboardState {
   const elements = flushAndCloneForClipboard(elementsToCopy);
   // Interior bars are copied. The bars before and after the elements are edges
-  // of the selection, not part of it, except as takeEdgeBars says.
-  const { martyriaBars, startBar, endBar } = takeEdgeBars(
-    elementsToCopy,
-    elements,
-  );
+  // of the selection, not part of it, except as getEdgeBarsToCopy says.
+  const { martyriaBars, startBar, endBar } = getEdgeBarsToCopy(elementsToCopy);
   const last = elements.at(-1);
   if (last !== undefined) {
     last.barAfter = endBar;
@@ -5860,7 +5859,7 @@ function cloneClipboardForPaste(
     elements.at(-1)!.barAfter = martyriaBars.after;
   }
   const index = insertionIndexAfterSelection();
-  const passage: BarList = {
+  const passage: CopiedPassage = {
     elements,
     startBar: cloneBar(toRaw(clipboard.value).startBar),
   };
@@ -5895,6 +5894,7 @@ function cloneClipboardForPaste(
     footnotes,
     barBefore: martyriaBars?.before,
     startBar: passage.startBar,
+    startBarFollowsFirst: passage.startBarFollowsFirst,
   };
 }
 
@@ -5992,7 +5992,7 @@ function onPasteScoreElementsInsert(includeLyrics: boolean) {
 
   const {
     importedStylesCommand,
-    pastedElements: { elements: newElements, footnotes, barBefore, startBar },
+    pastedElements: { elements: newElements, footnotes, ...pastedBars },
   } = resolveClipboardStylesForPaste(includeLyrics);
   const commands: Command[] = footnotePasteCommands(footnotes);
 
@@ -6001,10 +6001,7 @@ function onPasteScoreElementsInsert(includeLyrics: boolean) {
   }
 
   commands.push(
-    ...barMoveCommandsForInsertion(insertAtIndex, newElements, {
-      barBefore,
-      startBar,
-    }),
+    ...barMoveCommandsForInsertion(insertAtIndex, newElements, pastedBars),
     scoreElementCommandFactory.create('add-to-collection', {
       elements: newElements,
       collection: activeElements.value,
@@ -6039,12 +6036,7 @@ function onPasteScoreElementsEdit(includeLyrics: boolean) {
   const commands: Command[] = [];
   const {
     importedStylesCommand,
-    pastedElements: {
-      elements: pastedElements,
-      footnotes,
-      barBefore,
-      startBar,
-    },
+    pastedElements: { elements: pastedElements, footnotes, ...pastedBars },
   } = resolveClipboardStylesForPaste(includeLyrics, true);
   commands.push(...footnotePasteCommands(footnotes));
 
@@ -6059,7 +6051,7 @@ function onPasteScoreElementsEdit(includeLyrics: boolean) {
     currentIndex,
     pastedElements,
     score.value.pageSetup,
-    { barBefore, startBar },
+    pastedBars,
   );
   commands.push(...createNumberedMeasureCommands({ bars, numbers }));
 

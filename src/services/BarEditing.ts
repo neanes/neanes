@@ -114,15 +114,22 @@ export function getOwnedBar(owner: ScoreElement | Staff): Bar | null {
   return visibleBar(owner instanceof Staff ? owner.startBar : owner.barAfter);
 }
 
-// The change that puts a bar where the user sees none. A hidden bar there
-// still starts its measure.
+/**
+ * The bar to store when `bar` is added where the user sees none. A hidden bar
+ * there, `existing`, still starts its measure.
+ */
+export function withHiddenStart(existing: Bar | null, bar: Bar): Bar {
+  return isMeasureEdge(bar) && existing?.startsMeasure
+    ? { ...bar, startsMeasure: true }
+    : bar;
+}
+
+// The change that puts a bar where the user sees none.
 function toAddedBar(list: BarList, position: BeatBoundary, bar: Bar) {
   return toBarChange(
     list,
     position,
-    isMeasureEdge(bar) && getBarAt(list, position)?.startsMeasure
-      ? { ...bar, startsMeasure: true }
-      : bar,
+    withHiddenStart(getBarAt(list, position), bar),
   );
 }
 

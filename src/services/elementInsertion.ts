@@ -7,9 +7,11 @@ import {
   getBarAt,
   getBarChangesForInsertion,
   toBarChange,
+  withHiddenStart,
   withInsertionMarkers,
 } from './BarEditing';
 import type { BarGlyphStyle } from './BarGlyphs';
+import type { BeatBoundary } from './BeatCounting';
 import { after } from './MeasureDerivation';
 import type { MeasureNumberStyle } from './MeasureNumbers';
 import { numbersStartMeasures } from './MeasureNumbers';
@@ -24,7 +26,8 @@ import { needsStartBar } from './WholeMeasures';
  * stays. `barBefore` is a bar that a pasted martyria brings, which goes before
  * the elements (see getMartyriaEdgeBars). `startBar` is the one that pasted
  * measures bring: they go after the bar before them, and it is used only if
- * there is none (see needsStartBar). Compute before inserting.
+ * there is none (see needsStartBar), after the first of them if
+ * `startBarFollowsFirst` (see CopiedPassage). Compute before inserting.
  */
 export function getInsertionChanges(
   list: BarList,
@@ -36,11 +39,13 @@ export function getInsertionChanges(
     keepsStartBar = false,
     barBefore = null,
     startBar = null,
+    startBarFollowsFirst = false,
   }: {
     beforeBar?: boolean;
     keepsStartBar?: boolean;
     barBefore?: Bar | null;
     startBar?: Bar | null;
+    startBarFollowsFirst?: boolean;
   } = {},
 ): BarChange[] {
   const before = after(index - 1);
@@ -70,15 +75,17 @@ export function getInsertionChanges(
   const beforeChange = result.find((change) =>
     changesBarBefore(list, index, change),
   );
-  const isNeeded = needsStartBar(list, index, style, (position) =>
+  const getBar = (position: BeatBoundary) =>
     position.index === before.index && beforeChange !== undefined
       ? beforeChange.value
-      : getBarAt(list, position),
-  );
-  return isNeeded
-    ? [
+      : getBarAt(list, position);
+  if (!needsStartBar(list, index, style, getBar)) {
+    return result;
+  }
+  return startBarFollowsFirst
+    ? [...result, { element: inserted[0], key: 'barAfter', value: startBar }]
+    : [
         ...result.filter((change) => change !== beforeChange),
-        toBarChange(list, before, startBar),
-      ]
-    : result;
+        toBarChange(list, before, withHiddenStart(getBar(before), startBar)),
+      ];
 }

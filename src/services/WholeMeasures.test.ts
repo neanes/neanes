@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Bar } from '@/models/Bar';
-import { BarHeight, BarRole, BarStylePreset, createBar } from '@/models/Bar';
+import {
+  BarHeight,
+  BarMartyriaPlacement,
+  BarRole,
+  BarStylePreset,
+  createBar,
+} from '@/models/Bar';
 import type { ScoreElement } from '@/models/Element';
 import {
   MartyriaElement,
@@ -9,22 +15,24 @@ import {
   NoteElement,
   TextBoxElement,
 } from '@/models/Element';
-import { MeasureBar, QuantitativeNeume } from '@/models/Neumes';
+import { MeasureBar, MeasureNumber, QuantitativeNeume } from '@/models/Neumes';
 import { PageSetup } from '@/models/PageSetup';
 import { Score } from '@/models/Score';
 
 import type { BarList } from './BarEditing';
-import { applyBarChanges, hasSplitPoint } from './BarEditing';
+import {
+  applyBarChanges,
+  createStartBar,
+  hasSplitPoint,
+  recordHiddenBar,
+} from './BarEditing';
 import { getBarSettlements } from './BarSettlement';
 import { applyBarStylePreset } from './BarStyles';
+import type { CopiedPassage } from './CopiedMeasures';
 import { fitCopiedMeasures } from './CopiedMeasures';
 import { getInsertionChanges } from './elementInsertion';
 import { getOverwriteChanges } from './elementOverwrite';
-import {
-  getCopiedMeasureBars,
-  takeCopiedMeasureBars,
-  toggleRangeAsMeasure,
-} from './WholeMeasures';
+import { getCopiedMeasureBars, toggleRangeAsMeasure } from './WholeMeasures';
 
 const { Karas, None, SimonosPetras } = BarStylePreset;
 
@@ -250,17 +258,17 @@ describe('pasting whole measures', () => {
     const elements = copied.elements
       .slice(start, end + 1)
       .map((element) => element.clone());
-    const { startBar, endBar } = takeCopiedMeasureBars(
-      elements,
+    const { startBar, endBar } = getCopiedMeasureBars(
       copied,
       start,
+      end,
       source,
     );
     elements.at(-1)!.barAfter = endBar;
 
     const { list, end: selected } = parse(into);
     const index = selected + 1;
-    const passage: BarList = { elements, startBar };
+    const passage: CopiedPassage = { elements, startBar };
     fitCopiedMeasures(passage, [], source, target, {
       destination: list,
       index,
@@ -269,9 +277,17 @@ describe('pasting whole measures', () => {
     if (overwrite) {
       const changes = getOverwriteChanges(list, index, elements, target, {
         startBar: passage.startBar,
+        startBarFollowsFirst: passage.startBarFollowsFirst,
       });
       applyBarChanges(changes.bars);
-      // Neumes keep their place and take the bars from the changes.
+      // Neumes keep their place and take the bars from the changes. An element of
+      // another type replaces the old one.
+      list.elements = list.elements.map((old, i) => {
+        const pasted = elements[i - index];
+        return pasted !== undefined && pasted.elementType !== old.elementType
+          ? pasted
+          : old;
+      });
       list.elements.push(
         ...elements.slice(Math.max(list.elements.length - index, 0)),
       );
@@ -280,6 +296,7 @@ describe('pasting whole measures', () => {
         getInsertionChanges(list, index, elements, target, {
           beforeBar: true,
           startBar: passage.startBar,
+          startBarFollowsFirst: passage.startBarFollowsFirst,
         }),
       );
       list.elements.splice(index, 0, ...elements);
@@ -389,5 +406,143 @@ describe('pasting whole measures', () => {
       beforeBar: false,
     });
     expect(passage.startBar!.glyph).toBeNull();
+  });
+
+  it.each([
+    ['between neumes', 'x[x]xx|', false, 'xxM|xx|xx|'],
+    ['after a bar', 'x[x]|xx|', false, 'xx|Mxx|xx|'],
+    ['after a mode key', 'x[K]xx|', false, 'xKMxx|xx|'],
+    ['over neumes', 'x[x]xxxx|', true, 'xxM|xx|x|'],
+    ['over neumes after a bar', 'x[x]|xxxx|', true, 'xx|Mxx|x|'],
+    ['past the end', 'x[x]', true, 'xxM|xx|'],
+  ])(
+    'draws the start bar after a martyria in Bars Only if needed: %s',
+    (_, into, overwrite, expected) => {
+      const source = Object.assign(styleOf(Karas), {
+        barMartyriaPlacement: BarMartyriaPlacement.After,
+      });
+      const target = styleOf(None);
+      expect(paste('x|[Mxx]|', into, { source, target, overwrite }).text).toBe(
+        expected,
+      );
+    },
+  );
+
+  it.each([
+    QuantitativeNeume.RunningElaphron,
+    QuantitativeNeume.KentemataPlusOligon,
+  ])('counts numbers from the bar above the first neume: %s', (neume) => {
+    const source = styleOf(Karas, BarHeight.Half);
+    const { list, start, end } = parse('xx^[exx]|');
+    const [first, second] = list.elements.slice(start) as NoteElement[];
+    first.quantitativeNeume = neume;
+    second.measureNumber = MeasureNumber.Two;
+    const { startBar } = getCopiedMeasureBars(list, start, end, source);
+    const passage: CopiedPassage = {
+      elements: list.elements.slice(start, end + 1),
+      startBar,
+    };
+    fitCopiedMeasures(passage, [], source, styleOf(None), {
+      destination: { elements: [], startBar: null },
+      index: 0,
+      beforeBar: false,
+    });
+    expect(second.measureNumber).toBe(MeasureNumber.Three);
+    expect(first.barInside).toBeNull();
+    expect(passage.startBar).not.toBeNull();
+  });
+
+  it('adds a bar where the style hides the one that is there', () => {
+    const { list } = parse('xxxx|');
+    const hidden = createStartBar();
+    list.elements[1].barAfter = hidden;
+    recordHiddenBar(hidden, true);
+    const { list: copied } = parse('xx|');
+    const startBar = createBar(BarRole.MeasureEdge);
+    const options = { startBar };
+    const expected = { ...startBar, startsMeasure: true };
+
+    const { bars } = getOverwriteChanges(
+      list,
+      2,
+      copied.elements,
+      styleOf(None),
+      options,
+    );
+    expect(bars).toContainEqual({
+      element: list.elements[1],
+      key: 'barAfter',
+      value: expected,
+    });
+    applyBarChanges(
+      getInsertionChanges(list, 2, copied.elements, styleOf(None), options),
+    );
+    expect(list.elements[1].barAfter).toEqual(expected);
+  });
+
+  it('keeps a bar above the first neume in Simonos Petras', () => {
+    const source = styleOf(Karas, BarHeight.Half);
+    const target = styleOf(SimonosPetras);
+    expect(paste('x^[exx]|', 'x[x]xx', { source, target }).text).toBe(
+      'xx^exx|xx',
+    );
+  });
+
+  it.each([false, true])(
+    'does not place the end bar on another martyria (overwrite: %s)',
+    (overwrite) => {
+      const { list, start, end } = parse('x|[xx]|Mxx|');
+      list.elements[end].barAfter = createBar(BarRole.MeasureEdge, {
+        glyph: MeasureBar.MeasureBarRight,
+        onMartyria: true,
+      });
+      const style = styleOf(None);
+      const { startBar, endBar } = getCopiedMeasureBars(
+        list,
+        start,
+        end,
+        style,
+      );
+      const copies = list.elements
+        .slice(start, end + 1)
+        .map((element) => element.clone());
+      copies[1].barAfter = endBar;
+
+      const { list: target } = parse(overwrite ? 'x|xxMxx' : 'x|Mxx');
+      if (overwrite) {
+        applyBarChanges(
+          getOverwriteChanges(target, 1, copies, style, { startBar }).bars,
+        );
+      } else {
+        applyBarChanges(
+          getInsertionChanges(target, 1, copies, style, { startBar }),
+        );
+        target.elements.splice(1, 0, ...copies);
+      }
+      expect(draw(target)).toBe('x|xx|Mxx');
+      expect(target.elements[2].barAfter!.onMartyria).toBe(false);
+    },
+  );
+
+  it.each([
+    ['the staff', '[xx]|xx|', -1],
+    ['a section', 'xK[xx]|xx|', 1],
+  ])('adds a bar for a hidden one at the start of %s', (_, text, index) => {
+    const { list, start, end } = parse(text);
+    const hidden = createStartBar();
+    if (index < 0) {
+      list.startBar = hidden;
+    } else {
+      list.elements[index].barAfter = hidden;
+    }
+    recordHiddenBar(hidden, true);
+    expect(getCopiedMeasureBars(list, start, end, styleOf(Karas))).toEqual({
+      startBar: createBar(BarRole.MeasureEdge),
+      endBar: createBar(BarRole.MeasureEdge),
+    });
+    // In Bars Only, only bars that the user sees are copied.
+    expect(
+      getCopiedMeasureBars(list, start, end, styleOf(None)).startBar,
+    ).toBeNull();
   });
 });

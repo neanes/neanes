@@ -4,9 +4,9 @@ import { ElementType, type ScoreElement } from '@/models/Element';
 import type { Footnote } from '@/models/Footnote';
 import type { Score } from '@/models/Score';
 import type { Workspace } from '@/models/Workspace';
-import type { BarList } from '@/services/BarEditing';
-import { getMartyriaEdgeBars } from '@/services/BarEditing';
+import { getMartyriaEdgeBars, withOnMartyria } from '@/services/BarEditing';
 import { pickBarStyle } from '@/services/BarPass';
+import type { CopiedPassage } from '@/services/CopiedMeasures';
 import {
   fitCopiedMeasures,
   getBroughtMartyriaBars,
@@ -18,7 +18,7 @@ import {
   prepareFootnotePaste,
 } from '@/services/FootnoteService';
 import { CommandFactory } from '@/services/history/CommandService';
-import { takeCopiedMeasureBars } from '@/services/WholeMeasures';
+import { getCopiedMeasureBars } from '@/services/WholeMeasures';
 import { collectClipboardInitialMartyriaStylesFromElements } from '@/utils/clipboardInitialMartyriaStyles';
 import {
   collectClipboardParagraphStyleIdsFromElements,
@@ -119,14 +119,16 @@ export function planElementCopy(
   );
   // As in the editor, except that the last element always keeps the bar after
   // it, not only with whole measures.
-  const { startBar, endBar } = takeCopiedMeasureBars(
-    copies,
+  const { startBar, endBar } = getCopiedMeasureBars(
     toRaw(source.score.staff),
     range.start,
+    end - 1,
     source.score.pageSetup,
   );
-  copies.at(-1)!.barAfter ??= endBar;
-  const passage: BarList = { elements: copies, startBar };
+  // A martyria after it, on which that bar may have been placed, is not copied.
+  const last = copies.at(-1)!;
+  last.barAfter = withOnMartyria(endBar ?? last.barAfter, false);
+  const passage: CopiedPassage = { elements: copies, startBar };
   const capturedFootnotes = fitCopiedMeasures(
     passage,
     captureFootnotes(source.score, elements),
@@ -217,6 +219,7 @@ export function planElementCopy(
         {
           barBefore: martyriaBars?.before ?? null,
           startBar: passage.startBar,
+          startBarFollowsFirst: passage.startBarFollowsFirst,
         },
       ),
     ),

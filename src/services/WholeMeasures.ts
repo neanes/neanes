@@ -1,6 +1,5 @@
 import type { Bar } from '@/models/Bar';
 import { BarHeight, BarRole, barTypesAreChosen, createBar } from '@/models/Bar';
-import type { ScoreElement } from '@/models/Element';
 
 import type { BarChange, BarList } from './BarEditing';
 import {
@@ -153,7 +152,7 @@ export interface CopiedMeasureBars {
  * - The end bar can be after an element that is not copied, or above the next
  *   neume. One before the last element is copied with the elements.
  * - The start bar can be before a martyria that is not copied, or above the first
- *   element (see takeCopiedMeasureBars). At the start of a section, where no
+ *   element (see takeStartBarAbove). At the start of a section, where no
  *   bar is needed, it is a new one, except in Bars Only, where the user places
  *   each bar.
  */
@@ -178,7 +177,11 @@ export function getCopiedMeasureBars(
   const end = closing.find(({ index }) => index >= last);
   return {
     startBar: getCopiedStartBar(list, first, firstNote, opening, style),
-    endBar: end === undefined ? null : copyEdge(getBarAt(list, end)),
+    // A martyria that it was placed on is not copied.
+    endBar:
+      end === undefined
+        ? null
+        : withOnMartyria(copyEdge(getBarAt(list, end)), false),
   };
 }
 
@@ -189,16 +192,20 @@ function getCopiedStartBar(
   opening: BeatBoundary[],
   style: BarGlyphStyle,
 ): Bar | null {
-  if (opening.length === 0) {
+  // The nearest one that the user sees. A hidden one is at the start of a
+  // section, or in Bars Only, and is no bar to copy.
+  const position = opening.find(
+    (edge) => visibleBar(getBarAt(list, edge)) !== null,
+  );
+  if (position === undefined) {
     // A section that starts among the elements is copied with them.
     return barTypesAreChosen(style.barStylePreset) ||
       list.elements.slice(first, firstNote).some(isMeasureBreak)
       ? null
       : createBar(BarRole.MeasureEdge);
   }
-  // The nearest one. It is copied with the elements if it is among them, but
-  // one above the first element is before it.
-  const [position] = opening;
+  // It is copied with the elements if it is among them, but one above the first
+  // element is before it.
   const bar = getBarAt(list, position)!;
   const isAboveFirst =
     position.position === 'inside' &&
@@ -224,34 +231,23 @@ function copyEdge(bar: Bar | null): Bar | null {
 }
 
 /**
- * The bars that go with `copies`, copies of the elements from `first` on (see
- * getCopiedMeasureBars). A start bar above the first of them is removed from it.
+ * Removes the bar above the first element of a copied passage if it is also the
+ * start bar (see getCopiedMeasureBars), which takes its place.
  */
-export function takeCopiedMeasureBars(
-  copies: readonly ScoreElement[],
-  list: BarList,
-  first: number,
-  style: BarGlyphStyle,
-): CopiedMeasureBars {
-  const bars = getCopiedMeasureBars(
-    list,
-    first,
-    first + copies.length - 1,
-    style,
-  );
-  const [copy] = copies;
-  if (bars.startBar !== null && isNote(copy) && isMeasureEdge(copy.barInside)) {
-    copy.barInside = null;
+export function takeStartBarAbove({ elements, startBar }: BarList) {
+  const [first] = elements;
+  if (startBar !== null && isNote(first) && isMeasureEdge(first.barInside)) {
+    first.barInside = null;
   }
-  return bars;
 }
 
 /**
  * Whether copied measures pasted at `index` need their start bar (see
  * getCopiedMeasureBars) after the element before them. Not if a measure starts
  * there already: at a bar, also before a martyria, or at the start of a section.
- * `getBar` gives the bars before `index` as the paste leaves them. In Bars Only a
- * bar that is there stays, whatever its type; elsewhere the start bar replaces a
+ * `getBar` gives the bars before `index` as the paste leaves them. One that the
+ * user does not see (see visibleBar) does not count. In Bars Only a bar that
+ * is there stays, whatever its type; elsewhere the start bar replaces a
  * subdivision. A half-height bar then settles above the first neume if that can
  * hold it (see getBarSettlements).
  */
@@ -261,9 +257,11 @@ export function needsStartBar(
   style: BarGlyphStyle,
   getBar: (position: BeatBoundary) => Bar | null,
 ) {
+  const getVisibleBar = (position: BeatBoundary) =>
+    visibleBar(getBar(position));
   return (
-    findEdgesBefore(list, index, getBar) === null &&
-    (getBar(after(index - 1)) === null ||
+    findEdgesBefore(list, index, getVisibleBar) === null &&
+    (getVisibleBar(after(index - 1)) === null ||
       !barTypesAreChosen(style.barStylePreset))
   );
 }

@@ -9,6 +9,7 @@ import {
   isMartyria,
   isNote,
   mergeBars,
+  withHiddenStart,
   withOnMartyria,
 } from './BarEditing';
 import type { BarGlyphStyle } from './BarGlyphs';
@@ -33,7 +34,8 @@ const inside = (index: number): BeatBoundary => ({ index, position: 'inside' });
  *   martyria pasted over another replaces its bars too, also with none, but
  *   not the bars of its neighbors, with which its own merge.
  * - `startBar` is the bar that pasted measures bring for before the first, used
- *   only if there is none (see needsStartBar).
+ *   only if there is none (see needsStartBar). With `startBarFollowsFirst`, it
+ *   goes after the first instead (see CopiedPassage).
  * - A bar placed on a martyria loses its marker when a neume replaces the
  *   martyria.
  * - Where numbers start measures (see numbersStartMeasures), pasted measures
@@ -53,7 +55,12 @@ export function getOverwriteChanges(
   {
     barBefore,
     startBar = null,
-  }: { barBefore?: Bar | null; startBar?: Bar | null } = {},
+    startBarFollowsFirst = false,
+  }: {
+    barBefore?: Bar | null;
+    startBar?: Bar | null;
+    startBarFollowsFirst?: boolean;
+  } = {},
 ): { bars: BarChange[]; numbers: MeasureNumberChange[] } {
   const { elements } = list;
   const numbered = numbersStartMeasures(style);
@@ -150,7 +157,13 @@ export function getOverwriteChanges(
     startBar !== null &&
     needsStartBar(list, index, style, (position) => changes.get(position))
   ) {
-    put(first, startBar);
+    if (!startBarFollowsFirst) {
+      put(first, withHiddenStart(changes.get(first), startBar));
+    } else if (index < end) {
+      put(after(index), startBar);
+    } else {
+      pasted[0].barAfter = startBar;
+    }
   }
 
   const bars = changes.toBarChanges();

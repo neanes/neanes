@@ -23,6 +23,7 @@
             class="other-neume"
             :note="previousElement as NoteElement"
             :page-setup="pageSetup"
+            :beat-number-css="beatNumberCss"
             :style="previousElementStyle"
           />
 
@@ -47,6 +48,7 @@
           <NeumeBoxSyllable
             :note="form as NoteElement"
             :page-setup="pageSetup"
+            :beat-number-css="beatNumberCss"
           />
           <DragHandle
             v-if="hasAccidental"
@@ -183,7 +185,12 @@
           <DragHandle
             v-if="hasMeasureNumber"
             :note="form as NoteElement"
-            :mark="form.measureNumber!"
+            :anchor="
+              getBeatNumberAnchor(
+                form.quantitativeNeume,
+                pageSetup.neumeDefaultFontFamily,
+              )
+            "
             :font-family="pageSetup.neumeDefaultFontFamily"
             :font-size="pageSetup.neumeDefaultFontSize"
             :zoom="zoom"
@@ -264,6 +271,7 @@
             class="other-neume"
             :note="nextElement as NoteElement"
             :page-setup="pageSetup"
+            :beat-number-css="beatNumberCss"
             :style="nextElementStyle"
           />
 
@@ -383,6 +391,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { useBeatNumberCss } from '@/composables/useBeatNumberCss';
 import type {
   MartyriaElement,
   ScoreElement,
@@ -392,7 +401,9 @@ import type {
 import { ElementType, NoteElement } from '@/models/Element';
 import { TimeNeume, VocalExpressionNeume } from '@/models/Neumes';
 import type { PageSetup } from '@/models/PageSetup';
+import type { ParagraphStyle } from '@/models/ParagraphStyle';
 import type { NoteBars } from '@/services/BarOffsets';
+import { getBeatNumberAnchor } from '@/services/BeatNumbers';
 import { TextMeasurementService } from '@/services/TextMeasurementService';
 import { fraction2FormatOptions } from '@/utils/numberFormatOptions';
 
@@ -416,6 +427,10 @@ const props = defineProps({
     type: Object as PropType<PageSetup>,
     required: true,
   },
+  paragraphStyles: {
+    type: Array as PropType<ParagraphStyle[]>,
+    required: true,
+  },
   bars: {
     type: Object as PropType<NoteBars>,
     required: true,
@@ -423,6 +438,10 @@ const props = defineProps({
 });
 const open = defineModel<boolean>('open', { required: true });
 
+const beatNumberCss = useBeatNumberCss(
+  () => props.paragraphStyles,
+  () => props.pageSetup,
+);
 const form = ref(new NoteElement());
 const stepSize = 0.01;
 const min = -10;

@@ -190,4 +190,34 @@ describe('LayoutService note collision glyph box cache', () => {
       second[0].left = 1;
     }).toThrow(TypeError);
   });
+
+  it('adds the box of a beat number without changing the cached boxes', () => {
+    const [setup] = createSetups();
+    const note = new NoteElement();
+    note.quantitativeNeume = QuantitativeNeume.Ison;
+    note.measureBarLeft = MeasureBar.MeasureBarRight;
+    const plain = getBoxes(note, setup);
+    const bodyLeft = LayoutService['getNoteBodyLeft'](
+      note,
+      setup,
+      LayoutService['getMeasureBarLeftReserve'](note, measureBarWidths),
+    );
+
+    note.computedMeasureNumberBox = { left: 1, right: 5, top: -20, bottom: -9 };
+    const numbered = getBoxes(note, setup);
+    note.computedMeasureNumberBox = null;
+
+    expect(bodyLeft).toBeGreaterThan(0);
+    expect(numbered).toEqual([
+      ...plain,
+      {
+        left: 1 + bodyLeft,
+        right: 5 + bodyLeft,
+        top: -20,
+        bottom: -9,
+        collisionKind: 'mark',
+      },
+    ]);
+    expect(getBoxes(note, setup)).toEqual(plain);
+  });
 });

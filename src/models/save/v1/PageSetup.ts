@@ -130,8 +130,9 @@ export class PageSetup {
   public gorgonDefaultStrokeWidth = 0;
   public measureBarDefaultColor = '#ED0000';
   public measureBarDefaultStrokeWidth = 0;
-  public measureNumberDefaultColor = '#000000';
-  public measureNumberDefaultStrokeWidth = 0;
+  // Deprecated load-only compatibility: the Beat Number paragraph style has them.
+  public measureNumberDefaultColor: string | undefined = undefined;
+  public measureNumberDefaultStrokeWidth: number | undefined = undefined;
   // Bar style; omitted at the defaults.
   public barStylePreset: BarStylePreset | undefined = undefined;
   public barHeight: BarHeight | undefined = undefined;

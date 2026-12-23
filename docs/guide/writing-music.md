@@ -148,6 +148,8 @@ On a selected quantitative neume, the **Measure Number** control adds a number a
 - **Karas**: Neanes counts the number. **Measure Number** is a single button that adds a number above the selected neume, or removes it. You decide which neumes of a measure show one. It shows the beats of the whole measure that the neume starts in, and it updates when you move the bars. While you edit, a question mark shows where there is no number to draw: outside a measure, or where the beats are not a whole number from 2 to 8.
 - With the **Bars Only** style, the number is printed as you typed it.
 
+To change the look of measure numbers, edit the **Beat Number** paragraph style. See [Style beat numbers](/guide/page-layout.html#style-beat-numbers).
+
 ### Number measures as in the Simonos Petras scores
 
 With the **Simonos Petras** style, a number and the bar that ends its measure belong together. You can make a measure in two ways:

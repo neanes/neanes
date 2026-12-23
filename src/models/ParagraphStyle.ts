@@ -30,6 +30,7 @@ export const BUILT_IN_PARAGRAPH_STYLE_IDS = {
   FootnoteText: 'footnote-text',
   FootnoteBodyMarker: 'footnote-body-marker',
   FootnoteReference: 'footnote-reference',
+  BeatNumber: 'beat-number',
 } as const;
 
 export type BuiltInParagraphStyleId =
@@ -49,6 +50,8 @@ const BUILT_IN_PARAGRAPH_STYLE_NAME_SELECTORS: Record<
     $.dialog.paragraphStyles.builtIn.footnoteBodyMarker,
   [BUILT_IN_PARAGRAPH_STYLE_IDS.FootnoteReference]: ($) =>
     $.dialog.paragraphStyles.builtIn.footnoteReference,
+  [BUILT_IN_PARAGRAPH_STYLE_IDS.BeatNumber]: ($) =>
+    $.dialog.paragraphStyles.builtIn.beatNumber,
   [BUILT_IN_PARAGRAPH_STYLE_IDS.Annotation]: ($) =>
     $.dialog.paragraphStyles.builtIn.annotation,
   [BUILT_IN_PARAGRAPH_STYLE_IDS.Title]: ($) =>
@@ -457,6 +460,12 @@ export function createDefaultParagraphStyles() {
       'Footnote Reference',
       BUILT_IN_PARAGRAPH_STYLE_IDS.DefaultText,
       { color: '#ED0000' },
+    ),
+    createBuiltInStyle(
+      BUILT_IN_PARAGRAPH_STYLE_IDS.BeatNumber,
+      'Beat Number',
+      BUILT_IN_PARAGRAPH_STYLE_IDS.DefaultText,
+      { fontSize: Unit.fromPt(9.5) },
     ),
   ];
 }

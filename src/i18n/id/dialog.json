@@ -191,7 +191,8 @@
       "initialMartyriaGreek": "Martyria Awal (Yunani)",
       "footnoteText": "Teks Catatan Kaki",
       "footnoteBodyMarker": "Penanda Isi Catatan Kaki",
-      "footnoteReference": "Referensi Catatan Kaki"
+      "footnoteReference": "Referensi Catatan Kaki",
+      "beatNumber": "Angka Ketukan"
     }
   },
   "neumePositioning": {
@@ -331,7 +332,6 @@
     "koronis": "Koronis",
     "martyriae": "Martyria",
     "measureBars": "Garis Birama",
-    "measureNo": "Birama №",
     "noteIndicators": "Indikator Nada",
     "tempos": "Tempo",
     "preview": "Pratinjau",

@@ -69,8 +69,6 @@ export const pageSetupSchema = z.strictObject({
   gorgonDefaultStrokeWidth: z.number().nonnegative(),
   measureBarDefaultColor: z.string(),
   measureBarDefaultStrokeWidth: z.number().nonnegative(),
-  measureNumberDefaultColor: z.string(),
-  measureNumberDefaultStrokeWidth: z.number().nonnegative(),
   barStylePreset: z.enum(BarStylePreset),
   barHeight: z.enum(BarHeight),
   barPrintBeatNumbers: z.boolean(),

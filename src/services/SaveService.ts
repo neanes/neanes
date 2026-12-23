@@ -312,6 +312,41 @@ function applyLegacyModeKeyStyleDefaults(
   }
 }
 
+// Beat numbers were glyphs of the music font, with a color and outline in the
+// page setup. Text of 9.5pt matches their height at a neume size of 20pt. Like
+// the sizes above, these do not follow later changes to the default style.
+const LEGACY_BEAT_NUMBER_FONT_SIZE_RATIO = Unit.fromPt(9.5) / Unit.fromPt(20);
+
+/**
+ * Gives a score saved before the Beat Number style one that looks alike. The
+ * glyphs did not follow Default Text, so its effects are not inherited.
+ */
+function applyLegacyBeatNumberStyle(
+  styles: ParagraphStyle[],
+  saved: PageSetup_v1,
+) {
+  const beatNumber = getRequiredParagraphStyleById(
+    styles,
+    BUILT_IN_PARAGRAPH_STYLE_IDS.BeatNumber,
+  );
+  applyGeneratedParagraphStyleOverrides(
+    beatNumber,
+    resolveParagraphStyle(styles, beatNumber.parentStyleId),
+    {
+      color: saved.measureNumberDefaultColor ?? '#000000',
+      fontSize: saved.neumeDefaultFontSize * LEGACY_BEAT_NUMBER_FONT_SIZE_RATIO,
+      strokeWidth: saved.measureNumberDefaultStrokeWidth ?? 0,
+      strokeColor: 'currentcolor',
+      fontStyle: DEFAULT_FONT_STYLE,
+      textDecoration: null,
+      fontVariantCaps: null,
+      fontVariantNumeric: null,
+      fontVariantLigatures: null,
+      fontVariantAlternates: null,
+    },
+  );
+}
+
 /*
  * A pre-style mode key either followed the page setup defaults or carried
  * its own color, size, and outline. The latter become element overrides on
@@ -1440,6 +1475,24 @@ export class SaveService {
     return result;
   }
 
+  /**
+   * The page setup defaults to store for new scores. Beat number styling from
+   * defaults saved by earlier versions is kept, since it has no other home
+   * until the user saves paragraph style defaults (see
+   * CreateDefaultParagraphStylesForPageSetupDefault).
+   */
+  public static CreatePageSetupDefault(
+    pageSetup: PageSetup,
+    previous: PageSetup_v1 | null,
+  ) {
+    const saved = new PageSetup_v1();
+    this.SavePageSetup(saved, pageSetup);
+    saved.measureNumberDefaultColor = previous?.measureNumberDefaultColor;
+    saved.measureNumberDefaultStrokeWidth =
+      previous?.measureNumberDefaultStrokeWidth;
+    return saved;
+  }
+
   public static SavePageSetup(pageSetup: PageSetup_v1, p: PageSetup) {
     pageSetup.bottomMargin = p.bottomMargin;
 
@@ -1553,9 +1606,6 @@ export class SaveService {
     pageSetup.gorgonDefaultStrokeWidth = p.gorgonDefaultStrokeWidth;
     pageSetup.measureBarDefaultColor = p.measureBarDefaultColor;
     pageSetup.measureBarDefaultStrokeWidth = p.measureBarDefaultStrokeWidth;
-    pageSetup.measureNumberDefaultColor = p.measureNumberDefaultColor;
-    pageSetup.measureNumberDefaultStrokeWidth =
-      p.measureNumberDefaultStrokeWidth;
     this.SaveBarStyle(pageSetup, p);
     pageSetup.noteIndicatorDefaultColor = p.noteIndicatorDefaultColor;
     pageSetup.noteIndicatorDefaultStrokeWidth =
@@ -2086,6 +2136,13 @@ export class SaveService {
       s.paragraphStyles ?? [],
       defaultParagraphStyles,
     );
+    if (
+      !s.paragraphStyles?.some(
+        (style) => style.id === BUILT_IN_PARAGRAPH_STYLE_IDS.BeatNumber,
+      )
+    ) {
+      applyLegacyBeatNumberStyle(score.paragraphStyles, s.pageSetup);
+    }
     if (hasLegacyStyleDefaults) {
       migrateLegacyParagraphStyleOverrides(s, score.paragraphStyles);
     }
@@ -2569,11 +2626,6 @@ export class SaveService {
       p.measureBarDefaultColor ?? pageSetup.measureBarDefaultColor;
     pageSetup.measureBarDefaultStrokeWidth =
       p.measureBarDefaultStrokeWidth ?? pageSetup.measureBarDefaultStrokeWidth;
-    pageSetup.measureNumberDefaultColor =
-      p.measureNumberDefaultColor ?? pageSetup.measureNumberDefaultColor;
-    pageSetup.measureNumberDefaultStrokeWidth =
-      p.measureNumberDefaultStrokeWidth ??
-      pageSetup.measureNumberDefaultStrokeWidth;
     this.LoadBarStyle_v1(pageSetup, p);
     pageSetup.noteIndicatorDefaultColor =
       p.noteIndicatorDefaultColor ?? pageSetup.noteIndicatorDefaultColor;
@@ -2726,6 +2778,9 @@ export class SaveService {
       hasLegacyModeKeyStyleDefaults(savedPageSetup)
     ) {
       applyLegacyModeKeyStyleDefaults(styles, savedPageSetup);
+    }
+    if (savedPageSetup?.measureNumberDefaultColor != null) {
+      applyLegacyBeatNumberStyle(styles, savedPageSetup);
     }
     return styles;
   }

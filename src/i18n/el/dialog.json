@@ -191,7 +191,8 @@
       "initialMartyriaGreek": "Αρκτική Μαρτυρία (Ελληνικά)",
       "footnoteText": "Κείμενο υποσημείωσης",
       "footnoteBodyMarker": "Δείκτης σώματος υποσημείωσης",
-      "footnoteReference": "Παραπομπή υποσημείωσης"
+      "footnoteReference": "Παραπομπή υποσημείωσης",
+      "beatNumber": "Αριθμός χρόνων"
     }
   },
   "neumePositioning": {
@@ -331,7 +332,6 @@
     "koronis": "Κορωνίς",
     "martyriae": "Μαρτυρίες",
     "measureBars": "Διαστολές",
-    "measureNo": "Αριθμοί Μέτρων",
     "noteIndicators": "Δείκτες Παραλλαγής",
     "tempos": "Χρονικές Αγωγές",
     "preview": "Προεπισκόπηση",

@@ -1,0 +1,126 @@
+import { measureNumberBeats } from '@/models/Bar';
+import type { NoteElement } from '@/models/Element';
+import type { MeasureNumber, QuantitativeNeume } from '@/models/Neumes';
+import type { ParagraphStyle } from '@/models/ParagraphStyle';
+import {
+  BUILT_IN_PARAGRAPH_STYLE_IDS,
+  resolveParagraphStyle,
+} from '@/models/ParagraphStyle';
+import { resolveFontCss } from '@/utils/fontStyle';
+
+import { fontService } from './FontService';
+import { NeumeMappingService } from './NeumeMappingService';
+import {
+  type InkBounds,
+  TextMeasurementService,
+} from './TextMeasurementService';
+
+// Beat numbers are text in the Beat Number paragraph style. The music font
+// only says where they go: each neume has an anchor for them.
+
+const ANCHOR = 'measureNumber';
+// Where the number goes over a neume without an anchor (a lone kentima, a
+// cross, a breath or a leimma): centered, at the height most anchors have or
+// just above the neume.
+const FALLBACK_BASELINE = 0.656;
+const FALLBACK_CLEARANCE = 0.1;
+
+export function getBeatNumberText(number: MeasureNumber) {
+  return String(measureNumberBeats[number]);
+}
+
+export function resolveBeatNumberStyle(styles: ParagraphStyle[]) {
+  return resolveParagraphStyle(styles, BUILT_IN_PARAGRAPH_STYLE_IDS.BeatNumber);
+}
+
+/** What layout needs to measure numbers. Resolve it once per pass. */
+export interface BeatNumberFont {
+  css: string;
+  fontVariantCaps: string;
+  strokeWidth: number;
+  // The numbers measured so far (see measureBeatNumber).
+  inkBounds: Map<MeasureNumber, InkBounds>;
+}
+
+export function getBeatNumberFont(styles: ParagraphStyle[]): BeatNumberFont {
+  const style = resolveBeatNumberStyle(styles);
+  return {
+    css: resolveFontCss(style),
+    fontVariantCaps: style.fontVariantCaps ?? 'normal',
+    strokeWidth: style.strokeWidth,
+    inkBounds: new Map(),
+  };
+}
+
+/** The ink of a number's text, measured once per BeatNumberFont. */
+export function measureBeatNumber(number: MeasureNumber, font: BeatNumberFont) {
+  let ink = font.inkBounds.get(number);
+  if (ink === undefined) {
+    ink = TextMeasurementService.getInkBounds(
+      getBeatNumberText(number),
+      font.css,
+      font.fontVariantCaps,
+    );
+    font.inkBounds.set(number, ink);
+  }
+  return ink;
+}
+
+/**
+ * Where a neume has its number: the middle of the number's baseline, in em of
+ * the neume size, `x` from the left of the neume and `y` down from its baseline.
+ * No contextual substitution of the music fonts moves this anchor.
+ */
+export function getBeatNumberAnchor(
+  neume: QuantitativeNeume,
+  neumeFont: string,
+) {
+  const { glyphName } = NeumeMappingService.getMapping(neume);
+  const anchor = fontService.getAnchor(neumeFont, glyphName, ANCHOR);
+  if (anchor !== undefined) {
+    return { x: anchor[0], y: -anchor[1] };
+  }
+  const top = fontService.getGlyphBBox(neumeFont, glyphName).bBoxNE[1];
+  return {
+    x: fontService.getAdvanceWidth(neumeFont, glyphName) / 2,
+    y: -Math.max(FALLBACK_BASELINE, top + FALLBACK_CLEARANCE),
+  };
+}
+
+/** getBeatNumberAnchor with the note's own offsets. */
+export function getBeatNumberPosition(note: NoteElement, neumeFont: string) {
+  const { x, y } = getBeatNumberAnchor(note.quantitativeNeume, neumeFont);
+  return {
+    x: x + (note.measureNumberOffsetX ?? 0),
+    y: y + (note.measureNumberOffsetY ?? 0),
+  };
+}
+
+/** Drops the noise of adding decimals, for exports. */
+export function roundEm(value: number) {
+  return Number(value.toFixed(4));
+}
+
+/**
+ * The ink of a number in pixels, from the left of the neume and down from its
+ * baseline. Like the text it is centered by its advance width.
+ */
+export function getBeatNumberBox(
+  position: { x: number; y: number },
+  neumeSize: number,
+  ink: Pick<
+    InkBounds,
+    'advanceWidth' | 'inkLeft' | 'inkRight' | 'inkAscent' | 'inkDescent'
+  >,
+  strokeWidth: number,
+) {
+  const left = position.x * neumeSize - ink.advanceWidth / 2;
+  const baseline = position.y * neumeSize;
+  const stroke = strokeWidth / 2;
+  return {
+    left: left + ink.inkLeft - stroke,
+    right: left + ink.inkRight + stroke,
+    top: baseline - ink.inkAscent - stroke,
+    bottom: baseline + ink.inkDescent + stroke,
+  };
+}

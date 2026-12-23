@@ -626,6 +626,15 @@ export class NoteElement extends FootnoteAnchorElement {
   // typed number.
   public computedMeasureNumber: MeasureNumber | null | undefined = undefined;
 
+  // The ink of the drawn number, from the left of the neume and down from its
+  // baseline (set by layout). Null when no number is drawn.
+  public computedMeasureNumberBox: {
+    left: number;
+    right: number;
+    top: number;
+    bottom: number;
+  } | null = null;
+
   public get drawnMeasureNumber() {
     return this.computedMeasureNumber === undefined
       ? this.measureNumber

@@ -131,7 +131,7 @@ The appearance sections in Page Setup establish consistent score-wide styles. Us
 
 Use **Neumes** to choose the default color, size, font, and outline for the score's neumes. The same section sets the color and size of alternate musical lines.
 
-Use **Neume Styles** when a particular class of sign should differ from the base neume style. Available classes include accidentals, fthoræ, gorgons, heterons, ison indicators, martyriæ, tempo signs, measure bars and numbers, note indicators, breath marks, crosses, and koronides.
+Use **Neume Styles** when a particular class of sign should differ from the base neume style. Available classes include accidentals, fthoræ, gorgons, heterons, ison indicators, martyriæ, tempo signs, measure bars, note indicators, breath marks, crosses, and koronides.
 
 Each class can have its own color and outline. To give several classes the same color:
 
@@ -140,6 +140,10 @@ Each class can have its own color and outline. To give several classes the same 
 3. Choose **Apply Color**.
 
 The preview helps compare the specialized colors with the principal neume color before you update the score.
+
+### Style beat numbers
+
+Beat numbers are text. To change their font, size, color, or other typography, choose `Format > Paragraph Styles` and edit the built-in **Beat Number** style. It follows **Default Text** except for its size. The numbers stay centered on their place above each neume, and numbers on alternate lines are smaller in proportion to the size of those lines. See [Paragraph Styles](/guide/text-and-styles.html).
 
 ### Style initial martyriæ
 

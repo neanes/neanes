@@ -191,7 +191,8 @@
       "initialMartyriaGreek": "Initial Martyria (Greek)",
       "footnoteText": "Footnote Text",
       "footnoteBodyMarker": "Footnote Body Marker",
-      "footnoteReference": "Footnote Reference"
+      "footnoteReference": "Footnote Reference",
+      "beatNumber": "Beat Number"
     }
   },
   "neumePositioning": {
@@ -331,7 +332,6 @@
     "koronis": "Koronis",
     "martyriae": "Martyriæ",
     "measureBars": "Measure Bars",
-    "measureNo": "Measure №",
     "noteIndicators": "Note Indicators",
     "tempos": "Tempos",
     "preview": "Preview",

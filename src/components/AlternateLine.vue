@@ -11,6 +11,7 @@
         class="syllable-box"
         :note="childElement as NoteElement"
         :page-setup="pageSetup"
+        :beat-number-css="beatNumberCss"
         :alternate-line="true"
         :editing="editing"
       />
@@ -19,7 +20,7 @@
 </template>
 
 <script setup lang="ts">
-import type { PropType } from 'vue';
+import type { CSSProperties, PropType } from 'vue';
 import {
   computed,
   onBeforeUnmount,
@@ -45,6 +46,10 @@ const props = defineProps({
   },
   pageSetup: {
     type: Object as PropType<PageSetup>,
+    required: true,
+  },
+  beatNumberCss: {
+    type: Object as PropType<CSSProperties>,
     required: true,
   },
   editing: {

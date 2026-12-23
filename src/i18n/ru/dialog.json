@@ -191,7 +191,8 @@
       "initialMartyriaGreek": "Начальная мартирия (греческий)",
       "footnoteText": "Текст сноски",
       "footnoteBodyMarker": "Метка перед текстом сноски",
-      "footnoteReference": "Знак сноски"
+      "footnoteReference": "Знак сноски",
+      "beatNumber": "Число долей"
     }
   },
   "neumePositioning": {
@@ -331,7 +332,6 @@
     "koronis": "Корона",
     "martyriae": "Мартирии",
     "measureBars": "Тактовые черты",
-    "measureNo": "Номера тактов",
     "noteIndicators": "Обозначения нот",
     "tempos": "Знаки темпа",
     "preview": "Предварительный просмотр",

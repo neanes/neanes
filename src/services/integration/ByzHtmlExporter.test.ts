@@ -20,6 +20,7 @@ import {
   GorgonNeume,
   Ison,
   MeasureBar,
+  MeasureNumber,
   ModeSign,
   QuantitativeNeume,
   TempoSign,
@@ -28,6 +29,7 @@ import {
 import { PageSetup } from '@/models/PageSetup';
 import {
   BUILT_IN_PARAGRAPH_STYLE_IDS,
+  createDefaultParagraphStyles,
   ParagraphStyle,
 } from '@/models/ParagraphStyle';
 import { Score } from '@/models/Score';
@@ -71,6 +73,39 @@ describe('ByzHtmlExporter', () => {
 
     expect(html).toContain('<x-ii-ga-low');
     expect(html).not.toContain('undefined');
+  });
+
+  it('exports a beat number as text before its neume', () => {
+    const exporter = new ByzHtmlExporter();
+    const note = new NoteElement();
+    note.quantitativeNeume = QuantitativeNeume.Ison;
+    note.measureNumber = MeasureNumber.Four;
+    note.measureNumberOffsetY = -0.5;
+
+    const styles = createDefaultParagraphStyles();
+    styles.find(
+      (style) => style.id === BUILT_IN_PARAGRAPH_STYLE_IDS.BeatNumber,
+    )!.overrides = { color: '#123456', fontSize: Unit.fromPt(11) };
+
+    // Copy as HTML exports only the elements, without the page's style sheet.
+    const html = exporter.exportElements(
+      [note],
+      new PageSetup(),
+      styles,
+      0,
+      true,
+    );
+    const [, position, text] = html.match(
+      /<x-bn style="([^"]*)"><span style="([^"]*)">4<\/span><\/x-bn\s*><x-i>/,
+    )!;
+
+    // The anchor of the legacy font, which byzhtml draws.
+    expect(position).toContain('left: 0.172em; top: -1.253em; width: 0;');
+    expect(position).toContain('position: relative;');
+    expect(text).toContain('transform: translateX(-50%);');
+    expect(text).toContain("font-family: 'Source Serif';");
+    expect(text).toContain('font-size: 11pt;');
+    expect(text).toContain('color: #123456;');
   });
 
   it('exports a right-aligned martyria fthora after its quantitative neume', () => {

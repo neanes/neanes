@@ -262,6 +262,15 @@ class FontService {
     return this.getEngravingDefaults(fontFamily).vareiaGap;
   }
 
+  /** A glyph's named anchor, or undefined if it has none. */
+  getAnchor(
+    fontFamily: string,
+    glyph: SbmuflGlyphName,
+    anchor: string,
+  ): [number, number] | undefined {
+    return this.getMetadata(fontFamily).glyphsWithAnchors[glyph]?.[anchor];
+  }
+
   getMarkOffset(
     fontFamily: string,
     base: SbmuflGlyphName,

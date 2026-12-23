@@ -1510,6 +1510,7 @@
                         v-if="isSyllableElement(element.elementType)"
                         :note="element as NoteElement"
                         :page-setup="form"
+                        :beat-number-css="beatNumberCss"
                       />
                       <NeumeBoxMartyria
                         v-else
@@ -1843,6 +1844,7 @@
                 class="syllable-box"
                 :note="element as NoteElement"
                 :page-setup="form"
+                :beat-number-css="beatNumberCss"
               />
             </template>
             <template v-if="isMartyriaElement(element.elementType)">
@@ -1958,6 +1960,7 @@ import {
 } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { useBeatNumberCss } from '@/composables/useBeatNumberCss';
 import {
   BarHeight,
   BarLineBreak,
@@ -1989,7 +1992,7 @@ import {
   type ParagraphStyle,
   resolveParagraphStyle,
 } from '@/models/ParagraphStyle';
-import { PageSetup as PageSetup_v1 } from '@/models/save/v1/PageSetup';
+import type { PageSetup as PageSetup_v1 } from '@/models/save/v1/PageSetup';
 import type {
   BarStyleOptions,
   RememberedBarStyleOptions,
@@ -2036,7 +2039,6 @@ type NeumeColorKey =
   | 'koronisDefaultColor'
   | 'martyriaDefaultColor'
   | 'measureBarDefaultColor'
-  | 'measureNumberDefaultColor'
   | 'noteIndicatorDefaultColor'
   | 'tempoDefaultColor';
 type NeumeStrokeKey =
@@ -2050,7 +2052,6 @@ type NeumeStrokeKey =
   | 'koronisDefaultStrokeWidth'
   | 'martyriaDefaultStrokeWidth'
   | 'measureBarDefaultStrokeWidth'
-  | 'measureNumberDefaultStrokeWidth'
   | 'noteIndicatorDefaultStrokeWidth'
   | 'tempoDefaultStrokeWidth';
 type PageDirection = PageSetup['direction'];
@@ -2067,7 +2068,6 @@ enum NeumeColorOptions {
   Koronis = 'Koronis',
   Martyria = 'Martyria',
   MeasureBars = 'MeasureBars',
-  MeasureNumbers = 'MeasureNumbers',
   NoteIndicators = 'NoteIndicators',
   Tempos = 'Tempos',
 }
@@ -2294,6 +2294,10 @@ const numeralsOptions = new Map<PageNumerals, DialogSelector>([
 ]);
 
 const form = ref(new PageSetup());
+const beatNumberCss = useBeatNumberCss(
+  () => props.paragraphStyles,
+  () => form.value,
+);
 const footnoteSymbolValid = ref(true);
 // Whether the score's style offers an option (see barStyleOptionKeys).
 function barOptionOffered(key: keyof BarStyleOptions) {
@@ -2737,12 +2741,6 @@ const neumeColorRows = [
     strokeKey: 'measureBarDefaultStrokeWidth',
   },
   {
-    option: NeumeColorOptions.MeasureNumbers,
-    labelSelector: ($) => $.dialog.pageSetup.measureNo,
-    colorKey: 'measureNumberDefaultColor',
-    strokeKey: 'measureNumberDefaultStrokeWidth',
-  },
-  {
     option: NeumeColorOptions.NoteIndicators,
     labelSelector: ($) => $.dialog.pageSetup.noteIndicators,
     colorKey: 'noteIndicatorDefaultColor',
@@ -2950,8 +2948,13 @@ function saveAsDefault() {
     return;
   }
   normalizeDirection();
-  const defaults = new PageSetup_v1();
-  SaveService.SavePageSetup(defaults, form.value);
+  let previous: PageSetup_v1 | null = null;
+  try {
+    previous = JSON.parse(localStorage.getItem('pageSetupDefault') ?? 'null');
+  } catch (error) {
+    console.error(error);
+  }
+  const defaults = SaveService.CreatePageSetupDefault(form.value, previous);
 
   localStorage.setItem('pageSetupDefault', JSON.stringify(defaults));
 }

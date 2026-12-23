@@ -22,6 +22,11 @@ import {
   resolveParagraphStyle,
 } from '@/models/ParagraphStyle';
 import type { ScoreInitialMartyriaStyles } from '@/models/Score';
+import {
+  getBeatNumberPosition,
+  getBeatNumberText,
+  roundEm,
+} from '@/services/BeatNumbers';
 import { getInitialMartyriaGlyphFontSize } from '@/services/InitialMartyriaPitchMeasurementService';
 import { resolveFontCss } from '@/utils/fontStyle';
 import {
@@ -41,7 +46,7 @@ import { TextMeasurementService } from '../TextMeasurementService';
 // Only increment this version for breaking changes that require consumers to
 // change how they interpret the schema. Additive optional fields do not require
 // a version bump.
-export const LATEX_SCHEMA_VERSION = 3;
+export const LATEX_SCHEMA_VERSION = 4;
 
 // Schema changes
 // 1 to 2: Positive lyricsVerticalOffset now moves lyrics down, making it consistent with other offsets in the schema
@@ -56,6 +61,9 @@ export const LATEX_SCHEMA_VERSION = 3;
 // Lines retain the paragraph boundaries used by LayoutService when it runs
 // Knuth-Plass, allowing consumers to distinguish paragraph ends from ordinary
 // automatic line breaks.
+// 3 to 4: Beat numbers are text in a text style (measureNumberText,
+// measureNumberPosition and measureNumberStyleId) instead of a glyph name with
+// an offset and a color in page setup.
 
 export class LatexExporterOptions {
   includeModeKeys: boolean = false;
@@ -91,6 +99,25 @@ function getOffset(
   }
 
   return { x, y };
+}
+
+function getMeasureNumber(
+  note: NoteElement,
+  neumeFont: string,
+  textStyles: LatexTextStyleRegistry,
+) {
+  if (note.drawnMeasureNumber == null) {
+    return {};
+  }
+  const { x, y } = getBeatNumberPosition(note, neumeFont);
+  return {
+    measureNumberText: getBeatNumberText(note.drawnMeasureNumber),
+    measureNumberPosition: { x: roundEm(x), y: roundEm(y) },
+    measureNumberStyleId: textStyles.getStyleId(
+      BUILT_IN_PARAGRAPH_STYLE_IDS.BeatNumber,
+      {},
+    ),
+  };
 }
 
 function convertFontName(fontFamily: string) {
@@ -352,7 +379,6 @@ Distance Between Baselines = Lyrics Vertical Offset + Neume Descent + Lyrics Asc
           koronis: convertColor(pageSetup.koronisDefaultColor),
           martyria: convertColor(pageSetup.martyriaDefaultColor),
           measureBar: convertColor(pageSetup.measureBarDefaultColor),
-          measureNumber: convertColor(pageSetup.measureNumberDefaultColor),
           modeKey: convertColor(defaultModeKeyAppearance.color),
           neume: convertColor(pageSetup.neumeDefaultColor),
           noteIndicator: convertColor(pageSetup.noteIndicatorDefaultColor),
@@ -531,11 +557,10 @@ Distance Between Baselines = Lyrics Vertical Offset + Neume Descent + Lyrics Asc
                 note.noteIndicatorOffsetX,
                 note.noteIndicatorOffsetY,
               ),
-              measureNumber: glyphName(note.drawnMeasureNumber),
-              measureNumberOffset: getOffset(
-                note.drawnMeasureNumber,
-                note.measureNumberOffsetX,
-                note.measureNumberOffsetY,
+              ...getMeasureNumber(
+                note,
+                pageSetup.neumeDefaultFontFamily,
+                textStyleRegistry,
               ),
               measureBarLeft: glyphName(note.drawnMeasureBarLeft),
               measureBarRight:
@@ -883,7 +908,6 @@ interface LatexPageSetup {
     koronis: string;
     martyria: string;
     measureBar: string;
-    measureNumber: string;
     modeKey: string;
     neume: string;
     noteIndicator: string;
@@ -959,8 +983,11 @@ interface LatexNoteElement extends LatexBaseElement {
   isonOffset?: LatexOffset;
   noteIndicator?: SbmuflGlyphName;
   noteIndicatorOffset?: LatexOffset;
-  measureNumber?: SbmuflGlyphName;
-  measureNumberOffset?: LatexOffset;
+  // A beat number: text centered at a point from the left of the neume and down
+  // from its baseline, in em of the neume size, including the note's offsets.
+  measureNumberText?: string;
+  measureNumberPosition?: LatexOffset;
+  measureNumberStyleId?: string;
   measureBarLeft?: SbmuflGlyphName;
   measureBarRight?: SbmuflGlyphName;
   measureBarLeftOffset?: LatexOffset;

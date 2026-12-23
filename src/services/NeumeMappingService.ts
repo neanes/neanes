@@ -8,7 +8,6 @@ import {
   Ison,
   Letter,
   MeasureBar,
-  MeasureNumber,
   ModeSign,
   Note,
   NoteIndicator,
@@ -619,13 +618,6 @@ mapNeumeToSbmufl(
   MeasureBar.MeasureBarShortTheseosAbove,
   'barlineShortTheseosAbove',
 );
-mapNeumeToSbmufl(MeasureNumber.Two, 'measureNumber2');
-mapNeumeToSbmufl(MeasureNumber.Three, 'measureNumber3');
-mapNeumeToSbmufl(MeasureNumber.Four, 'measureNumber4');
-mapNeumeToSbmufl(MeasureNumber.Five, 'measureNumber5');
-mapNeumeToSbmufl(MeasureNumber.Six, 'measureNumber6');
-mapNeumeToSbmufl(MeasureNumber.Seven, 'measureNumber7');
-mapNeumeToSbmufl(MeasureNumber.Eight, 'measureNumber8');
 mapNeumeToSbmufl(NoteIndicator.Ni, 'noteIndicatorNi');
 mapNeumeToSbmufl(NoteIndicator.Pa, 'noteIndicatorPa');
 mapNeumeToSbmufl(NoteIndicator.Vou, 'noteIndicatorVou');

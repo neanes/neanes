@@ -358,6 +358,6 @@ describe('getWarningMessages', () => {
   });
 
   it('gives the counted beats otherwise', () => {
-    expect(messagesOf(`^ ${beats(9)} |`)).toEqual(['noNumber']);
+    expect(messagesOf(`^ ${beats(9)} | g x`)).toEqual(['noNumber']);
   });
 });

@@ -420,6 +420,10 @@ export enum MeasureNumber {
   Six = 'Six',
   Seven = 'Seven',
   Eight = 'Eight',
+  Nine = 'Nine',
+  Ten = 'Ten',
+  Eleven = 'Eleven',
+  Twelve = 'Twelve',
 }
 
 export enum NoteIndicator {

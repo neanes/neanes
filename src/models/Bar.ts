@@ -151,4 +151,8 @@ export const measureNumberBeats: Record<MeasureNumber, number> = {
   [MeasureNumber.Six]: 6,
   [MeasureNumber.Seven]: 7,
   [MeasureNumber.Eight]: 8,
+  [MeasureNumber.Nine]: 9,
+  [MeasureNumber.Ten]: 10,
+  [MeasureNumber.Eleven]: 11,
+  [MeasureNumber.Twelve]: 12,
 };

@@ -6,7 +6,6 @@ import {
   GorgonNeume,
   Ison,
   MeasureBar,
-  MeasureNumber,
   ModeSign,
   Note,
   NoteIndicator,
@@ -53,9 +52,6 @@ describe('NeumeMappingsService', () => {
       expect(NeumeMappingService.getMapping(x)).toBeDefined(),
     );
     Object.values(MeasureBar).forEach((x) =>
-      expect(NeumeMappingService.getMapping(x)).toBeDefined(),
-    );
-    Object.values(MeasureNumber).forEach((x) =>
       expect(NeumeMappingService.getMapping(x)).toBeDefined(),
     );
     Object.values(NoteIndicator).forEach((x) =>

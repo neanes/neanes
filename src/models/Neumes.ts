@@ -417,6 +417,10 @@ export enum MeasureNumber {
   Six = 'Six',
   Seven = 'Seven',
   Eight = 'Eight',
+  Nine = 'Nine',
+  Ten = 'Ten',
+  Eleven = 'Eleven',
+  Twelve = 'Twelve',
 }
 
 export enum NoteIndicator {
@@ -460,6 +464,7 @@ export enum NeumeSelection {
   Tertiary = 'Tertiary',
 }
 
+// The signs the neume fonts draw. Beat numbers are text (see BeatNumbers).
 export type Neume =
   | QuantitativeNeume
   | TimeNeume
@@ -472,7 +477,6 @@ export type Neume =
   | RootSign
   | ModeSign
   | MeasureBar
-  | MeasureNumber
   | NoteIndicator
   | Ison
   | Tie

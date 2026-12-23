@@ -22,7 +22,7 @@ const fonts = ['Neanes', 'NeanesRTL', 'NeanesStathisSeries'];
 
 describe('beat numbers', () => {
   it('writes each number in digits', () => {
-    expect(Object.values(MeasureNumber).map(getBeatNumberText).sort()).toEqual([
+    expect(Object.values(MeasureNumber).map(getBeatNumberText)).toEqual([
       '2',
       '3',
       '4',
@@ -30,6 +30,10 @@ describe('beat numbers', () => {
       '6',
       '7',
       '8',
+      '9',
+      '10',
+      '11',
+      '12',
     ]);
   });
 

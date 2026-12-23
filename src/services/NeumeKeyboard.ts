@@ -31,6 +31,14 @@ export interface KeyboardMapping {
   acceptsLyricsOption?: AcceptsLyricsOption;
 }
 
+export interface MeasureNumberKeyboardMapping extends KeyboardMapping {
+  /** The key steps through them, then removes the number. */
+  measureNumbers: MeasureNumber[];
+}
+
+/** What a mapping reads of a key event. */
+type KeyPress = Pick<KeyboardEvent, 'code' | 'shiftKey'>;
+
 export class NeumeKeyboard {
   private readonly isonKey = 'KeyA';
   private readonly modifier1 = 'KeyS';
@@ -78,7 +86,7 @@ export class NeumeKeyboard {
   private tieKeyboardMap: KeyboardMapping[] = [];
   private accidentalKeyboardMap: KeyboardMapping[] = [];
   private hapliKeyboardMap: KeyboardMapping[] = [];
-  private measureNumberKeyboardMap: KeyboardMapping[] = [];
+  private measureNumberKeyboardMap: MeasureNumberKeyboardMapping[] = [];
   private isonKeyboardMap: KeyboardMapping[] = [];
   private tempoKeyboardMap: KeyboardMapping[] = [];
   private martyriaTempoKeyboardMap: KeyboardMapping[] = [];
@@ -871,37 +879,51 @@ export class NeumeKeyboard {
   private initMeasureNumberKeyboardMap() {
     this.measureNumberKeyboardMap.push({
       code: 'Digit2',
-      neume: MeasureNumber.Two,
+      measureNumbers: [MeasureNumber.Two],
     });
 
     this.measureNumberKeyboardMap.push({
       code: 'Digit3',
-      neume: MeasureNumber.Three,
+      measureNumbers: [MeasureNumber.Three],
     });
 
     this.measureNumberKeyboardMap.push({
       code: 'Digit4',
-      neume: MeasureNumber.Four,
+      measureNumbers: [MeasureNumber.Four],
     });
 
     this.measureNumberKeyboardMap.push({
       code: 'Digit5',
-      neume: MeasureNumber.Five,
+      measureNumbers: [MeasureNumber.Five],
     });
 
     this.measureNumberKeyboardMap.push({
       code: 'Digit6',
-      neume: MeasureNumber.Six,
+      measureNumbers: [MeasureNumber.Six],
     });
 
     this.measureNumberKeyboardMap.push({
       code: 'Digit7',
-      neume: MeasureNumber.Seven,
+      measureNumbers: [MeasureNumber.Seven],
     });
 
     this.measureNumberKeyboardMap.push({
       code: 'Digit8',
-      neume: MeasureNumber.Eight,
+      measureNumbers: [MeasureNumber.Eight],
+    });
+
+    this.measureNumberKeyboardMap.push({
+      code: 'Digit9',
+      measureNumbers: [MeasureNumber.Nine],
+    });
+
+    this.measureNumberKeyboardMap.push({
+      code: 'Digit1',
+      measureNumbers: [
+        MeasureNumber.Ten,
+        MeasureNumber.Eleven,
+        MeasureNumber.Twelve,
+      ],
     });
   }
 
@@ -1460,9 +1482,9 @@ export class NeumeKeyboard {
     });
   }
 
-  private findMapping(
-    mapping: KeyboardMapping[],
-    event: KeyboardEvent,
+  private findMapping<T extends KeyboardMapping>(
+    mapping: T[],
+    event: KeyPress,
     activeModifier: string | null,
   ) {
     return mapping.find(
@@ -1581,11 +1603,16 @@ export class NeumeKeyboard {
       this.martyriaTempoKeyboardMap.find((x) => x.neume === neume) ||
       this.fthoraKeyboardMap.find((x) => x.neumes?.includes(neume)) ||
       this.measureBarKeyboardMap.find((x) => x.neume === neume) ||
-      this.measureNumberKeyboardMap.find((x) => x.neume === neume) ||
       this.martyriaConfigKeyboardMap.find((x) => x.note === neume) ||
       this.vocalExpressionKeyboardMap.find((x) => x.neume === neume) ||
       this.tieKeyboardMap.find((x) => x.neumes?.includes(neume)) ||
       this.quantitativeNeumeKeyboardMap.find((x) => x.neume === neume)
+    );
+  }
+
+  public findMappingForMeasureNumber(number: MeasureNumber) {
+    return this.measureNumberKeyboardMap.find((x) =>
+      x.measureNumbers.includes(number),
     );
   }
 
@@ -1626,7 +1653,7 @@ export class NeumeKeyboard {
   }
 
   public findMeasureNumberMapping(
-    event: KeyboardEvent,
+    event: KeyPress,
     activeModifier: string | null,
   ) {
     return this.findMapping(

@@ -107,7 +107,7 @@
     "numberCutShort_few": "Un alt număr apare înainte ca acești {{count}} timpi să fie compleți.",
     "numberCutShort_many": "Un alt număr apare înainte ca acești {{count}} de timpi să fie compleți.",
     "numberCutShort_other": "Un alt număr apare înainte ca acești {{count}} de timpi să fie compleți.",
-    "noNumber": "Numărul de timpi trebuie să fie întreg, de la 2 la 8, dar această măsură are {{beats}} timpi.",
+    "noNumber": "Numărul de timpi trebuie să fie întreg, de la 2 la {{max}}, dar această măsură are {{beats}} timpi.",
     "notWhole": "Timpii acestei măsuri nu dau un număr întreg: {{beats}}.",
     "oddBeats": "Măsurile fără număr au 2 timpi, dar aici totalul este {{beats}}.",
     "heldOverBar": "Măsurile fără număr au 2 timpi, dar o neumă este ținută peste locul barei, iar totalul devine {{beats}}.",

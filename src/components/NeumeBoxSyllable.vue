@@ -627,7 +627,7 @@ const tieStyle = computed(() => {
   opacity: 0.35;
 }
 
-/* A measure without a number: its beats are not a whole 2 to 8. */
+/* A measure without a number: its beats are not a whole 2 to 12. */
 .uncounted-number {
   position: absolute;
   inset-inline-start: 0;

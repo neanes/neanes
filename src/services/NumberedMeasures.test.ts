@@ -24,6 +24,7 @@ import { applyBarChanges, getOwnedBar } from './BarEditing';
 import { applyStaffBarSlots, getLastBarAnalysis } from './BarPass';
 import { getNumberBars } from './BarSettlement';
 import type { BeatBoundary } from './BeatCounting';
+import { getBeatNumberText } from './BeatNumbers';
 import {
   createBarChangeCommands,
   createNumberedMeasureCommands,
@@ -31,6 +32,7 @@ import {
 import { getRemovalChanges } from './elementRemoval';
 import { CommandFactory } from './history/CommandService';
 import { getWarningAnchors } from './MeasureFeedback';
+import { getNextMeasureNumber } from './MeasureNumbers';
 import type { MeasureFix, NumberedMeasureEdit } from './NumberedMeasures';
 import {
   deleteNumberedBar,
@@ -48,7 +50,7 @@ import { SaveService } from './SaveService';
 
 const after = (index: number): BeatBoundary => ({ index, position: 'after' });
 const { MeasureEdge, Subdivision } = BarRole;
-const { Two, Three, Four } = MeasureNumber;
+const { Two, Three, Four, Nine, Ten, Eleven, Twelve } = MeasureNumber;
 
 interface Spec {
   neume?: QuantitativeNeume;
@@ -67,6 +69,12 @@ function n({ neume, time, bar, number }: Spec = {}) {
 }
 
 const isons = (count: number) => Array.from({ length: count }, () => n());
+// A neume that takes half a beat from the one before it.
+const offbeat = () => {
+  const note = n();
+  note.gorgonNeume = GorgonNeume.Gorgon_Top;
+  return note;
+};
 
 // "^" starts a measure and "|" is any other measure edge; "|^" is both.
 function barText(bar: Bar | null) {
@@ -78,13 +86,6 @@ function barText(bar: Bar | null) {
   }
   return (bar.startOnly ? '' : '|') + (bar.startsMeasure ? '^' : '');
 }
-
-const numberText: Partial<Record<MeasureNumber, string>> = {
-  [MeasureNumber.Two]: '2',
-  [MeasureNumber.Three]: '3',
-  [MeasureNumber.Four]: '4',
-  [MeasureNumber.Eight]: '8',
-};
 
 /** A document in the Simonos Petras style, with edits as the editor does them. */
 function document(elements: ScoreElement[]) {
@@ -184,7 +185,8 @@ function document(elements: ScoreElement[]) {
       raw()
         .map((element) => {
           const { measureNumber, barInside } = element as NoteElement;
-          const number = measureNumber == null ? '' : numberText[measureNumber];
+          const number =
+            measureNumber == null ? '' : getBeatNumberText(measureNumber);
           const inside =
             element instanceof NoteElement ? barText(barInside) : '';
           const letter = element instanceof NoteElement ? 'x' : 'm';
@@ -261,6 +263,36 @@ describe('typing a number', () => {
     expect(score.text()).toBe('x^ 4x x x x| x');
     score.type(1, Two);
     expect(score.text()).toBe('x^ 2x x| x x x');
+  });
+
+  it.each([
+    [9, Nine],
+    [10, Ten],
+    [11, Eleven],
+    [12, Twelve],
+  ])('makes a measure of %i beats', (beats, number) => {
+    const xs = (count: number) => Array(count).fill('x').join(' ');
+    const typed = document(isons(14));
+    typed.type(0, number);
+    expect(typed.text()).toBe(`^${beats}${xs(beats)}| ${xs(14 - beats)}`);
+    expect(typed.measures()).toMatchObject([{ beats, warnings: [] }]);
+
+    const marked = document(isons(14));
+    marked.mark(0, beats - 1);
+    expect(marked.text()).toBe(typed.text());
+  });
+
+  it('steps through 10, 11 and 12 with one key, then removes the measure', () => {
+    const score = document(isons(13));
+    const press = () => {
+      const { measureNumber } = score.list.elements[0] as NoteElement;
+      score.type(0, getNextMeasureNumber(measureNumber, [Ten, Eleven, Twelve]));
+      return score.text();
+    };
+    expect(press()).toBe('^10x x x x x x x x x x| x x x');
+    expect(press()).toBe('^11x x x x x x x x x x x| x x');
+    expect(press()).toBe('^12x x x x x x x x x x x x| x');
+    expect(press()).toBe('x x x x x x x x x x x x x');
   });
 
   it('keeps the end where the next measure is in the way', () => {
@@ -348,31 +380,32 @@ describe('Bar on several neumes', () => {
   });
 
   it('asks for a number when the beats allow none', () => {
-    const score = document(isons(12));
-    score.mark(0, 8);
-    expect(score.text()).toBe('^x x x x x x x x x| x x x');
-    expect(score.warnings()).toEqual(['noNumber']);
+    const score = document([...isons(3), offbeat(), n()]);
+    score.mark(0, 2);
+    expect(score.text()).toBe('^x x x| x x');
+    expect(score.warnings()).toContain('noNumber');
     const [first] = score.list.elements as NoteElement[];
     expect(first.needsMeasureNumber).toBe(true);
 
-    score.mark(0, 8);
-    expect(score.text()).toBe(Array(12).fill('x').join(' '));
+    score.mark(0, 2);
+    expect(score.text()).toBe('x x x x x');
     expect(first.needsMeasureNumber).toBe(false);
   });
 
   it('draws the number once the beats allow one', () => {
-    const score = document(isons(12));
+    const score = document([...isons(9), offbeat(), n()]);
     score.mark(0, 8);
+    expect(score.text()).toBe('^x x x x x x x x x| x x');
     const { commandService } = score.workspace;
     commandService.execute(
       new CommandFactory<ScoreElement>().create('remove-from-collection', {
         collection: score.workspace.score.staff.elements,
-        element: score.workspace.score.staff.elements[4],
+        element: score.workspace.score.staff.elements[9],
       }),
     );
     score.layout();
     const [first] = score.list.elements as NoteElement[];
-    expect(first.computedMeasureNumber).toBe(MeasureNumber.Eight);
+    expect(first.computedMeasureNumber).toBe(Nine);
     expect(score.warnings()).toEqual([]);
   });
 
@@ -604,13 +637,11 @@ describe('a two-beat measure held over its bar', () => {
     expect(marked.text()).toBe(fixed.text());
   });
 
-  it('offers no number with no glyph for its beats', () => {
+  it('can be numbered up to 12 beats', () => {
     const score = document([n(), ...Array.from({ length: 5 }, held), n()]);
-    const measure = heldMeasure(score);
-    expect(measure.beats).toBe(12);
-    expect(
-      getMeasureFixes(score.analysis(), measure).map(({ change }) => change),
-    ).toEqual(['held']);
+    score.fit('number', heldMeasure(score));
+    expect(score.text()).toBe('^12x x x x x x x|');
+    expect(score.warnings()).toEqual([]);
   });
 });
 
@@ -653,15 +684,21 @@ describe('inserting', () => {
   });
 
   it('goes inside a measure that can still get a number', () => {
-    const offbeat = n();
-    offbeat.gorgonNeume = GorgonNeume.Gorgon_Top;
-    const score = document([n(), n(), offbeat]);
+    const score = document([n(), n(), offbeat()]);
     score.mark(0, 1);
     expect(score.text()).toBe('^x x| x');
     expect(score.warnings()).toContain('noNumber');
 
     score.typeAfter(1);
     expect(score.text()).toBe('^x x x| x');
+  });
+
+  it('goes inside one of 8 to 12 beats that can still get a number', () => {
+    const score = document([...isons(9), offbeat()]);
+    score.mark(0, 8);
+    expect(score.measures()[0].beats).toBe(8.5);
+    score.typeAfter(8);
+    expect(score.text()).toBe('^x x x x x x x x x x| x');
   });
 
   it('goes before a measure when it is after the bar that starts it', () => {
@@ -686,7 +723,7 @@ describe('fitPastedMeasures', () => {
     elements
       .map(
         ({ measureNumber, barAfter }) =>
-          `${measureNumber === null ? '' : numberText[measureNumber]}x${barText(barAfter)}`,
+          `${measureNumber === null ? '' : getBeatNumberText(measureNumber)}x${barText(barAfter)}`,
       )
       .join(' ');
 

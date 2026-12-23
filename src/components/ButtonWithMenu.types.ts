@@ -1,7 +1,7 @@
-import type { Neume } from '@/models/Neumes';
+import type { MeasureNumber, Neume } from '@/models/Neumes';
 
 export interface ButtonWithMenuOption {
   icon?: string;
   text?: string;
-  neume: Neume | Neume[];
+  neume: Neume | MeasureNumber | (Neume | MeasureNumber)[];
 }

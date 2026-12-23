@@ -107,7 +107,7 @@
     "numberCutShort_few": "Another number comes before these {{count}} beats are complete.",
     "numberCutShort_many": "Another number comes before these {{count}} beats are complete.",
     "numberCutShort_other": "Another number comes before these {{count}} beats are complete.",
-    "noNumber": "A beat number must be a whole number from 2 to 8, but this measure has {{beats}} beats.",
+    "noNumber": "A beat number must be a whole number from 2 to {{max}}, but this measure has {{beats}} beats.",
     "notWhole": "The beats of this measure do not add up to a whole number: {{beats}}.",
     "oddBeats": "Measures without a number have 2 beats, but here the total is {{beats}}.",
     "heldOverBar": "Measures without a number have 2 beats, but a neume is held over where the bar would go, making {{beats}}.",

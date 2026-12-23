@@ -1,6 +1,6 @@
 import { measureNumberBeats } from '@/models/Bar';
 import type { NoteElement, ScoreElement } from '@/models/Element';
-import { MeasureNumber } from '@/models/Neumes';
+import type { MeasureNumber } from '@/models/Neumes';
 import type { PageSetup } from '@/models/PageSetup';
 
 import type { BarChange, BarList } from './BarEditing';
@@ -41,6 +41,7 @@ import {
   isMarkedMeasureSpan,
   isMeasureBreak,
   lowerBound,
+  MAX_MEASURE_BEATS,
 } from './MeasureDerivation';
 import { findMeasureAtElement, findMeasuresAroundBar } from './MeasureFeedback';
 import type { MeasureNumberChange } from './MeasureNumbers';
@@ -239,7 +240,7 @@ export function toggleTypedNumber(
  * Bar (Ctrl/Cmd+B) on the selected elements start..end (inclusive): makes
  * their neumes a marked measure (see getMeasureExtent), or removes the
  * measure they already are. Its number is the count of their beats, or none
- * if that is not a whole 2 to 8.
+ * if that is not a whole 2 to 12.
  */
 export function toggleNumberedMeasure(
   list: BarList,
@@ -273,7 +274,7 @@ export function toggleNumberedMeasure(
 }
 
 // Makes `extent` a marked measure, numbered on `note`, its first, with the
-// count of its beats if that is a whole 2 to 8. The measures it overlaps lose
+// count of its beats if that is a whole 2 to 12. The measures it overlaps lose
 // their numbers.
 function markNumberedMeasure(
   list: BarList,
@@ -515,9 +516,7 @@ export function insertsBeforeBar(
     return false;
   }
   // One that needs a number can get one while it has fewer than the most.
-  const most = measure.needsNumber
-    ? measureNumberBeats[MeasureNumber.Eight]
-    : 0;
+  const most = measure.needsNumber ? MAX_MEASURE_BEATS : 0;
   return measure.beats < (measure.expectedBeats ?? most);
 }
 

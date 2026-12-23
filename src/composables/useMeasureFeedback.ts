@@ -254,6 +254,7 @@ export function useMeasureFeedback(
           case 'noNumber':
             return t(($) => $.toolbar.measureFeedback.noNumber, {
               ns: 'toolbar',
+              max: MAX_MEASURE_BEATS,
               beats: getBeatsLabel(measure),
             });
           case 'oddBeats':

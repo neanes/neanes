@@ -23,6 +23,7 @@ import {
   getCountedMeasureNumbers,
   getDrawnMeasureNumbers,
   getMeasureNumberMovesForRemoval,
+  getNextMeasureNumber,
 } from './MeasureNumbers';
 
 function n(spec: { bar?: boolean; number?: MeasureNumber } = {}) {
@@ -71,6 +72,26 @@ function drawn(elements: ScoreElement[], style: MeasureNumberStyle) {
   );
 }
 
+describe('getNextMeasureNumber', () => {
+  const { Four, Nine, Ten, Eleven, Twelve } = MeasureNumber;
+
+  it('steps through the numbers of a key', () => {
+    const key = [Ten, Eleven, Twelve];
+    expect(getNextMeasureNumber(null, key)).toBe(Ten);
+    expect(getNextMeasureNumber(Four, key)).toBe(Ten);
+    expect(getNextMeasureNumber(Ten, key)).toBe(Eleven);
+    expect(getNextMeasureNumber(Eleven, key)).toBe(Twelve);
+    // Choosing the current number removes it.
+    expect(getNextMeasureNumber(Twelve, key)).toBe(Twelve);
+  });
+
+  it('always gives the number of a key with one', () => {
+    expect(getNextMeasureNumber(null, [Nine])).toBe(Nine);
+    expect(getNextMeasureNumber(Ten, [Nine])).toBe(Nine);
+    expect(getNextMeasureNumber(Nine, [Nine])).toBe(Nine);
+  });
+});
+
 describe('getDrawnMeasureNumbers', () => {
   const typed = () => [
     n(),
@@ -114,6 +135,20 @@ describe('getDrawnMeasureNumbers', () => {
     ]);
   });
 
+  it.each([
+    [9, MeasureNumber.Nine],
+    [10, MeasureNumber.Ten],
+    [11, MeasureNumber.Eleven],
+    [12, MeasureNumber.Twelve],
+    [13, null],
+  ])('draws the count of a measure of %i beats', (beats, number) => {
+    const elements = Array.from({ length: beats }, () => n());
+    elements[0].measureNumber = MeasureNumber.Two;
+    elements[beats - 1].barAfter = createBar(BarRole.MeasureEdge);
+
+    expect(drawn(elements, KARAS)[0]).toBe(number);
+  });
+
   it('draws the counted beats for typed numbers only', () => {
     const elements = [
       n(),
@@ -128,7 +163,7 @@ describe('getDrawnMeasureNumbers', () => {
     ];
 
     // The 7 sits mid-measure and draws its measure's 4 beats; the 2 is in a
-    // single-beat measure, which has no glyph; the 5 is in an open measure
+    // single-beat measure, which has no number; the 5 is in an open measure
     // and draws its 2 beats so far.
     expect(drawn(elements, KARAS)).toEqual([
       null,
@@ -415,7 +450,7 @@ describe('bars on both sides of a typed measure', () => {
     expect(elements[1].drawnMeasureNumber).toBe(MeasureNumber.Three);
   });
 
-  it('marks counted numbers that have no glyph or no measure', () => {
+  it('marks counted numbers that have no count to draw or no measure', () => {
     const elements = [
       n({ number: MeasureNumber.Two }),
       n({ number: MeasureNumber.Two, bar: true }),

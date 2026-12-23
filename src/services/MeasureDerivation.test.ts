@@ -328,12 +328,17 @@ describe('deriveMeasures, only unusual measures marked', () => {
   });
 
   it('needs a number where a marked measure has no usual beats', () => {
-    const needs = (pattern: string) =>
-      measuresOf(notes(pattern), '^').map((m) => [m.needsNumber, m.warnings]);
+    const needs = (pattern: string, ...next: NoteElement[]) =>
+      measuresOf([...notes(pattern), ...next], '^').map((m) => [
+        m.needsNumber,
+        m.warnings,
+      ]);
 
     expect(needs('x |')).toEqual([[false, []]]);
     expect(needs('x x x |')).toEqual([[false, []]]);
-    expect(needs('x x x x x x x x x |')).toEqual([[true, ['noNumber']]]);
+    expect(needs('x x x x x x x x x x x x |')).toEqual([[false, []]]);
+    // The gorgon takes half a beat from the measure.
+    expect(needs('x x x |', clashingGorgon())[0]).toEqual([true, ['noNumber']]);
   });
 
   it('closes a waiting number where its beats run out', () => {

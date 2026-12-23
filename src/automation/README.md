@@ -138,7 +138,7 @@ both ends, the first with `barAfterStartsMeasure`. A bar that only starts a
 measure also has `barAfterStartOnly`, which hides it in styles with bars only
 at the end. A stored bar before the number's beats run out ends the measure
 there, with a warning in the editor. Without a number, two such bars mark a
-measure whose beats are drawn if they are a whole 2 to 8.
+measure whose beats are drawn if they are a whole 2 to 12.
 
 Layout moves a drawn number left when it would touch its own neume or marks,
 except in Melkite RTL scores. Setting `measureNumberOffsetX` or

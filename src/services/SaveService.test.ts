@@ -541,6 +541,25 @@ describe('SaveService font styles', () => {
     expect(defaultParagraphStyle.fontStyle).toBe('Italic');
   });
 
+  it('keeps every beat number', () => {
+    const numbers = Object.values(MeasureNumber);
+    const score = new Score();
+    score.staff.elements = numbers.map((number) => {
+      const note = new NoteElement();
+      note.quantitativeNeume = QuantitativeNeume.Ison;
+      note.measureNumber = number;
+      return note;
+    });
+
+    const loaded = SaveService.LoadScoreFromJson(
+      JSON.parse(JSON.stringify(SaveService.SaveScoreToJson(score))),
+    );
+
+    expect(
+      loaded.staff.elements.map((note) => (note as NoteElement).measureNumber),
+    ).toEqual(numbers);
+  });
+
   it('gives scores without the Beat Number style one like the old glyphs', () => {
     const plain = loadLegacyBuiltInStyle(
       BUILT_IN_PARAGRAPH_STYLE_IDS.BeatNumber,

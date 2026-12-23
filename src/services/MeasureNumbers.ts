@@ -51,14 +51,27 @@ export function numbersAreHidden(style: MeasureNumberStyle) {
   return numbersStartMeasures(style) && !style.barPrintBeatNumbers;
 }
 
-/** The number for a count of beats, if it is a whole 2 to 8. */
+/** The number for a count of beats, if it is a whole 2 to 12. */
 export function getNumberForBeats(beats: Beats) {
   return beats == null ? null : (beatsToNumber.get(beats) ?? null);
 }
 
-/** The number a measure's count draws, if there is a glyph for it. */
+/** The number a measure's count draws, if there is a number for it. */
 function countedNumber(measure: Measure) {
   return getNumberForBeats(measure.beats);
+}
+
+/**
+ * The number to choose on a note when a key that has `numbers` is pressed: the
+ * one after the current number, or the first. After the last it is the current
+ * number again, since choosing that removes it.
+ */
+export function getNextMeasureNumber(
+  current: MeasureNumber | null,
+  numbers: readonly MeasureNumber[],
+) {
+  const index = current == null ? -1 : numbers.indexOf(current);
+  return numbers[Math.min(index + 1, numbers.length - 1)];
 }
 
 /** A typed number to write on a note (null removes it). */
@@ -73,11 +86,11 @@ export interface MeasureNumberChange {
  * - Where numbers are typed (see beatNumbersAreCounted), a typed number draws
  *   as typed, or not at all where numbers are hidden (see numbersAreHidden).
  *   A marked measure without one draws its count on its first note, if that
- *   is a whole 2 to 8.
+ *   is a whole 2 to 12.
  * - Where they are counted, a typed number asks for its measure's count: it
  *   draws the beats of the measure the note starts in, whatever was typed,
- *   when the count is a whole 2 to 8 (the numbers there are glyphs for). An
- *   open measure draws its count so far.
+ *   when the count is a whole 2 to 12 (the numbers there are). An open
+ *   measure draws its count so far.
  *
  * Only the measures holding notes in [from, to) are read, so incremental
  * layout pays for the notes it redoes.

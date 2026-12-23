@@ -20,6 +20,18 @@ import { NeumeKeyboard } from './NeumeKeyboard';
 import { generateNeumeKeyboardDocumentation } from './NeumeKeyboardDocumentation';
 
 describe('NeumeKeyboard', () => {
+  it('has a digit for each measure number, with 10 to 12 on 1', () => {
+    const { Nine, Ten, Eleven, Twelve } = MeasureNumber;
+    const press = (code: string, shiftKey = false) =>
+      new NeumeKeyboard().findMeasureNumberMapping({ code, shiftKey }, null)
+        ?.measureNumbers;
+
+    expect(press('Digit9')).toEqual([Nine]);
+    expect(press('Digit1')).toEqual([Ten, Eleven, Twelve]);
+    // Shift+9 sets where lyrics are accepted.
+    expect(press('Digit9', true)).toBeUndefined();
+  });
+
   it('keeps the keyboard reference synchronized with the mappings', async () => {
     const startMarker = '<!-- BEGIN GENERATED KEYBOARD REFERENCE -->';
     const endMarker = '<!-- END GENERATED KEYBOARD REFERENCE -->';
@@ -235,11 +247,11 @@ describe('NeumeKeyboard', () => {
         expect(keyboard.findMappingForNeume(x)?.neume).toBe(x);
       });
 
-    Object.values(MeasureNumber)
-      .filter((x) => !exceptions.includes(x))
-      .forEach((x) => {
-        expect(keyboard.findMappingForNeume(x)?.neume).toBe(x);
-      });
+    Object.values(MeasureNumber).forEach((x) => {
+      expect(keyboard.findMappingForMeasureNumber(x)?.measureNumbers).toContain(
+        x,
+      );
+    });
 
     Object.values(Ison)
       .filter((x) => !exceptions.includes(x))

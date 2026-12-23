@@ -3549,7 +3549,13 @@ export class LayoutService {
         measureBarWidthMap,
       );
 
-      const noteInkBox = this.getOverlayBoundsFromBoxes(collisionBoxes);
+      const noteInkBox = this.getOverlayBoundsFromBoxes(
+        this.getDrawnNoteBoxes(
+          noteElement,
+          collisionBoxes,
+          pageSetup.neumeDefaultFontSize,
+        ),
+      );
       const noteAdvanceBox = this.getNoteOverlayAdvanceBox(
         noteElement,
         measureBarWidthMap,
@@ -3673,6 +3679,27 @@ export class LayoutService {
     };
   }
 
+  // A note's collision boxes with its beat number where it is drawn, not where
+  // spacing reserves room. A number placed by the user reserves no shift and is
+  // drawn at its box.
+  private static getDrawnNoteBoxes(
+    note: NoteElement,
+    boxes: NoteGlyphBox[],
+    neumeSize: number,
+  ) {
+    const offset =
+      Math.max(
+        0,
+        note.computedMeasureNumberReservedShift -
+          note.computedMeasureNumberShift,
+      ) * neumeSize;
+    return boxes.map((box) =>
+      box.collisionKind === 'beatNumber'
+        ? { ...box, left: box.left + offset, right: box.right + offset }
+        : box,
+    );
+  }
+
   // Finished-line obstacles use the rendered glyph origins, including barline
   // spacing. They are separate from the geometry used to break musical lines.
   private static getReferenceMarkerObstacles(
@@ -3697,29 +3724,15 @@ export class LayoutService {
         this.getMeasureBarOwnerWidth(owner) +
         (transferred ? 0 : owner.computedMeasureBarRightTrailingSpacing);
       boxes = isNote
-        ? this.getNoteCollisionGlyphBoxes(
+        ? this.getDrawnNoteBoxes(
             owner as NoteElement,
-            pageSetup,
-            measureBarWidthMap,
-          ).map((box) => {
-            if (box.collisionKind !== 'beatNumber') {
-              return box;
-            }
-            // The number is drawn here, not where spacing reserves room. One
-            // placed by the user reserves no shift and is drawn at its box.
-            const note = owner as NoteElement;
-            const offset =
-              Math.max(
-                0,
-                note.computedMeasureNumberReservedShift -
-                  note.computedMeasureNumberShift,
-              ) * size;
-            return {
-              ...box,
-              left: box.left + offset,
-              right: box.right + offset,
-            };
-          })
+            this.getNoteCollisionGlyphBoxes(
+              owner as NoteElement,
+              pageSetup,
+              measureBarWidthMap,
+            ),
+            size,
+          )
         : this.getMartyriaCollisionGlyphBoxes(
             owner as MartyriaElement,
             pageSetup,

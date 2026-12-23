@@ -2607,6 +2607,16 @@ describe('beat number layout', () => {
     expect(note.computedMeasureNumberShift).toBe(0);
     // Spacing still has the room it reserved.
     expect(note.computedMeasureNumberBox).toEqual(box);
+    const reserved = LayoutService['getNoteCollisionGlyphBoxes'](
+      note,
+      setup,
+      bars,
+    );
+    const drawn = LayoutService['getDrawnNoteBoxes'](note, reserved, size);
+    expect(drawn.at(-1)!.left - reserved.at(-1)!.left).toBeCloseTo(
+      shift * size,
+    );
+    expect(drawn.slice(0, -1)).toEqual(reserved.slice(0, -1));
 
     // Aligned again without the high ison, as after an edit.
     align(note);

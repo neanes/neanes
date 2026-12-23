@@ -23,10 +23,8 @@ describe('NeumeKeyboard', () => {
   it('has a digit for each measure number, with 10 to 12 on 1', () => {
     const { Nine, Ten, Eleven, Twelve } = MeasureNumber;
     const press = (code: string, shiftKey = false) =>
-      new NeumeKeyboard().findMeasureNumberMapping(
-        { code, shiftKey } as KeyboardEvent,
-        null,
-      )?.measureNumbers;
+      new NeumeKeyboard().findMeasureNumberMapping({ code, shiftKey }, null)
+        ?.measureNumbers;
 
     expect(press('Digit9')).toEqual([Nine]);
     expect(press('Digit1')).toEqual([Ten, Eleven, Twelve]);

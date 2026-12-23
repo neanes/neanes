@@ -468,7 +468,7 @@ export function generateNeumeKeyboardDocumentation(
     '',
     renderMappingTable('Bar Types', source.measureBarMappings),
     renderMeasureNumberTable(source.measureNumberMappings),
-    `${renderShortcutForCode('Digit1')} steps through 10, 11, and 12, then removes the number. Each of the other keys removes its number when you press it again.`,
+    `${renderShortcutForCode('Digit1')} steps through 10, 11, and 12, then removes the number. Each of the other keys removes its number when you press it again. In the Karas style, Neanes counts the number, so any of these keys adds it, and any of them removes it.`,
     '',
     'In the Simonos Petras style, a measure number starts a measure of that many beats at its neume, and the bar that ends it appears by itself.',
   ];

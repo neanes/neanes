@@ -345,7 +345,7 @@ In the Bars Only style, the shortcuts below choose the type of the bar. They add
 | <span class="neume" aria-hidden="true"><span class="beat-number"><span>11</span></span>&#xe000;</span> | Measure number eleven | <kbd>1</kbd> twice       |
 | <span class="neume" aria-hidden="true"><span class="beat-number"><span>12</span></span>&#xe000;</span> | Measure number twelve | <kbd>1</kbd> three times |
 
-<kbd>1</kbd> steps through 10, 11, and 12, then removes the number. Each of the other keys removes its number when you press it again.
+<kbd>1</kbd> steps through 10, 11, and 12, then removes the number. Each of the other keys removes its number when you press it again. In the Karas style, Neanes counts the number, so any of these keys adds it, and any of them removes it.
 
 In the Simonos Petras style, a measure number starts a measure of that many beats at its neume, and the bar that ends it appears by itself.
 <!-- END GENERATED KEYBOARD REFERENCE -->

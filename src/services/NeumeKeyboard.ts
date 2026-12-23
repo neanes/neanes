@@ -36,6 +36,9 @@ export interface MeasureNumberKeyboardMapping extends KeyboardMapping {
   measureNumbers: MeasureNumber[];
 }
 
+/** What a mapping reads of a key event. */
+type KeyPress = Pick<KeyboardEvent, 'code' | 'shiftKey'>;
+
 export class NeumeKeyboard {
   private readonly isonKey = 'KeyA';
   private readonly modifier1 = 'KeyS';
@@ -1481,7 +1484,7 @@ export class NeumeKeyboard {
 
   private findMapping<T extends KeyboardMapping>(
     mapping: T[],
-    event: KeyboardEvent,
+    event: KeyPress,
     activeModifier: string | null,
   ) {
     return mapping.find(
@@ -1650,7 +1653,7 @@ export class NeumeKeyboard {
   }
 
   public findMeasureNumberMapping(
-    event: KeyboardEvent,
+    event: KeyPress,
     activeModifier: string | null,
   ) {
     return this.findMapping(

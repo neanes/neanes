@@ -1,5 +1,4 @@
 import { barTypesAreChosen, cloneBar } from '@/models/Bar';
-import type { ScoreElement } from '@/models/Element';
 import type { Footnote } from '@/models/Footnote';
 import type { PageSetup } from '@/models/PageSetup';
 
@@ -23,9 +22,19 @@ import {
   styleChangesNumbers,
 } from './MeasureNumbers';
 import { fitPastedMeasures } from './NumberedMeasures';
+import { takeStartBarAbove } from './WholeMeasures';
 
 /** The bar style a passage was copied from. */
 export type CopiedStyle = ReturnType<typeof pickBarStyle>;
+
+/** A copied passage and the bar that goes before it (see needsStartBar). */
+export interface CopiedPassage extends BarList {
+  /**
+   * Whether the start bar goes after the first element, a martyria, instead:
+   * where the style it came from drew it.
+   */
+  startBarFollowsFirst?: boolean;
+}
 
 /**
  * Copies of the edge bars that belong to a martyria in a copied passage (see
@@ -51,7 +60,7 @@ export function getBroughtMartyriaBars(
 // the style `next`, as with a style change (see createBarStyleChangeCommands).
 // Changes `passage`, and returns the footnotes changed the same way.
 function fitCopiedBars(
-  passage: BarList | null,
+  passage: CopiedPassage | null,
   footnotes: Footnote[],
   previous: CopiedStyle | null,
   next: BarDrawingStyle,
@@ -73,6 +82,9 @@ function fitCopiedBars(
     !changesNumbers &&
     !dropsSubdivisions
   ) {
+    if (passage !== null) {
+      takeStartBarAbove(passage);
+    }
     return footnotes;
   }
   const bodies = footnotes.map((footnote) =>
@@ -83,6 +95,13 @@ function fitCopiedBars(
     const numberChanges = changesNumbers
       ? getNumberChangesForStyle(list, previous, next)
       : [];
+    // The bar above the first neume divides its beats, so the numbers are
+    // counted with it. It stays where numbers start measures, as none can start
+    // one inside a neume.
+    if (list === passage && !numbersStartMeasures(next)) {
+      takeStartBarAbove(passage);
+    }
+    const startBar = list.startBar;
     const barChanges = convertToBarsOnly
       ? getCopiedBarChanges(list, previous, next, {
           isPassage: list === passage,
@@ -92,6 +111,13 @@ function fitCopiedBars(
       Object.assign(change.note, getNumberValues(change));
     }
     applyBarChanges(barChanges);
+    if (list === passage && startBar !== null && passage.startBar === null) {
+      // It moved after the martyria, but is only used if it is needed.
+      const [first] = passage.elements;
+      passage.startBar = first.barAfter;
+      passage.startBarFollowsFirst = true;
+      first.barAfter = null;
+    }
     if (dropsOverrides) {
       dropOverrides(list);
     }
@@ -105,11 +131,12 @@ function fitCopiedBars(
 /**
  * Makes the bars and numbers of a copied passage fit the score of the style
  * `next` that it is about to be pasted into: into `destination` at `index`,
- * before the bar there if `beforeBar`. Changes `elements`, and returns the
+ * before the bar there if `beforeBar`. The start bar of the passage is the one
+ * that goes with it (see CopiedPassage). Changes `passage`, and returns the
  * footnotes changed the same way.
  */
 export function fitCopiedMeasures(
-  elements: readonly ScoreElement[],
+  passage: CopiedPassage,
   footnotes: Footnote[],
   previous: CopiedStyle | null,
   next: BarDrawingStyle,
@@ -119,14 +146,11 @@ export function fitCopiedMeasures(
     beforeBar,
   }: { destination: BarList; index: number; beforeBar: boolean },
 ): Footnote[] {
-  const bodies = fitCopiedBars(
-    { elements: [...elements], startBar: null },
-    footnotes,
-    previous,
-    next,
-  );
+  const bodies = fitCopiedBars(passage, footnotes, previous, next);
   if (numbersStartMeasures(next)) {
-    fitPastedMeasures(elements, destination, index, beforeBar);
+    // The numbers place the bars.
+    passage.startBar = null;
+    fitPastedMeasures(passage.elements, destination, index, beforeBar);
   }
   return bodies;
 }

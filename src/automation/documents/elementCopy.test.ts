@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { reactive, toRaw } from 'vue';
 
-import { BarRole, BarStylePreset, createBar } from '@/models/Bar';
+import { BarHeight, BarRole, BarStylePreset, createBar } from '@/models/Bar';
 import {
   AlternateLineElement,
   AnnotationElement,
@@ -384,6 +384,115 @@ describe('copying staff ranges', () => {
     ]);
     expect(copied(None, Karas)[0]).toBeNull();
     expect(copied(Karas, None)[0]).toBeNull();
+  });
+
+  it('copies whole measures with the bar before them', () => {
+    const source = workspace();
+    const destination = workspace();
+    const notes = () => {
+      return Array.from({ length: 3 }, () => {
+        const note = new NoteElement();
+        note.quantitativeNeume = QuantitativeNeume.Ison;
+        return note;
+      });
+    };
+    for (const { score } of [source, destination]) {
+      applyBarStylePreset(score.pageSetup, BarStylePreset.Karas);
+      score.staff.elements = notes();
+    }
+    for (const index of [0, 1]) {
+      source.score.staff.elements[index].barAfter = createBar(
+        BarRole.MeasureEdge,
+      );
+    }
+    const before = saved(destination);
+
+    applyElementEdits(
+      destination,
+      planElementCopy(source, destination, { start: 1, end: 2, index: 1 }),
+    );
+    const bars = destination.score.staff.elements.map(
+      ({ barAfter }) => barAfter !== null,
+    );
+    expect(bars).toEqual([true, true, false, false]);
+    destination.commandService.undo();
+    expect(saved(destination)).toBe(before);
+  });
+
+  it.each([
+    'after a martyria',
+    'after a subdivision and a martyria',
+    'above the next neume',
+  ])('copies whole measures with a closing bar %s', (place) => {
+    const isAbove = place === 'above the next neume';
+    const source = workspace();
+    const destination = workspace();
+    const note = (neume = QuantitativeNeume.Ison) => {
+      const element = new NoteElement();
+      element.quantitativeNeume = neume;
+      return element;
+    };
+    for (const { score } of [source, destination]) {
+      applyBarStylePreset(score.pageSetup, BarStylePreset.Karas);
+      score.pageSetup.barHeight = isAbove ? BarHeight.Half : BarHeight.Full;
+      score.staff.elements = [note(), note()];
+    }
+    const { elements } = source.score.staff;
+    const edge = createBar(BarRole.MeasureEdge);
+    elements[0].barAfter = edge;
+    if (isAbove) {
+      const next = note(QuantitativeNeume.RunningElaphron);
+      next.barInside = edge;
+      elements.push(next);
+    } else {
+      const martyria = new MartyriaElement();
+      martyria.barAfter = edge;
+      elements.push(martyria, note());
+    }
+    if (place === 'after a subdivision and a martyria') {
+      elements[1].barAfter = createBar(BarRole.Subdivision);
+    }
+
+    applyElementEdits(
+      destination,
+      planElementCopy(source, destination, { start: 1, end: 2, index: 1 }),
+    );
+    const roles = destination.score.staff.elements.map(
+      ({ barAfter }) => barAfter?.role,
+    );
+    expect(roles).toEqual([
+      BarRole.MeasureEdge,
+      BarRole.MeasureEdge,
+      undefined,
+    ]);
+  });
+
+  it.each([
+    ['a whole measure', 0],
+    ['part of a measure', 1],
+  ])('does not place the last bar of %s on another martyria', (_, start) => {
+    const source = workspace();
+    const destination = workspace();
+    for (const { score } of [source, destination]) {
+      applyBarStylePreset(score.pageSetup, BarStylePreset.None);
+    }
+    const notes = [new NoteElement(), new NoteElement()];
+    notes[1].barAfter = createBar(BarRole.MeasureEdge, { onMartyria: true });
+    source.score.staff.elements = [...notes, new MartyriaElement()];
+    destination.score.staff.elements = [
+      new NoteElement(),
+      new MartyriaElement(),
+    ];
+
+    applyElementEdits(
+      destination,
+      planElementCopy(source, destination, { start, end: 2, index: 1 }),
+    );
+    const copied = destination.score.staff.elements.at(-2)!;
+    expect(copied.barAfter).toMatchObject({
+      role: BarRole.MeasureEdge,
+      onMartyria: false,
+    });
   });
 
   it('keeps the bars of numbered measures in a score of another bar style', () => {

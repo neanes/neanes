@@ -773,8 +773,9 @@ describe('settling bars after an edit', () => {
 });
 
 describe('storing the bars of numbers after an edit', () => {
-  it('stores every bar a full scan would', () => {
-    for (let seed = 1; seed <= 4; seed++) {
+  it.each([1, 2, 3, 4])(
+    'stores every bar a full scan would (seed %i)',
+    (seed) => {
       const score = new Score();
       Object.assign(score.pageSetup, styles[1]);
       const rand = random(seed * 77);
@@ -806,6 +807,6 @@ describe('storing the bars of numbers after an edit', () => {
         expect(getNumberBars(score), `step ${step}`).toEqual([]);
       }
       expect(stored).toBeGreaterThan(5);
-    }
-  });
+    },
+  );
 });

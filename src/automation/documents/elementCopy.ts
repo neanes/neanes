@@ -4,8 +4,9 @@ import { ElementType, type ScoreElement } from '@/models/Element';
 import type { Footnote } from '@/models/Footnote';
 import type { Score } from '@/models/Score';
 import type { Workspace } from '@/models/Workspace';
-import { getMartyriaEdgeBars } from '@/services/BarEditing';
+import { getMartyriaEdgeBars, withOnMartyria } from '@/services/BarEditing';
 import { pickBarStyle } from '@/services/BarPass';
+import type { CopiedPassage } from '@/services/CopiedMeasures';
 import {
   fitCopiedMeasures,
   getBroughtMartyriaBars,
@@ -17,6 +18,7 @@ import {
   prepareFootnotePaste,
 } from '@/services/FootnoteService';
 import { CommandFactory } from '@/services/history/CommandService';
+import { getCopiedMeasureBars } from '@/services/WholeMeasures';
 import { collectClipboardInitialMartyriaStylesFromElements } from '@/utils/clipboardInitialMartyriaStyles';
 import {
   collectClipboardParagraphStyleIdsFromElements,
@@ -115,10 +117,20 @@ export function planElementCopy(
   const copies = elements.map((element) =>
     copyElement(element, range.includeLyrics ?? true),
   );
-  // As in the editor, except that the bar after the last element is always
-  // copied too, not only with whole measures.
+  // As in the editor, except that the last element always keeps the bar after
+  // it, not only with whole measures.
+  const { startBar, endBar } = getCopiedMeasureBars(
+    toRaw(source.score.staff),
+    range.start,
+    end - 1,
+    source.score.pageSetup,
+  );
+  // A martyria after it, on which that bar may have been placed, is not copied.
+  const last = copies.at(-1)!;
+  last.barAfter = withOnMartyria(endBar ?? last.barAfter, false);
+  const passage: CopiedPassage = { elements: copies, startBar };
   const capturedFootnotes = fitCopiedMeasures(
-    copies,
+    passage,
     captureFootnotes(source.score, elements),
     pickBarStyle(source.score.pageSetup),
     destination.score.pageSetup,
@@ -204,7 +216,11 @@ export function planElementCopy(
         index,
         copies,
         destination.score.pageSetup,
-        { barBefore: martyriaBars?.before ?? null },
+        {
+          barBefore: martyriaBars?.before ?? null,
+          startBar: passage.startBar,
+          startBarFollowsFirst: passage.startBarFollowsFirst,
+        },
       ),
     ),
     new CommandFactory<ScoreElement>().create('add-to-collection', {

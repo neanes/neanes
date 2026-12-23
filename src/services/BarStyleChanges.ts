@@ -111,8 +111,8 @@ export function startsChoosingBarTypes(
 /**
  * The changes that keep the look of copied bars in a score in Bars Only (see
  * getBarsOnlyChanges), for a list and the alternate lines of its notes. A
- * passage has no start bar, so a bar that would move before its first element
- * stays after it.
+ * passage may have no start bar, so a bar that would move before its first
+ * element stays after it.
  */
 export function getCopiedBarChanges(
   list: BarList,
@@ -140,7 +140,7 @@ export function getCopiedBarChanges(
  *   above a martyria is marked as placed on it (see getPlaceInBarsOnly). Bars
  *   that meet there merge.
  *
- * What follows a passage (`isPassage`) is unknown, and it has no start bar.
+ * What follows a passage (`isPassage`) is unknown, and it may have no start bar.
  */
 function getBarsOnlyChanges(
   list: BarList,

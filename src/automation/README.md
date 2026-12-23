@@ -95,7 +95,9 @@ styles keep that field but ignore it. There, `barMartyriaPlacement` applies to
 right-aligned martyriae only if `barMartyriaIncludesRightAligned` is true;
 otherwise a bar beside one is drawn after the last neume before it. Copying
 elements between scores in Bars Only also copies a bar placed on a martyria that
-starts the range. In every
+starts the range. Copying whole measures in Karas or Bars Only copies the bars at
+both ends, also when one is outside the range (after a martyria or above the next
+neume, say); the opening one is added only if no measure starts there already. In every
 style, a bar that would go above a right-aligned martyria with a `tempo` above it
 is drawn after the martyria.
 

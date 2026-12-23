@@ -26,6 +26,9 @@ revisions and automation contract publication, and verifies malformed messages
 (including unsupported batches) preserve the connection and private drafts.
 Stdio framing and validation use the MCP SDK; malformed input is reported on
 stderr without a JSON-RPC error reply.
+It also sets `NEANES_MCP_TRACE_SHUTDOWN=1`, which makes the launcher and worker
+report each shutdown stage on stderr. If the process does not exit after stdin
+EOF, the failure lists the stages reached and, on Windows, the processes left.
 Set `NEANES_TEST_EXECUTABLE` to a freshly packaged app executable to cover direct packaged stdio launch; source builds launch Electron with the repository path and `--mcp`.
 The standalone **Verify Packaged MCP** workflow (`mcp-ci-verify.yml`) runs only
 when manually triggered. In GitHub Actions, choose that workflow, click

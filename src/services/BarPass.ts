@@ -17,6 +17,7 @@ import { placeSlots, resolveGlyphs } from './BarSlots';
 import type { ElementBeatCount } from './BeatCounting';
 import { countBeats, recountBeats, sameBeatCount } from './BeatCounting';
 import { getShownMeasures } from './ImplicitMeasures';
+import { markMeasureBreaks } from './MeasureBreaks';
 import type { BarStyle, Rederivation } from './MeasureDerivation';
 import {
   deriveMeasures,
@@ -38,9 +39,10 @@ import type { BarAnalysis } from './NumberedMeasures';
  * score's bar style (see resolveBarGlyphs). Layout, rendering and export draw
  * these slots.
  *
- * Also sets each element's line-break glyphs and drawn measure number (see
- * getDrawnMeasureNumbers) and returns the elements whose drawn bars or
- * numbers changed, so incremental layout can re-lay them out.
+ * Also sets each element's line-break glyphs, drawn measure number (see
+ * getDrawnMeasureNumbers) and whether a line break after it splits a measure
+ * (see markMeasureBreaks). Returns the elements where any of these changed, so
+ * incremental layout can re-lay them out.
  *
  * Pass `changes` (see BarChanges) to redo only what an edit affects; a pass
  * without them redoes everything.
@@ -244,6 +246,10 @@ function applyAll(
     startBar,
     changed,
   );
+  const measures = numbersStartMeasures(style)
+    ? getShownMeasures(counts, derivation, breaks)
+    : derivation.measures;
+  markMeasureBreaks(elements, 0, elements.length, measures, counts, changed);
   elements.forEach(recordBarInputs);
   return {
     changed,
@@ -251,9 +257,7 @@ function applyAll(
       analysis: {
         counts,
         derivation,
-        measures: numbersStartMeasures(style)
-          ? getShownMeasures(counts, derivation, breaks)
-          : derivation.measures,
+        measures,
       },
       breaks,
       alternateNotes: new Set(elements.filter(hasAlternateLines)),
@@ -457,6 +461,17 @@ function applyEdit(
     startBar,
     changed,
   );
+  const shown = numbersStartMeasures(style)
+    ? getShownMeasures(counts, derivation, breaks, range.first, range.end)
+    : null;
+  markMeasureBreaks(
+    elements,
+    range.first,
+    range.end,
+    shown ?? rederivation.changed.measures,
+    counts,
+    changed,
+  );
   // The inputs of the other elements are as the last pass recorded them.
   elements.slice(first, end).forEach(recordBarInputs);
   changed.forEach(recordBarInputs);
@@ -466,19 +481,10 @@ function applyEdit(
       analysis: {
         counts,
         derivation,
-        measures: numbersStartMeasures(style)
-          ? spliceMeasures(
-              cache.analysis.measures,
-              getShownMeasures(
-                counts,
-                derivation,
-                breaks,
-                range.first,
-                range.end,
-              ),
-              range,
-            )
-          : derivation.measures,
+        measures:
+          shown === null
+            ? derivation.measures
+            : spliceMeasures(cache.analysis.measures, shown, range),
       },
       breaks,
       alternateNotes,

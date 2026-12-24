@@ -770,19 +770,21 @@ describe('line-break glyphs', () => {
     }
   });
 
-  it('reports the elements whose drawn bars changed', () => {
+  it('reports the elements whose drawn bars or line breaks changed', () => {
     const { elements, pageSetup } = measures(BarLineBreak.Both);
 
-    expect(applyBarSlots(elements, pageSetup).size).toBe(3);
+    // Those with bars, and the first, where a break would split a measure.
+    expect(applyBarSlots(elements, pageSetup)).toEqual(
+      new Set([elements[0], elements[2], elements[4], elements[6]]),
+    );
     expect(applyBarSlots(elements, pageSetup).size).toBe(0);
 
-    // Removing the subdivision turns the outer double bars single.
+    // Removing the subdivision turns the outer double bars single, and a break
+    // where it was now splits the measure.
     elements[3].barAfter = null;
 
-    expect([...applyBarSlots(elements, pageSetup)]).toEqual([
-      elements[2],
-      elements[4],
-      elements[6],
-    ]);
+    expect(applyBarSlots(elements, pageSetup)).toEqual(
+      new Set([elements[2], elements[3], elements[4], elements[6]]),
+    );
   });
 });

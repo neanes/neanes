@@ -2929,11 +2929,14 @@ export class LayoutService {
           );
           const breakCost = Math.min(
             MAX_COST,
-            this.getBreakCost(
+            this.addMeasureBreakCost(
               noteElement,
-              nextElement,
-              afterNextNoteElement,
-              melismaBoundary?.followsAtomicPrefix ?? false,
+              this.getBreakCost(
+                noteElement,
+                nextElement,
+                afterNextNoteElement,
+                melismaBoundary?.followsAtomicPrefix ?? false,
+              ),
             ) + breakConstraint.cost,
           );
 
@@ -3317,7 +3320,7 @@ export class LayoutService {
           this.addProtectedBreakpointEncoding(
             layoutWorkspace,
             this.fixedGlue(0),
-            0,
+            this.addMeasureBreakCost(martyriaElement, 0),
             breakPenaltyWidth,
             balancedBoundary != null
               ? {
@@ -6970,6 +6973,20 @@ export class LayoutService {
     }
 
     return breakCost;
+  }
+
+  /**
+   * Adds the cost of splitting a measure to the cost of a line break after an
+   * element. It is weaker than every rule of getBreakCost, and is capped like
+   * the runt penalty (see applyRuntPenalty), so it never prohibits a break.
+   */
+  private static addMeasureBreakCost(
+    element: NoteElement | MartyriaElement,
+    breakCost: number,
+  ) {
+    return element.lineBreakSplitsMeasure && breakCost < MAX_COST * 0.95
+      ? Math.min(breakCost + MAX_COST * 0.075, MAX_COST * 0.95)
+      : breakCost;
   }
 
   private static getBreakPenaltyWidth(

@@ -677,6 +677,26 @@ describe.each([true, false])(
   },
 );
 
+describe('LayoutService.addMeasureBreakCost', () => {
+  const addCost = (cost: number, splits = true) => {
+    const note = new NoteElement();
+    note.lineBreakSplitsMeasure = splits;
+    return LayoutService['addMeasureBreakCost'](note, cost);
+  };
+
+  it('adds a cost only where a break splits a measure', () => {
+    expect(addCost(0)).toBe(MAX_COST * 0.075);
+    expect(addCost(MAX_COST * 0.5)).toBe(MAX_COST * 0.575);
+    expect(addCost(MAX_COST * 0.5, false)).toBe(MAX_COST * 0.5);
+  });
+
+  it('never prohibits a break or weakens a cost', () => {
+    expect(addCost(MAX_COST * 0.9)).toBe(MAX_COST * 0.95);
+    expect(addCost(MAX_COST * 0.95)).toBe(MAX_COST * 0.95);
+    expect(addCost(MAX_COST)).toBe(MAX_COST);
+  });
+});
+
 describe('LayoutService.applyRuntPenalty', () => {
   it.each(restNeumes)(
     'discourages a break that leaves one %s rest',

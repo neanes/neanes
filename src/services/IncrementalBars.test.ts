@@ -152,6 +152,7 @@ function drawn(elements: readonly ScoreElement[]) {
       holder.measureBarRightOffsetX,
       holder.computedMeasureNumber,
       holder.needsMeasureNumber,
+      holder.lineBreakSplitsMeasure,
     ].join();
   });
 }

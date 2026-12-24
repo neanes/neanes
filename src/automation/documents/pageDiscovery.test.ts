@@ -300,8 +300,14 @@ describe('settled page discovery', () => {
     copy.score.staff.elements[0].x++;
     const moved = await fingerprintLayout(build());
     expect(moved).not.toBe(original);
+    copy.score.staff.elements[0].glyphScale = 0.98;
+    const scaled = await fingerprintLayout(build());
+    expect(scaled).not.toBe(moved);
+    copy.score.staff.elements[0].glyphScaleOrigin++;
+    const shifted = await fingerprintLayout(build());
+    expect(shifted).not.toBe(scaled);
     copy.score.pageSetup.firstPageNumber++;
-    expect(await fingerprintLayout(build())).not.toBe(moved);
+    expect(await fingerprintLayout(build())).not.toBe(shifted);
     const before = await fingerprintLayout(build());
     const line = new Line();
     pages[0].lines.push(line);

@@ -68,6 +68,11 @@ const props = defineProps({
     type: Object as PropType<AnnotationElement>,
     required: true,
   },
+  // The horizontal scale the note is drawn with. x is unscaled.
+  glyphScale: {
+    type: Number,
+    required: true,
+  },
   pageSetup: {
     type: Object as PropType<PageSetup>,
     required: true,
@@ -447,7 +452,7 @@ function handleMouseMove(e: MouseEvent) {
     getComputedStyle(container.value!).getPropertyValue('--zoom'),
   );
 
-  elementX.value = newX / zoom;
+  elementX.value = newX / (zoom * props.glyphScale);
   elementY.value = newY / zoom;
 }
 
@@ -475,7 +480,8 @@ function clampToPageBounds() {
   const elHeight = elRect.height;
 
   // Current position relative to offset parent
-  const currentX = elementX.value * zoom;
+  const zoomX = zoom * props.glyphScale;
+  const currentX = elementX.value * zoomX;
   const currentY = elementY.value * zoom;
 
   // Convert .page bounds into offsetParent-relative coordinates
@@ -485,7 +491,7 @@ function clampToPageBounds() {
   const maxY = pageRect.bottom - parentRect.top - elHeight;
 
   // Clamp
-  elementX.value = Math.max(minX, Math.min(currentX, maxX)) / zoom;
+  elementX.value = Math.max(minX, Math.min(currentX, maxX)) / zoomX;
   elementY.value = Math.max(minY, Math.min(currentY, maxY)) / zoom;
 }
 

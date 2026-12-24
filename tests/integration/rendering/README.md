@@ -52,6 +52,10 @@ martyriae** and bars above the martyria. It requires the bar above the first, an
 after the second, which has a tempo above it, clear of the tempo and inside the
 right margin.
 
+A glyph scaling check renders a score with the setting on. It requires each
+scale within the limits, scaled lines that end at the right margin, and no more
+PDF form objects than without scaling. `glyph-scaling.pdf` is retained.
+
 Native-print checks render a batched PDF and load it into a hidden built-in PDF
 viewer, the path used by Print. They verify that Electron's private
 `-pdf-ready-to-print` readiness event still fires, the viewer's parent window,

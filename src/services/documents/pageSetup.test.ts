@@ -25,6 +25,7 @@ import {
 } from './pageSetup';
 import {
   headerFooterSettingsSchema,
+  pageSetupChangesSchema,
   pageSetupSchema,
   projectSettings,
 } from './pageSetupSchema';
@@ -308,6 +309,48 @@ describe('focused page and header/footer settings', () => {
     expect(readHeaderFooterSettings(loaded.pageSetup)).toEqual(
       readHeaderFooterSettings(workspace.score.pageSetup),
     );
+  });
+});
+
+describe('glyph scaling', () => {
+  it('is off by default and saves only changed values', () => {
+    const workspace = new Workspace();
+    const save = () =>
+      JSON.parse(
+        JSON.stringify(SaveService.SaveScoreToJson(workspace.score)),
+      ) as ReturnType<typeof SaveService.SaveScoreToJson>;
+    const isGlyphScalingKey = (key: string) => key.startsWith('glyphScaling');
+
+    expect(Object.keys(save().pageSetup).filter(isGlyphScalingKey)).toEqual([]);
+    expect(SaveService.LoadScoreFromJson(save()).pageSetup).toMatchObject({
+      glyphScaling: false,
+      glyphScalingMinimum: 0.98,
+      glyphScalingMaximum: 1.02,
+    });
+
+    updatePageSetup(
+      workspace,
+      { glyphScaling: true, glyphScalingMaximum: 1.03 },
+      'page',
+    );
+    expect(Object.keys(save().pageSetup).filter(isGlyphScalingKey)).toEqual([
+      'glyphScaling',
+      'glyphScalingMaximum',
+    ]);
+    expect(SaveService.LoadScoreFromJson(save()).pageSetup).toMatchObject({
+      glyphScaling: true,
+      glyphScalingMinimum: 0.98,
+      glyphScalingMaximum: 1.03,
+    });
+  });
+
+  it.each([
+    { glyphScalingMinimum: 0.94 },
+    { glyphScalingMinimum: 1.01 },
+    { glyphScalingMaximum: 0.99 },
+    { glyphScalingMaximum: 1.06 },
+  ])('rejects %o', (changes) => {
+    expect(pageSetupChangesSchema.safeParse(changes).success).toBe(false);
   });
 });
 

@@ -75,6 +75,7 @@ export function footnotePageSetup(
   const margins = resolvePageMargins(base, physicalPageNumber);
   return Object.assign(new PageSetup(), base, {
     facingPages: false,
+    glyphScaling: false,
     leftMargin: margins.left + (base.melkiteRtl ? 0 : gutter),
     rightMargin: margins.right + (base.melkiteRtl ? gutter : 0),
   });

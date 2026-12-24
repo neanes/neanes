@@ -178,6 +178,12 @@ export class PageSetup {
   public neumeDefaultSpacing = 0;
   public neumeDefaultStrokeWidth = 0;
 
+  // Glyph scaling: each justified line's music may be drawn between these
+  // widths (1 is normal), horizontally only (see GlyphScaling).
+  public glyphScaling = false;
+  public glyphScalingMinimum = 0.98;
+  public glyphScalingMaximum = 1.02;
+
   public alternateLineDefaultFontSize = Unit.fromPt(12);
   public alternateLineDefaultColor = '#ED0000';
 

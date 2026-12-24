@@ -202,6 +202,11 @@ function isTextDirection(value: unknown): value is 'ltr' | 'rtl' {
   return value === 'ltr' || value === 'rtl';
 }
 
+// Settings at their defaults are omitted from the file.
+function ifChanged<T>(value: T, defaultValue: T) {
+  return value !== defaultValue ? value : undefined;
+}
+
 function normalizeLegacySectionName(value: string | null | undefined) {
   const trimmed = value?.trim();
 
@@ -1607,6 +1612,7 @@ export class SaveService {
     pageSetup.measureBarDefaultColor = p.measureBarDefaultColor;
     pageSetup.measureBarDefaultStrokeWidth = p.measureBarDefaultStrokeWidth;
     this.SaveBarStyle(pageSetup, p);
+    this.SaveGlyphScaling(pageSetup, p);
     pageSetup.noteIndicatorDefaultColor = p.noteIndicatorDefaultColor;
     pageSetup.noteIndicatorDefaultStrokeWidth =
       p.noteIndicatorDefaultStrokeWidth;
@@ -2409,10 +2415,22 @@ export class SaveService {
     );
   }
 
+  public static SaveGlyphScaling(pageSetup: PageSetup_v1, p: PageSetup) {
+    const defaults = new PageSetup();
+
+    pageSetup.glyphScaling = ifChanged(p.glyphScaling, defaults.glyphScaling);
+    pageSetup.glyphScalingMinimum = ifChanged(
+      p.glyphScalingMinimum,
+      defaults.glyphScalingMinimum,
+    );
+    pageSetup.glyphScalingMaximum = ifChanged(
+      p.glyphScalingMaximum,
+      defaults.glyphScalingMaximum,
+    );
+  }
+
   public static SaveBarStyle(pageSetup: PageSetup_v1, p: PageSetup) {
     const defaults = new PageSetup();
-    const ifChanged = <T>(value: T, defaultValue: T) =>
-      value !== defaultValue ? value : undefined;
 
     pageSetup.barStylePreset = ifChanged(
       p.barStylePreset,
@@ -2629,6 +2647,11 @@ export class SaveService {
     pageSetup.measureBarDefaultStrokeWidth =
       p.measureBarDefaultStrokeWidth ?? pageSetup.measureBarDefaultStrokeWidth;
     this.LoadBarStyle_v1(pageSetup, p);
+    pageSetup.glyphScaling = p.glyphScaling === true;
+    pageSetup.glyphScalingMinimum =
+      p.glyphScalingMinimum ?? pageSetup.glyphScalingMinimum;
+    pageSetup.glyphScalingMaximum =
+      p.glyphScalingMaximum ?? pageSetup.glyphScalingMaximum;
     pageSetup.noteIndicatorDefaultColor =
       p.noteIndicatorDefaultColor ?? pageSetup.noteIndicatorDefaultColor;
     pageSetup.noteIndicatorDefaultStrokeWidth =

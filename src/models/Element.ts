@@ -115,6 +115,10 @@ export abstract class ScoreElement {
     return toDrawnX(this, this.x);
   }
 
+  // Whether a line break after this element would split a measure, which layout
+  // discourages. Set by applyBarSlots (see markMeasureBreaks).
+  public lineBreakSplitsMeasure: boolean = false;
+
   // Break state belongs to the position, so it transfers when one element
   // replaces another at the same position.
   public copyBreakStateFrom(source: ScoreElement) {

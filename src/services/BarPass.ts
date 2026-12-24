@@ -17,6 +17,7 @@ import { placeSlots, resolveGlyphs } from './BarSlots';
 import type { ElementBeatCount } from './BeatCounting';
 import { countBeats, recountBeats, sameBeatCount } from './BeatCounting';
 import { getShownMeasures } from './ImplicitMeasures';
+import { markMeasureBreaks } from './MeasureBreaks';
 import type { BarStyle, Rederivation } from './MeasureDerivation';
 import {
   deriveMeasures,
@@ -42,6 +43,10 @@ import type { BarAnalysis } from './NumberedMeasures';
  * getDrawnMeasureNumbers) and returns the elements whose drawn bars or
  * numbers changed, so incremental layout can re-lay them out.
  *
+ * Also sets whether a line break after each element splits a measure (see
+ * markMeasureBreaks). Those where that changed are added to `breakChanges`, in
+ * score order: they are drawn the same, but their lines may break elsewhere.
+ *
  * Pass `changes` (see BarChanges) to redo only what an edit affects; a pass
  * without them redoes everything.
  */
@@ -50,6 +55,7 @@ export function applyBarSlots(
   style: BarDrawingStyle,
   changes?: BarChanges,
   startBar: Bar | null = null,
+  breakChanges = new Set<ScoreElement>(),
 ): Set<ScoreElement> {
   const cache = caches.get(elements);
   const reusable =
@@ -58,8 +64,8 @@ export function applyBarSlots(
     cache.generation === changes.generation &&
     hasStyle(cache, style);
   const result = reusable
-    ? applyEdit(elements, startBar, style, cache, changes.objects)
-    : applyAll(elements, startBar, style);
+    ? applyEdit(elements, startBar, style, cache, changes.objects, breakChanges)
+    : applyAll(elements, startBar, style, breakChanges);
   const { analysis, breaks, alternateNotes } = result.state;
   caches.set(elements, {
     generation: nextGeneration++,
@@ -138,14 +144,21 @@ interface BarState {
 /**
  * applyBarSlots for a staff and the alternate lines of its notes.
  * Returns the staff's elements whose drawn bars changed, counting a note
- * whose alternate line changed.
+ * whose alternate line changed. See applyBarSlots for `breakChanges`.
  */
 export function applyStaffBarSlots(
   { elements, startBar }: BarList,
   style: BarDrawingStyle,
   changes?: BarChanges,
+  breakChanges?: Set<ScoreElement>,
 ): Set<ScoreElement> {
-  const changed = applyBarSlots(elements, style, changes, startBar);
+  const changed = applyBarSlots(
+    elements,
+    style,
+    changes,
+    startBar,
+    breakChanges,
+  );
   for (const note of caches.get(elements)!.alternateNotes) {
     for (const alternateLine of note.alternateLines) {
       const lineChanged = applyBarSlots(
@@ -221,6 +234,7 @@ function applyAll(
   elements: readonly ScoreElement[],
   startBar: Bar | null,
   style: BarDrawingStyle,
+  breakChanges: Set<ScoreElement>,
 ): PassResult {
   // Beat counting identifies elements by index.
   elements.forEach((element, index) => (element.index = index));
@@ -244,6 +258,17 @@ function applyAll(
     startBar,
     changed,
   );
+  const measures = numbersStartMeasures(style)
+    ? getShownMeasures(counts, derivation, breaks)
+    : derivation.measures;
+  markMeasureBreaks(
+    elements,
+    0,
+    elements.length,
+    measures,
+    counts,
+    breakChanges,
+  );
   elements.forEach(recordBarInputs);
   return {
     changed,
@@ -251,9 +276,7 @@ function applyAll(
       analysis: {
         counts,
         derivation,
-        measures: numbersStartMeasures(style)
-          ? getShownMeasures(counts, derivation, breaks)
-          : derivation.measures,
+        measures,
       },
       breaks,
       alternateNotes: new Set(elements.filter(hasAlternateLines)),
@@ -426,6 +449,7 @@ function applyEdit(
   style: BarDrawingStyle,
   cache: BarCache,
   objects: Iterable<object>,
+  breakChanges: Set<ScoreElement>,
 ): PassResult {
   const edit = deriveEdit(elements, startBar, style, cache, objects);
   if (edit === 'unchanged') {
@@ -460,25 +484,28 @@ function applyEdit(
   // The inputs of the other elements are as the last pass recorded them.
   elements.slice(first, end).forEach(recordBarInputs);
   changed.forEach(recordBarInputs);
+  const measures = numbersStartMeasures(style)
+    ? spliceMeasures(
+        cache.analysis.measures,
+        getShownMeasures(counts, derivation, breaks, range.first, range.end),
+        range,
+      )
+    : derivation.measures;
+  markMeasureBreaks(
+    elements,
+    range.first,
+    range.end,
+    measures,
+    counts,
+    breakChanges,
+  );
   return {
     changed,
     state: {
       analysis: {
         counts,
         derivation,
-        measures: numbersStartMeasures(style)
-          ? spliceMeasures(
-              cache.analysis.measures,
-              getShownMeasures(
-                counts,
-                derivation,
-                breaks,
-                range.first,
-                range.end,
-              ),
-              range,
-            )
-          : derivation.measures,
+        measures,
       },
       breaks,
       alternateNotes,

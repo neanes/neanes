@@ -21,8 +21,13 @@ concurrency:
   group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
+# Each check runs where it is useful, rather than everywhere:
+# - pull requests: unit tests, lint, and integration tests, without installers
+# - master: unit tests and installers
+# - manual runs: everything
 jobs:
   build:
+    name: build (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       # Keep other platforms running so a flake reruns only its own job.
@@ -59,29 +64,38 @@ jobs:
       - name: Test
         run: npm test
 
+      # Lint results do not depend on the platform.
       - name: Lint
+        if: runner.os == 'Linux' && github.event_name != 'push'
         run: npm run lint
 
       - name: Lint Markdown
+        if: runner.os == 'Linux' && github.event_name != 'push'
         uses: DavidAnson/markdownlint-cli2-action@v25.1.0
 
+      - name: Build without installers
+        if: github.event_name == 'pull_request'
+        run: npm run build:app
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+
       - name: Build Windows
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && github.event_name != 'pull_request'
         shell: bash
         run: npm run build -- --win
 
       - name: Build Linux
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && github.event_name != 'pull_request'
         run: npm run build -- --linux --x64 --arm64
 
       - name: Build macOS
-        if: runner.os == 'macOS'
+        if: runner.os == 'macOS' && github.event_name != 'pull_request'
         run: npm run build -- --mac --x64 --arm64
         env:
           NODE_OPTIONS: --max-old-space-size=4096
 
       - name: Configure Linux Electron sandbox
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && github.event_name != 'push'
         run: |
           node <<'NODE'
           const fs = require('node:fs');
@@ -103,19 +117,22 @@ jobs:
           sudo apparmor_parser --replace /etc/apparmor.d/neanes-ci-electron
 
       - name: MCP integration tests
+        if: github.event_name != 'push'
         timeout-minutes: 15
         run: ${{ matrix.display }} npm run test:integration:mcp -- ${{ matrix.mcp-scenarios }}
 
       - name: Rendering integration tests
+        if: github.event_name != 'push'
         timeout-minutes: 10
         run: ${{ matrix.display }} npm run test:integration:rendering -- "${{ runner.temp }}/neanes-integration/rendering"
 
       - name: Saving integration tests
+        if: github.event_name != 'push'
         timeout-minutes: 10
         run: ${{ matrix.display }} npm run test:integration:saving -- "${{ runner.temp }}/neanes-integration/saving"
 
       - name: Upload integration artifacts
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && github.event_name != 'push' }}
         uses: actions/upload-artifact@v7.0.2
         with:
           name: integration-${{ runner.os }}

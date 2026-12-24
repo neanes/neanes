@@ -11,6 +11,15 @@ import { renderPagePreview } from './preview';
 import { createMcpServer } from './server';
 import { createMcpStdioStreams, McpStdioTransport } from './stdio';
 
+// Opt-in, in the format of electron/mcp/stdio-launcher.mjs.
+function traceShutdown(stage: string) {
+  if (process.env.NEANES_MCP_TRACE_SHUTDOWN === '1') {
+    console.error(
+      `[mcp-shutdown ${new Date().toISOString()}] worker: ${stage}`,
+    );
+  }
+}
+
 export function installAutomation(options: {
   headless: boolean;
   isMac: boolean;
@@ -37,8 +46,10 @@ export function installAutomation(options: {
     return (closing ??= (async () => {
       stopping = true;
       await server?.close();
+      traceShutdown('server closed');
       await connection?.close();
       await host?.close();
+      traceShutdown('host closed');
     })());
   }
   let exiting = false;
@@ -47,10 +58,12 @@ export function installAutomation(options: {
       return;
     }
     exiting = true;
+    traceShutdown(`stopping (code ${code})`);
     await close();
     // Launcher-owned profiles are removed externally after app.exit releases
     // Chromium's file handles. Direct launches clean up their own profile here.
     win?.destroy();
+    traceShutdown('window destroyed');
     if (options.privateProfile) {
       await fs
         .rm(options.privateProfile, {
@@ -61,6 +74,7 @@ export function installAutomation(options: {
         })
         .catch(console.error);
     }
+    traceShutdown('calling app.exit');
     app.exit(code);
   }
   function makeHost() {
@@ -128,7 +142,12 @@ export function installAutomation(options: {
         });
     };
     ipcMain.on(IpcRendererChannels.AutomationReady, onReady);
-    input.once('end', () => void stop());
+    app.once('quit', () => traceShutdown('app quit'));
+    process.once('exit', () => traceShutdown('process exit'));
+    input.once('end', () => {
+      traceShutdown('stdin ended');
+      void stop();
+    });
     input.once('error', () => void stop(1));
     // Preserve input sent before the renderer is ready; consuming stdin starts
     // only when the stdio transport has installed its reader.

@@ -12,9 +12,11 @@ Real Electron integration scenarios and their helpers live in `tests/integration
 - `layout/`: interactive layout checked against a fresh full layout (local only, not in CI).
 
 These scenarios run separately from Vitest. CI runs the MCP, rendering, and saving
-scenarios on Linux, Windows, and macOS.
-On macOS, CI runs only the MCP scenarios that depend on the platform; the list is
-in `.github/workflows/ci.yml`.
+scenarios on Linux, Windows, and macOS for pull requests and manual runs, but not
+for pushes to master. On macOS, it runs only the MCP scenarios that depend on the
+platform; the list is in `.github/workflows/ci.yml`. Pull requests do not build
+installers, so start the CI workflow manually on a branch that could affect
+packaging, such as an Electron upgrade.
 
 They use real Electron processes without mocks or DOM emulation. Use disposable
 profiles, never the normal Neanes profile. On macOS, agents must launch them

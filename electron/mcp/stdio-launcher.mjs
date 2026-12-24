@@ -3,6 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { Transform } from 'node:stream';
+import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 
 export function createStartupNewlineFilter() {
@@ -33,6 +34,37 @@ export function createStartupNewlineFilter() {
   });
 }
 
+// Opt-in, because MCP clients may show anything on stderr as a problem. The
+// worker inherits the variable and reports its own stages in the same format.
+function traceShutdown(stage) {
+  if (process.env.NEANES_MCP_TRACE_SHUTDOWN === '1') {
+    console.error(
+      `[mcp-shutdown ${new Date().toISOString()}] launcher: ${stage}`,
+    );
+  }
+}
+
+// Retry the whole removal here instead of using the maxRetries option of rm.
+// Node applies that option again at every directory level, so one locked file
+// a few levels down multiplies the attempts and can block exit for many minutes.
+export async function removeProfile(
+  directory,
+  { attempts = 11, retryDelay = 100 } = {},
+) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await rm(directory, { recursive: true, force: true });
+      return;
+    } catch (error) {
+      traceShutdown(`profile removal attempt ${attempt}: ${error.message}`);
+      if (attempt >= attempts) {
+        throw error;
+      }
+      await delay(attempt * retryDelay);
+    }
+  }
+}
+
 async function launch() {
   const privateProfile = await mkdtemp(path.join(tmpdir(), 'neanes-mcp-'));
   const env = { ...process.env, NEANES_MCP_USER_DATA_DIR: privateProfile };
@@ -56,6 +88,12 @@ async function launch() {
   process.stdout.once('error', stop);
   process.once('SIGTERM', stop);
   process.once('SIGINT', stop);
+  process.stdin.once('end', () => traceShutdown('stdin ended'));
+  child.stdin.once('close', () => traceShutdown('worker stdin closed'));
+  child.once('exit', (code, signal) =>
+    traceShutdown(`worker exited (code ${code}, signal ${signal})`),
+  );
+  process.once('exit', (code) => traceShutdown(`exiting (code ${code})`));
   process.stdin.pipe(child.stdin);
   // Electron emits this CRLF in native Windows startup, before app code runs.
   // Remove only that one prefix; all subsequent bytes stay visible to clients.
@@ -65,6 +103,7 @@ async function launch() {
       : child.stdout;
   output.pipe(process.stdout);
   const code = await new Promise((resolve) => child.once('close', resolve));
+  traceShutdown('worker stdio closed');
   try {
     process.stdin.unpipe(child.stdin);
     process.stdin.pause();
@@ -72,12 +111,14 @@ async function launch() {
   } finally {
     // Chromium keeps profile files open beyond BrowserWindow.destroy(). Remove
     // the directory only after the worker process and its stdio have closed.
-    await rm(privateProfile, {
-      recursive: true,
-      force: true,
-      maxRetries: 10,
-      retryDelay: 100,
-    });
+    // A leftover temporary directory must not keep the client waiting or turn a
+    // clean worker exit into a failure.
+    try {
+      await removeProfile(privateProfile);
+      traceShutdown('profile removed');
+    } catch (error) {
+      console.error('Could not remove the private MCP profile', error);
+    }
   }
 }
 

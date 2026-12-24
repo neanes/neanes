@@ -697,6 +697,48 @@ describe('LayoutService.addMeasureBreakCost', () => {
   });
 });
 
+function createLayoutWorkspace(
+  setup = new PageSetup(),
+): Parameters<(typeof LayoutService)['addBox']>[2] {
+  return {
+    pageSetup: setup,
+    pendingParagraph: [],
+    neumesEndPx: 0,
+    lyricsEndPx: 0,
+    melismaLyricsEndPx: null,
+    completedParagraphs: [],
+    pendingDropCapWidthPx: 0,
+    pendingDropCapContinuationLines: 0,
+    pendingMartyriaBarTransferWidth: 0,
+    pendingLeadingLyricHyphen: null,
+    diagnostics: null,
+    loggingEnabled: false,
+  };
+}
+
+describe('LayoutService.endParagraph', () => {
+  it('preserves fixed spacing on a short justified line with glyph scaling off', () => {
+    const workspace = createLayoutWorkspace();
+    const { pageSetup } = workspace;
+    pageSetup.glyphScaling = false;
+    pageSetup.rightMargin = pageSetup.pageWidth - pageSetup.leftMargin - 110;
+
+    // The two notes and their fixed gap fill only 100px of the 110px line.
+    const gap: Glue = { type: 'glue', width: 10, stretch: 0, shrink: 0 };
+    LayoutService['addBox'](45, new NoteElement(), workspace);
+    LayoutService['preventBreak'](workspace);
+    LayoutService['addGlue'](gap, workspace);
+    LayoutService['addBox'](45, new NoteElement(), workspace);
+    LayoutService['addGlue'](gap, workspace);
+
+    LayoutService['endParagraph'](true, workspace, new Map(), 70, 50, null);
+
+    const [paragraph] = workspace.completedParagraphs;
+    expect(paragraph.ratios).toEqual([Infinity]);
+    expect(paragraph.positions.map(({ xOffset }) => xOffset)).toEqual([0, 55]);
+  });
+});
+
 describe('LayoutService.addGlueAfterElement', () => {
   const glue: Glue = { type: 'glue', width: 5, stretch: 2, shrink: 1 };
   const getItems = (
@@ -925,10 +967,6 @@ describe('a note that starts a line at a reduced left bar', () => {
   const previousPostBreakGlue = 12;
   const hyphenWidth = 4;
 
-  type Workspace = Parameters<
-    (typeof LayoutService)['addNoteLineStartItems']
-  >[1];
-
   function barredNote(lyricsWidth: number, start: MeasureBar | null) {
     const note = new NoteElement();
     note.measureBarLeft = MeasureBar.MeasureBarDouble;
@@ -959,20 +997,7 @@ describe('a note that starts a line at a reduced left bar', () => {
       : null;
     note.leadingLyricHyphenOffset = geometry?.hyphenOffset ?? 0;
     const reservation = geometry?.reservationWidth ?? 0;
-    const workspace: Workspace = {
-      pageSetup: setup,
-      pendingParagraph: [],
-      neumesEndPx: 0,
-      lyricsEndPx: 0,
-      melismaLyricsEndPx: null,
-      completedParagraphs: [],
-      pendingDropCapWidthPx: 0,
-      pendingDropCapContinuationLines: 0,
-      pendingMartyriaBarTransferWidth: 0,
-      pendingLeadingLyricHyphen: null,
-      diagnostics: null,
-      loggingEnabled: false,
-    };
+    const workspace = createLayoutWorkspace(setup);
     const items = workspace.pendingParagraph;
     if (!startsParagraph) {
       // The previous note, its breakpoint, and its post-break glue, which

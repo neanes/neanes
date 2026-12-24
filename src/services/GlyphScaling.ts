@@ -4,7 +4,10 @@ import {
   lineContentStart,
   MAX_COST,
   PARAGRAPH_START,
+  positionItems,
 } from 'tex-linebreak';
+
+import { toUnscaledX } from '@/utils/glyphScale';
 
 // Glyph scaling draws each justified line's music slightly narrower or wider,
 // horizontally only, so the line breaker has more choice. Element positions
@@ -101,6 +104,31 @@ export function measureLine(
 }
 
 /**
+ * Positions the items of each line, like `positionItems`, but leaves a line
+ * short of its length when it has no stretch to reach it. Such a line has an
+ * infinite ratio, which `positionItems` cannot apply to its fixed glue.
+ */
+export function positionLines(
+  items: InputItem[],
+  lineLengths: number | number[],
+  breakpoints: number[],
+  ratios: number[],
+  options?: Parameters<typeof positionItems>[3],
+) {
+  const lengths = ratios.map((ratio, line) => {
+    if (ratio === Infinity) {
+      return measureLine(
+        items,
+        line === 0 ? PARAGRAPH_START : breakpoints[line],
+        breakpoints[line + 1],
+      ).width;
+    }
+    return Array.isArray(lineLengths) ? lineLengths[line] : lineLengths;
+  });
+  return positionItems(items, lengths, breakpoints, options);
+}
+
+/**
  * Chooses the scale of each line once the breaks are known. The glyphs take
  * up the difference first: each line gets the scale within the limits that
  * leaves its glue closest to its normal width. A line that can stretch
@@ -138,9 +166,11 @@ export function scaleLines(
     const available = length - fixed;
     const natural = width - fixed;
     let scale = 1;
+    let unscaledLength = length;
     if (natural > 0 && available > 0) {
+      const idealScale = available / natural;
       scale = Math.min(
-        Math.max(available / natural, minimum),
+        Math.max(idealScale, minimum),
         hasUnlimitedStretch ? 1 : maximum,
       );
       // The line breaker adds the shrink of the glyphs and the glue, but the
@@ -155,9 +185,15 @@ export function scaleLines(
       ) {
         scale = available / tightest;
       }
+      // Keep an exact fit exact. Dividing back by the scale can introduce
+      // a tiny gap, which is enough to give rigid glue an infinite ratio.
+      unscaledLength =
+        scale === idealScale
+          ? width
+          : toUnscaledX({ glyphScale: scale, glyphScaleOrigin: fixed }, length);
     }
     scales.push(scale);
-    lengths.push(scale === 1 ? length : fixed + available / scale);
+    lengths.push(unscaledLength);
   }
   return {
     scales,

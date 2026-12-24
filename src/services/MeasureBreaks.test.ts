@@ -66,7 +66,7 @@ function createStyle(preset: BarStylePreset) {
   return style;
 }
 
-/** For each element, - where a line break after it splits a measure, else /. */
+/** For each element, - where a line break after it is discouraged, else /. */
 const show = (elements: readonly ScoreElement[]) =>
   elements
     .map((element) => (element.lineBreakSplitsMeasure ? '-' : '/'))
@@ -95,7 +95,8 @@ describe('line breaks that split a measure', () => {
       'x x m | x x |',
       '-//-/',
     ],
-    ['after a martyria inside a measure', 'x x m x x |', '----/'],
+    ['after a martyria inside a measure', 'x x m x x |', '--/-/'],
+    ['after a martyria before a pickup', 'x x x m x |', '---//'],
     ['at a subdivision beside a martyria', 'x x m : x x |', '-//-/'],
     ['after a tempo at a bar', 'x x | t x x |', '-//-/'],
     ['after a tempo at a subdivision', 'x x : t x x |', '-//-/'],
@@ -122,6 +123,7 @@ describe('line breaks that split a measure', () => {
     ['around a neume held over a bar', 'x X x x x', '--/-/'],
     ['around a marked measure', 'x x [ x x x | x x', '-/--/-/'],
     ['where bars restart the count', 'x x x | x x', '-//-/'],
+    ['after a martyria inside a measure', 'x x x m x', '-/-//'],
   ])('are not %s in Simonos Petras', (_, pattern, expected) => {
     expect(mark(pattern, BarStylePreset.SimonosPetras)).toBe(expected);
   });

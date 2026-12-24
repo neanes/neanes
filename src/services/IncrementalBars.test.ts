@@ -299,8 +299,18 @@ describe('incremental bar passes', () => {
         const elements = randomScore(rand, 600);
         // A bar before the first element comes and goes.
         let startBar = seed % 2 === 0 ? randomBar(rand) : null;
-        const pass = (changes?: BarChanges) =>
-          applyBarSlots(elements, style, changes, startBar);
+        // The elements that the pass reports, for drawing or for line breaks.
+        const pass = (changes?: BarChanges) => {
+          const breakChanges = new Set<ScoreElement>();
+          const changed = applyBarSlots(
+            elements,
+            style,
+            changes,
+            startBar,
+            breakChanges,
+          );
+          return new Set([...changed, ...breakChanges]);
+        };
         pass();
 
         for (let step = 0; step < 60; step++) {

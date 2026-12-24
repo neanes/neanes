@@ -131,7 +131,14 @@ describe('line breaks that split a measure', () => {
   it('are cleared when the style becomes Bars Only', () => {
     const elements = read('x x x x |');
     applyBarSlots(elements, createStyle(BarStylePreset.Karas));
-    const changed = applyBarSlots(elements, createStyle(BarStylePreset.None));
+    const changed = new Set<ScoreElement>();
+    applyBarSlots(
+      elements,
+      createStyle(BarStylePreset.None),
+      undefined,
+      null,
+      changed,
+    );
 
     expect(show(elements)).toBe('////');
     expect(changed.has(elements[1])).toBe(true);
@@ -146,14 +153,19 @@ describe('line breaks that split a measure', () => {
 
     const inserted = createNote('x');
     elements.splice(1, 0, inserted);
-    const changed = applyBarSlots(elements, style, {
-      generation,
-      objects: [inserted],
-    });
+    const breakChanges = new Set<ScoreElement>();
+    const redrawn = applyBarSlots(
+      elements,
+      style,
+      { generation, objects: [inserted] },
+      null,
+      breakChanges,
+    );
 
     expect(show(elements)).toBe('-/-/-/-//');
     // No bar is drawn on any of them. The last ends the music either way.
-    expect(later.map((element) => changed.has(element))).toEqual([
+    expect(redrawn.size).toBe(0);
+    expect(later.map((element) => breakChanges.has(element))).toEqual([
       ...Array(6).fill(true),
       false,
     ]);

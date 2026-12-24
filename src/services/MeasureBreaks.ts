@@ -1,15 +1,14 @@
 import type { ScoreElement } from '@/models/Element';
 
-import { holdsBars } from './BarEditing';
 import type { BeatBoundary, ElementBeatCount } from './BeatCounting';
 import { isZeroBeatsBetween } from './BeatCounting';
 import type { Measure } from './MeasureDerivation';
 import { after, lowerBound } from './MeasureDerivation';
 
 /**
- * Sets whether a line break after each note and martyria in [from, to) would
- * split a measure (see NoteElement.lineBreakSplitsMeasure), and adds those
- * that changed to `changed`. `measures` are the score's measures, in order.
+ * Sets whether a line break after each element in [from, to) would split a
+ * measure (see ScoreElement.lineBreakSplitsMeasure), and adds those that
+ * changed to `changed`. `measures` are the score's measures, in order.
  *
  * A break splits a measure unless it is at one of its ends or subdivisions, or
  * only elements without beats, such as a martyria, are between them. A measure
@@ -26,9 +25,6 @@ export function markMeasureBreaks(
   let m = lowerBound(measures, ({ end }) => end.index < from);
   for (let index = from; index < to; index++) {
     const element = elements[index];
-    if (!holdsBars(element)) {
-      continue;
-    }
     while (m < measures.length && measures[m].end.index <= index) {
       m++;
     }

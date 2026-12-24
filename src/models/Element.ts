@@ -115,6 +115,10 @@ export abstract class ScoreElement {
     return toDrawnX(this, this.x);
   }
 
+  // Whether a line break after this element would split a measure, which layout
+  // discourages. Set by applyBarSlots (see markMeasureBreaks).
+  public lineBreakSplitsMeasure: boolean = false;
+
   // Break state belongs to the position, so it transfers when one element
   // replaces another at the same position.
   public copyBreakStateFrom(source: ScoreElement) {
@@ -626,9 +630,6 @@ export class NoteElement extends FootnoteAnchorElement {
   // line). Set by applyBarSlots.
   public lineBreakBarEnd: MeasureBar | null = null;
   public lineBreakBarStart: MeasureBar | null = null;
-  // Whether a line break after this element would split a measure, which layout
-  // discourages. Set by applyBarSlots (see markMeasureBreaks).
-  public lineBreakSplitsMeasure: boolean = false;
   // Whether the editor shows that a number is missing here: the marked measure
   // this note starts needs one that its beats do not give (see
   // Measure.needsNumber), or the note's count has no number or no
@@ -1045,8 +1046,6 @@ export class MartyriaElement extends FootnoteAnchorElement {
   // line). Set by applyBarSlots.
   public lineBreakBarEnd: MeasureBar | null = null;
   public lineBreakBarStart: MeasureBar | null = null;
-  // As on NoteElement.
-  public lineBreakSplitsMeasure: boolean = false;
   public computedMeasureBarLeftOffsetX: number = 0;
   public computedMeasureBarRightOffsetX: number = 0;
   public computedMeasureBarLeftLeadingSpacing: number = 0;

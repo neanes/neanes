@@ -7,6 +7,7 @@ import {
   MartyriaElement,
   ModeKeyElement,
   NoteElement,
+  TempoElement,
 } from '@/models/Element';
 import { QuantitativeNeume, TimeNeume } from '@/models/Neumes';
 import { PageSetup } from '@/models/PageSetup';
@@ -29,8 +30,8 @@ function createNote(token: string) {
 
 /**
  * Elements written as tokens: x is a beat, X two (a held neume), H two with a
- * split point and H| with a bar there, m a martyria, D a drop cap, K a mode
- * key, | a bar, : a subdivision, [ the start of a marked measure.
+ * split point and H| with a bar there, m a martyria, t a tempo, D a drop cap, K
+ * a mode key, | a bar, : a subdivision, [ the start of a marked measure.
  */
 function read(pattern: string) {
   const elements: ScoreElement[] = [];
@@ -46,6 +47,8 @@ function read(pattern: string) {
       });
     } else if (token === 'm') {
       elements.push(new MartyriaElement());
+    } else if (token === 't') {
+      elements.push(new TempoElement());
     } else if (token === 'D') {
       elements.push(new DropCapElement());
     } else if (token === 'K') {
@@ -66,9 +69,7 @@ function createStyle(preset: BarStylePreset) {
 /** For each element, - where a line break after it splits a measure, else /. */
 const show = (elements: readonly ScoreElement[]) =>
   elements
-    .map((element) =>
-      (element as NoteElement).lineBreakSplitsMeasure ? '-' : '/',
-    )
+    .map((element) => (element.lineBreakSplitsMeasure ? '-' : '/'))
     .join('');
 
 function mark(pattern: string, preset: BarStylePreset) {
@@ -96,6 +97,9 @@ describe('line breaks that split a measure', () => {
     ],
     ['after a martyria inside a measure', 'x x m x x |', '----/'],
     ['at a subdivision beside a martyria', 'x x m : x x |', '-//-/'],
+    ['after a tempo at a bar', 'x x | t x x |', '-//-/'],
+    ['after a tempo at a subdivision', 'x x : t x x |', '-//-/'],
+    ['on both sides of a tempo inside a measure', 'x x t x x |', '----/'],
     ['after a drop cap', 'D x x |', '/-/'],
     // The bar is at the split point, so breaks on both sides are inside one of
     // the measures.
@@ -123,8 +127,8 @@ describe('line breaks that split a measure', () => {
   });
 
   it('do not exist in Bars Only', () => {
-    expect(mark('x x x x | x x : x m x |', BarStylePreset.None)).toBe(
-      '/////////',
+    expect(mark('x x x x | x x : x m t x |', BarStylePreset.None)).toBe(
+      '//////////',
     );
   });
 

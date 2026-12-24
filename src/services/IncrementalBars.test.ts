@@ -16,6 +16,7 @@ import {
   MartyriaElement,
   ModeKeyElement,
   NoteElement,
+  TempoElement,
   TextBoxElement,
 } from '@/models/Element';
 import {
@@ -126,6 +127,9 @@ function randomElement(rand: Random): ScoreElement {
     const dropCap = new DropCapElement();
     dropCap.barAfter = rand(3) === 0 ? randomBar(rand) : null;
     return dropCap;
+  }
+  if (kind === 5) {
+    return new TempoElement();
   }
   return randomNote(rand);
 }

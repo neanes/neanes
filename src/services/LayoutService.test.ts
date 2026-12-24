@@ -697,6 +697,50 @@ describe('LayoutService.addMeasureBreakCost', () => {
   });
 });
 
+describe('LayoutService.addGlueAfterElement', () => {
+  const glue: Glue = { type: 'glue', width: 5, stretch: 2, shrink: 1 };
+  const getItems = (
+    element: ScoreElement,
+    nextElement: ScoreElement | null,
+    splits = true,
+  ) => {
+    element.lineBreakSplitsMeasure = splits;
+    const pendingParagraph: InputItem[] = [];
+    LayoutService['addGlueAfterElement'](element, nextElement, glue, {
+      pendingParagraph,
+      neumesEndPx: 0,
+      diagnostics: null,
+    } as unknown as Parameters<
+      (typeof LayoutService)['addGlueAfterElement']
+    >[3]);
+    return pendingParagraph;
+  };
+  const inlineBox = () => {
+    const box = new TextBoxElement();
+    box.inline = true;
+    return box;
+  };
+
+  it.each([() => new TempoElement(), inlineBox])(
+    'adds a cost only where a break splits a measure',
+    (create) => {
+      expect(getItems(create(), new NoteElement())).toEqual([
+        { type: 'penalty', cost: MAX_COST * 0.075, width: 0, flagged: false },
+        glue,
+      ]);
+      expect(getItems(create(), new NoteElement(), false)).toEqual([glue]);
+    },
+  );
+
+  it('adds no break at the end of a paragraph', () => {
+    const tempo = new TempoElement();
+    expect(getItems(tempo, null)).toEqual([glue]);
+    expect(getItems(tempo, new ModeKeyElement())).toEqual([glue]);
+    tempo.lineBreak = true;
+    expect(getItems(tempo, new NoteElement())).toEqual([glue]);
+  });
+});
+
 describe('LayoutService.applyRuntPenalty', () => {
   it.each(restNeumes)(
     'discourages a break that leaves one %s rest',

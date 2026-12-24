@@ -2524,7 +2524,12 @@ export class LayoutService {
             // item or the line end.
             this.addFillWidthGlue(layoutWorkspace);
           } else {
-            this.addGlue(standardGlue, layoutWorkspace, 'standard');
+            this.addGlueAfterElement(
+              element,
+              nextElement,
+              standardGlue,
+              layoutWorkspace,
+            );
           }
 
           break;
@@ -2565,7 +2570,12 @@ export class LayoutService {
           if (isFillWidthRichTextBox) {
             this.addFillWidthGlue(layoutWorkspace);
           } else {
-            this.addGlue(standardGlue, layoutWorkspace, 'standard');
+            this.addGlueAfterElement(
+              element,
+              nextElement,
+              standardGlue,
+              layoutWorkspace,
+            );
           }
 
           break;
@@ -2583,7 +2593,12 @@ export class LayoutService {
             layoutWorkspace,
           );
           this.addBox(elementWidthPx, imageBoxElement, layoutWorkspace);
-          this.addGlue(standardGlue, layoutWorkspace, 'standard');
+          this.addGlueAfterElement(
+            element,
+            nextElement,
+            standardGlue,
+            layoutWorkspace,
+          );
 
           break;
         }
@@ -3390,7 +3405,12 @@ export class LayoutService {
             );
           }
           this.addBox(elementWidthPx, tempoElement, layoutWorkspace);
-          this.addGlue(standardGlue, layoutWorkspace, 'standard');
+          this.addGlueAfterElement(
+            element,
+            nextElement,
+            standardGlue,
+            layoutWorkspace,
+          );
 
           break;
         }
@@ -4743,6 +4763,31 @@ export class LayoutService {
   ) {
     this.pushParagraphItem(glue, workspace, undefined, false, label);
     workspace.neumesEndPx += glue.width;
+  }
+
+  // Adds the glue after a tempo or an inline box. A line can break at glue
+  // after a box at no cost, so where that would split a measure, a penalty
+  // before the glue takes the break instead.
+  private static addGlueAfterElement(
+    element: ScoreElement,
+    nextElement: ScoreElement | null,
+    glue: Glue,
+    workspace: LayoutWorkspace,
+  ) {
+    // At a paragraph end the glue is removed, and nothing may break there.
+    if (
+      element.lineBreakSplitsMeasure &&
+      nextElement !== null &&
+      !this.endsParagraph(element, nextElement)
+    ) {
+      this.addPenalty(
+        workspace,
+        this.addMeasureBreakCost(element, 0),
+        0,
+        'break-penalty',
+      );
+    }
+    this.addGlue(glue, workspace, 'standard');
   }
 
   // Resolves the structural or user-set constraint on the explicit penalty
@@ -6990,10 +7035,7 @@ export class LayoutService {
    * Adds the cost of splitting a measure to the cost of a line break after an
    * element. It is weaker than every rule of getBreakCost.
    */
-  private static addMeasureBreakCost(
-    element: NoteElement | MartyriaElement,
-    breakCost: number,
-  ) {
+  private static addMeasureBreakCost(element: ScoreElement, breakCost: number) {
     return element.lineBreakSplitsMeasure
       ? this.discourageBreak(breakCost, MAX_COST * 0.075)
       : breakCost;
@@ -7669,8 +7711,8 @@ export class LayoutService {
    * prohibited (cost >= MAX_COST) are left untouched.
    *
    * Only breakpoints that immediately follow a note box are considered, so the
-   * free breakpoint after a martyria is out of scope even though it can strand
-   * a tail of its own.
+   * breakpoint after a martyria is out of scope even though it can strand a
+   * tail of its own.
    *
    * Only note boxes count toward the tail. Every other box is transparent to
    * this rule, including a terminal right-aligned martyria, which is visually

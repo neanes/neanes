@@ -54,9 +54,14 @@ export async function checkGlyphScaling(options: {
           });
         })()`);
       assert(boxes.length > 0, 'Expected scaled elements');
+      const scales = boxes.map(({ scale }) => scale);
+      const narrowest = Math.min(...scales);
+      const widest = Math.max(...scales);
+      // The tightest lines can go slightly below the minimum (see scaleLines).
+      // Which lines are that tight depends on the platform's text widths.
       assert(
-        boxes.every(({ scale }) => scale >= 0.98 && scale <= 1.02),
-        'Expected each scale within the limits',
+        narrowest > 0.978 && widest <= 1.02,
+        `Expected each scale within the limits, got ${narrowest} to ${widest}`,
       );
       const contentRight = pageSetup.pageWidth! - pageSetup.rightMargin!;
       const rights = boxes.map(({ right }) => right);

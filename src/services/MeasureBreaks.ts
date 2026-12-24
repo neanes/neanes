@@ -1,4 +1,5 @@
 import type { ScoreElement } from '@/models/Element';
+import { ElementType } from '@/models/Element';
 
 import type { BeatBoundary, ElementBeatCount } from './BeatCounting';
 import { isZeroBeatsBetween } from './BeatCounting';
@@ -6,13 +7,16 @@ import type { Measure } from './MeasureDerivation';
 import { after, lowerBound } from './MeasureDerivation';
 
 /**
- * Sets whether a line break after each element in [from, to) would split a
- * measure (see ScoreElement.lineBreakSplitsMeasure), and adds those that
- * changed to `changed`. `measures` are the score's measures, in order.
+ * Sets whether layout discourages a line break after each element in [from, to)
+ * because it would split a measure (see ScoreElement.lineBreakSplitsMeasure),
+ * and adds those that changed to `changed`. `measures` are the score's
+ * measures, in order.
  *
  * A break splits a measure unless it is at one of its ends or subdivisions, or
  * only elements without beats, such as a martyria, are between them. A measure
- * whose beats are not known, such as a long one, is not kept together.
+ * whose beats are not known, such as a long one, is not kept together. A break
+ * after a martyria is never discouraged: it usually ends a phrase, and what
+ * follows it in the measure is the pickup to the next one.
  */
 export function markMeasureBreaks(
   elements: readonly ScoreElement[],
@@ -30,6 +34,7 @@ export function markMeasureBreaks(
     }
     const measure = measures[m] as Measure | undefined;
     const splits =
+      element.elementType !== ElementType.Martyria &&
       measure !== undefined &&
       measure.beats !== null &&
       measure.start.index <= index &&

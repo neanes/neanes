@@ -3346,7 +3346,7 @@ export class LayoutService {
           this.addProtectedBreakpointEncoding(
             layoutWorkspace,
             this.fixedGlue(0),
-            this.addMeasureBreakCost(martyriaElement, 0),
+            0,
             breakPenaltyWidth,
             balancedBoundary != null
               ? {

@@ -116,7 +116,8 @@ export abstract class ScoreElement {
   }
 
   // Whether a line break after this element would split a measure, which layout
-  // discourages. Set by applyBarSlots (see markMeasureBreaks).
+  // discourages. Always false for a martyria, where a break is welcome. Set by
+  // applyBarSlots (see markMeasureBreaks).
   public lineBreakSplitsMeasure: boolean = false;
 
   // Break state belongs to the position, so it transfers when one element

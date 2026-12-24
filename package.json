@@ -41,7 +41,7 @@
     "electron-updater": "^6.8.11",
     "i18next": "^27.2.14",
     "i18next-pseudo": "^2.2.1",
-    "image-size": "^2.3.0",
+    "image-size": "^2.4.0",
     "jszip": "^3.10.2",
     "mime-types": "^3.0.2",
     "pdf-lib": "^1.17.1",

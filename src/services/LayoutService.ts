@@ -6,7 +6,6 @@ import {
   MAX_COST,
   MaxAdjustmentExceededError,
   PARAGRAPH_START,
-  positionItems,
 } from 'tex-linebreak';
 
 import type {
@@ -132,6 +131,7 @@ import {
 import {
   createElasticItems,
   measureLine,
+  positionLines,
   scaleLines,
 } from '@/services/GlyphScaling';
 import {
@@ -5010,10 +5010,10 @@ export class LayoutService {
         : lineLengths;
       const adjustmentRatio = ratios[lineIndex] ?? 0;
 
-      const stretchUsed =
-        adjustmentRatio > 0 ? adjustmentRatio * totalStretch : 0;
-      const shrinkUsed =
-        adjustmentRatio < 0 ? Math.abs(adjustmentRatio) * totalShrink : 0;
+      // A rigid line can have an infinite ratio but uses no stretch or shrink.
+      const usedRatio = Number.isFinite(adjustmentRatio) ? adjustmentRatio : 0;
+      const stretchUsed = Math.max(usedRatio, 0) * totalStretch;
+      const shrinkUsed = Math.max(-usedRatio, 0) * totalShrink;
 
       const { anonymousBoxOverlays, glueOverlays, nonAnonymousBoxOverlays } =
         this.getOverlayDiagnosticsForLine(
@@ -7889,14 +7889,15 @@ export class LayoutService {
         solution.requestedMaxAdjustmentRatio,
       );
     }
-    const positions: PositionedItem[] = positionItems(
+    const positions: PositionedItem[] = positionLines(
       pendingParagraph,
       lineLengths,
       breakpoints,
+      ratios,
     );
     const diagnosticPositions =
       workspace.diagnostics != null
-        ? positionItems(pendingParagraph, lineLengths, breakpoints, {
+        ? positionLines(pendingParagraph, lineLengths, breakpoints, ratios, {
             includeGlue: true,
           })
         : null;

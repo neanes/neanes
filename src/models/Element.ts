@@ -19,6 +19,7 @@ import {
   VocalExpressionNeume,
 } from '@/models/Neumes';
 import { isFontVariantNormal } from '@/utils/fontVariants';
+import { composeFontCss } from '@/utils/getFontFamilyWithFallback';
 import { toDrawnX } from '@/utils/glyphScale';
 import { Unit } from '@/utils/Unit';
 
@@ -1212,6 +1213,20 @@ export { TextBoxAlignment };
 
 export type RunningMarkerRole = 'chapter' | 'section';
 
+function computedFontCss(
+  element: TextBoxElement | DropCapElement,
+  fontSize: number,
+) {
+  return composeFontCss(
+    {
+      cssFontFamily: element.computedFontFamily,
+      cssFontStyle: element.computedFontStyle,
+      cssFontWeight: element.computedFontWeight,
+    },
+    fontSize,
+  );
+}
+
 export class TextBoxElement extends ScoreElement {
   public readonly elementType: ElementType = ElementType.TextBox;
   public paragraphStyleId: string = BUILT_IN_PARAGRAPH_STYLE_IDS.DefaultText;
@@ -1278,7 +1293,7 @@ export class TextBoxElement extends ScoreElement {
   public computedFontVariantAlternatesPrevious: string = 'normal';
 
   public get computedFont() {
-    return `${this.computedFontStyle} normal ${this.computedFontWeight} ${this.computedFontSize}px "${this.computedFontFamily}"`;
+    return computedFontCss(this, this.computedFontSize);
   }
 
   public clone() {
@@ -1722,7 +1737,7 @@ export class DropCapElement extends ScoreElement {
   // The same font at an arbitrary size, so that the rendered (zoomed) font can
   // be measured instead of scaling metrics measured at the canonical size.
   public getComputedFont(fontSize: number) {
-    return `${this.computedFontStyle} normal ${this.computedFontWeight} ${fontSize}px "${this.computedFontFamily}"`;
+    return computedFontCss(this, fontSize);
   }
 
   public clone() {

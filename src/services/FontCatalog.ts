@@ -19,7 +19,7 @@ import { isElectron } from '@/utils/isElectron';
 
 // The CSS needed to render a (family, style) selection.
 //   - bundled fonts express weight/slant styles via font-weight/font-style on
-//     the same family (their @font-face rules live in App.vue, plus Source
+//     the same family (their @font-face rules live in app.css, plus Source
 //     Serif's expanded set in src/assets/fonts/source-serif.css). Source Serif
 //     optical styles resolve to distinct bundled CSS families such as
 //     "Source Serif Caption".
@@ -78,7 +78,8 @@ const FONT_FACE_STYLE_ID = 'neanes-font-faces';
 const FONT_FEATURE_VALUES_STYLE_ID = 'neanes-font-feature-values';
 
 // Bundled families, in the order the pickers present them. These ship with the
-// app as @font-face rules in App.vue and are available in both web and Electron.
+// app as @font-face rules in app.css and source-serif.css (kept in sync by
+// FontCatalog.test.ts) and are available in both web and Electron.
 const BUNDLED_FAMILIES = [
   'Source Serif',
   'GFS Didot',

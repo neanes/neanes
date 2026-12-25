@@ -9,7 +9,7 @@ import {
   splitCssComponentValuesOnComma,
   topLevelCssIdentifiers,
 } from './cssValues';
-import { escapeFontName } from './fontFamily';
+import { quoteFontFamilyList } from './fontFamily';
 
 // Pure helpers for the OpenType font-variant model shared by the CKEditor
 // OpenType plugin, the paragraph-style model, the properties panes, layout,
@@ -664,11 +664,7 @@ export function fontFeatureValuesCss(families: string[]): string {
     return '';
   }
 
-  const names = families
-    .map((family) => `"${escapeFontName(family)}"`)
-    .join(', ');
-
-  return `@font-feature-values ${names} { ${FONT_FEATURE_VALUE_BLOCKS} }`;
+  return `@font-feature-values ${quoteFontFamilyList(families)} { ${FONT_FEATURE_VALUE_BLOCKS} }`;
 }
 
 // ---------------------------------------------------------------------------

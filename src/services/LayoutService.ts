@@ -4334,7 +4334,7 @@ export class LayoutService {
     const baseTextAppearance = resolvedStyle.primaryAppearance;
     const fixedSeparatorFontSize = baseTextAppearance.fontSize;
     const glyphFontSize = getInitialMartyriaGlyphFontSize(
-      baseTextAppearance,
+      resolvedStyle,
       neumeFontFamily,
     );
     const resolution = resolveInitialMartyriaStyle({
@@ -5471,7 +5471,10 @@ export class LayoutService {
           noteElement.lyricsParagraphStyleId,
           overrides,
         );
-        const css = resolveFontCss(resolvedLyricsStyle);
+        const css = resolveFontCss(
+          resolvedLyricsStyle,
+          pageSetup.neumeDefaultFontFamily,
+        );
         lyricsFont = {
           css,
           fontVariantCaps: resolvedLyricsStyle.fontVariantCaps ?? 'normal',

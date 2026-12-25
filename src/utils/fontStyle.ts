@@ -11,6 +11,7 @@ import {
   resolveAxisToggle,
   type StyleAxis,
 } from './fontStyleAxes';
+import { composeFontCss } from './getFontFamilyWithFallback';
 
 export interface ResolvedFontStyle {
   cssFontFamily: string;
@@ -101,14 +102,13 @@ export function resolveFontStyle(
   };
 }
 
-export function resolveFontCss(style: {
-  fontFamily: string;
-  fontStyle: string;
-  fontSize: number;
-}) {
+export function resolveFontCss(
+  style: { fontFamily: string; fontStyle: string; fontSize: number },
+  ...fallbacks: string[]
+) {
   const font = resolveFontStyle(style.fontFamily, style.fontStyle);
 
-  return `${font.cssFontStyle} normal ${font.cssFontWeight} ${style.fontSize}px "${font.cssFontFamily}"`;
+  return composeFontCss(font, style.fontSize, ...fallbacks);
 }
 
 export function getFontStyleOptions(fontFamily: string) {

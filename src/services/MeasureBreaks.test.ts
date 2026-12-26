@@ -5,6 +5,7 @@ import type { ScoreElement } from '@/models/Element';
 import {
   DropCapElement,
   MartyriaElement,
+  MeasureBreak,
   ModeKeyElement,
   NoteElement,
   TempoElement,
@@ -66,11 +67,15 @@ function createStyle(preset: BarStylePreset) {
   return style;
 }
 
-/** For each element, - where a line break after it is discouraged, else /. */
+const symbols = {
+  [MeasureBreak.None]: '/',
+  [MeasureBreak.Division]: ':',
+  [MeasureBreak.Split]: '-',
+};
+
+/** For each element, where in a measure a line break after it falls. */
 const show = (elements: readonly ScoreElement[]) =>
-  elements
-    .map((element) => (element.lineBreakSplitsMeasure ? '-' : '/'))
-    .join('');
+  elements.map((element) => symbols[element.measureBreak]).join('');
 
 function mark(pattern: string, preset: BarStylePreset) {
   const elements = read(pattern);
@@ -78,10 +83,10 @@ function mark(pattern: string, preset: BarStylePreset) {
   return show(elements);
 }
 
-describe('line breaks that split a measure', () => {
+describe('where in a measure line breaks fall', () => {
   it.each([
     ['at bars', 'x x x x | x x x |', '---/--/'],
-    ['at subdivisions', 'x x : x x x |', '-/--/'],
+    ['at subdivisions', 'x x : x x x |', '-:--/'],
     ['at the start of a section', 'x x | x x K x x |', '-/-//-/'],
     // The first and last measures have no bar on one side.
     ['at the ends', 'x x | x x', '-/-/'],
@@ -95,21 +100,21 @@ describe('line breaks that split a measure', () => {
       'x x m | x x |',
       '-//-/',
     ],
-    ['after a martyria inside a measure', 'x x m x x |', '--/-/'],
-    ['after a martyria before a pickup', 'x x x m x |', '---//'],
-    ['at a subdivision beside a martyria', 'x x m : x x |', '-//-/'],
+    ['after a martyria inside a measure', 'x x m x x |', '--:-/'],
+    ['after a martyria before a pickup', 'x x x m x |', '---:/'],
+    ['at a subdivision beside a martyria', 'x x m : x x |', '-::-/'],
     ['after a tempo at a bar', 'x x | t x x |', '-//-/'],
-    ['after a tempo at a subdivision', 'x x : t x x |', '-//-/'],
+    ['after a tempo at a subdivision', 'x x : t x x |', '-::-/'],
     ['on both sides of a tempo inside a measure', 'x x t x x |', '----/'],
     ['after a drop cap', 'D x x |', '/-/'],
     // The bar is at the split point, so breaks on both sides are inside one of
     // the measures.
     ['beside a neume with a bar inside', 'x H| x |', '--/'],
-  ])('are not %s in Karas', (_, pattern, expected) => {
+  ])('%s in Karas', (_, pattern, expected) => {
     expect(mark(pattern, BarStylePreset.Karas)).toBe(expected);
   });
 
-  it('are not in a measure over 12 beats', () => {
+  it('is not known in a measure over 12 beats', () => {
     const notes = (count: number) => Array(count).fill('x').join(' ');
 
     expect(mark(`${notes(12)} |`, BarStylePreset.Karas)).toBe(
@@ -123,18 +128,45 @@ describe('line breaks that split a measure', () => {
     ['around a neume held over a bar', 'x X x x x', '--/-/'],
     ['around a marked measure', 'x x [ x x x | x x', '-/--/-/'],
     ['where bars restart the count', 'x x x | x x', '-//-/'],
-    ['after a martyria inside a measure', 'x x x m x', '-/-//'],
-  ])('are not %s in Simonos Petras', (_, pattern, expected) => {
+    ['after a martyria inside a measure', 'x x x m x', '-/-:/'],
+  ])('%s in Simonos Petras', (_, pattern, expected) => {
     expect(mark(pattern, BarStylePreset.SimonosPetras)).toBe(expected);
   });
 
-  it('do not exist in Bars Only', () => {
+  it.each([
+    ['at a bar', 'x H| x |', BarStylePreset.Karas, [1]],
+    ['at a bar in the last neume', 'x x H|', BarStylePreset.Karas, [2]],
+    [
+      'where the measure ends with the neume',
+      'x H| | x x |',
+      BarStylePreset.Karas,
+      [1],
+    ],
+    [
+      'where nothing marks the measure',
+      'x H x x x',
+      BarStylePreset.SimonosPetras,
+      [1],
+    ],
+    ['not at bars after neumes', 'x H | x x |', BarStylePreset.Karas, []],
+    ['not in Bars Only', 'x H| x |', BarStylePreset.None, []],
+  ])('marks a neume that a measure starts inside: %s', (...args) => {
+    const [, pattern, preset, expected] = args;
+    const elements = read(pattern);
+    applyBarSlots(elements, createStyle(preset));
+
+    expect(
+      elements.flatMap((element, i) => (element.startsMeasureInside ? i : [])),
+    ).toEqual(expected);
+  });
+
+  it('is in no measure in Bars Only', () => {
     expect(mark('x x x x | x x : x m t x |', BarStylePreset.None)).toBe(
       '//////////',
     );
   });
 
-  it('are cleared when the style becomes Bars Only', () => {
+  it('is cleared when the style becomes Bars Only', () => {
     const elements = read('x x x x |');
     applyBarSlots(elements, createStyle(BarStylePreset.Karas));
     const changed = new Set<ScoreElement>();
@@ -150,7 +182,7 @@ describe('line breaks that split a measure', () => {
     expect(changed.has(elements[1])).toBe(true);
   });
 
-  it('are reported where an edit moves the measures after it', () => {
+  it('is reported where an edit moves the measures after it', () => {
     const style = createStyle(BarStylePreset.SimonosPetras);
     const elements = read('x x x x x x x x');
     applyBarSlots(elements, style);

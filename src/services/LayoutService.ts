@@ -1,4 +1,10 @@
-import type { Box, Glue, InputItem, PositionedItem } from 'tex-linebreak';
+import type {
+  Box,
+  Glue,
+  InputItem,
+  Penalty,
+  PositionedItem,
+} from 'tex-linebreak';
 import {
   adjustmentRatios,
   breakLines,
@@ -27,6 +33,7 @@ import {
   isRightAlignedMartyria,
   isTieNeume,
   LineBreakType,
+  MeasureBreak,
   ModeKeyElement,
   NoteElement,
   ScoreElement,
@@ -211,6 +218,12 @@ const maxAdjustmentRatioSearchIterations = 24;
 // this amount. A relaxed cap can multiply the contribution.
 const minGlueStretch = 0.1;
 const minGlueShrink = 0;
+
+// The cost of a line break that splits a measure, and the total cost of one
+// inside a paragraph's final measure.
+const splitMeasurePenalty = MAX_COST * 0.075;
+const finalMeasurePenalty = MAX_COST * 0.2;
+
 // Pixel tolerance for geometry reconstructed after line positioning.
 const melismaGeometryTolerance = 1e-9;
 // Vertical slop when testing vareia collision boxes against measure bar
@@ -4767,7 +4780,8 @@ export class LayoutService {
 
   // Adds the glue after a tempo or an inline box. A line can break at glue
   // after a box at no cost, so where that would split a measure, a penalty
-  // before the glue takes the break instead.
+  // before the glue takes the break instead. It costs nothing at a subdivision,
+  // unless that is in the final measure (see applyFinalMeasurePenalty).
   private static addGlueAfterElement(
     element: ScoreElement,
     nextElement: ScoreElement | null,
@@ -4776,7 +4790,7 @@ export class LayoutService {
   ) {
     // At a paragraph end the glue is removed, and nothing may break there.
     if (
-      element.lineBreakSplitsMeasure &&
+      element.measureBreak !== MeasureBreak.None &&
       nextElement !== null &&
       !this.endsParagraph(element, nextElement)
     ) {
@@ -7039,8 +7053,8 @@ export class LayoutService {
    * element. It is weaker than every rule of getBreakCost.
    */
   private static addMeasureBreakCost(element: ScoreElement, breakCost: number) {
-    return element.lineBreakSplitsMeasure
-      ? this.discourageBreak(breakCost, MAX_COST * 0.075)
+    return element.measureBreak === MeasureBreak.Split
+      ? this.discourageBreak(breakCost, splitMeasurePenalty)
       : breakCost;
   }
 
@@ -7762,14 +7776,89 @@ export class LayoutService {
       // penalties in getBreakCost. This deliberately stacks with those rules
       // when the tail is a melisma tail: they describe the shape of the
       // melisma, this one describes the shape of the final line.
-      item.cost = this.discourageBreak(item.cost, MAX_COST * 0.15);
+      // Its label replaces that of the final measure rule, if both apply.
+      this.discourageBreakpoint(
+        item,
+        diagnosticItems?.[i],
+        MAX_COST * 0.15,
+        `runt-${tailNoteCount}-note`,
+      );
+    }
+  }
 
-      if (diagnosticItems != null) {
-        // The penalty after a note is the unlabeled
-        // boundary opportunity, so there is no existing label to preserve.
-        const diagnosticItem = diagnosticItems[i];
-        diagnosticItem.cost = item.cost;
-        diagnosticItem.label = `runt-${tailNoteCount}-note`;
+  // Discourages a break at an existing penalty item, and keeps its diagnostics
+  // mirror, if any, in step.
+  private static discourageBreakpoint(
+    item: Penalty,
+    diagnosticItem: LayoutDiagnosticItem | undefined,
+    penalty: number,
+    label: string,
+  ) {
+    item.cost = this.discourageBreak(item.cost, penalty);
+
+    if (diagnosticItem !== undefined) {
+      diagnosticItem.cost = item.cost;
+      diagnosticItem.label = label;
+    }
+  }
+
+  /**
+   * Discourages line breaks inside the paragraph's final measure, more than
+   * inside others, so that the final line does not start partway through it.
+   * Subdivisions count too. A final line with only the whole measure is fine.
+   *
+   * A break after a martyria stays free. Does nothing where the final measure
+   * is not known: in Bars Only, or where its beats cannot be counted.
+   *
+   * @param items The paragraph's items, mutated in place.
+   * @param diagnosticItems The parallel diagnostics mirror, or null when
+   *   diagnostics are not being collected.
+   */
+  private static applyFinalMeasurePenalty(
+    items: InputItem[],
+    diagnosticItems: LayoutDiagnosticItem[] | null,
+  ) {
+    // The final measure is the one of the last note, not one that a bar after
+    // that note opens.
+    let hasNoteAfter = false;
+
+    for (let i = items.length - 1; i >= 0; i--) {
+      const item = items[i];
+      if (!this.isElementBox(item)) {
+        continue;
+      }
+
+      if (!hasNoteAfter) {
+        hasNoteAfter = this.isNoteBox(item);
+        if (hasNoteAfter && item.element.startsMeasureInside) {
+          return;
+        }
+        continue;
+      }
+
+      const { elementType, measureBreak, startsMeasureInside } = item.element;
+      if (measureBreak === MeasureBreak.None) {
+        return;
+      }
+      if (elementType === ElementType.Martyria) {
+        continue;
+      }
+
+      const penalty = items[i + 1];
+      if (penalty.type === 'penalty' && penalty.cost < MAX_COST) {
+        this.discourageBreakpoint(
+          penalty,
+          diagnosticItems?.[i + 1],
+          measureBreak === MeasureBreak.Split
+            ? finalMeasurePenalty - splitMeasurePenalty
+            : finalMeasurePenalty,
+          'final-measure',
+        );
+      }
+
+      // The breaks before this neume are in the measure before.
+      if (startsMeasureInside) {
+        return;
       }
     }
   }
@@ -7841,6 +7930,12 @@ export class LayoutService {
 
     // Force break and end paragraph
     this.forceBreak(workspace);
+
+    // Discourage breakpoints that split the final measure.
+    this.applyFinalMeasurePenalty(
+      pendingParagraph,
+      workspace.diagnostics?.items ?? null,
+    );
 
     // Discourage breakpoints that leave a one- or two-note final line.
     this.applyRuntPenalty(

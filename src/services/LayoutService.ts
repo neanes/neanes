@@ -28,6 +28,7 @@ import {
   isRightAlignedMartyria,
   isTieNeume,
   LineBreakType,
+  MeasureBreak,
   ModeKeyElement,
   NoteElement,
   ScoreElement,
@@ -211,6 +212,11 @@ const maxAdjustmentRatioSearchIterations = 24;
 // this amount. A relaxed cap can multiply the contribution.
 const minGlueStretch = 0.1;
 const minGlueShrink = 0;
+
+// The cost of a line break that splits a measure, and of one inside a
+// paragraph's final measure, which replaces it.
+const splitMeasurePenalty = MAX_COST * 0.075;
+const finalMeasurePenalty = MAX_COST * 0.2;
 // Pixel tolerance for geometry reconstructed after line positioning.
 const melismaGeometryTolerance = 1e-9;
 // Vertical slop when testing vareia collision boxes against measure bar
@@ -4767,7 +4773,8 @@ export class LayoutService {
 
   // Adds the glue after a tempo or an inline box. A line can break at glue
   // after a box at no cost, so where that would split a measure, a penalty
-  // before the glue takes the break instead.
+  // before the glue takes the break instead. It costs nothing at a subdivision,
+  // unless that is in the final measure (see applyFinalMeasurePenalty).
   private static addGlueAfterElement(
     element: ScoreElement,
     nextElement: ScoreElement | null,
@@ -4776,7 +4783,8 @@ export class LayoutService {
   ) {
     // At a paragraph end the glue is removed, and nothing may break there.
     if (
-      element.lineBreakSplitsMeasure &&
+      (element.measureBreak === MeasureBreak.Split ||
+        element.measureBreak === MeasureBreak.Division) &&
       nextElement !== null &&
       !this.endsParagraph(element, nextElement)
     ) {
@@ -7036,8 +7044,8 @@ export class LayoutService {
    * element. It is weaker than every rule of getBreakCost.
    */
   private static addMeasureBreakCost(element: ScoreElement, breakCost: number) {
-    return element.lineBreakSplitsMeasure
-      ? this.discourageBreak(breakCost, MAX_COST * 0.075)
+    return element.measureBreak === MeasureBreak.Split
+      ? this.discourageBreak(breakCost, splitMeasurePenalty)
       : breakCost;
   }
 
@@ -7771,6 +7779,62 @@ export class LayoutService {
     }
   }
 
+  /**
+   * Discourages line breaks inside the paragraph's final measure, more than
+   * inside others, so that the final line does not start partway through it.
+   * Subdivisions count too. A final line with only the whole measure is fine.
+   *
+   * A break after a martyria stays free. Does nothing where the final measure
+   * is not known: in Bars Only, or where its beats cannot be counted.
+   *
+   * @param items The paragraph's items, mutated in place.
+   * @param diagnosticItems The parallel diagnostics mirror, or null when
+   *   diagnostics are not being collected.
+   */
+  private static applyFinalMeasurePenalty(
+    items: InputItem[],
+    diagnosticItems: LayoutDiagnosticItem[] | null,
+  ) {
+    // The final measure is the one of the last note, not one that a bar after
+    // that note opens.
+    let hasNoteAfter = false;
+
+    for (let i = items.length - 1; i >= 0; i--) {
+      const item = items[i];
+      if (!this.isElementBox(item)) {
+        continue;
+      }
+
+      const { measureBreak } = item.element;
+      if (hasNoteAfter) {
+        if (
+          measureBreak === MeasureBreak.None ||
+          measureBreak === MeasureBreak.Edge
+        ) {
+          return;
+        }
+
+        // The breakpoint after a martyria does not follow its box directly.
+        const penalty = items[i + 1];
+        if (penalty.type === 'penalty' && penalty.cost < MAX_COST) {
+          penalty.cost = this.discourageBreak(
+            penalty.cost,
+            measureBreak === MeasureBreak.Split
+              ? finalMeasurePenalty - splitMeasurePenalty
+              : finalMeasurePenalty,
+          );
+
+          if (diagnosticItems != null) {
+            diagnosticItems[i + 1].cost = penalty.cost;
+            diagnosticItems[i + 1].label = 'final-measure';
+          }
+        }
+      }
+
+      hasNoteAfter ||= this.isNoteBox(item);
+    }
+  }
+
   private static endParagraph(
     justifyLastLine: boolean,
     workspace: LayoutWorkspace,
@@ -7838,6 +7902,12 @@ export class LayoutService {
 
     // Force break and end paragraph
     this.forceBreak(workspace);
+
+    // Discourage breakpoints that split the final measure.
+    this.applyFinalMeasurePenalty(
+      pendingParagraph,
+      workspace.diagnostics?.items ?? null,
+    );
 
     // Discourage breakpoints that leave a one- or two-note final line.
     this.applyRuntPenalty(

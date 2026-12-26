@@ -11,6 +11,7 @@ import type { ScoreElement } from '../models/Element';
 import {
   DropCapElement,
   MartyriaElement,
+  MeasureBreak,
   ModeKeyElement,
   NoteElement,
   RichTextBoxElement,
@@ -680,7 +681,7 @@ describe.each([true, false])(
 describe('LayoutService.addMeasureBreakCost', () => {
   const addCost = (cost: number, splits = true) => {
     const note = new NoteElement();
-    note.lineBreakSplitsMeasure = splits;
+    note.measureBreak = splits ? MeasureBreak.Split : MeasureBreak.Edge;
     return LayoutService['addMeasureBreakCost'](note, cost);
   };
 
@@ -702,9 +703,9 @@ describe('LayoutService.addGlueAfterElement', () => {
   const getItems = (
     element: ScoreElement,
     nextElement: ScoreElement | null,
-    splits = true,
+    measureBreak = MeasureBreak.Split,
   ) => {
-    element.lineBreakSplitsMeasure = splits;
+    element.measureBreak = measureBreak;
     const pendingParagraph: InputItem[] = [];
     LayoutService['addGlueAfterElement'](element, nextElement, glue, {
       pendingParagraph,
@@ -728,9 +729,17 @@ describe('LayoutService.addGlueAfterElement', () => {
         { type: 'penalty', cost: MAX_COST * 0.075, width: 0, flagged: false },
         glue,
       ]);
-      expect(getItems(create(), new NoteElement(), false)).toEqual([glue]);
+      expect(getItems(create(), new NoteElement(), MeasureBreak.Edge)).toEqual([
+        glue,
+      ]);
     },
   );
+
+  it('adds a free break at a subdivision, for the final measure rule', () => {
+    expect(
+      getItems(new TempoElement(), new NoteElement(), MeasureBreak.Division),
+    ).toEqual([{ type: 'penalty', cost: 0, width: 0, flagged: false }, glue]);
+  });
 
   it('adds no break at the end of a paragraph', () => {
     const tempo = new TempoElement();
@@ -738,6 +747,84 @@ describe('LayoutService.addGlueAfterElement', () => {
     expect(getItems(tempo, new ModeKeyElement())).toEqual([glue]);
     tempo.lineBreak = true;
     expect(getItems(tempo, new NoteElement())).toEqual([glue]);
+  });
+});
+
+describe('LayoutService.applyFinalMeasurePenalty', () => {
+  const { None, Edge, Division, Split } = MeasureBreak;
+
+  // The costs after a paragraph of notes, whose breaks have the costs that
+  // Phase 1 gives them, plus `cost`.
+  const getCosts = (measureBreaks: MeasureBreak[], cost = 0) => {
+    const { items, notes, breakPenalties } = getRuntPenaltyItems(
+      measureBreaks.length,
+    );
+    measureBreaks.forEach((measureBreak, i) => {
+      notes[i].measureBreak = measureBreak;
+      breakPenalties[i].cost = LayoutService['addMeasureBreakCost'](
+        notes[i],
+        cost,
+      );
+    });
+    LayoutService['applyFinalMeasurePenalty'](items, null);
+    return breakPenalties.map((penalty) => penalty.cost / MAX_COST);
+  };
+
+  it('discourages breaks inside the final measure more than others', () => {
+    expect(getCosts([Split, Split, Edge, Split, Split, Edge])).toEqual([
+      0.075, 0.075, 0, 0.2, 0.2, 0,
+    ]);
+  });
+
+  it('discourages breaks at subdivisions of the final measure only', () => {
+    expect(getCosts([Division, Split, Edge, Split, Division, Edge])).toEqual([
+      0, 0.075, 0, 0.2, 0.2, 0,
+    ]);
+  });
+
+  it('applies where the final measure has no bar at its end', () => {
+    expect(getCosts([Split, Edge, Split, Split])).toEqual([
+      0.075, 0, 0.2, 0.075,
+    ]);
+  });
+
+  it('applies to a whole paragraph inside one measure', () => {
+    expect(getCosts([Split, Split, Edge])).toEqual([0.2, 0.2, 0]);
+  });
+
+  it('does nothing where the final measure is not known', () => {
+    expect(getCosts([None, None, None])).toEqual([0, 0, 0]);
+    expect(getCosts([Split, Edge, None, None])).toEqual([0.075, 0, 0, 0]);
+  });
+
+  it('adds to other costs without prohibiting the break', () => {
+    expect(getCosts([Split, Edge], MAX_COST * 0.5)[0]).toBe(0.7);
+    expect(getCosts([Split, Edge], MAX_COST * 0.9)[0]).toBe(0.95);
+    expect(getCosts([Split, Edge], MAX_COST)[0]).toBe(1);
+  });
+
+  it('leaves the break after a martyria free', () => {
+    const martyria = new MartyriaElement();
+    martyria.measureBreak = Division;
+    const { items, notes, breakPenalties } = getRuntPenaltyItems(2);
+    notes[0].measureBreak = Split;
+    notes[1].measureBreak = Edge;
+    const martyriaPenalty = penaltyItem(0);
+    items.splice(
+      3,
+      0,
+      elementBox(martyria),
+      penaltyItem(MAX_COST),
+      glueItem(0, 0, 0),
+      martyriaPenalty,
+      glueItem(5, 5, 5),
+    );
+
+    LayoutService['applyFinalMeasurePenalty'](items, null);
+
+    expect(martyriaPenalty.cost).toBe(0);
+    // The walk goes on past the martyria.
+    expect(breakPenalties[0].cost).toBeGreaterThan(0);
   });
 });
 

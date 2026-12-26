@@ -4489,7 +4489,15 @@ export class LayoutService {
         // marks above them move with them.
         const noteBaselineShift =
           run.noteText == null ? -neumeBaselineCorrection : 0;
-        const measureNote = (note: InitialMartyriaPitchNote | null) =>
+        // A note name overhangs the gap on its left like any other text. With
+        // no gap there (at the start of the key, or in a right-to-left flow)
+        // its cell contains the overhang, which would otherwise be clipped.
+        const canHangLeft =
+          run.noteText != null && resolution.flowDirection === 'ltr';
+        const measureNote = (
+          note: InitialMartyriaPitchNote | null,
+          followsGap: boolean,
+        ) =>
           note == null
             ? null
             : measureInitialMartyriaPitchGeometry(
@@ -4507,10 +4515,17 @@ export class LayoutService {
                   glyphFontSize: glyphAppearance.fontSize,
                   textStrokeWidth: appearance.strokeWidth,
                   glyphStrokeWidth: glyphAppearance.strokeWidth,
+                  hangsLeft: canHangLeft && followsGap,
                 },
               );
-        const primary = measureNote(run.cluster.primary);
-        const secondary = measureNote(run.cluster.secondary);
+        const primary = measureNote(
+          run.cluster.primary,
+          separatorBefore.kind !== 'none',
+        );
+        const secondary = measureNote(
+          run.cluster.secondary,
+          primary != null || separatorBefore.kind !== 'none',
+        );
         for (const geometry of [primary, secondary]) {
           if (geometry == null) {
             continue;

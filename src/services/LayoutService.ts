@@ -44,6 +44,7 @@ import type {
 import {
   getInitialMartyriaContext,
   getInitialMartyriaFixedSeparatorSize,
+  getInitialMartyriaNoteGapsOnLeft,
   getInitialMartyriaSeparatorAfter,
   getInitialMartyriaSeparatorBefore,
   type InitialMartyriaSeparator,
@@ -4515,20 +4516,19 @@ export class LayoutService {
               );
         // A note name overhangs a gap on its left like any other text. Without
         // one its cell contains the overhang, which could otherwise be clipped.
-        // The separator before the run is on its left only in a left-to-right
-        // flow, but the notes follow the run's own direction, so the gap
-        // between them can be on the second note's left in either flow.
         const hasNoteText = run.noteText != null;
-        const hasGapOnLeft =
-          separatorBefore.kind !== 'none' && resolution.flowDirection === 'ltr';
+        const gapsOnLeft = getInitialMartyriaNoteGapsOnLeft(
+          resolution,
+          runIndex,
+          run,
+        );
         const primary = measureNote(
           run.cluster.primary,
-          hasNoteText && hasGapOnLeft,
+          hasNoteText && gapsOnLeft.primary,
         );
         const secondary = measureNote(
           run.cluster.secondary,
-          hasNoteText &&
-            (primary != null ? run.direction === 'ltr' : hasGapOnLeft),
+          hasNoteText && gapsOnLeft.secondary,
         );
         for (const geometry of [primary, secondary]) {
           if (geometry == null) {

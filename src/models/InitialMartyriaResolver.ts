@@ -43,6 +43,7 @@ import {
   type InitialMartyriaLettering,
   type InitialMartyriaModeNameSemantics,
   type InitialMartyriaNamedStructure,
+  type InitialMartyriaStartingNoteRun,
   type InitialMartyriaStructure,
   initialMartyriaStructureHasOrdinalDigits,
   type InitialMartyriaStyle,
@@ -1246,6 +1247,35 @@ export function getInitialMartyriaSeparatorAfter(
     return getInitialMartyriaSeparatorBefore(resolution, index + 1);
   }
   return isPlagalAbbreviationRun(runs[index]) ? 'fixed' : 'none';
+}
+
+/**
+ * Whether each note of the starting pitch at runs[index] has a gap on its
+ * visual left. The runs follow the flow direction, but the notes and trailing
+ * glyphs inside the pitch follow the direction of the note names.
+ */
+export function getInitialMartyriaNoteGapsOnLeft(
+  resolution: Pick<InitialMartyriaStyleResolution, 'flowDirection' | 'runs'>,
+  index: number,
+  run: InitialMartyriaStartingNoteRun,
+) {
+  const { primary, secondary, trailingGlyphGroups } = run.cluster;
+  const outerSeparator =
+    resolution.flowDirection === 'ltr'
+      ? getInitialMartyriaSeparatorBefore(resolution, index)
+      : getInitialMartyriaSeparatorAfter(resolution, index);
+  const hasOuterGap = outerSeparator !== 'none';
+  if (run.direction === 'ltr') {
+    return {
+      primary: hasOuterGap,
+      secondary: primary != null || hasOuterGap,
+    };
+  }
+  const hasGapAfterNotes = trailingGlyphGroups.length > 0 || hasOuterGap;
+  return {
+    primary: secondary != null || hasGapAfterNotes,
+    secondary: hasGapAfterNotes,
+  };
 }
 
 function isModeKeyMode(value: number): value is ModeKeyMode {

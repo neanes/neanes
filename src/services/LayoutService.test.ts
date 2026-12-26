@@ -160,7 +160,7 @@ describe('reference marker layout geometry', () => {
 });
 
 describe('LayoutService.calculateMartyriae', () => {
-  it('forks the pitch after a note and updates it without changing the main melody', () => {
+  it('forks the pitch before a note and updates it without changing the main melody', () => {
     const setup = new PageSetup();
     const key = new ModeKeyElement();
     key.scaleNote = ScaleNote.Ga;
@@ -188,6 +188,18 @@ describe('LayoutService.calculateMartyriae', () => {
       setup,
       contexts.get(anchor),
     );
+    expect(bodyMartyria.note).toBe(Note.Ga);
+    expect(mainMartyria.note).toBe(Note.Thi);
+    key.scaleNote = ScaleNote.Thi;
+    contexts = LayoutService.calculateMartyriae(
+      [key, anchor, mainMartyria],
+      setup,
+    );
+    LayoutService.calculateMartyriae(
+      [bodyMartyria],
+      setup,
+      contexts.get(anchor),
+    );
     expect(bodyMartyria.note).toBe(Note.Thi);
     const bodyNote = new NoteElement();
     bodyNote.quantitativeNeume = QuantitativeNeume.Oligon;
@@ -197,7 +209,7 @@ describe('LayoutService.calculateMartyriae', () => {
       contexts.get(anchor),
     );
     expect(bodyMartyria.note).toBe(Note.Ke);
-    expect(mainMartyria.note).toBe(Note.Thi);
+    expect(mainMartyria.note).toBe(Note.Ke);
   });
 
   it('limits a pass to a mode-key span and records the checkpoint at its end', () => {
@@ -254,6 +266,46 @@ describe('LayoutService.calculateMartyriae', () => {
     LayoutService.calculateMartyriae([manual, automatic], setup, initial);
     expect(automatic.note).toBe(Note.Pa);
     expect(automatic.scale).toBe(Scale.Diatonic);
+  });
+
+  it.each([
+    { name: 'an interval', fthora: null },
+    { name: 'an interval and a fthora', fthora: Fthora.HardChromaticThi_Top },
+  ])('starts a footnote before a note anchor with $name', ({ fthora }) => {
+    const setup = new PageSetup();
+    // A transposed scale, so that losing the shift changes the root sign.
+    const initial = {
+      note: getNoteValue(Note.Ke),
+      scale: Scale.SoftChromatic,
+      shift: 1,
+    };
+    const before = new MartyriaElement();
+    const anchor = new NoteElement();
+    anchor.quantitativeNeume = QuantitativeNeume.Apostrophos;
+    anchor.fthora = fthora;
+    anchor.footnoteId = 'body';
+    const after = new MartyriaElement();
+    const contexts = LayoutService.calculateMartyriae(
+      [before, anchor, after],
+      setup,
+      initial,
+    );
+    expect(anchor.fthora).toBe(fthora);
+    expect(after.note).toBe(Note.Thi);
+    expect(contexts.get(anchor)).toEqual(initial);
+
+    const first = new MartyriaElement();
+    const last = new MartyriaElement();
+    LayoutService.calculateMartyriae(
+      [first, new NoteElement(), last],
+      setup,
+      contexts.get(anchor),
+    );
+    for (const martyria of [first, last]) {
+      expect(martyria.note).toBe(Note.Ke);
+      expect(martyria.scale).toBe(Scale.SoftChromatic);
+      expect(martyria.rootSign).toBe(before.rootSign);
+    }
   });
 
   it('captures a martyria anchor after its attached interval and fthora', () => {

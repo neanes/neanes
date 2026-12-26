@@ -10558,11 +10558,26 @@ export class LayoutService {
       }
     };
 
+    const recordFootnoteContext = (element: ScoreElement) => {
+      contexts.set(element, {
+        note: currentNote,
+        scale: currentScale,
+        shift: currentShift,
+      });
+    };
+
     for (let index = start; index < end; index++) {
       const element = elements[index];
       recordCheckpoint(index);
       if (element.elementType === ElementType.Note) {
         const note = element as NoteElement;
+
+        // A note's footnote is sung in place of the music from that note on, so
+        // it starts where the note does. Other references, such as a martyria,
+        // set the state the footnote starts in, so they are recorded after.
+        if (elementFootnoteIds(note).length > 0) {
+          recordFootnoteContext(note);
+        }
 
         currentNote += getNeumeValue(note.quantitativeNeume)!;
         currentNoteVirtual = currentNote + currentShift;
@@ -10813,12 +10828,11 @@ export class LayoutService {
           }
         }
       }
-      if (elementFootnoteIds(element).length > 0) {
-        contexts.set(element, {
-          note: currentNote,
-          scale: currentScale,
-          shift: currentShift,
-        });
+      if (
+        element.elementType !== ElementType.Note &&
+        elementFootnoteIds(element).length > 0
+      ) {
+        recordFootnoteContext(element);
       }
     }
 

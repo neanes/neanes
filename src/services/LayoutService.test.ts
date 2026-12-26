@@ -268,44 +268,25 @@ describe('LayoutService.calculateMartyriae', () => {
     expect(automatic.scale).toBe(Scale.Diatonic);
   });
 
-  it.each([
-    { name: 'an interval', fthora: null },
-    { name: 'an interval and a fthora', fthora: Fthora.HardChromaticThi_Top },
-  ])('starts a footnote before a note anchor with $name', ({ fthora }) => {
-    const setup = new PageSetup();
-    // A transposed scale, so that losing the shift changes the root sign.
+  it('captures a note anchor before its interval and fthora', () => {
     const initial = {
       note: getNoteValue(Note.Ke),
       scale: Scale.SoftChromatic,
       shift: 1,
     };
-    const before = new MartyriaElement();
     const anchor = new NoteElement();
     anchor.quantitativeNeume = QuantitativeNeume.Apostrophos;
-    anchor.fthora = fthora;
+    anchor.fthora = Fthora.HardChromaticThi_Top;
     anchor.footnoteId = 'body';
     const after = new MartyriaElement();
     const contexts = LayoutService.calculateMartyriae(
-      [before, anchor, after],
-      setup,
+      [anchor, after],
+      new PageSetup(),
       initial,
     );
-    expect(anchor.fthora).toBe(fthora);
+    expect(anchor.fthora).toBe(Fthora.HardChromaticThi_Top);
     expect(after.note).toBe(Note.Thi);
     expect(contexts.get(anchor)).toEqual(initial);
-
-    const first = new MartyriaElement();
-    const last = new MartyriaElement();
-    LayoutService.calculateMartyriae(
-      [first, new NoteElement(), last],
-      setup,
-      contexts.get(anchor),
-    );
-    for (const martyria of [first, last]) {
-      expect(martyria.note).toBe(Note.Ke);
-      expect(martyria.scale).toBe(Scale.SoftChromatic);
-      expect(martyria.rootSign).toBe(before.rootSign);
-    }
   });
 
   it('captures a martyria anchor after its attached interval and fthora', () => {

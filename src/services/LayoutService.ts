@@ -4489,14 +4489,9 @@ export class LayoutService {
         // marks above them move with them.
         const noteBaselineShift =
           run.noteText == null ? -neumeBaselineCorrection : 0;
-        // A note name overhangs the gap on its left like any other text. With
-        // no gap there (at the start of the key, or in a right-to-left flow)
-        // its cell contains the overhang, which would otherwise be clipped.
-        const canHangLeft =
-          run.noteText != null && resolution.flowDirection === 'ltr';
         const measureNote = (
           note: InitialMartyriaPitchNote | null,
-          followsGap: boolean,
+          hangsLeft: boolean,
         ) =>
           note == null
             ? null
@@ -4515,14 +4510,25 @@ export class LayoutService {
                   glyphFontSize: glyphAppearance.fontSize,
                   textStrokeWidth: appearance.strokeWidth,
                   glyphStrokeWidth: glyphAppearance.strokeWidth,
-                  hangsLeft: canHangLeft && followsGap,
+                  hangsLeft,
                 },
               );
-        const hasGapBefore = separatorBefore.kind !== 'none';
-        const primary = measureNote(run.cluster.primary, hasGapBefore);
+        // A note name overhangs a gap on its left like any other text. Without
+        // one its cell contains the overhang, which could otherwise be clipped.
+        // The separator before the run is on its left only in a left-to-right
+        // flow, but the notes follow the run's own direction, so the gap
+        // between them can be on the second note's left in either flow.
+        const hasNoteText = run.noteText != null;
+        const hasGapOnLeft =
+          separatorBefore.kind !== 'none' && resolution.flowDirection === 'ltr';
+        const primary = measureNote(
+          run.cluster.primary,
+          hasNoteText && hasGapOnLeft,
+        );
         const secondary = measureNote(
           run.cluster.secondary,
-          hasGapBefore || primary != null,
+          hasNoteText &&
+            (primary != null ? run.direction === 'ltr' : hasGapOnLeft),
         );
         for (const geometry of [primary, secondary]) {
           if (geometry == null) {

@@ -1,4 +1,10 @@
-import type { Box, Glue, InputItem, PositionedItem } from 'tex-linebreak';
+import type {
+  Box,
+  Glue,
+  InputItem,
+  Penalty,
+  PositionedItem,
+} from 'tex-linebreak';
 import {
   adjustmentRatios,
   breakLines,
@@ -213,10 +219,11 @@ const maxAdjustmentRatioSearchIterations = 24;
 const minGlueStretch = 0.1;
 const minGlueShrink = 0;
 
-// The cost of a line break that splits a measure, and of one inside a
-// paragraph's final measure, which replaces it.
+// The cost of a line break that splits a measure, and the total cost of one
+// inside a paragraph's final measure.
 const splitMeasurePenalty = MAX_COST * 0.075;
 const finalMeasurePenalty = MAX_COST * 0.2;
+
 // Pixel tolerance for geometry reconstructed after line positioning.
 const melismaGeometryTolerance = 1e-9;
 // Vertical slop when testing vareia collision boxes against measure bar
@@ -4783,8 +4790,7 @@ export class LayoutService {
   ) {
     // At a paragraph end the glue is removed, and nothing may break there.
     if (
-      (element.measureBreak === MeasureBreak.Split ||
-        element.measureBreak === MeasureBreak.Division) &&
+      element.measureBreak !== MeasureBreak.None &&
       nextElement !== null &&
       !this.endsParagraph(element, nextElement)
     ) {
@@ -7767,15 +7773,29 @@ export class LayoutService {
       // penalties in getBreakCost. This deliberately stacks with those rules
       // when the tail is a melisma tail: they describe the shape of the
       // melisma, this one describes the shape of the final line.
-      item.cost = this.discourageBreak(item.cost, MAX_COST * 0.15);
+      // Its label replaces that of the final measure rule, if both apply.
+      this.discourageBreakpoint(
+        item,
+        diagnosticItems?.[i],
+        MAX_COST * 0.15,
+        `runt-${tailNoteCount}-note`,
+      );
+    }
+  }
 
-      if (diagnosticItems != null) {
-        // The penalty after a note is the unlabeled
-        // boundary opportunity, so there is no existing label to preserve.
-        const diagnosticItem = diagnosticItems[i];
-        diagnosticItem.cost = item.cost;
-        diagnosticItem.label = `runt-${tailNoteCount}-note`;
-      }
+  // Discourages a break at an existing penalty item, and keeps its diagnostics
+  // mirror, if any, in step.
+  private static discourageBreakpoint(
+    item: Penalty,
+    diagnosticItem: LayoutDiagnosticItem | undefined,
+    penalty: number,
+    label: string,
+  ) {
+    item.cost = this.discourageBreak(item.cost, penalty);
+
+    if (diagnosticItem !== undefined) {
+      diagnosticItem.cost = item.cost;
+      diagnosticItem.label = label;
     }
   }
 
@@ -7805,33 +7825,38 @@ export class LayoutService {
         continue;
       }
 
-      const { measureBreak } = item.element;
-      if (hasNoteAfter) {
-        if (
-          measureBreak === MeasureBreak.None ||
-          measureBreak === MeasureBreak.Edge
-        ) {
+      if (!hasNoteAfter) {
+        hasNoteAfter = this.isNoteBox(item);
+        if (hasNoteAfter && item.element.startsMeasureInside) {
           return;
         }
-
-        // The breakpoint after a martyria does not follow its box directly.
-        const penalty = items[i + 1];
-        if (penalty.type === 'penalty' && penalty.cost < MAX_COST) {
-          penalty.cost = this.discourageBreak(
-            penalty.cost,
-            measureBreak === MeasureBreak.Split
-              ? finalMeasurePenalty - splitMeasurePenalty
-              : finalMeasurePenalty,
-          );
-
-          if (diagnosticItems != null) {
-            diagnosticItems[i + 1].cost = penalty.cost;
-            diagnosticItems[i + 1].label = 'final-measure';
-          }
-        }
+        continue;
       }
 
-      hasNoteAfter ||= this.isNoteBox(item);
+      const { elementType, measureBreak, startsMeasureInside } = item.element;
+      if (measureBreak === MeasureBreak.None) {
+        return;
+      }
+      if (elementType === ElementType.Martyria) {
+        continue;
+      }
+
+      const penalty = items[i + 1];
+      if (penalty.type === 'penalty' && penalty.cost < MAX_COST) {
+        this.discourageBreakpoint(
+          penalty,
+          diagnosticItems?.[i + 1],
+          measureBreak === MeasureBreak.Split
+            ? finalMeasurePenalty - splitMeasurePenalty
+            : finalMeasurePenalty,
+          'final-measure',
+        );
+      }
+
+      // The breaks before this neume are in the measure before.
+      if (startsMeasureInside) {
+        return;
+      }
     }
   }
 

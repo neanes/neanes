@@ -68,8 +68,7 @@ function createStyle(preset: BarStylePreset) {
 }
 
 const symbols = {
-  [MeasureBreak.None]: '.',
-  [MeasureBreak.Edge]: '/',
+  [MeasureBreak.None]: '/',
   [MeasureBreak.Division]: ':',
   [MeasureBreak.Split]: '-',
 };
@@ -86,31 +85,31 @@ function mark(pattern: string, preset: BarStylePreset) {
 
 describe('where in a measure line breaks fall', () => {
   it.each([
-    ['at bars', 'x x x x | x x x |', '---/--.'],
-    ['at subdivisions', 'x x : x x x |', '-:--.'],
-    ['at the start of a section', 'x x | x x K x x |', '-/-./-.'],
+    ['at bars', 'x x x x | x x x |', '---/--/'],
+    ['at subdivisions', 'x x : x x x |', '-:--/'],
+    ['at the start of a section', 'x x | x x K x x |', '-/-//-/'],
     // The first and last measures have no bar on one side.
-    ['at the ends', 'x x | x x', '-/-.'],
+    ['at the ends', 'x x | x x', '-/-/'],
     [
       'on both sides of a martyria with a bar before it',
       'x x | m x x |',
-      '-//-.',
+      '-//-/',
     ],
     [
       'on both sides of a martyria with a bar after it',
       'x x m | x x |',
-      '-//-.',
+      '-//-/',
     ],
-    ['after a martyria inside a measure', 'x x m x x |', '--:-.'],
-    ['after a martyria before a pickup', 'x x x m x |', '---:.'],
-    ['at a subdivision beside a martyria', 'x x m : x x |', '-::-.'],
-    ['after a tempo at a bar', 'x x | t x x |', '-//-.'],
-    ['after a tempo at a subdivision', 'x x : t x x |', '-::-.'],
-    ['on both sides of a tempo inside a measure', 'x x t x x |', '----.'],
-    ['after a drop cap', 'D x x |', '/-.'],
+    ['after a martyria inside a measure', 'x x m x x |', '--:-/'],
+    ['after a martyria before a pickup', 'x x x m x |', '---:/'],
+    ['at a subdivision beside a martyria', 'x x m : x x |', '-::-/'],
+    ['after a tempo at a bar', 'x x | t x x |', '-//-/'],
+    ['after a tempo at a subdivision', 'x x : t x x |', '-::-/'],
+    ['on both sides of a tempo inside a measure', 'x x t x x |', '----/'],
+    ['after a drop cap', 'D x x |', '/-/'],
     // The bar is at the split point, so breaks on both sides are inside one of
     // the measures.
-    ['beside a neume with a bar inside', 'x H| x |', '--.'],
+    ['beside a neume with a bar inside', 'x H| x |', '--/'],
   ])('%s in Karas', (_, pattern, expected) => {
     expect(mark(pattern, BarStylePreset.Karas)).toBe(expected);
   });
@@ -119,24 +118,51 @@ describe('where in a measure line breaks fall', () => {
     const notes = (count: number) => Array(count).fill('x').join(' ');
 
     expect(mark(`${notes(12)} |`, BarStylePreset.Karas)).toBe(
-      `${'-'.repeat(11)}.`,
+      `${'-'.repeat(11)}/`,
     );
-    expect(mark(`${notes(13)} |`, BarStylePreset.Karas)).toBe('.'.repeat(13));
+    expect(mark(`${notes(13)} |`, BarStylePreset.Karas)).toBe('/'.repeat(13));
   });
 
   it.each([
-    ['every two beats of unmarked music', 'x x x x x x', '-/-/-.'],
-    ['around a neume held over a bar', 'x X x x x', '--/-.'],
-    ['around a marked measure', 'x x [ x x x | x x', '-/--/-.'],
-    ['where bars restart the count', 'x x x | x x', '-//-.'],
-    ['after a martyria inside a measure', 'x x x m x', '-/-:.'],
+    ['every two beats of unmarked music', 'x x x x x x', '-/-/-/'],
+    ['around a neume held over a bar', 'x X x x x', '--/-/'],
+    ['around a marked measure', 'x x [ x x x | x x', '-/--/-/'],
+    ['where bars restart the count', 'x x x | x x', '-//-/'],
+    ['after a martyria inside a measure', 'x x x m x', '-/-:/'],
   ])('%s in Simonos Petras', (_, pattern, expected) => {
     expect(mark(pattern, BarStylePreset.SimonosPetras)).toBe(expected);
   });
 
+  it.each([
+    ['at a bar', 'x H| x |', BarStylePreset.Karas, [1]],
+    ['at a bar in the last neume', 'x x H|', BarStylePreset.Karas, [2]],
+    [
+      'where the measure ends with the neume',
+      'x H| | x x |',
+      BarStylePreset.Karas,
+      [1],
+    ],
+    [
+      'where nothing marks the measure',
+      'x H x x x',
+      BarStylePreset.SimonosPetras,
+      [1],
+    ],
+    ['not at bars after neumes', 'x H | x x |', BarStylePreset.Karas, []],
+    ['not in Bars Only', 'x H| x |', BarStylePreset.None, []],
+  ])('marks a neume that a measure starts inside: %s', (...args) => {
+    const [, pattern, preset, expected] = args;
+    const elements = read(pattern);
+    applyBarSlots(elements, createStyle(preset));
+
+    expect(
+      elements.flatMap((element, i) => (element.startsMeasureInside ? i : [])),
+    ).toEqual(expected);
+  });
+
   it('is in no measure in Bars Only', () => {
     expect(mark('x x x x | x x : x m t x |', BarStylePreset.None)).toBe(
-      '..........',
+      '//////////',
     );
   });
 
@@ -152,7 +178,7 @@ describe('where in a measure line breaks fall', () => {
       changed,
     );
 
-    expect(show(elements)).toBe('....');
+    expect(show(elements)).toBe('////');
     expect(changed.has(elements[1])).toBe(true);
   });
 
@@ -174,7 +200,7 @@ describe('where in a measure line breaks fall', () => {
       breakChanges,
     );
 
-    expect(show(elements)).toBe('-/-/-/-/.');
+    expect(show(elements)).toBe('-/-/-/-//');
     // No bar is drawn on any of them. The last ends the music either way.
     expect(redrawn.size).toBe(0);
     expect(later.map((element) => breakChanges.has(element))).toEqual([

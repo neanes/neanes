@@ -84,10 +84,11 @@ function toFontVariantOverride(
 
 /** Where in a measure a line break falls (see ScoreElement.measureBreak). */
 export enum MeasureBreak {
-  /** In no measure, or in one whose beats are not known, such as a long one. */
+  /**
+   * Not inside a measure: at its start or end, in no measure, or in one whose
+   * beats are not known, such as a long one.
+   */
   None = 'None',
-  /** At the start or end of a measure. */
-  Edge = 'Edge',
   /**
    * Inside a measure where a break is welcome: at a subdivision, or after a
    * martyria, which usually ends a phrase, so that what follows it in the
@@ -135,6 +136,11 @@ export abstract class ScoreElement {
   // how much layout discourages it. Set by applyBarSlots (see
   // markMeasureBreaks).
   public measureBreak: MeasureBreak = MeasureBreak.None;
+
+  // Whether a measure starts at the split point inside this neume, with or
+  // without a bar there. The breaks on its two sides are then in different
+  // measures. Set along with measureBreak.
+  public startsMeasureInside: boolean = false;
 
   // Break state belongs to the position, so it transfers when one element
   // replaces another at the same position.

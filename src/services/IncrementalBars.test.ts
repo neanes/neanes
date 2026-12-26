@@ -157,6 +157,7 @@ function drawn(elements: readonly ScoreElement[]) {
       holder.computedMeasureNumber,
       holder.needsMeasureNumber,
       holder.measureBreak,
+      holder.startsMeasureInside,
     ].join();
   });
 }

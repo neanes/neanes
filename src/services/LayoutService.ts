@@ -4518,13 +4518,11 @@ export class LayoutService {
                   hangsLeft: canHangLeft && followsGap,
                 },
               );
-        const primary = measureNote(
-          run.cluster.primary,
-          separatorBefore.kind !== 'none',
-        );
+        const hasGapBefore = separatorBefore.kind !== 'none';
+        const primary = measureNote(run.cluster.primary, hasGapBefore);
         const secondary = measureNote(
           run.cluster.secondary,
-          primary != null || separatorBefore.kind !== 'none',
+          hasGapBefore || primary != null,
         );
         for (const geometry of [primary, secondary]) {
           if (geometry == null) {

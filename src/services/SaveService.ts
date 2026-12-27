@@ -33,6 +33,7 @@ import { Footnote } from '@/models/Footnote';
 import type { Header } from '@/models/Header';
 import { ensureScoreInitialMartyriaStyle } from '@/models/InitialMartyriaCommonWordings';
 import { isInitialMartyriaStructureSupported } from '@/models/InitialMartyriaGrammar';
+import { withInitialMartyriaLineHeight } from '@/models/InitialMartyriaLineHeight';
 import { getSupportedInitialMartyriaLettering } from '@/models/InitialMartyriaResolver';
 import {
   INITIAL_MARTYRIA_LABEL_VARIANTS,
@@ -59,6 +60,7 @@ import {
   createDefaultParagraphStyles,
   getRequiredParagraphStyleById,
   getTextBoxParagraphStyleFallbackId,
+  INITIAL_MARTYRIA_LINE_HEIGHT,
   ParagraphStyle,
   type ParagraphStyleOverrides,
   type ResolvedParagraphStyle,
@@ -272,7 +274,7 @@ function hasLegacyModeKeyStyleDefaults(pageSetup: PageSetup_v1) {
  * Folds the shared pre-style mode key color, size, and outline into Initial
  * Martyria so Initial Martyria (Greek), which paints the music-font lettering
  * legacy scores load with, inherits them. The height adjustment has no
- * equivalent: the replacement measures its own height from font metrics.
+ * equivalent: the height is now the line height.
  */
 function applyLegacyModeKeyStyleDefaults(
   styles: ParagraphStyle[],
@@ -427,6 +429,71 @@ function migrateLegacyModeKeyStyleOverrides(
       )
     ) {
       modeKey.strokeWidth = strokeWidth;
+    }
+  }
+}
+
+// The last release whose mode keys ignored the line height of their paragraph
+// style.
+const LAST_VERSION_WITHOUT_MODE_KEY_LINE_HEIGHT = [0, 5, 61];
+// Frozen, like the sizes above.
+const MIGRATED_MODE_KEY_LINE_HEIGHT = 2;
+
+function predatesModeKeyLineHeight(appVersion: string | undefined) {
+  if (appVersion == null) {
+    return true;
+  }
+
+  const match = /^(\d+)\.(\d+)\.(\d+)/.exec(appVersion);
+
+  if (match == null) {
+    return false;
+  }
+
+  const version = match.slice(1).map(Number);
+  const index = version.findIndex(
+    (part, i) => part !== LAST_VERSION_WITHOUT_MODE_KEY_LINE_HEIGHT[i],
+  );
+
+  return (
+    index === -1 ||
+    version[index] < LAST_VERSION_WITHOUT_MODE_KEY_LINE_HEIGHT[index]
+  );
+}
+
+/*
+ * Gives the mode keys of an older score the default line height. They ignored
+ * the line height of their paragraph styles, so one that was set is replaced.
+ */
+function migrateModeKeyLineHeight(score: Score) {
+  const initialMartyria = getRequiredParagraphStyleById(
+    score.paragraphStyles,
+    BUILT_IN_PARAGRAPH_STYLE_IDS.InitialMartyria,
+  );
+  const initialMartyriaGreek = getRequiredParagraphStyleById(
+    score.paragraphStyles,
+    BUILT_IN_PARAGRAPH_STYLE_IDS.InitialMartyriaGreek,
+  );
+
+  initialMartyria.overrides.lineHeight = MIGRATED_MODE_KEY_LINE_HEIGHT;
+  delete initialMartyriaGreek.overrides.lineHeight;
+  // The user may have given the Greek style another parent.
+  if (
+    resolveParagraphStyle(score.paragraphStyles, initialMartyriaGreek.id)
+      .lineHeight !== MIGRATED_MODE_KEY_LINE_HEIGHT
+  ) {
+    initialMartyriaGreek.overrides.lineHeight = MIGRATED_MODE_KEY_LINE_HEIGHT;
+  }
+
+  for (const style of score.initialMartyriaStyles) {
+    for (const key of ['paragraphStyleId', 'greekParagraphStyleId'] as const) {
+      const result = withInitialMartyriaLineHeight(
+        MIGRATED_MODE_KEY_LINE_HEIGHT,
+        style[key],
+        score.paragraphStyles,
+      );
+      style[key] = result.paragraphStyleId;
+      score.paragraphStyles = result.paragraphStyles;
     }
   }
 }
@@ -2104,6 +2171,7 @@ export class SaveService {
     element.martyria = e.martyria;
     element.color = e.color ?? undefined;
     element.fontSize = e.fontSize ?? undefined;
+    element.lineHeight = e.lineHeight;
     element.strokeWidth = e.strokeWidth ?? undefined;
     element.height = e.height;
     element.marginTop = e.marginTop ?? undefined;
@@ -2165,6 +2233,9 @@ export class SaveService {
     // initial martyria styles existed, gets a new default style.
     score.defaultInitialMartyriaStyleId = s.defaultInitialMartyriaStyleId ?? '';
     ensureScoreInitialMartyriaStyle(score);
+    if (predatesModeKeyLineHeight(s.appVersion)) {
+      migrateModeKeyLineHeight(score);
+    }
     this.LoadLyricSetup_v1(
       score.staff.lyrics,
       s.staff.lyrics ?? new LyricSetup(),
@@ -2810,6 +2881,31 @@ export class SaveService {
     return styles;
   }
 
+  /**
+   * The user's saved default paragraph styles, for a new score. They do not
+   * record an app version, so an Initial Martyria style without a line height
+   * is taken to be from before mode keys had one.
+   */
+  public static LoadParagraphStylesDefault_v1(
+    savedParagraphStyles: ParagraphStyle_v1[],
+    defaultParagraphStyles: ParagraphStyle[],
+  ) {
+    const styles = this.LoadParagraphStyles_v1(
+      savedParagraphStyles,
+      defaultParagraphStyles,
+    );
+    const { overrides } = getRequiredParagraphStyleById(
+      styles,
+      BUILT_IN_PARAGRAPH_STYLE_IDS.InitialMartyria,
+    );
+
+    if (overrides.lineHeight === undefined) {
+      overrides.lineHeight = INITIAL_MARTYRIA_LINE_HEIGHT;
+    }
+
+    return styles;
+  }
+
   public static LoadParagraphStyles_v1(
     savedParagraphStyles: ParagraphStyle_v1[],
     defaultParagraphStyles: ParagraphStyle[],
@@ -3395,6 +3491,7 @@ export class SaveService {
     element.martyria = e.martyria;
     element.color = e.color ?? null;
     element.fontSize = e.fontSize ?? null;
+    element.lineHeight = e.lineHeight;
     element.strokeWidth = e.strokeWidth ?? null;
     element.marginTop = e.marginTop ?? 0;
     element.marginBottom = e.marginBottom ?? 0;

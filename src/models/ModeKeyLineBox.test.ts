@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest';
+
+import { getModeKeyInkOverflow, getModeKeyLineBox } from './ModeKeyLineBox';
+
+const font = { ascent: 10, descent: 4 };
+
+describe('getModeKeyLineBox', () => {
+  it.each([
+    { lineHeight: 1, top: -8, bottom: 2 },
+    { lineHeight: 1.5, top: -10.5, bottom: 4.5 },
+    { lineHeight: 2, top: -13, bottom: 7 },
+    // The font's own line height.
+    { lineHeight: null, top: -10, bottom: 4 },
+  ])(
+    'centers the font in a line height of $lineHeight',
+    ({ lineHeight, top, bottom }) => {
+      expect(getModeKeyLineBox(lineHeight, 10, font)).toEqual({ top, bottom });
+    },
+  );
+
+  it.each([1, 1.5, 2, null])(
+    'scales the height and baseline with the font size at %s',
+    (lineHeight) => {
+      const box = getModeKeyLineBox(lineHeight, 10, font);
+
+      expect(
+        getModeKeyLineBox(lineHeight, 20, { ascent: 20, descent: 8 }),
+      ).toEqual({ top: box.top * 2, bottom: box.bottom * 2 });
+    },
+  );
+});
+
+describe('getModeKeyInkOverflow', () => {
+  it('measures only the ink outside the box', () => {
+    const box = { top: -13, bottom: 7 };
+
+    expect(getModeKeyInkOverflow(box, { top: -15, bottom: 3 })).toEqual({
+      top: 2,
+      bottom: 0,
+    });
+    expect(getModeKeyInkOverflow(box, { top: -5, bottom: 8 })).toEqual({
+      top: 0,
+      bottom: 1,
+    });
+  });
+});

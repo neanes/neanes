@@ -18,6 +18,7 @@
         :default-initial-martyria-style-id="defaultInitialMartyriaStyleId"
         id-prefix="properties-mode-key"
         show-clear-overrides
+        show-line-height
         @update="$emit('update', $event)"
         @open-style-dialog="$emit('open-style-dialog')"
       />

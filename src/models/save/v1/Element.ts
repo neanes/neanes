@@ -310,6 +310,7 @@ export class ModeKeyElement extends ScoreElement {
   public quantitativeNeumeAboveNote2: ModeSign | undefined = undefined;
   public color: string | undefined = undefined;
   public fontSize: number | undefined = undefined;
+  public lineHeight: number | null | undefined = undefined;
   public strokeWidth: number | undefined = undefined;
   public height: number = 20;
   // Deprecated load-only compatibility for the pre-style initial martyria.

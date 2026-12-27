@@ -62,6 +62,7 @@ describe('ParagraphStyle', () => {
     expect(styles[10].overrides).toEqual({
       color: '#ED0000',
       fontSize: Unit.fromPt(14.5),
+      lineHeight: 2,
     });
     expect(styles[11].parentStyleId).toBe(
       BUILT_IN_PARAGRAPH_STYLE_IDS.InitialMartyria,

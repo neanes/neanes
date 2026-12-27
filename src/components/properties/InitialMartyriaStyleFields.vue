@@ -22,7 +22,14 @@
         <ParagraphStyleClearButton
           v-if="showClearOverrides"
           :disabled="!hasOverrides"
-          @clear="update({ fontSize: null, color: null, strokeWidth: null })"
+          @clear="
+            update({
+              fontSize: null,
+              lineHeight: undefined,
+              color: null,
+              strokeWidth: null,
+            })
+          "
         />
       </div>
     </div>
@@ -50,6 +57,29 @@
       <ParagraphStyleClearButton
         :disabled="element.fontSize == null"
         @clear="update({ fontSize: null })"
+      />
+    </div>
+  </Field>
+
+  <Field v-if="showLineHeight" orientation="horizontal">
+    <FieldLabel :for="`${idPrefix}-line-height`">{{
+      $t(($) => $.dialog.pageSetup.lineHeight, { ns: 'dialog' })
+    }}</FieldLabel>
+    <div class="flex items-center gap-1">
+      <InputUnit
+        :id="`${idPrefix}-line-height`"
+        unit="unitless"
+        :nullable="true"
+        :min="0"
+        :step="0.1"
+        :model-value="resolvedStyle.lineHeight"
+        :format-options="fraction2FormatOptions"
+        placeholder="normal"
+        @update:model-value="update({ lineHeight: $event })"
+      />
+      <ParagraphStyleClearButton
+        :disabled="element.lineHeight === undefined"
+        @clear="update({ lineHeight: undefined })"
       />
     </div>
   </Field>
@@ -94,6 +124,7 @@ import ColorPicker from '@/components/ColorPicker.vue';
 import InitialMartyriaStyleSelect from '@/components/InitialMartyriaStyleSelect.vue';
 import InputFontSize from '@/components/InputFontSize.vue';
 import InputStrokeWidth from '@/components/InputStrokeWidth.vue';
+import InputUnit from '@/components/InputUnit.vue';
 import ParagraphStyleClearButton from '@/components/properties/ParagraphStyleClearButton.vue';
 import { Button } from '@/components/ui/button';
 import { Field, FieldLabel } from '@/components/ui/field';
@@ -101,10 +132,11 @@ import { useResolvedInitialMartyriaStyle } from '@/composables/useResolvedInitia
 import type { ModeKeyElement } from '@/models/Element';
 import type { InitialMartyriaStyle } from '@/models/InitialMartyriaStyle';
 import type { ParagraphStyle } from '@/models/ParagraphStyle';
+import { fraction2FormatOptions } from '@/utils/numberFormatOptions';
 
 /**
  * The style of a mode key, standalone or embedded in rich text, and its
- * local size, color, and outline overrides. The controls reflect the
+ * local size, line height, color, and outline overrides. The controls reflect the
  * resolved style (element overrides folded in); a change writes an explicit
  * element value and clear restores inheritance.
  */
@@ -121,8 +153,10 @@ const props = withDefaults(
     richTextPortal?: boolean;
     /** Show a button that clears every override at once. */
     showClearOverrides?: boolean;
+    /** Show the line height, which embedded mode keys do not use. */
+    showLineHeight?: boolean;
   }>(),
-  { richTextPortal: false, showClearOverrides: false },
+  { richTextPortal: false, showClearOverrides: false, showLineHeight: false },
 );
 
 const emit = defineEmits<{
@@ -131,12 +165,13 @@ const emit = defineEmits<{
   'update:style-selector-open': [value: boolean];
 }>();
 
-const { primaryAppearance, hasOverrides } = useResolvedInitialMartyriaStyle({
-  element: () => props.element,
-  paragraphStyles: () => props.paragraphStyles,
-  initialMartyriaStyles: () => props.initialMartyriaStyles,
-  defaultInitialMartyriaStyleId: () => props.defaultInitialMartyriaStyleId,
-});
+const { resolvedStyle, primaryAppearance, hasOverrides } =
+  useResolvedInitialMartyriaStyle({
+    element: () => props.element,
+    paragraphStyles: () => props.paragraphStyles,
+    initialMartyriaStyles: () => props.initialMartyriaStyles,
+    defaultInitialMartyriaStyleId: () => props.defaultInitialMartyriaStyleId,
+  });
 
 function update(values: Partial<ModeKeyElement>) {
   emit('update', values);

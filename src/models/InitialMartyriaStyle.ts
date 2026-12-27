@@ -304,6 +304,11 @@ export interface ResolvedInitialMartyriaStyle {
    * and paints every music-font glyph, whatever the lettering.
    */
   primaryAppearance: InitialMartyriaAppearance;
+  /**
+   * The line height of the primary text's paragraph style, as a multiple of
+   * the font size; null is the font's own. Only standalone mode keys use it.
+   */
+  lineHeight: number | null;
 }
 
 export interface InitialMartyriaPitchNote {

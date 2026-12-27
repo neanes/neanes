@@ -97,6 +97,7 @@
     "languageFontNoteDescription": "{{font}}, inclus în Neanes, acceptă texte în slavonă bisericească.",
     "useLanguageFont": "Folosiți {{font}}",
     "languageParagraphStyleName": "{{style}} ({{language}})",
+    "lineHeightParagraphStyleName": "{{style}} (Mărturie inițială)",
     "setAsDefault": "Setare ca implicit",
     "deleteTitle": "Ștergeți „{{name}}”?",
     "replacementStyle": "Folosiți în loc",

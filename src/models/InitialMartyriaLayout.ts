@@ -5,7 +5,12 @@ import type {
   InitialMartyriaAppearance,
   InitialMartyriaStyleResolution,
 } from '@/models/InitialMartyriaStyle';
-import type { ModeKeyInkBounds } from '@/models/ModeKeyMetrics';
+
+/** Visible ink relative to the primary text baseline, in unzoomed pixels. */
+export interface InitialMartyriaInkBounds {
+  top: number;
+  bottom: number;
+}
 
 /**
  * Everything the renderer needs to draw an initial martyria beyond the
@@ -13,8 +18,8 @@ import type { ModeKeyInkBounds } from '@/models/ModeKeyMetrics';
  * service in unzoomed pixels; the renderer only applies zoom.
  */
 export interface InitialMartyriaLayout {
-  /** Actual ink, independent of the standalone key's fixed flow allocation. */
-  inkBounds: ModeKeyInkBounds;
+  /** Actual ink, which may stick out of a standalone key's line height. */
+  inkBounds: InitialMartyriaInkBounds;
   resolution: InitialMartyriaStyleResolution;
   /** The style's primary text appearance, which the ambitus punctuation uses. */
   primaryAppearance: InitialMartyriaAppearance;

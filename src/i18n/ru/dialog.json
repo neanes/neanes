@@ -97,6 +97,7 @@
     "languageFontNoteDescription": "Шрифт {{font}}, входящий в Neanes, поддерживает церковнославянский текст.",
     "useLanguageFont": "Использовать {{font}}",
     "languageParagraphStyleName": "{{style}} ({{language}})",
+    "lineHeightParagraphStyleName": "{{style}} (Начальная мартирия)",
     "setAsDefault": "Сделать стилем по умолчанию",
     "deleteTitle": "Удалить «{{name}}»?",
     "replacementStyle": "Использовать вместо него",

@@ -2050,7 +2050,11 @@ describe('SaveService font styles', () => {
       {
         id: BUILT_IN_PARAGRAPH_STYLE_IDS.InitialMartyria,
         parentStyleId: BUILT_IN_PARAGRAPH_STYLE_IDS.DefaultText,
-        overrides: { color: '#ED0000', fontSize: Unit.fromPt(14.5) },
+        overrides: {
+          color: '#ED0000',
+          fontSize: Unit.fromPt(14.5),
+          lineHeight: 2,
+        },
       },
       {
         id: BUILT_IN_PARAGRAPH_STYLE_IDS.InitialMartyriaGreek,
@@ -2125,6 +2129,7 @@ describe('SaveService font styles', () => {
       )!.overrides,
     ).toEqual({
       fontSize: expect.closeTo((Unit.fromPt(24) * 14.5) / 20),
+      lineHeight: 2,
       strokeWidth: 2,
     });
     expect(

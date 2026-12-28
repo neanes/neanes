@@ -602,4 +602,10 @@ onBeforeUnmount(() => {
   text-align: center;
   white-space: pre-wrap;
 }
+
+/* CKEditor sets its first and last child apart, which are parts of a line
+   here. The highlight kept while a popup is open would change the height. */
+.mode-key-text-line :deep(.ck-editor__editable.ck-editor__editable > *) {
+  margin-block: 0;
+}
 </style>

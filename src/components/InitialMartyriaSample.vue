@@ -92,7 +92,7 @@ const sample = computed(() => {
     element,
     fontSize: element.computedFontSize,
     width: geometry.width,
-    inkOverflow: getModeKeyInkOverflow(geometry, geometry.layout.inkBounds),
+    inkOverflow: getModeKeyInkOverflow(geometry),
   };
 });
 

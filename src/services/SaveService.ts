@@ -433,31 +433,18 @@ function migrateLegacyModeKeyStyleOverrides(
   }
 }
 
-// The last release whose mode keys ignored the line height of their paragraph
+// The first release whose mode keys use the line height of their paragraph
 // style.
-const LAST_VERSION_WITHOUT_MODE_KEY_LINE_HEIGHT = [0, 5, 61];
+const FIRST_VERSION_WITH_MODE_KEY_LINE_HEIGHT = '0.5.62';
 // Frozen, like the sizes above.
 const MIGRATED_MODE_KEY_LINE_HEIGHT = 2;
 
 function predatesModeKeyLineHeight(appVersion: string | undefined) {
-  if (appVersion == null) {
-    return true;
-  }
-
-  const match = /^(\d+)\.(\d+)\.(\d+)/.exec(appVersion);
-
-  if (match == null) {
-    return false;
-  }
-
-  const version = match.slice(1).map(Number);
-  const index = version.findIndex(
-    (part, i) => part !== LAST_VERSION_WITHOUT_MODE_KEY_LINE_HEIGHT[i],
-  );
-
   return (
-    index === -1 ||
-    version[index] < LAST_VERSION_WITHOUT_MODE_KEY_LINE_HEIGHT[index]
+    appVersion == null ||
+    appVersion.localeCompare(FIRST_VERSION_WITH_MODE_KEY_LINE_HEIGHT, 'en', {
+      numeric: true,
+    }) < 0
   );
 }
 
@@ -476,14 +463,16 @@ function migrateModeKeyLineHeight(score: Score) {
   );
 
   initialMartyria.overrides.lineHeight = MIGRATED_MODE_KEY_LINE_HEIGHT;
-  delete initialMartyriaGreek.overrides.lineHeight;
   // The user may have given the Greek style another parent.
-  if (
-    resolveParagraphStyle(score.paragraphStyles, initialMartyriaGreek.id)
-      .lineHeight !== MIGRATED_MODE_KEY_LINE_HEIGHT
-  ) {
-    initialMartyriaGreek.overrides.lineHeight = MIGRATED_MODE_KEY_LINE_HEIGHT;
-  }
+  applyGeneratedParagraphStyleOverride(
+    initialMartyriaGreek,
+    resolveParagraphStyle(
+      score.paragraphStyles,
+      initialMartyriaGreek.parentStyleId,
+    ),
+    'lineHeight',
+    MIGRATED_MODE_KEY_LINE_HEIGHT,
+  );
 
   for (const style of score.initialMartyriaStyles) {
     for (const key of ['paragraphStyleId', 'greekParagraphStyleId'] as const) {

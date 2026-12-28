@@ -1,4 +1,4 @@
-import type { InitialMartyriaInkBounds } from './InitialMartyriaLayout';
+import type { InitialMartyriaLayout } from './InitialMartyriaLayout';
 
 /**
  * The top and bottom of a standalone mode key relative to its text baseline.
@@ -23,12 +23,15 @@ export function getModeKeyLineBox(
  * How far the ink of a mode key sticks out of its line box, which a preview
  * needs as padding to keep it clear of the rows around it.
  */
-export function getModeKeyInkOverflow(
-  box: { top: number; bottom: number },
-  ink: InitialMartyriaInkBounds,
-) {
+export function getModeKeyInkOverflow(geometry: {
+  top: number;
+  bottom: number;
+  layout: Pick<InitialMartyriaLayout, 'inkBounds'>;
+}) {
+  const { inkBounds } = geometry.layout;
+
   return {
-    top: Math.max(0, box.top - ink.top),
-    bottom: Math.max(0, ink.bottom - box.bottom),
+    top: Math.max(0, geometry.top - inkBounds.top),
+    bottom: Math.max(0, inkBounds.bottom - geometry.bottom),
   };
 }

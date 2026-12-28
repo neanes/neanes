@@ -6,20 +6,17 @@ import type {
   InitialMartyriaStyleResolution,
 } from '@/models/InitialMartyriaStyle';
 
-/** Visible ink relative to the primary text baseline, in unzoomed pixels. */
-export interface InitialMartyriaInkBounds {
-  top: number;
-  bottom: number;
-}
-
 /**
  * Everything the renderer needs to draw an initial martyria beyond the
  * scalar computed fields on the element. Computed once by the layout
  * service in unzoomed pixels; the renderer only applies zoom.
  */
 export interface InitialMartyriaLayout {
-  /** Actual ink, which may stick out of a standalone key's line height. */
-  inkBounds: InitialMartyriaInkBounds;
+  /**
+   * Visible ink relative to the primary text baseline, which may stick out of
+   * a standalone key's line height.
+   */
+  inkBounds: { top: number; bottom: number };
   resolution: InitialMartyriaStyleResolution;
   /** The style's primary text appearance, which the ambitus punctuation uses. */
   primaryAppearance: InitialMartyriaAppearance;

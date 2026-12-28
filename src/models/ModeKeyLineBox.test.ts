@@ -32,13 +32,14 @@ describe('getModeKeyLineBox', () => {
 
 describe('getModeKeyInkOverflow', () => {
   it('measures only the ink outside the box', () => {
-    const box = { top: -13, bottom: 7 };
+    const getOverflow = (inkBounds: { top: number; bottom: number }) =>
+      getModeKeyInkOverflow({ top: -13, bottom: 7, layout: { inkBounds } });
 
-    expect(getModeKeyInkOverflow(box, { top: -15, bottom: 3 })).toEqual({
+    expect(getOverflow({ top: -15, bottom: 3 })).toEqual({
       top: 2,
       bottom: 0,
     });
-    expect(getModeKeyInkOverflow(box, { top: -5, bottom: 8 })).toEqual({
+    expect(getOverflow({ top: -5, bottom: 8 })).toEqual({
       top: 0,
       bottom: 1,
     });

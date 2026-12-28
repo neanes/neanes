@@ -20,7 +20,7 @@
           }}
         </Button>
         <ParagraphStyleClearButton
-          v-if="showClearOverrides"
+          v-if="!embedded"
           :disabled="!hasOverrides"
           @clear="
             update({
@@ -38,7 +38,7 @@
       :model-value="element.initialMartyriaStyleId"
       :initial-martyria-styles="initialMartyriaStyles"
       :default-style-id="defaultInitialMartyriaStyleId"
-      :rich-text-portal="richTextPortal"
+      :rich-text-portal="embedded"
       @update:model-value="update({ initialMartyriaStyleId: $event })"
       @update:open="emit('update:style-selector-open', $event)"
     />
@@ -61,7 +61,7 @@
     </div>
   </Field>
 
-  <Field v-if="showLineHeight" orientation="horizontal">
+  <Field v-if="!embedded" orientation="horizontal">
     <FieldLabel :for="`${idPrefix}-line-height`">{{
       $t(($) => $.dialog.pageSetup.lineHeight, { ns: 'dialog' })
     }}</FieldLabel>
@@ -91,7 +91,7 @@
     <div class="flex items-center gap-1">
       <ColorPicker
         :model-value="primaryAppearance.color"
-        :rich-text-portal="richTextPortal"
+        :rich-text-portal="embedded"
         @update:model-value="update({ color: $event })"
       />
       <ParagraphStyleClearButton
@@ -140,24 +140,20 @@ import { fraction2FormatOptions } from '@/utils/numberFormatOptions';
  * resolved style (element overrides folded in); a change writes an explicit
  * element value and clear restores inheritance.
  */
-const props = withDefaults(
-  defineProps<{
-    element: ModeKeyElement;
-    paragraphStyles: ParagraphStyle[];
-    initialMartyriaStyles: InitialMartyriaStyle[];
-    /** The score's default style, which a mode key without a style follows. */
-    defaultInitialMartyriaStyleId: string;
-    /** Prefixes the ids of the controls, which must be unique on the page. */
-    idPrefix: string;
-    /** Portal popups so that they do not take focus from a rich text editor. */
-    richTextPortal?: boolean;
-    /** Show a button that clears every override at once. */
-    showClearOverrides?: boolean;
-    /** Show the line height, which embedded mode keys do not use. */
-    showLineHeight?: boolean;
-  }>(),
-  { richTextPortal: false, showClearOverrides: false, showLineHeight: false },
-);
+const props = defineProps<{
+  element: ModeKeyElement;
+  paragraphStyles: ParagraphStyle[];
+  initialMartyriaStyles: InitialMartyriaStyle[];
+  /** The score's default style, which a mode key without a style follows. */
+  defaultInitialMartyriaStyleId: string;
+  /** Prefixes the ids of the controls, which must be unique on the page. */
+  idPrefix: string;
+  /**
+   * The mode key is embedded in rich text: it has no line height of its own,
+   * and popups are portaled so that they do not take focus from the editor.
+   */
+  embedded?: boolean;
+}>();
 
 const emit = defineEmits<{
   update: [values: Partial<ModeKeyElement>];

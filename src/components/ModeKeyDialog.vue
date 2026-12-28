@@ -268,10 +268,7 @@ function getModeKeyTemplatesForMode(mode: number) {
         props.pageSetup,
         resolvedStyle.value,
       );
-      const overflow = getModeKeyInkOverflow(
-        geometry,
-        geometry.layout.inkBounds,
-      );
+      const overflow = getModeKeyInkOverflow(geometry);
 
       return Object.assign(element, {
         descriptionSelector: x.description,

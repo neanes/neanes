@@ -120,7 +120,6 @@
       v-else-if="modeKeyElement != null"
       :key="`mode-key-${modeKeyElement.id}`"
       :element="modeKeyElement"
-      :fonts="fonts"
       :open-sections="openSections"
       :page-setup="pageSetup"
       :paragraph-styles="paragraphStyles"
@@ -128,9 +127,6 @@
       :default-initial-martyria-style-id="defaultInitialMartyriaStyleId"
       @update:open-sections="emit('update:open-sections', $event)"
       @update="emit('update:mode-key', modeKeyElement, $event)"
-      @update:content="
-        (element, content) => emit('update:mode-key', element, { content })
-      "
       @open-style-dialog="
         emit('open-initial-martyria-style-dialog', modeKeyElement)
       "

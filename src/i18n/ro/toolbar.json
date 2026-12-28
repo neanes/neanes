@@ -165,13 +165,10 @@
     "permanentEnharmonicZo": "Zo enarmonic permanent",
     "changeInitialMartyria": "Schimbă mărturia inițială",
     "useOptionalDiatonicFthoras": "Afișează ftoralele diatonice",
-    "text": "Text",
-    "textHelp": "Scrieți înaintea, între sau după părțile umbrite. Acestea provin din glas și nu pot fi modificate aici.",
-    "textTooWide": "Textul este mai lat decât pagina și va fi tăiat.",
-    "clearAllText": "Șterge tot textul",
     "modeName": "Numele glasului",
     "modeSign": "Mărturia glasului",
-    "startingNote": "Nota de început"
+    "startingNote": "Nota de început",
+    "editText": "Editează textul"
   },
   "neume": {
     "neumeSelect": "Selectare neumă",

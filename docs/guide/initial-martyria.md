@@ -18,12 +18,12 @@ Select a standalone initial martyria and enable **Show Ambitus** in Properties o
 
 You can add your own text before, between, or after the parts of a standalone initial martyria, for example `Of the Forerunner. Fourth Mode. Δι` or `Second Mode. When he took thee. Πα`.
 
-1. Select the initial martyria and open `View > Properties`.
-2. In the **Text** section, click where the text should go and type. The shaded parts are the mode name, the mode sign if the wording shows one separately, and the starting note. They come from the mode and the style, so you cannot edit, move, or delete them there. The spaces and punctuation between them are ordinary text that you can change.
-3. To format some of the text, select it and use the fields below the line: **Paragraph Style**, **Font**, **Style**, **Size**, and **Color**. Text that you do not format looks like the mode name.
-4. Click outside the section to apply the change.
+1. Right-click the initial martyria and choose **Edit Text…**, or select it and use the **Edit Text** button in the bottom toolbar.
+2. Click where the text should go and type. The shaded parts are the mode name, the mode sign if the wording shows one separately, and the starting note. They come from the mode and the style, so you cannot edit, move, or delete them here. The spaces and punctuation between them are ordinary text that you can change.
+3. To format some of the text, select it and use the controls above the line to set its paragraph style, font, style, size, or color. Text that you do not format looks like the mode name.
+4. Press **Update**.
 
-The text stays when you choose a different initial martyria. To remove it, choose **Clear all text** in the **Text** section or in the right-click menu. This also restores the original punctuation.
+The text stays when you choose a different initial martyria. To remove it, choose **Clear all text** in the same dialog and press **Update**. This also restores the original punctuation.
 
 The text stays on one line, and Neanes warns you when it is wider than the page. Use a [rich text box](#insert-an-initial-martyria-in-rich-text) instead for a longer rubric that needs several lines, for text that contains neumes, or to reword the mode name itself.
 

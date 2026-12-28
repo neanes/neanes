@@ -60,6 +60,7 @@ import InitialMartyriaStylesDialog from '@/components/InitialMartyriaStylesDialo
 import LyricsPane from '@/components/LyricsPane.vue';
 import McpSetupDialog from '@/components/McpSetupDialog.vue';
 import ModeKeyDialog from '@/components/ModeKeyDialog.vue';
+import ModeKeyTextDialog from '@/components/ModeKeyTextDialog.vue';
 import NeumeComboSelector from '@/components/NeumeComboSelector.vue';
 import NeumeSelector from '@/components/NeumeSelector.vue';
 import PageSetupDialog from '@/components/PageSetupDialog.vue';
@@ -102,7 +103,6 @@ import {
   useLiveWorkspaceLayout,
 } from '@/composables/useLiveWorkspaceLayout';
 import { useMeasureFeedback } from '@/composables/useMeasureFeedback';
-import { commitModeKeyText } from '@/composables/useModeKeyTextCommits';
 import { useNeumeCombinations } from '@/composables/useNeumeCombinations';
 import { useResizeObserver } from '@/composables/useResizeObserver';
 import {
@@ -648,6 +648,7 @@ const modeKeyDialogTarget = shallowRef<ModeKeyDialogTarget | null>(null);
 const modeKeyDialogElement = computed(
   () => modeKeyDialogTarget.value?.element ?? null,
 );
+const modeKeyTextDialogIsOpen = ref(false);
 const syllablePositioningDialogIsOpen = ref(false);
 const playbackSettingsDialogIsOpen = ref(false);
 const pageSetupDialogIsOpen = ref(false);
@@ -1781,6 +1782,7 @@ const activeDialog = computed(
   () =>
     [
       { name: 'mode_key', open: modeKeyDialogIsOpen.value },
+      { name: 'mode_key_text', open: modeKeyTextDialogIsOpen.value },
       { name: 'page_setup', open: pageSetupDialogIsOpen.value },
       { name: 'paragraph_styles', open: paragraphStylesDialogIsOpen.value },
       {
@@ -3367,6 +3369,10 @@ function openModeKeyDialog() {
     element: selectedElement.value as ModeKeyElement,
   };
   modeKeyDialogIsOpen.value = true;
+}
+
+function openModeKeyTextDialog() {
+  modeKeyTextDialogIsOpen.value = true;
 }
 
 function openRichTextModeKeyInsertDialog(editor: Editor, fontSize: number) {
@@ -8430,7 +8436,6 @@ function flushPendingRichTextEditors(workspace: Workspace) {
 
   flushPendingRichTextBoxEditor();
   flushPendingAnnotationEditor();
-  commitModeKeyText();
 }
 
 function flushPendingRichTextBoxEditor() {
@@ -11881,6 +11886,11 @@ function openContextMenuChangeKey(element: ModeKeyElement) {
   openModeKeyDialog();
 }
 
+function openContextMenuEditText(element: ModeKeyElement) {
+  selectedElement.value = element;
+  openModeKeyTextDialog();
+}
+
 function closeContextMenuWorkspaces(disposition: CloseWorkspacesDisposition) {
   if (contextMenuWorkspaceId.value == null) {
     return;
@@ -12283,6 +12293,7 @@ function renderTabLabel(tab: Tab) {
                 @remove-footnote="removeFootnote"
                 @positioning="openContextMenuPositioning"
                 @change-key="openContextMenuChangeKey"
+                @edit-text="openContextMenuEditText"
                 @show-properties="setPaneVisibility('properties', true)"
               />
             </ContextMenu>
@@ -12377,6 +12388,7 @@ function renderTabLabel(tab: Tab) {
           @update="updateModeKey(inspectorContext.element, $event)"
           @update:tempo="setModeKeyTempo(inspectorContext.element, $event)"
           @open-mode-key-dialog="openModeKeyDialog"
+          @open-mode-key-text-dialog="openModeKeyTextDialog"
         />
       </template>
       <template v-else-if="inspectorContext.kind === 'lyrics'">
@@ -12550,6 +12562,19 @@ function renderTabLabel(tab: Tab) {
       @update="applyModeKeyDialogTemplate"
       @update:use-optional-diatonic-fthoras="
         updatePageSetupUseOptionalDiatonicFthoras($event)
+      "
+    />
+    <ModeKeyTextDialog
+      v-if="modeKeyTextDialogIsOpen"
+      v-model:open="modeKeyTextDialogIsOpen"
+      :element="selectedElement as ModeKeyElement"
+      :fonts="fonts"
+      :page-setup="score.pageSetup"
+      :paragraph-styles="score.paragraphStyles"
+      :initial-martyria-styles="score.initialMartyriaStyles"
+      :default-initial-martyria-style-id="score.defaultInitialMartyriaStyleId"
+      @update="
+        updateModeKey(selectedElement as ModeKeyElement, { content: $event })
       "
     />
     <SyllablePositioningDialog

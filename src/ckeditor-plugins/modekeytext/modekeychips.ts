@@ -227,6 +227,34 @@ export function setModeKeyEditorContent(
   });
 }
 
+/**
+ * Puts the generated text back around the chips, as a step that can be undone.
+ */
+export function clearModeKeyEditorText(
+  model: Model,
+  generated: readonly ModeKeyContentItem[],
+) {
+  model.change((writer) => {
+    const root = model.document.getRoot()!;
+    for (const node of [...root.getChildren()].reverse()) {
+      if (!isModeKeyChip(node)) {
+        writer.remove(writer.createRangeOn(node));
+      }
+    }
+    const chips = [...root.getChildren()].filter(isModeKeyChip);
+    let offset = 0;
+    for (const item of generated) {
+      if (item.kind === 'text') {
+        writer.insertText(item.text, toModelAttributes(item), root, offset);
+        offset += item.text.length;
+      } else if (chips.some((chip) => chipKind(chip) === item.kind)) {
+        offset++;
+      }
+    }
+    writer.setSelection(root, 'end');
+  });
+}
+
 function getOffsetBeforeNextChip(
   root: ModelRootElement,
   kind: ModeKeyChipKind,

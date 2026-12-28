@@ -39,7 +39,8 @@
     "goToEnd": "Μετάβαση στο τέλος",
     "goToNextMeasureWarning": "Επόμενη Προειδοποίηση Μέτρου",
     "copyElementLink": "Αντιγραφή Συνδέσμου Στοιχείου",
-    "preferences": "Προτιμήσεις"
+    "preferences": "Προτιμήσεις",
+    "editText": "Επεξεργασία κειμένου…"
   },
   "insert": {
     "root": "Εισαγωγή",

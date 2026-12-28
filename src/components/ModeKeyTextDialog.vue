@@ -1,108 +1,49 @@
 <template>
-  <div ref="fields" class="contents">
-    <Field>
-      <!-- Shows the colors of the page, so it stays white in the dark theme. -->
-      <div class="rounded-md border bg-white">
-        <div ref="line" class="mode-key-text-line" :style="lineStyle" />
-      </div>
-      <FieldDescription>{{
-        $t(($) => $.toolbar.initialMartyria.textHelp, { ns: 'toolbar' })
-      }}</FieldDescription>
-      <FieldDescription v-if="isTooWide" role="status" class="text-destructive">
-        {{
-          $t(($) => $.toolbar.initialMartyria.textTooWide, { ns: 'toolbar' })
-        }}
-      </FieldDescription>
-      <span class="inline-flex" @mousedown.prevent>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          :disabled="element.content == null && !isEdited"
-          @click="clearAllText"
-        >
-          {{
-            $t(($) => $.toolbar.initialMartyria.clearAllText, {
-              ns: 'toolbar',
+  <Dialog v-model:open="open">
+    <DialogContent
+      class="max-h-[calc(100dvh-2rem)] grid-rows-[auto_auto_minmax(0,1fr)_auto] sm:max-w-4xl"
+      @open-auto-focus.prevent
+    >
+      <DialogHeader>
+        <DialogTitle>{{
+          $t(($) => $.dialog.initialMartyriaText.title, { ns: 'dialog' })
+        }}</DialogTitle>
+        <DialogDescription>{{
+          $t(($) => $.dialog.initialMartyriaText.description, { ns: 'dialog' })
+        }}</DialogDescription>
+      </DialogHeader>
+      <div ref="controls" class="flex flex-wrap items-center gap-1">
+        <ParagraphStyleSelect
+          trigger-class="w-52"
+          :model-value="selectedStyleId ?? PARAGRAPH_STYLE_NONE_VALUE"
+          :paragraph-styles="paragraphStyles"
+          :disabled="!isCommandEnabled(MODE_KEY_TEXT_STYLE)"
+          show-none-option
+          :none-label="defaultStyleLabel"
+          rich-text-portal
+          @update:model-value="
+            runCommand(MODE_KEY_TEXT_STYLE, {
+              value: $event === PARAGRAPH_STYLE_NONE_VALUE ? undefined : $event,
             })
-          }}
-        </Button>
-      </span>
-    </Field>
-
-    <Field>
-      <div class="flex min-h-6 items-center justify-between gap-2">
-        <FieldLabel for="properties-mode-key-text-paragraph-style">{{
-          $t(($) => $.toolbar.common.paragraphStyle, { ns: 'toolbar' })
-        }}</FieldLabel>
-        <ParagraphStyleClearButton
-          :disabled="!hasParagraphStyleOverrides"
-          @clear="clearParagraphStyleFormatting"
+          "
+          @update:open="onPopupToggled"
         />
-      </div>
-      <ParagraphStyleSelect
-        id="properties-mode-key-text-paragraph-style"
-        :model-value="selectedStyleId ?? PARAGRAPH_STYLE_NONE_VALUE"
-        :paragraph-styles="paragraphStyles"
-        :disabled="!isCommandEnabled(MODE_KEY_TEXT_STYLE)"
-        show-none-option
-        :none-label="defaultStyleLabel"
-        rich-text-portal
-        @update:model-value="
-          runCommand(MODE_KEY_TEXT_STYLE, {
-            value: $event === PARAGRAPH_STYLE_NONE_VALUE ? undefined : $event,
-          })
-        "
-        @update:open="onPopupToggled"
-      />
-    </Field>
-
-    <Field>
-      <div class="flex min-h-6 items-center justify-between gap-2">
-        <FieldLabel for="properties-mode-key-text-font">{{
-          $t(($) => $.dialog.pageSetup.font, { ns: 'dialog' })
-        }}</FieldLabel>
-        <ParagraphStyleClearButton
-          :disabled="
-            !isCommandEnabled('fontFamily') ||
+        <FontCombobox
+          class="w-48"
+          :model-value="fontFamilyValue"
+          :options="fontFamilyOptions"
+          :selected-label-class="
             fontFamilyValue === RICH_TEXT_DEFAULT_FONT_FAMILY
+              ? 'text-muted-foreground'
+              : undefined
           "
-          @clear="onFontFamilyChanged(RICH_TEXT_DEFAULT_FONT_FAMILY)"
+          :disabled="!isCommandEnabled('fontFamily')"
+          rich-text-portal
+          @update:model-value="onFontFamilyChanged"
+          @update:open="onPopupToggled"
         />
-      </div>
-      <FontCombobox
-        id="properties-mode-key-text-font"
-        class="w-full max-w-full"
-        :model-value="fontFamilyValue"
-        :options="fontFamilyOptions"
-        :selected-label-class="
-          fontFamilyValue === RICH_TEXT_DEFAULT_FONT_FAMILY
-            ? 'text-muted-foreground'
-            : undefined
-        "
-        :disabled="!isCommandEnabled('fontFamily')"
-        rich-text-portal
-        @update:model-value="onFontFamilyChanged"
-        @update:open="onPopupToggled"
-      />
-    </Field>
-
-    <Field>
-      <div class="flex min-h-6 items-center justify-between gap-2">
-        <FieldLabel for="properties-mode-key-text-font-style">{{
-          $t(($) => $.dialog.pageSetup.style, { ns: 'dialog' })
-        }}</FieldLabel>
-        <ParagraphStyleClearButton
-          :disabled="
-            !isCommandEnabled('fontStyle') || !fontStyleHasExplicitValue
-          "
-          @clear="clearFontStyleOverride"
-        />
-      </div>
-      <div class="flex items-center gap-1">
         <FontStyleSelect
-          id="properties-mode-key-text-font-style"
-          class="min-w-0 flex-1"
+          class="w-32"
           :model-value="fontStyleValue"
           :font-family="fontStyleFamilyValue"
           :options="fontStyleOptions"
@@ -110,6 +51,21 @@
           rich-text-portal
           @update:model-value="onFontStyleChanged"
           @update:open="onPopupToggled"
+        />
+        <InputFontSize
+          id="mode-key-text-dialog-font-size"
+          class="w-36"
+          :aria-label="
+            $t(($) => $.toolbar.initialMartyria.size, { ns: 'toolbar' })
+          "
+          :model-value="fontSizeValue"
+          :disabled="!isCommandEnabled('fontSize')"
+          nullable
+          :placeholder="fontSizePlaceholder"
+          :default-value="resolvedActiveParagraphStyle.fontSize"
+          @update:model-value="onFontSizeChanged"
+          @focus-within="beginSelectionGuard(element)"
+          @blur-within="endSelectionGuard(element, { refocus: false })"
         />
         <ToggleGroup
           type="multiple"
@@ -140,40 +96,7 @@
             </ToggleGroupItem>
           </AppTooltip>
         </ToggleGroup>
-      </div>
-    </Field>
-
-    <Field orientation="horizontal">
-      <FieldLabel for="properties-mode-key-text-font-size">{{
-        $t(($) => $.toolbar.initialMartyria.size, { ns: 'toolbar' })
-      }}</FieldLabel>
-      <div class="flex shrink-0 items-center gap-1">
-        <InputFontSize
-          id="properties-mode-key-text-font-size"
-          class="w-36"
-          :model-value="fontSizeValue"
-          :disabled="!isCommandEnabled('fontSize')"
-          nullable
-          :placeholder="fontSizePlaceholder"
-          :default-value="resolvedActiveParagraphStyle.fontSize"
-          @update:model-value="onFontSizeChanged"
-          @focus-within="beginSelectionGuard(element)"
-          @blur-within="endSelectionGuard(element, { refocus: false })"
-        />
-        <ParagraphStyleClearButton
-          :disabled="!isCommandEnabled('fontSize') || fontSizeValue == null"
-          @clear="onFontSizeChanged(null)"
-        />
-      </div>
-    </Field>
-
-    <Field orientation="horizontal">
-      <FieldLabel for="properties-mode-key-text-color">{{
-        $t(($) => $.dialog.pageSetup.color, { ns: 'dialog' })
-      }}</FieldLabel>
-      <div class="flex shrink-0 items-center gap-1">
         <ColorPicker
-          id="properties-mode-key-text-color"
           :model-value="fontColorValue"
           :disabled="!isCommandEnabled('fontColor')"
           rich-text-portal
@@ -181,23 +104,70 @@
           @update:open="onPopupToggled"
         />
         <ParagraphStyleClearButton
-          :disabled="
-            !isCommandEnabled('fontColor') || !fontColorHasExplicitValue
-          "
-          @clear="onFontColorChanged(null)"
+          :disabled="!hasParagraphStyleOverrides"
+          @clear="clearParagraphStyleFormatting"
         />
       </div>
-    </Field>
-  </div>
+      <div class="flex min-h-0 flex-col gap-2 overflow-y-auto">
+        <!-- Shows the colors of the page, so it stays white in the dark theme. -->
+        <div class="border bg-white">
+          <div
+            ref="line"
+            class="mode-key-text-line"
+            :style="lineStyle"
+            @keydown.enter="onEnter"
+          />
+        </div>
+        <p v-if="isTooWide" role="status" class="text-destructive">
+          {{
+            $t(($) => $.dialog.initialMartyriaText.tooWide, { ns: 'dialog' })
+          }}
+        </p>
+      </div>
+      <!-- Comes after the dialog, whose own mounting would hide it from
+           assistive technology. -->
+      <Teleport v-if="editor != null" to="body">
+        <div ref="popups" />
+      </Teleport>
+      <DialogFooter class="sm:justify-between">
+        <span class="inline-flex" @mousedown.prevent>
+          <Button
+            type="button"
+            variant="outline"
+            :disabled="!hasAddedText"
+            @click="clearAllText"
+          >
+            {{
+              $t(($) => $.dialog.initialMartyriaText.clearAllText, {
+                ns: 'dialog',
+              })
+            }}
+          </Button>
+        </span>
+        <div class="flex flex-col-reverse gap-2 sm:flex-row">
+          <DialogClose as-child>
+            <Button variant="outline" type="button">
+              {{ $t(($) => $.dialog.common.cancel, { ns: 'dialog' }) }}
+            </Button>
+          </DialogClose>
+          <Button type="button" @click="update">
+            <PhCheck />
+            {{ $t(($) => $.dialog.common.update, { ns: 'dialog' }) }}
+          </Button>
+        </div>
+      </DialogFooter>
+    </DialogContent>
+  </Dialog>
 </template>
 
 <script setup lang="ts">
-import { PhTextB, PhTextItalic } from '@phosphor-icons/vue';
-import type { EditorConfig, UndoCommand } from 'ckeditor5';
+import { PhCheck, PhTextB, PhTextItalic } from '@phosphor-icons/vue';
+import type { EditorConfig } from 'ckeditor5';
 import { useTranslation } from 'i18next-vue';
 import type { CSSProperties } from 'vue';
 import {
   computed,
+  nextTick,
   onBeforeUnmount,
   onMounted,
   reactive,
@@ -205,10 +175,10 @@ import {
   shallowRef,
   toRaw,
   useTemplateRef,
-  watch,
 } from 'vue';
 
 import {
+  clearModeKeyEditorText,
   getModeKeyEditorContent,
   MODE_KEY_TEXT_STYLE,
   setModeKeyEditorContent,
@@ -225,9 +195,16 @@ import InputFontSize from '@/components/InputFontSize.vue';
 import ParagraphStyleSelect from '@/components/ParagraphStyleSelect.vue';
 import ParagraphStyleClearButton from '@/components/properties/ParagraphStyleClearButton.vue';
 import { Button } from '@/components/ui/button';
-import { Field, FieldDescription, FieldLabel } from '@/components/ui/field';
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { useModeKeyTextCommit } from '@/composables/useModeKeyTextCommits';
 import { useResolvedInitialMartyriaStyle } from '@/composables/useResolvedInitialMartyriaStyle';
 import {
   registerEditor,
@@ -235,6 +212,7 @@ import {
   useActiveEditorForOwner,
   useEditorCommandObservableState,
 } from '@/composables/useRichTextEditorRegistry';
+import { provideRichTextPortalRoot } from '@/composables/useRichTextPortalRoot';
 import {
   attachFocusZone,
   beginSelectionGuard,
@@ -283,9 +261,8 @@ import { RICH_TEXT_DEFAULT_FONT_FAMILY } from '@/utils/fontConstants';
 import { getTextShapingCss } from '@/utils/initialMartyriaTextCss';
 
 /**
- * The line of a standalone mode key, where text can be added around its
- * generated parts, and the look of the selected text. The text goes into the
- * score when the focus leaves these fields, as one step to undo.
+ * Edits the line of a standalone mode key, where text can be added around its
+ * generated parts. Nothing reaches the score before Update.
  */
 const props = defineProps<{
   element: ModeKeyElement;
@@ -296,19 +273,17 @@ const props = defineProps<{
   defaultInitialMartyriaStyleId: string;
 }>();
 
-const emit = defineEmits<{
-  /** Names the element: the pane may already show another one by then. */
-  update: [element: ModeKeyElement, content: ModeKeyContentItem[] | null];
-}>();
+const emit = defineEmits<{ update: [content: ModeKeyContentItem[] | null] }>();
+const open = defineModel<boolean>('open', { required: true });
 
 const { t, i18next } = useTranslation();
-const fields = useTemplateRef<HTMLElement>('fields');
+const controls = useTemplateRef<HTMLElement>('controls');
+const popups = useTemplateRef<HTMLElement>('popups');
 const line = useTemplateRef<HTMLElement>('line');
 const editor = shallowRef<ModeKeyTextEditor | null>(null);
-const isEdited = ref(false);
+const hasAddedText = ref(false);
 const isTooWide = ref(false);
 let loadedContent: ModeKeyContentItem[] = [];
-let loadedOrder: ModeKeyChipKind[] = [];
 
 const { resolvedStyle, primaryAppearance } = useResolvedInitialMartyriaStyle({
   element: () => props.element,
@@ -365,8 +340,6 @@ const {
   fontSizeValue,
   fontSizePlaceholder,
   fontColorValue,
-  fontColorHasExplicitValue,
-  fontStyleHasExplicitValue,
   hasParagraphStyleOverrides,
   fontStyleValues,
   isCommandEnabled,
@@ -376,7 +349,6 @@ const {
   onFontStyleChanged,
   onFontSizeChanged,
   onFontColorChanged,
-  clearFontStyleOverride,
   onFontStyleValuesChanged,
   clearParagraphStyleFormatting,
 } = useRichTextStyleCommands(
@@ -397,7 +369,9 @@ const {
   [MODE_KEY_TEXT_STYLE],
 );
 
-attachFocusZone(() => props.element, fields);
+provideRichTextPortalRoot(popups);
+attachFocusZone(() => props.element, controls);
+attachFocusZone(() => props.element, popups);
 
 function onPopupToggled(isOpen: boolean) {
   if (isOpen) {
@@ -543,32 +517,14 @@ const direction = computed(
 function readContent(current: ModeKeyTextEditor) {
   // The editor keeps every part, so its content is always valid.
   return normalizeModeKeyContent(
-    getModeKeyEditorContent(current.model, loadedOrder),
+    getModeKeyEditorContent(current.model, template.value.order),
   )!;
-}
-
-function loadContent(content: ModeKeyContentItem[] | null) {
-  const current = editor.value!;
-  loadedOrder = template.value.order;
-  setModeKeyEditorContent(
-    current.model,
-    orderModeKeyContent(
-      content ?? template.value.generated,
-      template.value.order,
-    ),
-    template.value.printed,
-  );
-  // The steps so far belong to the content that was just replaced.
-  for (const name of ['undo', 'redo']) {
-    (current.commands.get(name) as UndoCommand).clearStack();
-  }
-  loadedContent = readContent(current);
-  onContentChanged();
 }
 
 function onContentChanged() {
   const content = readContent(editor.value!);
-  isEdited.value = !deepEquals(content, loadedContent);
+  const { generated, printed } = template.value;
+  hasAddedText.value = !modeKeyContentPrintsSame(content, generated, printed);
   const copy = toRaw(props.element).clone();
   copy.content = content;
   isTooWide.value =
@@ -576,36 +532,34 @@ function onContentChanged() {
       .width > props.pageSetup.innerPageWidth;
 }
 
-function commit() {
+function clearAllText() {
+  clearModeKeyEditorText(editor.value!.model, template.value.generated);
+  editor.value!.editing.view.focus();
+}
+
+function onEnter(event: KeyboardEvent) {
+  // Enter also picks a word in an input method.
+  if (!event.isComposing) {
+    update();
+  }
+}
+
+function update() {
   if (editor.value == null) {
     return;
   }
   const content = readContent(editor.value);
-  if (deepEquals(content, loadedContent)) {
-    return;
+  if (!deepEquals(content, loadedContent)) {
+    emit('update', hasAddedText.value ? content : null);
   }
-  loadedContent = content;
-  isEdited.value = false;
-  const { generated, printed } = template.value;
-  emit(
-    'update',
-    props.element,
-    modeKeyContentPrintsSame(content, generated, printed) ? null : content,
-  );
+  open.value = false;
 }
 
-function clearAllText() {
-  loadContent(null);
-  if (props.element.content != null) {
-    emit('update', props.element, null);
-  }
-}
+let isClosed = false;
 
-let creation = 0;
-
-async function createEditor() {
-  destroyEditor();
-  const id = ++creation;
+onMounted(async () => {
+  // The dialog shows its content one step after it is mounted itself.
+  await nextTick();
   const host = document.createElement('div');
   line.value!.replaceChildren(host);
   const config: EditorConfig & { modeKeyText: ModeKeyTextConfig } = {
@@ -615,7 +569,7 @@ async function createEditor() {
       content: direction.value === 'rtl' ? 'ar' : 'en',
     },
     root: {
-      label: t(($) => $.toolbar.initialMartyria.text, { ns: 'toolbar' }),
+      label: t(($) => $.dialog.initialMartyriaText.title, { ns: 'dialog' }),
     },
     modeKeyText: {
       chips: chips.value.map(toEditorChip),
@@ -623,83 +577,46 @@ async function createEditor() {
     },
   };
   const created = await ModeKeyTextEditor.create(host, config);
-  if (id !== creation) {
+  if (isClosed) {
     await created.destroy();
     return;
   }
   editor.value = created;
   registerEditor(created, props.element);
-  loadContent(props.element.content);
+  const { generated, order, printed } = template.value;
+  setModeKeyEditorContent(
+    created.model,
+    orderModeKeyContent(props.element.content ?? generated, order),
+    printed,
+  );
+  loadedContent = readContent(created);
+  onContentChanged();
   created.model.document.on('change:data', onContentChanged);
-  created.ui.focusTracker.on('change:isFocused', (_event, _name, isFocused) => {
-    if (!isFocused) {
-      commit();
-    }
+  created.model.change((writer) => {
+    writer.setSelection(created.model.document.getRoot()!, 'end');
   });
-}
+  created.editing.view.focus();
+});
 
-function destroyEditor() {
-  // An editor that is still being created destroys itself.
-  creation++;
-  const current = editor.value;
-  if (current == null) {
-    return;
+onBeforeUnmount(() => {
+  isClosed = true;
+  if (editor.value != null) {
+    unregisterEditor(editor.value);
+    void editor.value.destroy();
   }
-  commit();
-  editor.value = null;
-  unregisterEditor(current);
-  void current.destroy();
-}
-
-onMounted(createEditor);
-onBeforeUnmount(destroyEditor);
-useModeKeyTextCommit(commit);
-
-// The editor draws the chips and the styles once, so a change starts it over.
-watch(
-  () => ({
-    chips: chips.value,
-    generated: template.value.generated,
-    direction: direction.value,
-    styles: props.paragraphStyles.map((style) =>
-      getParagraphStyleCss(style.id),
-    ),
-  }),
-  (next, previous) => {
-    if (!deepEquals(next, previous)) {
-      void createEditor();
-    }
-  },
-  { flush: 'post' },
-);
-
-watch(
-  () => props.element.content,
-  (content) => {
-    if (editor.value == null) {
-      return;
-    }
-    const next = normalizeModeKeyContent(
-      orderModeKeyContent(
-        content ?? template.value.generated,
-        template.value.order,
-      ),
-    );
-    if (!deepEquals(next, loadedContent)) {
-      loadContent(content);
-    }
-  },
-);
+});
 </script>
 
 <style scoped>
 .mode-key-text-line :deep(.ck-editor__editable) {
-  min-height: 2.5rem;
+  min-height: 4rem;
+  border-radius: 0;
   color: inherit;
   font-family: inherit;
   font-size: inherit;
-  padding-block: 0.25rem;
+  padding: 1rem;
   line-height: 1.5;
+  text-align: center;
   white-space: pre-wrap;
 }
 </style>

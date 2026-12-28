@@ -68,6 +68,12 @@
     "root": "Pilih Martyria Awal",
     "description": "Pilih martyria awal."
   },
+  "initialMartyriaText": {
+    "title": "Edit Teks Martyria Awal",
+    "description": "Ketik sebelum, di antara, atau sesudah bagian yang diarsir. Bagian itu berasal dari modus dan tidak dapat diubah di sini.",
+    "tooWide": "Teks ini lebih lebar daripada halaman dan akan terpotong.",
+    "clearAllText": "Hapus semua teks"
+  },
   "initialMartyriaStyles": {
     "root": "Gaya Martyria Awal",
     "description": "Gaya martyria awal yang digunakan dokumen ini. Mengubah sebuah gaya akan mengubah setiap martyria awal yang menggunakannya.",

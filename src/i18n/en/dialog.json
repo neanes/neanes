@@ -68,6 +68,12 @@
     "root": "Select Initial Martyria",
     "description": "Choose an initial martyria."
   },
+  "initialMartyriaText": {
+    "title": "Edit Initial Martyria Text",
+    "description": "Type before, between or after the shaded parts. Those come from the mode and cannot be edited here.",
+    "tooWide": "This text is wider than the page and will be cut off.",
+    "clearAllText": "Clear all text"
+  },
   "initialMartyriaStyles": {
     "root": "Initial Martyria Styles",
     "description": "The initial martyria styles of this document. Changing a style changes every initial martyria that uses it.",

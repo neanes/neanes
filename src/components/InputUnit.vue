@@ -29,7 +29,8 @@
         ref="inputRef"
         v-bind="inputAttrs"
         :class="inputClasses"
-        @keydown.capture="onStepKeyDownCapture"
+        @keydown.capture="onKeyDownCapture"
+        @wheel.capture="onWheelCapture"
       />
       <NumberFieldIncrement
         :class="buttonClass"
@@ -250,17 +251,35 @@ function emitValue(value: number | null) {
 
 const stepKeys = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown']);
 
-function onStepKeyDownCapture(event: KeyboardEvent) {
+function onKeyDownCapture(event: KeyboardEvent) {
+  // NumberField sets the value to min or max on Home and End. Keep the usual
+  // text-editing behavior instead, since a limit can be a whole page height.
+  if (event.key === 'Home' || event.key === 'End') {
+    event.stopImmediatePropagation();
+    return;
+  }
+
   if (stepKeys.has(event.key)) {
     primeStepBaseWhenEmpty();
   }
 }
 
+// NumberField steps only a focused input, and only on a vertical wheel.
+function onWheelCapture(event: WheelEvent) {
+  if (
+    event.target === document.activeElement &&
+    Math.abs(event.deltaY) > Math.abs(event.deltaX)
+  ) {
+    primeStepBaseWhenEmpty();
+  }
+}
+
+// NumberField steps a blank input to min. Step from the value that a blank
+// input resolves to instead.
 function primeStepBaseWhenEmpty() {
   if (
-    !props.nullable ||
-    props.modelValue != null ||
-    props.defaultValue == null
+    props.nullable &&
+    (props.modelValue != null || props.defaultValue == null)
   ) {
     return;
   }

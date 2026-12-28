@@ -1,13 +1,13 @@
 import type { Bar } from '@/models/Bar';
-import { BarHeight, BarRole, barTypesAreChosen, createBar } from '@/models/Bar';
+import { BarRole, barTypesAreChosen, createBar } from '@/models/Bar';
 
 import type { BarChange, BarList } from './BarEditing';
 import {
   findNote,
   getBarAt,
+  goesAboveSplitPoints,
   groupAsMeasure,
   hasSplitPoint,
-  isHalfHeight,
   isMartyria,
   isMeasureEdge,
   isNote,
@@ -62,13 +62,13 @@ function findEdgesBefore(
 
 /**
  * The bars that close a measure after the note at `last`: none if it does not
- * end there. A half-height bar, as `isHalf` tells, can be above the next neume
+ * end there. A bar that `goesAbove` split points can be above the next neume
  * (see getSettledPosition).
  */
 function findClosingBars(
   list: BarList,
   last: number,
-  isHalf: (bar: Bar) => boolean,
+  goesAbove: (bar: Bar) => boolean,
 ): BeatBoundary[] {
   const { elements } = list;
   const found: BeatBoundary[] = [];
@@ -88,7 +88,7 @@ function findClosingBars(
     return found;
   }
   const above = getBarAt(list, inside(last + 1));
-  return isMeasureEdge(above) && isHalf(above) ? [inside(last + 1)] : found;
+  return isMeasureEdge(above) && goesAbove(above) ? [inside(last + 1)] : found;
 }
 
 // Whether a measure ends between the notes: at a bar or a new section.
@@ -115,24 +115,19 @@ export function toggleRangeAsMeasure(
   list: BarList,
   start: number,
   end: number,
-  barHeight: BarHeight,
 ): BarChange[] {
   const first = findNote(list.elements, start, end, 1);
   const last = findNote(list.elements, end, start, -1);
   if (first !== null && last !== null && !hasEdgeBetween(list, first, last)) {
     const opening = findOpeningBars(list, first);
-    const closing = findClosingBars(
-      list,
-      last,
-      () => barHeight === BarHeight.Half,
-    );
+    const closing = findClosingBars(list, last, () => true);
     if (opening !== null && closing.length > 0) {
       return [...opening, ...closing].map((position) =>
         toBarChange(list, position, null),
       );
     }
   }
-  return groupAsMeasure(list, start, end, barHeight);
+  return groupAsMeasure(list, start, end);
 }
 
 /** The bars that copied measures bring; null for none. */
@@ -168,9 +163,9 @@ export function getCopiedMeasureBars(
   if (numbersStartMeasures(style) || firstNote === null || lastNote === null) {
     return none;
   }
-  const isHalf = (bar: Bar) => isHalfHeight(bar, style);
+  const goesAbove = (bar: Bar) => goesAboveSplitPoints(bar, style);
   const opening = findOpeningBars(list, firstNote);
-  const closing = findClosingBars(list, lastNote, isHalf);
+  const closing = findClosingBars(list, lastNote, goesAbove);
   if (opening === null || closing.length === 0) {
     return none;
   }
@@ -210,7 +205,7 @@ function getCopiedStartBar(
   const isAboveFirst =
     position.position === 'inside' &&
     position.index === first &&
-    isHalfHeight(bar, style);
+    goesAboveSplitPoints(bar, style);
   if (position.index >= first && !isAboveFirst) {
     return null;
   }
@@ -248,8 +243,7 @@ export function takeStartBarAbove({ elements, startBar }: BarList) {
  * `getBar` gives the bars before `index` as the paste leaves them. One that the
  * user does not see (see visibleBar) does not count. In Bars Only a bar that
  * is there stays, whatever its type; elsewhere the start bar replaces a
- * subdivision. A half-height bar then settles above the first neume if that can
- * hold it (see getBarSettlements).
+ * subdivision. It then settles above the first neume if it goes there (see getBarSettlements).
  */
 export function needsStartBar(
   list: BarList,

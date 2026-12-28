@@ -246,15 +246,19 @@ function isBarType(bar: Bar, glyph: MeasureBar) {
   );
 }
 
-/** Whether a bar is drawn at half height, which Bars Only leaves to the bar. */
-export function isHalfHeight(
+/**
+ * Whether a bar goes above a neume with a split point rather than directly
+ * before it. The first note of such a neume is never a downbeat, so no measure
+ * starts with it. In Bars Only, where the user chooses the types of bars and
+ * there are no measures, only a half-height bar goes above.
+ */
+export function goesAboveSplitPoints(
   bar: Bar,
-  { barStylePreset, barHeight }: BarGlyphStyle,
+  { barStylePreset }: Pick<BarGlyphStyle, 'barStylePreset'>,
 ) {
   return (
-    (barTypesAreChosen(barStylePreset)
-      ? getGlyphHeight(getBarTypeGlyph(bar))
-      : barHeight) === BarHeight.Half
+    !barTypesAreChosen(barStylePreset) ||
+    getGlyphHeight(getBarTypeGlyph(bar)) === BarHeight.Half
   );
 }
 
@@ -289,9 +293,9 @@ export function getDrawnPosition(
 }
 
 /**
- * Whether a half-height bar after element `index` belongs above the next
- * neume: one with a split point never has a half-height bar directly before
- * it. A bar on a martyria stays with the martyria.
+ * Whether a bar after element `index` that goes above split points (see
+ * goesAboveSplitPoints) belongs above the next neume. A bar on a martyria
+ * stays with the martyria.
  */
 function goesAboveNext(elements: readonly ScoreElement[], index: number) {
   const next = elements[index + 1];
@@ -302,27 +306,28 @@ function goesAboveNext(elements: readonly ScoreElement[], index: number) {
 
 /**
  * Where a bar goes whose drawn position (see getDrawnPosition) is after
- * element `drawn`: above the next neume at half height if goesAboveNext, else
- * right there.
+ * element `drawn`: above the next neume if goesAboveNext, else right there.
+ * `goesAbove` tells whether the bar goes above split points (see
+ * goesAboveSplitPoints).
  */
 export function getSettledPosition(
   elements: readonly ScoreElement[],
   drawn: number,
-  half: boolean,
+  goesAbove: boolean,
 ): BeatBoundary {
-  return half && goesAboveNext(elements, drawn)
+  return goesAbove && goesAboveNext(elements, drawn)
     ? { index: drawn + 1, position: 'inside' }
     : { index: drawn, position: 'after' };
 }
 
 // Where the bar before a neume or martyria goes: above a neume with a split
-// point at half height, else after the previous element.
+// point if it goes above those, else after the previous element.
 function positionBefore(
   elements: readonly ScoreElement[],
   index: number,
-  half: boolean,
+  goesAbove: boolean,
 ): BeatBoundary {
-  return half && hasSplitPoint(elements[index])
+  return goesAbove && hasSplitPoint(elements[index])
     ? { index, position: 'inside' }
     : { index: index - 1, position: 'after' };
 }
@@ -334,13 +339,11 @@ function positionBefore(
 function getBarBeforePosition(
   list: BarList,
   element: ScoreElement,
-  barHeight: BarHeight,
 ): BeatBoundary | null {
   const index = list.elements.indexOf(element);
-  const half = barHeight === BarHeight.Half;
   return holdsBars(element)
-    ? positionBefore(list.elements, index, half)
-    : positionAfter(list, index, half);
+    ? positionBefore(list.elements, index, true)
+    : positionAfter(list, index, true);
 }
 
 // Where the bar after an element goes, or null when it could not be drawn.
@@ -348,7 +351,7 @@ function getBarBeforePosition(
 function positionAfter(
   list: BarList,
   index: number,
-  half: boolean,
+  goesAbove: boolean,
 ): BeatBoundary | null {
   const drawn = getDrawnPosition(list.elements, index);
   if (drawn === null) {
@@ -356,7 +359,7 @@ function positionAfter(
   }
   const position: BeatBoundary = { index: drawn, position: 'after' };
   return visibleBar(getBarAt(list, position)) == null
-    ? getSettledPosition(list.elements, drawn, half)
+    ? getSettledPosition(list.elements, drawn, goesAbove)
     : position;
 }
 
@@ -384,7 +387,8 @@ export function mergeBars(existing: Bar | null, incoming: Bar | null) {
 }
 
 /**
- * Bar (Ctrl/Cmd+B) and Subdivision (Ctrl/Cmd+Shift+B) on a selected element.
+ * Bar (Ctrl/Cmd+B) and Subdivision (Ctrl/Cmd+Shift+B) on a selected element,
+ * where bars form measures (not in Bars Only).
  *
  * - No bar: adds one with the given role after the element.
  * - A bar with the other role (after, or else inside): switches its role.
@@ -395,13 +399,8 @@ export function cycleBar(
   list: BarList,
   element: ScoreElement,
   role: BarRole,
-  barHeight: BarHeight,
 ): BarChange[] {
-  const position = positionAfter(
-    list,
-    list.elements.indexOf(element),
-    barHeight === BarHeight.Half,
-  );
+  const position = positionAfter(list, list.elements.indexOf(element), true);
   if (position === null) {
     return [];
   }
@@ -443,9 +442,8 @@ export function toggleBarBefore(
   list: BarList,
   element: ScoreElement,
   role: BarRole,
-  barHeight: BarHeight,
 ): BarChange[] {
-  const position = getBarBeforePosition(list, element, barHeight);
+  const position = getBarBeforePosition(list, element);
   if (position === null) {
     return [];
   }
@@ -577,21 +575,21 @@ export function switchBarRole(
 /**
  * Makes elements start..end (inclusive) a measure: a measure edge at both
  * ends, keeping an edge that is already there and turning a subdivision into
- * an edge. The start of the staff needs no bar.
+ * an edge. The start of the staff needs no bar, unless the measure starts
+ * inside its first neume.
  */
 export function groupAsMeasure(
   list: BarList,
   start: number,
   end: number,
-  barHeight: BarHeight,
 ): BarChange[] {
   const changes: BarChange[] = [];
   for (const index of [start - 1, end]) {
-    if (index < 0) {
-      continue;
-    }
-    const position = positionAfter(list, index, barHeight === BarHeight.Half);
-    if (position === null) {
+    const position = positionAfter(list, index, true);
+    if (
+      position === null ||
+      (position.index < 0 && position.position === 'after')
+    ) {
       continue;
     }
     const bar = getBarAt(list, position);

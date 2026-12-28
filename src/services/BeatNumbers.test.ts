@@ -12,6 +12,7 @@ import {
   getBeatNumberAnchor,
   getBeatNumberBox,
   getBeatNumberFont,
+  getBeatNumberMoveBesideBar,
   getBeatNumberPosition,
   getBeatNumberShift,
   getBeatNumberText,
@@ -132,6 +133,38 @@ describe('beat numbers', () => {
 
     expect(css).toContain('GFS Didot');
     expect(css).toContain(`${Unit.fromPt(9.5)}px`);
+  });
+});
+
+describe('getBeatNumberMoveBesideBar', () => {
+  // A neume size of 100 px, so that 1 px is 0.01 em.
+  const number = { left: 0, right: 20, top: -100, bottom: -70 };
+  const bar = { left: 25, right: 29, top: -90, bottom: -60 };
+  const move = (boxes: (typeof number)[] = [], from = number, isRtl = false) =>
+    getBeatNumberMoveBesideBar(from, bar, boxes, 100, isRtl);
+
+  it('goes to the side of the bar where the measure is', () => {
+    expect(move()).toEqual({ shift: -0.33, rise: 0 });
+    expect(move([], number, true)).toEqual({ shift: -0.01, rise: 0 });
+  });
+
+  it('goes no lower than the bar', () => {
+    const low = { ...number, top: -80, bottom: -50 };
+    expect(move([], low).rise).toBeCloseTo(0.1);
+  });
+
+  it('moves up to clear marks, also one that the move reaches', () => {
+    const klasma = { left: 40, right: 80, top: -80, bottom: -60 };
+    const above = { left: 45, right: 60, top: -130, bottom: -110 };
+
+    expect(move([above]).rise).toBe(0);
+    expect(move([klasma]).rise).toBeCloseTo(0.14);
+    expect(move([above, klasma]).rise).toBeCloseTo(0.64);
+  });
+
+  it('stays beside the bar if it would move too far', () => {
+    const tall = { left: 40, right: 80, top: -200, bottom: -60 };
+    expect(move([tall]).rise).toBe(0);
   });
 });
 

@@ -289,7 +289,7 @@ describe('getCountedMeasureNumbers', () => {
     expect(after.measures).toEqual([{ start: -1, end: 3, beats: 4 }]);
   });
 
-  it('leaves a measure starting inside a neume unnumbered', () => {
+  it('puts the number of a measure starting inside a neume on that neume', () => {
     const elements = [
       n(),
       n(),
@@ -301,8 +301,6 @@ describe('getCountedMeasureNumbers', () => {
     elements[1].barInside = createBar(BarRole.MeasureEdge);
     const counted = layout(elements, KARAS);
 
-    // The measure from inside the running elaphron draws its count, but no
-    // typed number can start it there.
     expect(counted.measures[1].start).toBe(1);
     expect(counted.numbers[3]).not.toBeNull();
     const changes = getCountedMeasureNumbers(
@@ -310,11 +308,14 @@ describe('getCountedMeasureNumbers', () => {
       KARAS,
       SIMONOS_PETRAS,
     );
-    expect(pairs(changes)).toEqual([[elements[3], null]]);
+    expect(pairs(changes)).toEqual([
+      [elements[1], counted.numbers[3]],
+      [elements[3], null],
+    ]);
     apply(changes);
     expect(layout(elements, SIMONOS_PETRAS).numbers).toEqual([
       null,
-      null,
+      counted.numbers[3],
       null,
       null,
       null,
@@ -475,6 +476,25 @@ describe('bars on both sides of a typed measure', () => {
 });
 
 describe('getMeasureNumberMovesForRemoval', () => {
+  it('moves the number of a measure that starts inside its neume', () => {
+    const elements = [n(), n({ number: MeasureNumber.Three }), n(), n()];
+    elements[1].quantitativeNeume = QuantitativeNeume.RunningElaphron;
+    elements[1].barInside = createBar(BarRole.MeasureEdge);
+    const moves = () =>
+      getMeasureNumberMovesForRemoval(
+        elements,
+        new Set([elements[1]]),
+        SIMONOS_PETRAS,
+      ).map(({ note }) => note);
+
+    expect(moves()).toEqual([elements[2]]);
+
+    // The measure ends inside the next neume, which starts another.
+    elements[2].quantitativeNeume = QuantitativeNeume.RunningElaphron;
+    elements[2].barInside = createBar(BarRole.MeasureEdge);
+    expect(moves()).toEqual([]);
+  });
+
   it('moves a number to the next surviving neume with its offsets', () => {
     const elements = [n(), n({ number: MeasureNumber.Three }), n(), n()];
     elements[1].measureNumberOffsetX = 0.5;

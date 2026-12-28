@@ -33,10 +33,17 @@ export function findMeasureAtElement(
   measures: readonly Measure[],
   index: number,
 ): Measure | null {
-  const start = after(index - 1);
+  return findMeasureAt(measures, after(index - 1));
+}
+
+/** The measure that goes on after a position. */
+export function findMeasureAt(
+  measures: readonly Measure[],
+  position: BeatBoundary,
+): Measure | null {
   const measure =
-    measures[lowerBound(measures, (m) => compare(m.start, start) <= 0) - 1];
-  return measure !== undefined && compare(start, measure.end) < 0
+    measures[lowerBound(measures, (m) => compare(m.start, position) <= 0) - 1];
+  return measure !== undefined && compare(position, measure.end) < 0
     ? measure
     : null;
 }

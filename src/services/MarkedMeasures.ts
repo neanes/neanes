@@ -23,6 +23,7 @@ import {
 import {
   after,
   compare,
+  getNumberedStart,
   isMarkedMeasureSpan,
   isMeasureBreak,
   MAX_MARKED_MEASURE_ELEMENTS,
@@ -333,7 +334,8 @@ export function edgeBeside(list: BarList, note: number, step: -1 | 1) {
  * - A measure ends on a beat. In a neume with a split point, such as the
  *   running elaphron, the first note often finishes the beat before it. So a
  *   measure that ends just before such a neume ends inside it.
- * - It never starts inside the first neume, which has its number.
+ * - It starts inside a first neume with a split point, and before any other
+ *   (see getNumberedStart).
  * - It has at most MAX_MEASURE_BEATS beats and spans at most
  *   MAX_MARKED_MEASURE_ELEMENTS elements: the rest are left out.
  * - It stays in one section.
@@ -354,11 +356,16 @@ export function getMeasureExtent(list: BarList, first: number, last: number) {
     return offset == null ? null : Math.round(offset * 12);
   };
 
-  const start = edgeBeside(list, first, -1) ?? after(first - 1);
+  const numberedStart = getNumberedStart(elements, first);
+  const startsInside = numberedStart.position === 'inside';
+  const start = startsInside
+    ? numberedStart
+    : (edgeBeside(list, first, -1) ?? numberedStart);
   // The end can be inside the neume after the last one.
   const stop = Math.min(last, start.index + MAX_MARKED_MEASURE_ELEMENTS - 1);
 
-  let total = 0;
+  // The first note of a neume that the measure starts inside is not in it.
+  let total = startsInside ? -(splitAt(first) ?? 0) : 0;
   let end = after(first);
   let endsOnBeat = false;
   const offer = (position: BeatBoundary, twelfths: number) => {

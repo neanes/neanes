@@ -12,7 +12,7 @@ import type { PageSetup } from '@/models/PageSetup';
 import { isSectionMarker } from '@/utils/runningMarkers';
 
 import type { BarList } from './BarEditing';
-import { findNote, isNote } from './BarEditing';
+import { findNote, hasSplitPoint, isNote } from './BarEditing';
 import type {
   BeatBoundary,
   Beats,
@@ -211,14 +211,37 @@ export const after = (index: number): BeatBoundary => ({
 });
 
 /**
- * The index of the first note that starts in a measure, which has its number.
- * A note split by the start of the measure starts in the one before.
+ * The elements [first, last] whose numbers are those of a measure. A neume
+ * split by a bar counts with the measure that starts inside it, since the first
+ * note of such a neume is never a downbeat.
  */
+export function getNumberRange({ start, end }: Pick<Measure, 'start' | 'end'>) {
+  return {
+    first: start.position === 'inside' ? start.index : start.index + 1,
+    last: end.position === 'inside' ? end.index - 1 : end.index,
+  };
+}
+
+/** The index of the first note of a measure, which has its number. */
 export function findFirstNote(
   elements: readonly ScoreElement[],
-  { start, end }: Pick<Measure, 'start' | 'end'>,
+  measure: Pick<Measure, 'start' | 'end'>,
 ) {
-  return findNote(elements, start.index + 1, end.index, 1);
+  const { first, last } = getNumberRange(measure);
+  return findNote(elements, first, last, 1);
+}
+
+/**
+ * Where a measure starts that has its number on note `index`: inside a neume
+ * with a split point, whose first note is never a downbeat, else before it.
+ */
+export function getNumberedStart(
+  elements: readonly ScoreElement[],
+  index: number,
+): BeatBoundary {
+  return hasSplitPoint(elements[index])
+    ? { index, position: 'inside' }
+    : after(index - 1);
 }
 
 /**
@@ -736,7 +759,7 @@ function deriveNumbered(
   const open: Measure[] = [];
   let m = 0;
   numbers.forEach(({ index, beats }, n) => {
-    const at = after(index - 1);
+    const at = getNumberedStart(elements, index);
     while (m < marked.length && compare(marked[m].end, at) <= 0) {
       m++;
     }
@@ -750,11 +773,11 @@ function deriveNumbered(
           source,
           at,
           beats,
-          next === undefined ? null : after(next.index - 1),
+          next === undefined ? null : getNumberedStart(elements, next.index),
         ),
       );
     } else if (
-      findNote(elements, measure.start.index + 1, index, 1) === index
+      findNote(elements, getNumberRange(measure).first, index, 1) === index
     ) {
       measure.expectedBeats = beats;
     }

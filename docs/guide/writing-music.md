@@ -112,7 +112,7 @@ In **Karas**, select a quantitative neume or martyria and press <kbd>Ctrl</kbd>/
 
 A subdivision (theseos) splits a measure into groups. Only **Karas** has them. Press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd>, choose `Insert > Subdivision`, or choose **Subdivision** in the main toolbar. Add <kbd>Alt</kbd> for one before the selected element. Using **Bar** on a subdivision turns it into a bar, and the other way around.
 
-Some neumes, such as Running Elaphron and Kentemata with Oligon, hold a half-height bar above them. A half-height bar that would be directly before one of these neumes goes above it. The exception is a bar after a martyria, which stays with the martyria. On one of these neumes, choosing **Bar** when the bar is after it moves a bar above the neume before removing it.
+Some neumes, such as Running Elaphron and Kentemata with Oligon, hold a half-height bar above them, because a measure starts at their second note. A bar that would be directly before one of these neumes goes above it. A measure number on such a neume counts from the second note and appears to the right of the bar. There are two exceptions: a bar after a martyria stays with the martyria, and in **Simonos Petras** the bar at the end of a measure stays there. On one of these neumes, choosing **Bar** when the bar is after it moves a bar above the neume before removing it.
 
 In **Insert** mode, neumes typed with the element selected go before the bar that follows it. To continue after the bar, press <kbd>Right Arrow</kbd> to select the bar, then type.
 

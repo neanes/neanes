@@ -26,6 +26,7 @@ import {
   Note,
   QuantitativeNeume,
   restNeumes,
+  TimeNeume,
 } from '../models/Neumes';
 import { Line, Page } from '../models/Page';
 import { PageSetup } from '../models/PageSetup';
@@ -38,6 +39,7 @@ import {
 import { resolvePageMargins } from '../utils/PageMargins';
 import { fontService } from './FontService';
 import { LayoutService } from './LayoutService';
+import { NeumeMappingService } from './NeumeMappingService';
 
 const itif = (condition: boolean) => (condition ? it : it.skip);
 
@@ -2662,6 +2664,101 @@ describe('beat number layout', () => {
       placed.computedMeasureNumberBox!.left -
         automatic.computedMeasureNumberBox!.left,
     ).toBeCloseTo((0.1 + automatic.computedMeasureNumberShift) * size);
+  });
+
+  describe('with a bar above the neume', () => {
+    const neumes = [
+      QuantitativeNeume.Hyporoe,
+      QuantitativeNeume.KentemataPlusOligon,
+      QuantitativeNeume.OligonPlusHyporoePlusKentemata,
+      QuantitativeNeume.OligonPlusRunningElaphronPlusKentemata,
+      QuantitativeNeume.OligonPlusHyporoe,
+      QuantitativeNeume.PetastiPlusHyporoe,
+      QuantitativeNeume.PetastiPlusRunningElaphron,
+      QuantitativeNeume.RunningElaphron,
+    ];
+    // Marks, with the anchor a neume needs to have one.
+    const marks: [string, Partial<NoteElement>][] = [
+      ['measureNumber', {}],
+      ['gorgonTop', { gorgonNeume: GorgonNeume.Gorgon_Top }],
+      ['klasmaTop', { timeNeume: TimeNeume.Klasma_Top }],
+      ['isonIndicator', { ison: Ison.Unison }],
+    ];
+    const boxOf = (note: NoteElement) => {
+      const boxes = LayoutService['getNoteCollisionGlyphBoxes'](
+        note,
+        setup,
+        bars,
+      );
+      return {
+        number: boxes.at(-1)!,
+        bar: boxes.find((box) => box.isBarAbove)!,
+      };
+    };
+
+    it.each(neumes)('puts a number right of the bar on %s', (neume) => {
+      for (const width of [0.2, 0.45]) {
+        for (const [anchor, mark] of marks) {
+          const { glyphName } = NeumeMappingService.getMapping(neume);
+          if (
+            fontService.getAnchor(
+              setup.neumeDefaultFontFamily,
+              glyphName,
+              anchor,
+            ) === undefined
+          ) {
+            continue;
+          }
+          const note = createNote({
+            quantitativeNeume: neume,
+            measureBarLeft: MeasureBar.MeasureBarTopAbove,
+            ...mark,
+          });
+          place(note, size * width);
+          const { number, bar } = boxOf(note);
+          expect(number.left - bar.right).toBeCloseTo(0.04 * size);
+          expect(number.bottom).toBeLessThanOrEqual(bar.bottom + 1e-6);
+          expect(touchesOwnNeumes(note)).toBe(false);
+        }
+      }
+    });
+
+    it('stays clear of an ison that is aligned higher', () => {
+      const line = new Line();
+      const page = new Page();
+      page.lines = [line];
+      const note = createNote({
+        quantitativeNeume: QuantitativeNeume.RunningElaphron,
+        measureBarLeft: MeasureBar.MeasureBarTopAbove,
+        ison: Ison.Unison,
+      });
+      place(note, size * 0.45);
+      const reserved = LayoutService['getNoteCollisionGlyphBoxes'](
+        note,
+        setup,
+        bars,
+      ).at(-1)!;
+      const high = new NoteElement();
+      high.quantitativeNeume = QuantitativeNeume.Ison;
+      high.ison = Ison.Unison;
+      high.isonOffsetY = -0.3;
+      line.elements = [note, high];
+      LayoutService.alignIsonIndicators([page], setup);
+
+      const boxes = LayoutService['getNoteCollisionGlyphBoxes'](
+        note,
+        setup,
+        bars,
+      );
+      expect(boxes.at(-1)).toEqual(reserved);
+      const drawn = LayoutService['getDrawnNoteBoxes'](note, boxes, size);
+      const number = drawn.pop()!;
+      expect(
+        drawn.some((box) =>
+          LayoutService['noteGlyphBoxesOverlap'](number, box),
+        ),
+      ).toBe(false);
+    });
   });
 
   it('leaves a number in a Melkite RTL score', () => {

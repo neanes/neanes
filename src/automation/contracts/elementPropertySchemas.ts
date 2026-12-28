@@ -526,6 +526,7 @@ export const elementPropertySchemas = {
     quantitativeNeumeRight2: z.enum(Neumes.QuantitativeNeume).optional(),
     gorgonAboveQuantitativeNeumeRight2: z.enum(Neumes.GorgonNeume).optional(),
     fontSize: z.number().optional(),
+    lineHeight: lineHeightSchema,
     strokeWidth: z.number().optional(),
     marginBottom: z.number(),
     marginTop: z.number(),

@@ -1,13 +1,11 @@
-import { deepEquals } from '@/utils/deepEquals';
-
 import {
   INITIAL_MARTYRIA_LANGUAGE_IDS,
   type InitialMartyriaLanguageId,
 } from './InitialMartyriaStyle';
 import {
-  getRequiredParagraphStyleById,
-  ParagraphStyle,
+  type ParagraphStyle,
   resolveParagraphStyle,
+  withDerivedParagraphStyle,
 } from './ParagraphStyle';
 
 /*
@@ -75,25 +73,10 @@ export function withInitialMartyriaLanguageFont(
     return { paragraphStyleId, paragraphStyles };
   }
 
-  const overrides = { fontFamily };
-  const existing = paragraphStyles.find(
-    (style) =>
-      !style.builtIn &&
-      style.parentStyleId === paragraphStyleId &&
-      deepEquals(style.overrides, overrides),
+  return withDerivedParagraphStyle(
+    paragraphStyleId,
+    { fontFamily },
+    paragraphStyles,
+    getName,
   );
-  if (existing != null) {
-    return { paragraphStyleId: existing.id, paragraphStyles };
-  }
-
-  const created = new ParagraphStyle();
-  created.displayName = getName(
-    getRequiredParagraphStyleById(paragraphStyles, paragraphStyleId),
-  );
-  created.parentStyleId = paragraphStyleId;
-  created.overrides = overrides;
-  return {
-    paragraphStyleId: created.id,
-    paragraphStyles: [...paragraphStyles, created],
-  };
 }

@@ -332,6 +332,32 @@ describe('validated element transactions', () => {
     expect(Reflect.get(element, 'quantitativeNeume')).toBeNull();
   });
 
+  it('sets, clears, and resets the line height of a mode key', () => {
+    const { workspace, discovery, edit } = document();
+    const modeKey = new ModeKeyElement();
+    workspace.score.staff.elements.unshift(modeKey);
+    const change = (properties: object, reset: string[] = []) =>
+      edit([
+        {
+          action: 'update',
+          elementRef: discovery.reference(modeKey),
+          elementType: 'ModeKey',
+          properties,
+          reset,
+        },
+      ]);
+
+    change({ lineHeight: 1.5 });
+    expect(modeKey.lineHeight).toBe(1.5);
+    change({ lineHeight: null });
+    expect(modeKey.lineHeight).toBeNull();
+    change({}, ['lineHeight']);
+    expect(modeKey.lineHeight).toBeUndefined();
+    workspace.commandService.undo();
+    expect(modeKey.lineHeight).toBeNull();
+    expect(() => change({ lineHeight: -1 })).toThrow();
+  });
+
   it('preserves explicit overrides, distinguishes normal line height from inheritance, and resets defaults', () => {
     const { workspace, discovery, edit } = document();
     const box = new TextBoxElement();

@@ -41,13 +41,23 @@ The samples depend on the language, the term you choose, and **With mode sign**.
 
 To change the document default, click the star (**Set as default**) beside the style in **Initial Martyria Styles**, then press **Update**. This updates the initial martyriæ that follow the document default.
 
-For an individual initial martyria, select it and choose a named style from **Style** in Properties or the bottom toolbar. Choose the **Default** entry, which includes the current style name, to follow the document default. Use **Size**, **Color**, or **Outline** in Properties for a local adjustment. Clear the field's override to return it to the style's value.
+For an individual initial martyria, select it and choose a named style from **Style** in Properties or the bottom toolbar. Choose the **Default** entry, which includes the current style name, to follow the document default. Use **Size**, **Line Height**, **Color**, or **Outline** in Properties for a local adjustment. Clear the field's override to return it to the style's value.
 
 ### Set the typography
 
 In **Initial Martyria Styles**, choose **Paragraph style** for non-Greek lettering and **Greek paragraph style** for Greek lettering. The dialog shows the controls used by the selected wording. When a wording offers **Use ordinal forms**, you can use the font's ordinal glyphs for suffixes such as the `st` in `1st`.
 
-To edit the font, size, color, or outline, open `Format > Paragraph Styles` and edit the paragraph style chosen for that lettering. By default, **Initial Martyria (Greek)** inherits from **Initial Martyria**, so changes to the parent also apply to Greek lettering wherever the Greek style inherits that setting. See [Paragraph Styles](/guide/text-and-styles.html) for how to share formatting across the score.
+To edit the font, size, line height, color, or outline, open `Format > Paragraph Styles` and edit the paragraph style chosen for that lettering. By default, **Initial Martyria (Greek)** inherits from **Initial Martyria**, so changes to the parent also apply to Greek lettering wherever the Greek style inherits that setting. See [Paragraph Styles](/guide/text-and-styles.html) for how to share formatting across the score.
+
+### Set the height
+
+The **Line Height** of the paragraph style sets the height of an initial martyria, as a multiple of its text size. The text is centered in that height, so initial martyriæ with the same typography sit at the same height above the music, whatever their mode. The default is `2`. If you clear the field, the font's own line height is used.
+
+The neumes above the starting note do not change the height, so some may extend beyond it. If one comes too close to the text or music around it, increase the **Line Height**, or set **Gap Above** or **Gap Below** for that initial martyria in Properties.
+
+Scores from earlier versions open with a line height of `2`, so some initial martyriæ may move slightly. An initial martyria inside a rich text box follows the line height of the text around it instead.
+
+### Fonts and older scores
 
 New Church Slavonic styles use the bundled **Old Standard** font for their text. If titla or Cyrillic numerals look wrong in an existing style, open **Change wording** and select **Use Old Standard** when offered. Check the preview, then click **Change wording** and **Update** to apply the font. Neanes assigns a paragraph style based on the one the martyria already uses, so it keeps its other typography settings.
 

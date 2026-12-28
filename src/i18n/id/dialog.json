@@ -97,6 +97,7 @@
     "languageFontNoteDescription": "{{font}}, yang disertakan dengan Neanes, mendukung teks Slavonik Gerejawi.",
     "useLanguageFont": "Gunakan {{font}}",
     "languageParagraphStyleName": "{{style}} ({{language}})",
+    "lineHeightParagraphStyleName": "{{style}} (Martyria Awal)",
     "setAsDefault": "Jadikan bawaan",
     "deleteTitle": "Hapus \"{{name}}\"?",
     "replacementStyle": "Gunakan sebagai gantinya",

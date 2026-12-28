@@ -20,9 +20,16 @@
           }}
         </Button>
         <ParagraphStyleClearButton
-          v-if="showClearOverrides"
+          v-if="!embedded"
           :disabled="!hasOverrides"
-          @clear="update({ fontSize: null, color: null, strokeWidth: null })"
+          @clear="
+            update({
+              fontSize: null,
+              lineHeight: undefined,
+              color: null,
+              strokeWidth: null,
+            })
+          "
         />
       </div>
     </div>
@@ -31,7 +38,7 @@
       :model-value="element.initialMartyriaStyleId"
       :initial-martyria-styles="initialMartyriaStyles"
       :default-style-id="defaultInitialMartyriaStyleId"
-      :rich-text-portal="richTextPortal"
+      :rich-text-portal="embedded"
       @update:model-value="update({ initialMartyriaStyleId: $event })"
       @update:open="emit('update:style-selector-open', $event)"
     />
@@ -54,6 +61,29 @@
     </div>
   </Field>
 
+  <Field v-if="!embedded" orientation="horizontal">
+    <FieldLabel :for="`${idPrefix}-line-height`">{{
+      $t(($) => $.dialog.pageSetup.lineHeight, { ns: 'dialog' })
+    }}</FieldLabel>
+    <div class="flex items-center gap-1">
+      <InputUnit
+        :id="`${idPrefix}-line-height`"
+        unit="unitless"
+        :nullable="true"
+        :min="0.1"
+        :step="0.1"
+        :model-value="resolvedStyle.lineHeight"
+        :format-options="fraction2FormatOptions"
+        placeholder="normal"
+        @update:model-value="update({ lineHeight: $event })"
+      />
+      <ParagraphStyleClearButton
+        :disabled="element.lineHeight === undefined"
+        @clear="update({ lineHeight: undefined })"
+      />
+    </div>
+  </Field>
+
   <Field orientation="horizontal">
     <FieldLabel>{{
       $t(($) => $.dialog.pageSetup.color, { ns: 'dialog' })
@@ -61,7 +91,7 @@
     <div class="flex items-center gap-1">
       <ColorPicker
         :model-value="primaryAppearance.color"
-        :rich-text-portal="richTextPortal"
+        :rich-text-portal="embedded"
         @update:model-value="update({ color: $event })"
       />
       <ParagraphStyleClearButton
@@ -94,6 +124,7 @@ import ColorPicker from '@/components/ColorPicker.vue';
 import InitialMartyriaStyleSelect from '@/components/InitialMartyriaStyleSelect.vue';
 import InputFontSize from '@/components/InputFontSize.vue';
 import InputStrokeWidth from '@/components/InputStrokeWidth.vue';
+import InputUnit from '@/components/InputUnit.vue';
 import ParagraphStyleClearButton from '@/components/properties/ParagraphStyleClearButton.vue';
 import { Button } from '@/components/ui/button';
 import { Field, FieldLabel } from '@/components/ui/field';
@@ -101,29 +132,28 @@ import { useResolvedInitialMartyriaStyle } from '@/composables/useResolvedInitia
 import type { ModeKeyElement } from '@/models/Element';
 import type { InitialMartyriaStyle } from '@/models/InitialMartyriaStyle';
 import type { ParagraphStyle } from '@/models/ParagraphStyle';
+import { fraction2FormatOptions } from '@/utils/numberFormatOptions';
 
 /**
  * The style of a mode key, standalone or embedded in rich text, and its
- * local size, color, and outline overrides. The controls reflect the
+ * local size, line height, color, and outline overrides. The controls reflect the
  * resolved style (element overrides folded in); a change writes an explicit
  * element value and clear restores inheritance.
  */
-const props = withDefaults(
-  defineProps<{
-    element: ModeKeyElement;
-    paragraphStyles: ParagraphStyle[];
-    initialMartyriaStyles: InitialMartyriaStyle[];
-    /** The score's default style, which a mode key without a style follows. */
-    defaultInitialMartyriaStyleId: string;
-    /** Prefixes the ids of the controls, which must be unique on the page. */
-    idPrefix: string;
-    /** Portal popups so that they do not take focus from a rich text editor. */
-    richTextPortal?: boolean;
-    /** Show a button that clears every override at once. */
-    showClearOverrides?: boolean;
-  }>(),
-  { richTextPortal: false, showClearOverrides: false },
-);
+const props = defineProps<{
+  element: ModeKeyElement;
+  paragraphStyles: ParagraphStyle[];
+  initialMartyriaStyles: InitialMartyriaStyle[];
+  /** The score's default style, which a mode key without a style follows. */
+  defaultInitialMartyriaStyleId: string;
+  /** Prefixes the ids of the controls, which must be unique on the page. */
+  idPrefix: string;
+  /**
+   * The mode key is embedded in rich text: it has no line height of its own,
+   * and popups are portaled so that they do not take focus from the editor.
+   */
+  embedded?: boolean;
+}>();
 
 const emit = defineEmits<{
   update: [values: Partial<ModeKeyElement>];
@@ -131,12 +161,13 @@ const emit = defineEmits<{
   'update:style-selector-open': [value: boolean];
 }>();
 
-const { primaryAppearance, hasOverrides } = useResolvedInitialMartyriaStyle({
-  element: () => props.element,
-  paragraphStyles: () => props.paragraphStyles,
-  initialMartyriaStyles: () => props.initialMartyriaStyles,
-  defaultInitialMartyriaStyleId: () => props.defaultInitialMartyriaStyleId,
-});
+const { resolvedStyle, primaryAppearance, hasOverrides } =
+  useResolvedInitialMartyriaStyle({
+    element: () => props.element,
+    paragraphStyles: () => props.paragraphStyles,
+    initialMartyriaStyles: () => props.initialMartyriaStyles,
+    defaultInitialMartyriaStyleId: () => props.defaultInitialMartyriaStyleId,
+  });
 
 function update(values: Partial<ModeKeyElement>) {
   emit('update', values);

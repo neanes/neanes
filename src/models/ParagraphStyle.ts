@@ -1,5 +1,6 @@
 import type { Namespace, SelectorParam, TFunction } from 'i18next';
 
+import { deepEquals } from '@/utils/deepEquals';
 import { DEFAULT_FONT_STYLE } from '@/utils/fontConstants';
 import { Unit } from '@/utils/Unit';
 
@@ -75,6 +76,12 @@ const BUILT_IN_PARAGRAPH_STYLE_NAME_SELECTORS: Record<
   [BUILT_IN_PARAGRAPH_STYLE_IDS.InitialMartyriaGreek]: ($) =>
     $.dialog.paragraphStyles.builtIn.initialMartyriaGreek,
 };
+
+/**
+ * The line height of an initial martyria. Most forms fit inside it; the
+ * neumes above the note of some may stick out.
+ */
+export const INITIAL_MARTYRIA_LINE_HEIGHT = 2;
 
 const builtInParagraphStyleIds = new Set<string>(
   Object.values(BUILT_IN_PARAGRAPH_STYLE_IDS),
@@ -292,6 +299,39 @@ export function applyElementParagraphStyleOverrides(
   return resolved;
 }
 
+/**
+ * A custom style based on the given one that sets only `overrides`. One the
+ * document already has is reused; otherwise one is created, named by `getName`
+ * from the style it is based on, and added to the returned list.
+ */
+export function withDerivedParagraphStyle(
+  parentStyleId: string,
+  overrides: ParagraphStyleOverrides,
+  paragraphStyles: ParagraphStyle[],
+  getName: (parent: ParagraphStyle) => string,
+) {
+  const existing = paragraphStyles.find(
+    (style) =>
+      !style.builtIn &&
+      style.parentStyleId === parentStyleId &&
+      deepEquals(style.overrides, overrides),
+  );
+  if (existing != null) {
+    return { paragraphStyleId: existing.id, paragraphStyles };
+  }
+
+  const created = new ParagraphStyle();
+  created.displayName = getName(
+    getRequiredParagraphStyleById(paragraphStyles, parentStyleId),
+  );
+  created.parentStyleId = parentStyleId;
+  created.overrides = overrides;
+  return {
+    paragraphStyleId: created.id,
+    paragraphStyles: [...paragraphStyles, created],
+  };
+}
+
 export function wouldCreateParagraphStyleCycle(
   styles: ParagraphStyle[],
   styleId: string,
@@ -420,6 +460,7 @@ export function createDefaultParagraphStyles() {
     {
       color: '#ED0000',
       fontSize: Unit.fromPt(14.5),
+      lineHeight: INITIAL_MARTYRIA_LINE_HEIGHT,
     },
   );
   const initialMartyriaGreek = createBuiltInStyle(

@@ -1224,8 +1224,11 @@ with `edit_paragraph_styles`.
 
 Set `initialMartyriaStyleId` on an individual mode key to use a named
 score style. Set it to `null` or reset it to follow the document default.
-An omitted `fontSize`, `color`, or `strokeWidth` override inherits
-its corresponding value from the style.
+An omitted `fontSize`, `lineHeight`, `color`, or `strokeWidth` override inherits
+its corresponding value from the style. A standalone mode key's height is its
+line height times its font size, and `lineHeight: null` uses the font's own line
+height. Signs can extend beyond that height. Mode keys inside rich text have no
+`lineHeight` of their own.
 
 For a mode key inside a rich text box, request `embeddedModeKeys` on
 the box to get its panel and zero-based index. Use

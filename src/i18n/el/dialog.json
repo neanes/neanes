@@ -97,6 +97,7 @@
     "languageFontNoteDescription": "Η γραμματοσειρά {{font}}, που περιλαμβάνεται στο Neanes, υποστηρίζει εκκλησιαστικά σλαβονικά κείμενα.",
     "useLanguageFont": "Χρήση {{font}}",
     "languageParagraphStyleName": "{{style}} ({{language}})",
+    "lineHeightParagraphStyleName": "{{style}} (Αρκτική Μαρτυρία)",
     "setAsDefault": "Ορισμός ως προεπιλογή",
     "deleteTitle": "Διαγραφή του «{{name}}»;",
     "replacementStyle": "Χρήση στη θέση του",

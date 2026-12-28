@@ -881,15 +881,13 @@ export function resolveInitialMartyriaStyleAppearances(
   const greekAppearance = toInitialMartyriaAppearance(greek);
   // The primary text, and with it every music-font glyph, follows the
   // paragraph style of the language's script, whatever the lettering.
-  const primaryAppearance = getInitialMartyriaLexicon(style.structure)
-    .usesGreekScript
-    ? greekAppearance
-    : mainAppearance;
+  const { usesGreekScript } = getInitialMartyriaLexicon(style.structure);
   return {
     style,
     mainAppearance,
     greekAppearance,
-    primaryAppearance,
+    primaryAppearance: usesGreekScript ? greekAppearance : mainAppearance,
+    lineHeight: (usesGreekScript ? greek : main).lineHeight,
   };
 }
 

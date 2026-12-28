@@ -2661,6 +2661,8 @@ async function createWindow() {
     minWidth,
     minHeight,
     webPreferences: {
+      // Otherwise macOS pauses a silent export while other windows cover this one.
+      backgroundThrottling: !silent,
       preload,
       spellcheck: false,
     },

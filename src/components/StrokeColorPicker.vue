@@ -19,22 +19,13 @@
         </span>
       </Button>
     </PopoverTrigger>
-    <PopoverContent
-      align="start"
-      prioritize-position
-      sticky="always"
-      :collision-padding="4"
-      class="chrome-menu z-[51] w-auto p-0"
-      @focus-outside.prevent
-    >
+    <ColorPickerPopoverContent>
       <ColorPickerPanel
         v-model:color="draftColor"
         :open="isOpen"
         :initial-color="previewColor"
         :changed="draftSameAsText !== sameAsText"
         :disabled="draftSameAsText"
-        :history-key="historyKey"
-        :default-colors="defaultColors"
         @apply="onApply"
         @cancel="isOpen = false"
       >
@@ -56,22 +47,18 @@
           <div class="h-px chrome-separator" />
         </template>
       </ColorPickerPanel>
-    </PopoverContent>
+    </ColorPickerPopoverContent>
   </Popover>
 </template>
 
 <script setup lang="ts">
-import type { PropType } from 'vue';
 import { computed, ref, useId, watch } from 'vue';
 
 import ColorPickerPanel from '@/components/ColorPickerPanel.vue';
+import ColorPickerPopoverContent from '@/components/ColorPickerPopoverContent.vue';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover';
+import { Popover, PopoverTrigger } from '@/components/ui/popover';
 
 const emit = defineEmits<{
   'update:modelValue': [value: string];
@@ -105,14 +92,6 @@ const props = defineProps({
   sameAsTextLabel: {
     type: String,
     required: true,
-  },
-  historyKey: {
-    type: String,
-    default: 'colorPicker_presetColors',
-  },
-  defaultColors: {
-    type: Array as PropType<string[]>,
-    default: () => ['#000000', '#800000', '#FF0000'],
   },
 });
 

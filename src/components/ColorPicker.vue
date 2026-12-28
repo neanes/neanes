@@ -14,27 +14,20 @@
         <span class="block size-full rounded-sm" :style="colorStyle" />
       </Button>
     </PopoverTrigger>
-    <component
-      :is="popoverContentComponent"
-      align="start"
-      prioritize-position
-      sticky="always"
-      :collision-padding="4"
-      :class="contentClass"
+    <ColorPickerPopoverContent
+      :rich-text-portal="richTextPortal"
       @close-auto-focus="onContentCloseAutoFocus"
-      @focus-outside.prevent
     >
       <ColorPickerPanel
         v-model:color="color"
         :open="isOpen"
         :initial-color="modelValue"
-        :rich-text-portal="richTextPortal"
         :history-key="historyKey"
         :default-colors="defaultColors"
         @apply="onApply"
         @cancel="onOpenChange(false)"
       />
-    </component>
+    </ColorPickerPopoverContent>
   </Popover>
 </template>
 
@@ -44,13 +37,9 @@ import type { HTMLAttributes, PropType } from 'vue';
 import { computed, ref } from 'vue';
 
 import ColorPickerPanel from '@/components/ColorPickerPanel.vue';
-import RichTextPopoverContent from '@/components/RichTextPopoverContent.vue';
+import ColorPickerPopoverContent from '@/components/ColorPickerPopoverContent.vue';
 import { Button } from '@/components/ui/button';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover';
+import { Popover, PopoverTrigger } from '@/components/ui/popover';
 
 defineOptions({ inheritAttrs: false });
 
@@ -70,7 +59,7 @@ const props = defineProps({
   },
   historyKey: {
     type: String,
-    default: 'colorPicker_presetColors',
+    default: undefined,
   },
   richTextPortal: {
     type: Boolean,
@@ -78,13 +67,9 @@ const props = defineProps({
   },
   defaultColors: {
     type: Array as PropType<string[]>,
-    default: () => ['#000000', '#800000', '#FF0000'],
-  },
-  class: {
-    type: [String, Array, Object] as PropType<HTMLAttributes['class']>,
     default: undefined,
   },
-  contentClass: {
+  class: {
     type: [String, Array, Object] as PropType<HTMLAttributes['class']>,
     default: undefined,
   },
@@ -93,16 +78,8 @@ const props = defineProps({
 const isOpen = ref(false);
 const color = ref(props.modelValue);
 
-const popoverContentComponent = computed(() =>
-  props.richTextPortal ? RichTextPopoverContent : PopoverContent,
-);
-
 const triggerClass = computed(() =>
   cn('chrome-button color-picker-trigger', props.class),
-);
-
-const contentClass = computed(() =>
-  cn('chrome-menu z-[51] w-auto p-0', props.contentClass),
 );
 
 const colorStyle = computed(() => ({
@@ -135,8 +112,7 @@ function onOpenChange(open: boolean) {
 }
 
 function onApply(value: string) {
-  isOpen.value = false;
   emit('update:modelValue', value);
-  emit('update:open', false);
+  onOpenChange(false);
 }
 </script>

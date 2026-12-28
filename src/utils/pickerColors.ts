@@ -31,13 +31,10 @@ export function mergeRecentColors(saved: unknown, defaults: string[]) {
 }
 
 export function getRecentColors(historyKey: string, defaults: string[]) {
-  const saved = localStorage.getItem(historyKey);
+  const saved = localStorage.getItem(historyKey) ?? 'null';
 
   try {
-    return mergeRecentColors(
-      saved == null ? null : JSON.parse(saved),
-      defaults,
-    );
+    return mergeRecentColors(JSON.parse(saved), defaults);
   } catch {
     return mergeRecentColors(null, defaults);
   }

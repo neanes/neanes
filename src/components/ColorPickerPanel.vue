@@ -1,7 +1,7 @@
 <template>
   <!-- Takes clicks outside the picker, so that they cannot move the selection
        the color is for. -->
-  <Teleport :to="backdropTarget">
+  <Teleport to="body">
     <div
       v-if="open"
       class="pointer-events-auto fixed inset-0 z-50"
@@ -83,7 +83,6 @@ import type { PropType } from 'vue';
 import { nextTick, useTemplateRef } from 'vue';
 
 import { Button } from '@/components/ui/button';
-import { useRichTextPortalRoot } from '@/composables/useRichTextPortalRoot';
 import {
   addRecentColor,
   getRecentColors,
@@ -114,17 +113,13 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
-  richTextPortal: {
-    type: Boolean,
-    default: false,
-  },
   historyKey: {
     type: String,
-    required: true,
+    default: 'colorPicker_presetColors',
   },
   defaultColors: {
     type: Array as PropType<string[]>,
-    required: true,
+    default: () => ['#000000', '#800000', '#FF0000'],
   },
 });
 
@@ -132,7 +127,6 @@ const color = defineModel<string>('color', { required: true });
 
 const root = useTemplateRef<HTMLElement>('root');
 const recentColors = getRecentColors(props.historyKey, props.defaultColors);
-const backdropTarget = props.richTextPortal ? useRichTextPortalRoot() : 'body';
 
 const pickerUi = {
   input: {

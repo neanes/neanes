@@ -16,6 +16,7 @@ import type {
   SaveWorkspaceReplyArgs,
   ShowMessageBoxArgs,
   ShowMessageBoxReplyArgs,
+  SilentOpenFailure,
 } from '@/ipc/ipcChannels';
 import type { Score as SavedScore } from '@/models/save/v1/Score';
 import type { Workspace } from '@/models/Workspace';
@@ -99,6 +100,7 @@ export interface IIpcService {
 
   isShowMessageBoxSupported(): boolean;
 
+  reportSilentOpenFailure(failure: SilentOpenFailure): Promise<void>;
   exitApplication(): Promise<void>;
 
   cancelExit(): Promise<void>;

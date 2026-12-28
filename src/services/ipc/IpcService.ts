@@ -24,6 +24,7 @@ import type {
   SaveWorkspaceReplyArgs,
   ShowMessageBoxArgs,
   ShowMessageBoxReplyArgs,
+  SilentOpenFailure,
 } from '@/ipc/ipcChannels';
 import { IpcRendererChannels } from '@/ipc/ipcChannels';
 import type { Score as SavedScore } from '@/models/save/v1/Score';
@@ -242,6 +243,15 @@ export class IpcService implements IIpcService {
 
   public isShowMessageBoxSupported(): boolean {
     return true;
+  }
+
+  public async reportSilentOpenFailure(
+    failure: SilentOpenFailure,
+  ): Promise<void> {
+    return await window.ipcRenderer.invoke(
+      IpcRendererChannels.ReportSilentOpenFailure,
+      failure,
+    );
   }
 
   public async exitApplication(): Promise<void> {

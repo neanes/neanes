@@ -56,6 +56,7 @@ import type {
   SaveWorkspaceAsReplyArgs,
   SaveWorkspaceReplyArgs,
   ShowMessageBoxArgs,
+  SilentOpenFailure,
   WorkspaceZoomState,
 } from '../../src/ipc/ipcChannels';
 import {
@@ -596,6 +597,13 @@ function filesFromArgs(argv: string[]) {
     .filter((argument) => !argument.startsWith('--'));
 }
 
+let silentOpenFailCount = 0;
+
+function reportSilentOpenFailure(failure: SilentOpenFailure) {
+  silentOpenFailCount++;
+  console.error(`FAIL ${failure.filePath} | ${failure.errorMessage}`);
+}
+
 async function openFiles(filePaths: string[]) {
   const result: FileMenuOpenScoreArgs[] = [];
 
@@ -611,6 +619,14 @@ async function openFiles(filePaths: string[]) {
         success: true,
       });
     } catch (error) {
+      if (silent) {
+        reportSilentOpenFailure({
+          filePath,
+          errorMessage: getErrorMessage(error),
+        });
+        continue;
+      }
+
       console.error(error);
 
       if (error instanceof Error) {
@@ -2835,8 +2851,18 @@ ipcMain.on(IpcRendererChannels.OpenScoreDialog, async () => {
   await openScoresFromDialog();
 });
 
+ipcMain.handle(
+  IpcRendererChannels.ReportSilentOpenFailure,
+  (event, failure: SilentOpenFailure) => reportSilentOpenFailure(failure),
+);
+
 ipcMain.handle(IpcRendererChannels.ExitApplication, async () => {
   readyToExit = true;
+
+  // A file that didn't open wasn't written in any format.
+  silentPdfFailCount += silentOpenFailCount;
+  silentHtmlFailCount += silentOpenFailCount;
+  silentLatexFailCount += silentOpenFailCount;
 
   if (silentPdf) {
     console.log(`Successfully wrote ${silentPdfSuccessCount} files`);
@@ -2866,7 +2892,9 @@ ipcMain.handle(IpcRendererChannels.ExitApplication, async () => {
     // Closing the window doesn't quit the app on macOS, and there is nobody to
     // quit it by hand.
     await automation.close().catch(console.error);
-    app.exit();
+    const failed =
+      silentPdfFailCount + silentHtmlFailCount + silentLatexFailCount > 0;
+    app.exit(failed ? 1 : 0);
     return;
   }
 

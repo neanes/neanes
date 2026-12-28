@@ -32,6 +32,68 @@ describe('initial martyria pitch geometry', () => {
     );
 
     expect(geometry.width).toBe(17);
+    expect(geometry.text.left).toBe(4);
+  });
+
+  const hang = (
+    text: PitchAtomBounds,
+    fthora?: PitchAtomBounds,
+    strokeOverflow = 0,
+  ) =>
+    getInitialMartyriaPitchGeometry(
+      text,
+      fthora,
+      undefined,
+      strokeOverflow,
+      true,
+    );
+
+  it('lets the note overhang the gap before it when hanging', () => {
+    const geometry = hang(atom({ inkLeft: -4, inkRight: 9 }));
+
+    expect(geometry.text.left).toBe(0);
+    expect(geometry.width).toBe(10);
+  });
+
+  it('keeps a mark centered on a hanging note', () => {
+    const geometry = hang(
+      atom({ inkLeft: -4, inkRight: 8 }),
+      atom({ inkLeft: 0, inkRight: 4 }),
+    );
+
+    expect(geometry.text.left).toBe(0);
+    expect(geometry.fthora?.left).toBe(0);
+  });
+
+  it('reserves room only for the part of a mark past a hanging note', () => {
+    // The mark's ink spans -8 to 12 around the note's -4 to 8.
+    const geometry = hang(
+      atom({ inkLeft: -4, inkRight: 8 }),
+      atom({ inkLeft: 0, inkRight: 20 }),
+    );
+
+    expect(geometry.text.left).toBe(4);
+    expect(geometry.fthora?.left).toBe(-4);
+    expect(geometry.width).toBe(16);
+  });
+
+  it('does not change a note without overhang when hanging', () => {
+    const text = atom();
+    const fthora = atom({ inkLeft: 0, inkRight: 20 });
+
+    expect(hang(text, fthora)).toEqual(
+      getInitialMartyriaPitchGeometry(text, fthora),
+    );
+  });
+
+  it('still reserves the stroke of a hanging note', () => {
+    const geometry = hang(
+      atom({ inkLeft: -4, inkRight: 8, strokeWidth: 4 }),
+      undefined,
+      2,
+    );
+
+    expect(geometry.text.left).toBe(2);
   });
 
   it('keeps non-overlapping attachments on the same tier', () => {

@@ -45,25 +45,21 @@ import type {
   InitialMartyriaAmbitusLayout,
   InitialMartyriaLayout,
   InitialMartyriaRunLayout,
-  InitialMartyriaSeparatorLayout,
-  InitialMartyriaWordSpaceFont,
 } from '@/models/InitialMartyriaLayout';
 import {
   getInitialMartyriaContext,
-  getInitialMartyriaFixedSeparatorSize,
+  getInitialMartyriaFixedGapWidth,
   getInitialMartyriaNoteGapsOnLeft,
-  getInitialMartyriaSeparatorAfter,
-  getInitialMartyriaSeparatorBefore,
-  type InitialMartyriaSeparator,
+  groupInitialMartyriaRuns,
+  hasTextRightOfStartingNote,
+  isInlineTextRun,
   resolveInitialMartyriaStyle,
   resolveModeKeyInitialMartyriaStyle,
 } from '@/models/InitialMartyriaResolver';
 import {
   getInitialMartyriaNoteAppearance,
-  type InitialMartyriaAppearance,
   type InitialMartyriaPitchNote,
   type InitialMartyriaStyle,
-  type ResolvedInitialMartyriaRun,
   type ResolvedInitialMartyriaStyle,
 } from '@/models/InitialMartyriaStyle';
 import type {
@@ -161,6 +157,7 @@ import type { ResolvedFontStyle } from '@/utils/fontStyle';
 import { resolveFontCss, resolveFontStyle } from '@/utils/fontStyle';
 import { getFontFamilyWithFallback } from '@/utils/getFontFamilyWithFallback';
 import { toUnscaledX } from '@/utils/glyphScale';
+import { getTextShapingCss } from '@/utils/initialMartyriaTextCss';
 import { accumulate, now, profile, startSpan } from '@/utils/layoutProfiler';
 import { lowRootSignMap } from '@/utils/NeumeUtils';
 import type { ResolvedPageMargins } from '@/utils/PageMargins';
@@ -4380,7 +4377,6 @@ export class LayoutService {
     const neumeFontFamily = element.computedFontFamily;
     const neumeFontSize = element.computedFontSize;
     const baseTextAppearance = resolvedStyle.primaryAppearance;
-    const fixedSeparatorFontSize = baseTextAppearance.fontSize;
     const glyphFontSize = getInitialMartyriaGlyphFontSize(
       resolvedStyle,
       neumeFontFamily,
@@ -4390,6 +4386,7 @@ export class LayoutService {
       resolvedStyle,
       pageSetup,
       glyphFontSize,
+      content: element.content,
     });
     const runs = resolution.runs;
     const fontMetrics = fontService.getMetrics(neumeFontFamily);
@@ -4420,66 +4417,38 @@ export class LayoutService {
     let flowTop = -getFontMetrics(flowFont).ascent;
     let width = 0;
 
-    // The text whose font a word space next to a run is set in.
-    const getWordSpaceOwner = (
-      run: ResolvedInitialMartyriaRun | undefined,
-    ): InitialMartyriaAppearance | null => {
-      if (run?.kind === 'startingPitch') {
-        return run.noteText?.appearance ?? null;
-      }
-      if (run?.kind === 'text') {
-        return run.appearance;
-      }
-      return null;
-    };
-    const getWordSpaceLayout = (
-      appearance: InitialMartyriaAppearance,
-    ): InitialMartyriaSeparatorLayout => {
-      const wordSpaceFont: InitialMartyriaWordSpaceFont = {
-        fontFamily: appearance.fontFamily,
-        fontStyle: appearance.fontStyle,
-        fontSize: appearance.fontSize,
-      };
-      return {
-        kind: 'wordSpace',
-        width: TextMeasurementService.getTextWidth(
-          ' ',
-          resolveFontCss(wordSpaceFont),
-          appearance.fontVariantCaps,
-        ),
-        wordSpaceFont,
-      };
-    };
-    // The separator in the slot before runs[index]; index === runs.length is
-    // the slot after the last run.
-    const getSeparatorLayout = (
-      kind: InitialMartyriaSeparator,
-      index: number,
-    ): InitialMartyriaSeparatorLayout => {
-      if (kind === 'none') {
-        return { kind, width: 0, wordSpaceFont: null };
-      }
-      if (kind === 'wordSpace') {
-        return getWordSpaceLayout(
-          getWordSpaceOwner(runs[index - 1]) ??
-            getWordSpaceOwner(runs[index]) ??
-            baseTextAppearance,
+    const gapWidth = getInitialMartyriaFixedGapWidth(
+      baseTextAppearance.fontSize,
+    );
+    // Neighboring texts are shaped together, so only their sum has a width.
+    for (const group of groupInitialMartyriaRuns(runs)) {
+      const spans = group.map((index) => runs[index]).filter(isInlineTextRun);
+      if (spans.length > 0) {
+        width += TextMeasurementService.getSpansWidth(
+          spans.map((run) => ({
+            text: run.content.text,
+            languageTag: run.languageTag,
+            fontSize: run.appearance.fontSize,
+            css: getTextShapingCss(run.appearance),
+          })),
+          spans[0].direction,
         );
       }
-      return {
-        kind,
-        width: getInitialMartyriaFixedSeparatorSize(fixedSeparatorFontSize),
-        wordSpaceFont: null,
-      };
-    };
+    }
 
     const runLayouts: InitialMartyriaRunLayout[] = [];
     for (const [runIndex, run] of runs.entries()) {
-      const separatorBefore = getSeparatorLayout(
-        getInitialMartyriaSeparatorBefore(resolution, runIndex),
-        runIndex,
-      );
-      width += separatorBefore.width;
+      if (run.kind === 'gap') {
+        width += gapWidth;
+        runLayouts.push({
+          gapWidth,
+          fontSize: 0,
+          baselineShift: 0,
+          stackedCharacters: null,
+          pitch: null,
+        });
+        continue;
+      }
       const appearance =
         run.kind === 'startingPitch'
           ? getInitialMartyriaNoteAppearance(run)
@@ -4503,7 +4472,7 @@ export class LayoutService {
         flowTop = Math.min(flowTop, geometry.top);
         width += geometry.width;
         runLayouts.push({
-          separatorBefore,
+          gapWidth: 0,
           fontSize,
           baselineShift: 0,
           stackedCharacters: {
@@ -4540,6 +4509,7 @@ export class LayoutService {
         const measureNote = (
           note: InitialMartyriaPitchNote | null,
           hangsLeft: boolean,
+          hangsRight: boolean,
         ) =>
           note == null
             ? null
@@ -4559,6 +4529,7 @@ export class LayoutService {
                   textStrokeWidth: appearance.strokeWidth,
                   glyphStrokeWidth: glyphAppearance.strokeWidth,
                   hangsLeft,
+                  hangsRight,
                 },
               );
         // A note name overhangs a gap on its left like any other text. Without
@@ -4569,13 +4540,17 @@ export class LayoutService {
           runIndex,
           run,
         );
+        const textOnRight =
+          hasNoteText && hasTextRightOfStartingNote(resolution, runIndex, run);
         const primary = measureNote(
           run.cluster.primary,
           hasNoteText && gapsOnLeft.primary,
+          textOnRight && run.cluster.secondary == null,
         );
         const secondary = measureNote(
           run.cluster.secondary,
           hasNoteText && gapsOnLeft.secondary,
+          textOnRight,
         );
         for (const geometry of [primary, secondary]) {
           if (geometry == null) {
@@ -4586,11 +4561,8 @@ export class LayoutService {
           flowTop = Math.min(flowTop, top);
           width += geometry.width;
         }
-        const clusterSeparatorWidth = getInitialMartyriaFixedSeparatorSize(
-          fixedSeparatorFontSize,
-        );
         if (primary != null && secondary != null) {
-          width += clusterSeparatorWidth;
+          width += gapWidth;
         }
         const trailingGlueWidth = getInitialMartyriaPitchTrailingGlueWidth(
           glyphAppearance.fontFamily,
@@ -4603,8 +4575,11 @@ export class LayoutService {
         const noteToTrailingWidth = isTrailingQuantitativeNeume(
           firstTrailingGlyph,
         )
-          ? getWordSpaceLayout(getWordSpaceOwner(run) ?? baseTextAppearance)
-              .width
+          ? TextMeasurementService.getTextWidth(
+              ' ',
+              resolveFontCss(run.noteText?.appearance ?? baseTextAppearance),
+              (run.noteText?.appearance ?? baseTextAppearance).fontVariantCaps,
+            )
           : trailingGlueWidth;
         const quantitativeTopOffset =
           fontMetrics.modeKeyQuantitativeBaseline * glyphAppearance.fontSize;
@@ -4641,7 +4616,7 @@ export class LayoutService {
           width += trailingMetrics.width;
         }
         runLayouts.push({
-          separatorBefore,
+          gapWidth: 0,
           fontSize: glyphAppearance.fontSize,
           baselineShift: 0,
           stackedCharacters: null,
@@ -4650,7 +4625,7 @@ export class LayoutService {
             noteBaselineShift,
             primary,
             secondary,
-            clusterSeparatorWidth,
+            clusterSeparatorWidth: gapWidth,
             noteToTrailingWidth,
             trailingGlueWidth,
             trailingGlyphTopOffsets,
@@ -4671,7 +4646,9 @@ export class LayoutService {
         font,
         appearance.fontVariantCaps,
       );
-      width += metrics.width;
+      if (run.kind === 'glyph') {
+        width += metrics.width;
+      }
       flowTop = Math.min(flowTop, -getFontMetrics(font).ascent);
       const glyphBaselineCorrection =
         run.kind === 'glyph' ? neumeBaselineCorrection : 0;
@@ -4684,19 +4661,13 @@ export class LayoutService {
           strokeOverflow,
       );
       runLayouts.push({
-        separatorBefore,
+        gapWidth: 0,
         fontSize,
         baselineShift: -glyphBaselineCorrection,
         stackedCharacters: null,
         pitch: null,
       });
     }
-
-    const trailingSeparator = getSeparatorLayout(
-      getInitialMartyriaSeparatorAfter(resolution, runs.length - 1),
-      runs.length,
-    );
-    width += trailingSeparator.width;
 
     if (element.tempo != null) {
       const tempoFont = resolveFontCss({
@@ -4777,7 +4748,6 @@ export class LayoutService {
       resolution,
       primaryAppearance: baseTextAppearance,
       runs: runLayouts,
-      trailingSeparator,
       accessory,
       ambitus,
     };

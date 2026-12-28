@@ -38,6 +38,7 @@ import {
   FONT_VARIANT_PROPERTIES,
   type FontVariantProperty,
 } from '@/utils/fontVariants';
+import { fromRichTextFontSizeModelValue } from '@/utils/richTextFontSize';
 import { richTextParagraphStyleIdFromClassName } from '@/utils/richTextParagraphStyleClasses';
 import { Unit } from '@/utils/Unit';
 
@@ -635,26 +636,6 @@ export function useRichTextStyleCommands(
     clearParagraphStyleFormatting,
     onClearFormatting,
   };
-}
-
-function fromRichTextFontSizeModelValue(value: unknown) {
-  if (typeof value !== 'string') {
-    return null;
-  }
-
-  const match = value.trim().match(/^([\d.]+)(pt|px)$/);
-
-  if (match == null) {
-    return null;
-  }
-
-  const size = Number(match[1]);
-
-  if (!Number.isFinite(size)) {
-    return null;
-  }
-
-  return match[2] === 'pt' ? Unit.fromPt(size) : size;
 }
 
 function toToggleGroupValues(value: unknown) {

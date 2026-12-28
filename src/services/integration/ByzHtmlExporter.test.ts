@@ -93,6 +93,7 @@ describe('ByzHtmlExporter', () => {
       new PageSetup(),
       styles,
       0,
+      new Score(),
       true,
     );
     const [, position, text] = html.match(
@@ -122,6 +123,7 @@ describe('ByzHtmlExporter', () => {
       new PageSetup(),
       createDefaultParagraphStyles(),
       0,
+      new Score(),
       true,
     );
 
@@ -396,6 +398,7 @@ describe('ByzHtmlExporter', () => {
       score.pageSetup,
       score.paragraphStyles,
       0,
+      score,
     );
 
     expect(html).toContain('<div class="byz--mode-key" lang="el" dir="ltr"');
@@ -419,6 +422,48 @@ describe('ByzHtmlExporter', () => {
     expect(html.match(/<x-[a-z0-9-]+/gu)).toEqual([...tags, ...tags]);
     expect(html).not.toContain('byz--initial-martyria-');
     expect(html).not.toContain('data-neanes-mode-key=');
+  });
+
+  it('exports the text added to a mode key around its Greek signature', () => {
+    const score = new Score();
+    const modeKey = ModeKeyElement.createFromTemplate(modeKeyTemplates[0]);
+    modeKey.content = [
+      { kind: 'text', text: 'A & B ', fontStyle: 'Bold' },
+      { kind: 'modeName' },
+      { kind: 'text', text: ' (soft) ', color: '#123456', fontSize: 16 },
+      { kind: 'modeSign' },
+      { kind: 'text', text: ' ' },
+      { kind: 'startingNote' },
+      {
+        kind: 'text',
+        text: ' end',
+        paragraphStyleId: BUILT_IN_PARAGRAPH_STYLE_IDS.Title,
+      },
+    ];
+
+    const html = new ByzHtmlExporter().exportElements(
+      [modeKey],
+      score.pageSetup,
+      score.paragraphStyles,
+      0,
+      score,
+    );
+
+    expect(html.match(/<x-[a-z-]+|>[^<>]*[a-zA-Z)][^<>]*<\/span/gu)).toEqual([
+      '>A &amp; B </span',
+      '<x-mode-word-echos',
+      '<x-mode-first',
+      '> (soft) </span',
+      '<x-mode-pa',
+      '> end</span',
+    ]);
+    const styles = [
+      ...html.matchAll(/<span lang="" dir="auto" style="([^"]*)"/g),
+    ];
+    expect(styles[0][1]).toContain('font-weight: 700;');
+    expect(styles[1][1]).toContain('font-size: 12pt; ');
+    expect(styles[1][1]).toContain('color: #123456;');
+    expect(styles[2][1]).toContain('font-size: 28pt; ');
   });
 
   it('exports paragraph-style text boxes with inline underline text decoration', () => {
@@ -535,6 +580,7 @@ describe('ByzHtmlExporter', () => {
       new PageSetup(),
       [],
       0,
+      new Score(),
     );
 
     expect(html.match(/class="byz--neume-paragraph/g)).toHaveLength(1);
@@ -555,6 +601,7 @@ describe('ByzHtmlExporter', () => {
       new PageSetup(),
       [],
       0,
+      new Score(),
     );
 
     expect(html.match(/class="byz--neume-paragraph/g)).toHaveLength(2);
@@ -574,6 +621,7 @@ describe('ByzHtmlExporter', () => {
       new PageSetup(),
       [],
       0,
+      new Score(),
     );
 
     expect(html.match(/class="byz--neume-paragraph/g)).toHaveLength(2);

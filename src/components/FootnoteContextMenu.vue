@@ -8,6 +8,7 @@ import {
   PhScissors,
   PhSelectionAll,
   PhSlidersHorizontal,
+  PhTextTSlash,
 } from '@phosphor-icons/vue';
 
 import {
@@ -224,6 +225,16 @@ const emit = defineEmits<{
           $t(($) => $.toolbar.initialMartyria.changeInitialMartyria, {
             ns: 'toolbar',
           })
+        }}
+      </ContextMenuItem>
+      <ContextMenuItem
+        v-if="contextMenuModeKey != null"
+        :disabled="contextMenuModeKey.content == null"
+        @select="emit('update-mode-key', contextMenuModeKey, { content: null })"
+      >
+        <PhTextTSlash />
+        {{
+          $t(($) => $.toolbar.initialMartyria.clearAllText, { ns: 'toolbar' })
         }}
       </ContextMenuItem>
       <ContextMenuItem @select="emit('show-properties')">

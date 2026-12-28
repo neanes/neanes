@@ -13,6 +13,7 @@ export const DEFAULT_PANE_ACCORDION_STATE: Partial<
   developer: ['display', 'line', 'inspector'],
   properties: [
     'style',
+    'text',
     'size',
     'positioning',
     'neume',

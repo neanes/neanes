@@ -1,4 +1,5 @@
 import type { Fthora, ModeSign, Neume } from '@/models/Neumes';
+import type { ParagraphStyle } from '@/models/ParagraphStyle';
 import type { ScaleNote } from '@/models/Scales';
 import type { FontVariantProperty } from '@/utils/fontVariants';
 
@@ -304,6 +305,8 @@ export interface ResolvedInitialMartyriaStyle {
    * and paints every music-font glyph, whatever the lettering.
    */
   primaryAppearance: InitialMartyriaAppearance;
+  /** The score's paragraph styles, which text added to a mode key can use. */
+  paragraphStyles: ParagraphStyle[];
   /**
    * The line height of the primary text's paragraph style, as a multiple of
    * the font size; null is the font's own. Only standalone mode keys use it.
@@ -341,7 +344,15 @@ type ResolvedInitialMartyriaTextContent =
 export type InitialMartyriaGlyphSemantic =
   'modeSign' | InitialMartyriaTextSemantic;
 
+/** A printed word, or the punctuation, spaces and added text around them. */
+export type InitialMartyriaRunSemantic =
+  InitialMartyriaTextSemantic | 'addedText';
+
 export type ResolvedInitialMartyriaRun =
+  | {
+      /** The fixed gap that stands for a space beside a music symbol. */
+      kind: 'gap';
+    }
   | {
       kind: 'glyph';
       semantic: InitialMartyriaGlyphSemantic;
@@ -351,8 +362,10 @@ export type ResolvedInitialMartyriaRun =
     }
   | {
       kind: 'text';
-      semantic: InitialMartyriaTextSemantic;
+      semantic: InitialMartyriaRunSemantic;
       appearance: InitialMartyriaAppearance;
+      /** Set when the paragraph style of added text underlines it. */
+      underline?: true;
       direction: 'ltr' | 'rtl';
       languageTag: string;
       content: ResolvedInitialMartyriaTextContent;

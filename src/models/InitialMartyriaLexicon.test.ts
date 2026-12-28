@@ -36,6 +36,7 @@ import {
   styleFor,
   styleFromWording,
   textOf,
+  wordsOf,
 } from './InitialMartyriaStyle.testHelpers';
 
 function getLanguageChoices() {
@@ -854,7 +855,7 @@ describe('InitialMartyriaLexicon', () => {
         const { runs } = resolve(style, elementForMode(mode));
         const hasAbbreviation = runs.some(
           (run) =>
-            run.kind !== 'startingPitch' &&
+            (run.kind === 'text' || run.kind === 'glyph') &&
             run.semantic === 'plagalAbbreviation',
         );
         expect(
@@ -894,7 +895,7 @@ describe('InitialMartyriaLexicon', () => {
       modes: Array.from({ length: 8 }, (_, index) => {
         const mode = index + 1;
         const resolution = resolve(styleFor(structure), elementForMode(mode));
-        const runs = resolution.runs.map(encodeCorpusRun).join(' | ');
+        const runs = wordsOf(resolution.runs).map(encodeCorpusRun).join(' | ');
         return `${mode}: ${runs}`;
       }),
     }));
@@ -1046,8 +1047,8 @@ describe('InitialMartyriaLexicon', () => {
     for (const [label, expectedByMode] of expectedRunsByStructure) {
       const style = styleFor(getAttestedStructure(label));
       for (let mode = 1; mode <= 8; mode++) {
-        const encoded = resolve(style, elementForMode(mode))
-          .runs.map(encodeRun)
+        const encoded = wordsOf(resolve(style, elementForMode(mode)).runs)
+          .map(encodeRun)
           .join(' | ');
 
         expect(`${label} mode ${mode}: ${encoded}`).toBe(

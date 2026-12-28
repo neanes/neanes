@@ -1,5 +1,4 @@
 import type { InitialMartyriaPitchGeometry } from '@/models/InitialMartyriaPitchGeometry';
-import type { InitialMartyriaSeparator } from '@/models/InitialMartyriaResolver';
 import type { InitialMartyriaStackedCharactersGeometry } from '@/models/InitialMartyriaStackedCharactersGeometry';
 import type {
   InitialMartyriaAppearance,
@@ -22,28 +21,15 @@ export interface InitialMartyriaLayout {
   primaryAppearance: InitialMartyriaAppearance;
   /** One entry per run in resolution.runs. */
   runs: InitialMartyriaRunLayout[];
-  trailingSeparator: InitialMartyriaSeparatorLayout;
   /** The tempo and ambitus glyphs beside the signature. */
   accessory: InitialMartyriaAccessoryLayout;
   /** Set when the ambitus is drawn. */
   ambitus: InitialMartyriaAmbitusLayout | null;
 }
 
-export interface InitialMartyriaSeparatorLayout {
-  kind: InitialMartyriaSeparator;
-  width: number;
-  /** The font a word space is set in; fixed separators have none. */
-  wordSpaceFont: InitialMartyriaWordSpaceFont | null;
-}
-
-export interface InitialMartyriaWordSpaceFont {
-  fontFamily: string;
-  fontStyle: string;
-  fontSize: number;
-}
-
 export interface InitialMartyriaRunLayout {
-  separatorBefore: InitialMartyriaSeparatorLayout;
+  /** The width of a gap; other runs take the width of what they draw. */
+  gapWidth: number;
   /** The size the run's glyphs, inline text, or pitch glyphs are drawn at. */
   fontSize: number;
   /** How far the run's baseline is raised; non-zero for glyph runs only. */

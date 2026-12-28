@@ -161,7 +161,14 @@
     "showAmbitus": "Tampilkan Ambitus",
     "permanentEnharmonicZo": "Zo Enharmonik Permanen",
     "changeInitialMartyria": "Ubah Martyria Awal",
-    "useOptionalDiatonicFthoras": "Tampilkan Fthora Diatonik"
+    "useOptionalDiatonicFthoras": "Tampilkan Fthora Diatonik",
+    "text": "Teks",
+    "textHelp": "Ketik sebelum, di antara, atau sesudah bagian yang diarsir. Bagian itu berasal dari modus dan tidak dapat diubah di sini.",
+    "textTooWide": "Teks ini lebih lebar daripada halaman dan akan terpotong.",
+    "clearAllText": "Hapus semua teks",
+    "modeName": "Nama modus",
+    "modeSign": "Tanda modus",
+    "startingNote": "Nada awal"
   },
   "neume": {
     "neumeSelect": "Pilih Neuma",

@@ -161,7 +161,14 @@
     "showAmbitus": "Show Ambitus",
     "permanentEnharmonicZo": "Permanent Enharmonic Zo",
     "changeInitialMartyria": "Change Initial Martyria",
-    "useOptionalDiatonicFthoras": "Show Diatonic Fthoræ"
+    "useOptionalDiatonicFthoras": "Show Diatonic Fthoræ",
+    "text": "Text",
+    "textHelp": "Type before, between or after the shaded parts. Those come from the mode and cannot be edited here.",
+    "textTooWide": "This text is wider than the page and will be cut off.",
+    "clearAllText": "Clear all text",
+    "modeName": "Mode name",
+    "modeSign": "Mode sign",
+    "startingNote": "Starting note"
   },
   "neume": {
     "neumeSelect": "Neume Select",

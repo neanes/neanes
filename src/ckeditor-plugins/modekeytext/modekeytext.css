@@ -1,0 +1,8 @@
+.neanes-ck-mode-key-chip.ck-widget {
+  display: inline-block;
+  margin-inline: 1px;
+  padding-inline: 0.25em;
+  border-radius: 4px;
+  background: color-mix(in srgb, currentcolor 9%, transparent);
+  cursor: default;
+}

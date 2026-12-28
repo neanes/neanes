@@ -102,6 +102,7 @@ import {
   useLiveWorkspaceLayout,
 } from '@/composables/useLiveWorkspaceLayout';
 import { useMeasureFeedback } from '@/composables/useMeasureFeedback';
+import { commitModeKeyText } from '@/composables/useModeKeyTextCommits';
 import { useNeumeCombinations } from '@/composables/useNeumeCombinations';
 import { useResizeObserver } from '@/composables/useResizeObserver';
 import {
@@ -8417,6 +8418,7 @@ function flushPendingRichTextEditors(workspace: Workspace) {
 
   flushPendingRichTextBoxEditor();
   flushPendingAnnotationEditor();
+  commitModeKeyText();
 }
 
 function flushPendingRichTextBoxEditor() {
@@ -10923,6 +10925,7 @@ async function onFileMenuCopyAsHtml() {
     score.value.pageSetup,
     score.value.paragraphStyles,
     0,
+    score.value,
     true,
   );
 

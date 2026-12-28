@@ -67,7 +67,8 @@ function overlaps(
 /**
  * With hangsLeft, the note name's own left overhang hangs into the gap before
  * the cell, as it would in running text, and the cell only reserves room for
- * marks that reach past it. Otherwise the cell contains all of the ink.
+ * marks that reach past it. hangsRight does the same for text after the cell.
+ * Otherwise the cell contains all of the ink.
  */
 export function getInitialMartyriaPitchGeometry(
   text: PitchAtomBounds,
@@ -75,6 +76,7 @@ export function getInitialMartyriaPitchGeometry(
   quantitative?: PitchAtomBounds,
   strokeOverflow = 0,
   hangsLeft = false,
+  hangsRight = false,
 ): InitialMartyriaPitchGeometry {
   const paintedText = getPaintedBounds(text);
   const textPlacement = { left: 0, baseline: 0, bounds: paintedText };
@@ -112,9 +114,14 @@ export function getInitialMartyriaPitchGeometry(
     ...atoms.map((atom) => atom.left + atom.bounds.inkLeft + hangingWidth),
     -strokeOverflow,
   );
+  const hangingRightWidth = hangsRight
+    ? Math.max(0, text.inkRight - text.advanceWidth)
+    : 0;
   const right = Math.max(
     text.advanceWidth + strokeOverflow,
-    ...atoms.map((atom) => atom.left + atom.bounds.inkRight),
+    ...atoms.map(
+      (atom) => atom.left + atom.bounds.inkRight - hangingRightWidth,
+    ),
   );
   const top = Math.min(
     text.inkTop - strokeOverflow,

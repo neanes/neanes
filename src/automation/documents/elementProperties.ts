@@ -4,7 +4,11 @@ import {
 } from '@/automation/contracts/barProperties';
 import { locateModeKeysInHtml } from '@/ckeditor-plugins/insertmodekey/modekeydata';
 import type { Bar } from '@/models/Bar';
-import { RichTextBoxElement, type ScoreElement } from '@/models/Element';
+import {
+  ModeKeyElement,
+  RichTextBoxElement,
+  type ScoreElement,
+} from '@/models/Element';
 import {
   activeRichTextContentKeys,
   richTextFootnoteIds,
@@ -62,6 +66,9 @@ export function readElementProperty(
       );
       return keys.length === 0 ? undefined : keys;
     }
+  }
+  if (key === 'modeKeyLine' && element instanceof ModeKeyElement) {
+    return element.content ?? undefined;
   }
   return Reflect.get(element, key);
 }

@@ -161,7 +161,14 @@
     "showAmbitus": "Показывать диапазон",
     "permanentEnharmonicZo": "Постоянный энгармонический Зо",
     "changeInitialMartyria": "Изменить начальную мартирию",
-    "useOptionalDiatonicFthoras": "Показывать диатонические фторы"
+    "useOptionalDiatonicFthoras": "Показывать диатонические фторы",
+    "text": "Текст",
+    "textHelp": "Вводите текст до, между или после затенённых частей. Сами они определяются гласом и здесь не изменяются.",
+    "textTooWide": "Текст шире страницы и будет обрезан.",
+    "clearAllText": "Удалить весь текст",
+    "modeName": "Название гласа",
+    "modeSign": "Знак гласа",
+    "startingNote": "Начальная нота"
   },
   "neume": {
     "neumeSelect": "Выбор невмы",

@@ -7,6 +7,7 @@ import {
 } from '@/models/InitialMartyriaCommonWordings';
 import {
   getInitialMartyriaContext,
+  isInlineTextRun,
   resolveInitialMartyriaStyle,
   resolveInitialMartyriaStyleAppearances,
 } from '@/models/InitialMartyriaResolver';
@@ -15,6 +16,7 @@ import type {
   InitialMartyriaStyle,
   ResolvedInitialMartyriaRun,
 } from '@/models/InitialMartyriaStyle';
+import type { ModeKeyContentItem } from '@/models/ModeKeyContent';
 import { modeKeyTemplates } from '@/models/ModeKeys';
 import { PageSetup } from '@/models/PageSetup';
 import {
@@ -22,6 +24,9 @@ import {
   type ParagraphStyle,
 } from '@/models/ParagraphStyle';
 export function encodeRun(run: ResolvedInitialMartyriaRun) {
+  if (run.kind === 'gap') {
+    return '<gap>';
+  }
   if (run.kind === 'glyph') {
     return run.semantic === 'modeSign'
       ? '<modeSign>'
@@ -80,6 +85,7 @@ export function resolve(
   element: ModeKeyElement,
   styles: ParagraphStyle[] = paragraphStyles,
   neumeFontFamily = 'Neanes',
+  content: ModeKeyContentItem[] | null = null,
 ) {
   const pageSetup = new PageSetup();
   pageSetup.neumeDefaultFontFamily = neumeFontFamily;
@@ -88,11 +94,42 @@ export function resolve(
     resolvedStyle: resolveInitialMartyriaStyleAppearances(style, styles),
     pageSetup,
     glyphFontSize,
+    content,
   });
 }
 
-export function textOf(runs: ResolvedInitialMartyriaRun[]) {
-  return runs.flatMap((run) => {
+/**
+ * What an initial martyria prints, word by word: without the gaps and spaces,
+ * and with the punctuation on the word it follows.
+ */
+export function wordsOf(runs: readonly ResolvedInitialMartyriaRun[]) {
+  const words: Exclude<ResolvedInitialMartyriaRun, { kind: 'gap' }>[] = [];
+  for (const run of runs) {
+    if (run.kind === 'gap') {
+      continue;
+    }
+    if (!isInlineTextRun(run) || run.semantic !== 'addedText') {
+      words.push(run);
+      continue;
+    }
+    const punctuation = run.content.text.trim();
+    const word = words.at(-1);
+    if (punctuation === '') {
+      continue;
+    }
+    if (word == null || !isInlineTextRun(word)) {
+      throw new Error(`No word before "${punctuation}"`);
+    }
+    words[words.length - 1] = {
+      ...word,
+      content: { layout: 'inline', text: word.content.text + punctuation },
+    };
+  }
+  return words;
+}
+
+export function textOf(runs: readonly ResolvedInitialMartyriaRun[]) {
+  return wordsOf(runs).flatMap((run) => {
     if (run.kind !== 'text') {
       return [];
     }

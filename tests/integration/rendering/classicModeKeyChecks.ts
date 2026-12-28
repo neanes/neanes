@@ -147,7 +147,7 @@ export async function checkClassicModeKeys(options: {
           const context = document.createElement('canvas').getContext('2d');
           [...document.querySelectorAll('.mode-key-container')].map(key => {
             const signature = key.querySelector('.mode-key-signature');
-            const runs = [...signature.querySelectorAll('.mode-key-run')];
+            const runs = [...signature.querySelectorAll('.mode-key-run, .mode-key-text > span')];
             const rect = key.getBoundingClientRect();
             const trailing = signature.querySelector('.pitch-trailing');
             const note = Array.from(

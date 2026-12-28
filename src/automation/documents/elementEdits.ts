@@ -24,6 +24,10 @@ import {
 } from '@/models/Element';
 import type { Footnote } from '@/models/Footnote';
 import type { LyricSetup } from '@/models/LyricSetup';
+import {
+  type ModeKeyContentItem,
+  normalizeModeKeyContent,
+} from '@/models/ModeKeyContent';
 import { modeKeyTemplateFields, modeKeyTemplates } from '@/models/ModeKeys';
 import {
   getSecondaryNeume,
@@ -72,6 +76,7 @@ import {
   insertRichTextInlineObject,
   richTextFootnoteIds,
 } from '@/services/RichTextFootnotes';
+import { deepEquals } from '@/utils/deepEquals';
 
 import {
   type ElementDefinition,
@@ -295,6 +300,16 @@ export function planElementEdits(
     throw new Error('ELEMENT_NOT_FOUND');
   };
   const validateProperties = (properties: Record<string, unknown>) => {
+    const line = properties.modeKeyLine as ModeKeyContentItem[] | null;
+    for (const item of line ?? []) {
+      if (item.kind === 'text') {
+        const { paragraphStyleId, fontFamily } = item;
+        validateProperties({
+          ...(paragraphStyleId !== undefined && { paragraphStyleId }),
+          ...(fontFamily !== undefined && { fontFamily }),
+        });
+      }
+    }
     for (const [key, value] of Object.entries(properties)) {
       if (
         key.toLowerCase().endsWith('fontfamily') &&
@@ -419,6 +434,13 @@ export function planElementEdits(
     }
     if (element instanceof ImageBoxElement && typeof update.data === 'string') {
       element.data = update.data;
+    }
+    if (
+      element instanceof ModeKeyElement &&
+      Object.hasOwn(update, 'modeKeyLine')
+    ) {
+      element.content = normalizeModeKeyContent(update.modeKeyLine);
+      delete update.modeKeyLine;
     }
     // Bar fields edit one Bar value per slot (barAfter, barInside).
     applyBarProperties(element, update, workspace.score.pageSetup);
@@ -965,11 +987,13 @@ export function planElementEdits(
     // final state directly so undo restores all side effects, in any key order.
     for (const key of Object.keys(toRaw(draft))) {
       const value: unknown = Reflect.get(draft, key);
-      if (
-        key !== 'index' &&
-        !Array.isArray(value) &&
-        !Object.is(value, Reflect.get(toRaw(original), key))
-      ) {
+      const previous: unknown = Reflect.get(toRaw(original), key);
+      // Arrays are collections of elements, except the line of a mode key.
+      const isChanged =
+        draft instanceof ModeKeyElement && key === 'content'
+          ? !deepEquals(value, previous)
+          : !Array.isArray(value) && !Object.is(value, previous);
+      if (key !== 'index' && isChanged) {
         values[key] = value;
       }
     }

@@ -161,7 +161,14 @@
     "showAmbitus": "Εμφάνιση Έκτασης",
     "permanentEnharmonicZo": "Μόνιμο Εναρμόνιο Ζω",
     "changeInitialMartyria": "Αλλαγή Αρκτικής Μαρτυρίας",
-    "useOptionalDiatonicFthoras": "Εμφάνιση Διατονικών Φθορών"
+    "useOptionalDiatonicFthoras": "Εμφάνιση Διατονικών Φθορών",
+    "text": "Κείμενο",
+    "textHelp": "Πληκτρολογήστε πριν, ανάμεσα ή μετά τα σκιασμένα μέρη. Αυτά προκύπτουν από τον ήχο και δεν αλλάζουν εδώ.",
+    "textTooWide": "Το κείμενο είναι πλατύτερο από τη σελίδα και θα κοπεί.",
+    "clearAllText": "Διαγραφή όλου του κειμένου",
+    "modeName": "Όνομα ήχου",
+    "modeSign": "Μαρτυρία ήχου",
+    "startingNote": "Αρχικός φθόγγος"
   },
   "neume": {
     "neumeSelect": "Επιλογή Σημείου",

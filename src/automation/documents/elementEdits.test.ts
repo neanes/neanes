@@ -15,6 +15,7 @@ import { SaveService } from '@/services/SaveService';
 
 import { ElementDiscovery } from './elementDiscovery';
 import { applyElementEdits, planElementEdits } from './elementEdits';
+import { readElementProperty } from './elementProperties';
 
 (globalThis as { APP_VERSION?: string }).APP_VERSION = 'test';
 const image =
@@ -356,6 +357,55 @@ describe('validated element transactions', () => {
     workspace.commandService.undo();
     expect(modeKey.lineHeight).toBeNull();
     expect(() => change({ lineHeight: -1 })).toThrow();
+  });
+
+  it('sets, replaces, and clears the text added to a mode key', () => {
+    const { workspace, discovery, edit } = document();
+    const modeKey = new ModeKeyElement();
+    workspace.score.staff.elements.unshift(modeKey);
+    const change = (properties: object, reset: string[] = []) =>
+      edit([
+        {
+          action: 'update',
+          elementRef: discovery.reference(modeKey),
+          elementType: 'ModeKey',
+          properties,
+          reset,
+        },
+      ]);
+    const line = [
+      { kind: 'text', text: 'Glory.\nBoth. ', paragraphStyleId: 'title' },
+      { kind: 'modeName' },
+      { kind: 'modeSign' },
+      { kind: 'startingNote' },
+      { kind: 'text', text: ' (Hicaz)', fontSize: 16, color: '#123456' },
+    ];
+    const stored = [{ ...line[0], text: 'Glory. Both. ' }, ...line.slice(1)];
+
+    expect(readElementProperty(modeKey, 'modeKeyLine')).toBeUndefined();
+    change({ modeKeyLine: line });
+    expect(modeKey.content).toEqual(stored);
+    expect(readElementProperty(modeKey, 'modeKeyLine')).toEqual(stored);
+    change({ templateId: 100, useOptionalDiatonicFthoras: false });
+    expect(modeKey.content).toEqual(stored);
+    change({ modeKeyLine: null });
+    expect(modeKey.content).toBeNull();
+    workspace.commandService.undo();
+    expect(modeKey.content).toEqual(stored);
+    change({}, ['modeKeyLine']);
+    expect(modeKey.content).toBeNull();
+
+    // A generated part is missing, repeated or unknown, or a style is unknown.
+    for (const invalid of [
+      line.slice(2),
+      [...line, { kind: 'modeName' }],
+      [...line, { kind: 'neume' }],
+      [...line.slice(1), { kind: 'text', text: 'a', fontSize: 0 }],
+      [...line.slice(1), { kind: 'text', text: 'a', paragraphStyleId: 'none' }],
+    ]) {
+      expect(() => change({ modeKeyLine: invalid })).toThrow();
+    }
+    expect(modeKey.content).toBeNull();
   });
 
   it('preserves explicit overrides, distinguishes normal line height from inheritance, and resets defaults', () => {

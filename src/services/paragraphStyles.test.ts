@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { DropCapElement, NoteElement, TextBoxElement } from '@/models/Element';
+import {
+  DropCapElement,
+  ModeKeyElement,
+  NoteElement,
+  TextBoxElement,
+} from '@/models/Element';
 import { styleFromWording } from '@/models/InitialMartyriaStyle.testHelpers';
 import {
   BUILT_IN_PARAGRAPH_STYLE_IDS as ids,
@@ -178,6 +183,45 @@ describe('paragraph style update commands', () => {
       expect(inline.paragraphStyleId).toBe(ids.Lyrics);
     },
   );
+
+  it('repairs the styles of text added to mode keys', () => {
+    const score = new Score();
+    const child = custom('child', ids.Title);
+    const orphan = custom('orphan', null);
+    score.paragraphStyles.push(child, orphan);
+    const modeKey = new ModeKeyElement();
+    modeKey.content = [
+      { kind: 'text', text: 'a', paragraphStyleId: child.id, color: '#123456' },
+      { kind: 'modeName' },
+      { kind: 'modeSign' },
+      { kind: 'text', text: 'b', paragraphStyleId: orphan.id },
+      { kind: 'startingNote' },
+      { kind: 'text', text: 'c', paragraphStyleId: ids.Lyrics },
+    ];
+    const before = modeKey.content;
+    score.staff.elements = [modeKey];
+    const history = replace(
+      score,
+      score.paragraphStyles.filter(
+        (x) => x.id !== child.id && x.id !== orphan.id,
+      ),
+    );
+    expect(modeKey.content).toEqual([
+      {
+        kind: 'text',
+        text: 'a',
+        paragraphStyleId: ids.Title,
+        color: '#123456',
+      },
+      { kind: 'modeName' },
+      { kind: 'modeSign' },
+      { kind: 'text', text: 'b' },
+      { kind: 'startingNote' },
+      { kind: 'text', text: 'c', paragraphStyleId: ids.Lyrics },
+    ]);
+    history.undo();
+    expect(modeKey.content).toEqual(before);
+  });
 
   it('preserves references to surviving styles and repairs unknown scalar references', () => {
     const score = new Score();

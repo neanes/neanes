@@ -23,6 +23,21 @@
     </PaneSection>
 
     <PaneSection
+      value="text"
+      :title="$t(($) => $.toolbar.initialMartyria.text, { ns: 'toolbar' })"
+    >
+      <ModeKeyTextFields
+        :element="element"
+        :fonts="fonts"
+        :page-setup="pageSetup"
+        :paragraph-styles="paragraphStyles"
+        :initial-martyria-styles="initialMartyriaStyles"
+        :default-initial-martyria-style-id="defaultInitialMartyriaStyleId"
+        @update="(target, content) => $emit('update:content', target, content)"
+      />
+    </PaneSection>
+
+    <PaneSection
       value="positioning"
       :title="$t(($) => $.toolbar.neume.positioning, { ns: 'toolbar' })"
     >
@@ -186,6 +201,7 @@ import InputUnit from '@/components/InputUnit.vue';
 import PaneAccordion from '@/components/pane/PaneAccordion.vue';
 import PaneSection from '@/components/pane/PaneSection.vue';
 import InitialMartyriaStyleFields from '@/components/properties/InitialMartyriaStyleFields.vue';
+import ModeKeyTextFields from '@/components/properties/ModeKeyTextFields.vue';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Switch } from '@/components/ui/switch';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
@@ -200,6 +216,10 @@ import { Unit } from '@/utils/Unit';
 const props = defineProps({
   element: {
     type: Object as PropType<ModeKeyElement>,
+    required: true,
+  },
+  fonts: {
+    type: Array as PropType<string[]>,
     required: true,
   },
   openSections: {
@@ -228,6 +248,7 @@ const props = defineProps({
 const emit = defineEmits([
   'open-style-dialog',
   'update',
+  'update:content',
   'update:open-sections',
 ]);
 

@@ -856,7 +856,7 @@ The success result is tool-specific (`list_documents` returns an array). The tex
 
 Timeouts and renderer disconnects report `details.outcome: "unknown"`; a timeout also reports `requiresReload: true`. A failure is not a guarantee that no side effects occurred. Inspect the workspace/output before retrying an uncertain operation. Malformed JSON-RPC envelopes remain MCP protocol errors rather than tool outcomes.
 
-Read-only JSON results are limited to 64,000 serialized characters (the finite, opt-in full element catalog has a separate 128,000-character budget and is not paginated) before the text/structured-content duplication (preview image blocks have their separate image limit). Oversized results return `RESPONSE_TOO_LARGE`; request fewer properties, a lower limit or smaller neighbor window, or exclude content. A single oversized element is rejected explicitly rather than truncated; use `get_element_content` for exact original content chunks, or `preview_page` to inspect rendered images. Successful write acknowledgments are exempt from read-response budgets: a completed write returns success with its complete result, including every created `clientId` to `elementRef` mapping unless `includeCreated: false` requests a count-only acknowledgment. Full style state requested on an edit is also preserved. Large manager text is available through `get_staff_lyrics`. Results validate at the server boundary. Style editing has its own complete writable definition schema.
+Read-only JSON results are limited to 64,000 serialized characters (the finite, opt-in full element catalog has a separate 132,000-character budget and is not paginated) before the text/structured-content duplication (preview image blocks have their separate image limit). Oversized results return `RESPONSE_TOO_LARGE`; request fewer properties, a lower limit or smaller neighbor window, or exclude content. A single oversized element is rejected explicitly rather than truncated; use `get_element_content` for exact original content chunks, or `preview_page` to inspect rendered images. Successful write acknowledgments are exempt from read-response budgets: a completed write returns success with its complete result, including every created `clientId` to `elementRef` mapping unless `includeCreated: false` requests a count-only acknowledgment. Full style state requested on an edit is also preserved. Large manager text is available through `get_staff_lyrics`. Results validate at the server boundary. Style editing has its own complete writable definition schema.
 
 ## Verification
 
@@ -1229,6 +1229,37 @@ its corresponding value from the style. A standalone mode key's height is its
 line height times its font size, and `lineHeight: null` uses the font's own line
 height. Signs can extend beyond that height. Mode keys inside rich text have no
 `lineHeight` of their own.
+
+`modeKeyLine` adds formatted text to a standalone mode key before, between, and
+after its generated parts: `modeName`, `modeSign`, and `startingNote`. It is
+omitted on read when nothing is added. To set it, send the whole line, with each
+part exactly once, even one the wording does not print. Everything between the
+parts is text, including the spaces and the punctuation:
+
+```json
+{
+  "modeKeyLine": [
+    {
+      "kind": "text",
+      "text": "Resurrectional Troparion. ",
+      "fontStyle": "Bold"
+    },
+    { "kind": "modeName" },
+    { "kind": "text", "text": ". " },
+    { "kind": "modeSign" },
+    { "kind": "startingNote" },
+    { "kind": "text", "text": " (Hicaz)", "fontSize": 16 }
+  ]
+}
+```
+
+Text takes an optional `paragraphStyleId`, `fontFamily`, `fontStyle`, `fontSize`
+(CSS pixels), and `color`; without a `paragraphStyleId` it looks like the mode
+name. The parts always print in the order of the wording, and line breaks become
+spaces. Applying another template keeps the text. Set the line to `null`, or
+reset it, to remove all added text. Predicates support `isNull` and `isNotNull`
+for this property. `find_text` does not search the added text, and mode keys
+inside rich text do not support it, since text can be typed around them.
 
 For a mode key inside a rich text box, request `embeddedModeKeys` on
 the box to get its panel and zero-based index. Use

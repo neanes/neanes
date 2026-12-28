@@ -148,6 +148,54 @@ describe('ByzHtmlExporter', () => {
     expect(html).toContain('style="margin-left: 6pt;"');
   });
 
+  it.each([
+    // On top of the fthora.
+    [
+      QuantitativeNeume.Hyporoe,
+      MeasureBar.MeasureBarTopAbove,
+      ['number', 'neume', 'gorgon', 'fthora', 'bar', 'ison'],
+    ],
+    // At the split point.
+    [
+      QuantitativeNeume.RunningElaphron,
+      MeasureBar.MeasureBarTopAbove,
+      ['number', 'neume', 'gorgon', 'bar', 'fthora', 'ison'],
+    ],
+    [
+      QuantitativeNeume.Ison,
+      MeasureBar.MeasureBarTop,
+      ['bar', 'number', 'neume', 'gorgon', 'fthora', 'ison'],
+    ],
+  ])('exports the bar of %s where the editor draws it', (neume, bar, order) => {
+    const exporter = new ByzHtmlExporter();
+    const note = new NoteElement();
+    note.quantitativeNeume = neume;
+    note.measureNumber = MeasureNumber.Four;
+    note.measureBarLeft = bar;
+    note.gorgonNeume = GorgonNeume.Gorgon_Top;
+    note.fthora = Fthora.DiatonicPa_Top;
+    note.ison = Ison.Unison;
+
+    const names = new Map([
+      [exporter.config.tagBeatNumber, 'number'],
+      [exporter.getTagInfo(neume).tag, 'neume'],
+      [exporter.getTagInfo(bar).tag, 'bar'],
+      [exporter.getTagInfo(note.gorgonNeume).tag, 'gorgon'],
+      [exporter.getTagInfo(note.fthora).tag, 'fthora'],
+      [exporter.getTagInfo(note.ison).tag, 'ison'],
+    ]);
+    const html = exporter.exportNote(
+      note,
+      new PageSetup(),
+      createDefaultParagraphStyles(),
+      0,
+    );
+    const drawn = [...html.matchAll(/<(x-[\w-]+)/g)]
+      .map(([, tag]) => names.get(tag))
+      .filter((name) => name !== undefined);
+    expect(drawn).toEqual(order);
+  });
+
   it.each([false, true])(
     'exports the bars of a martyria, with Align Right %s',
     (alignRight) => {

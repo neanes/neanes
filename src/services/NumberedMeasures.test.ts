@@ -359,6 +359,69 @@ describe('typing a number', () => {
   });
 });
 
+describe('a measure on a neume with a split point', () => {
+  const { KentemataPlusOligon, RunningElaphron } = QuantitativeNeume;
+
+  it('starts at its second note, for a number and for Bar', () => {
+    // From neanes/neanes#3059: "glory be to".
+    const typed = document([
+      n(),
+      n({ neume: KentemataPlusOligon }),
+      ...isons(3),
+    ]);
+    typed.type(1, Three);
+    expect(typed.text()).toBe('x 3x(^) x x| x');
+    expect(typed.measures()).toMatchObject([
+      { start: { index: 1, position: 'inside' }, end: after(3), beats: 3 },
+    ]);
+    expect(typed.warnings()).toEqual([]);
+    typed.undo();
+    expect(typed.text()).toBe('x x x x x');
+
+    typed.mark(1, 3);
+    expect(typed.text()).toBe('x 3x(^) x x| x');
+    typed.mark(1, 3);
+    expect(typed.text()).toBe('x x x x x');
+  });
+
+  it('changes and removes its number', () => {
+    const score = document([n(), n({ neume: RunningElaphron }), ...isons(4)]);
+    score.type(1, Three);
+    score.type(1, Four);
+    expect(score.text()).toBe('x 4x(^) x x x| x');
+    score.type(1, Four);
+    expect(score.text()).toBe('x x x x x x');
+  });
+
+  it('shares the bar with a measure that ends there', () => {
+    const score = document([
+      ...isons(2),
+      n({ neume: RunningElaphron }),
+      ...isons(3),
+    ]);
+    score.type(0, Two);
+    expect(score.text()).toBe('^2x x x(|) x x x');
+    score.type(2, Three);
+    expect(score.text()).toBe('^2x x 3x(|^) x x| x');
+    score.type(2, Three);
+    expect(score.text()).toBe('^2x x x(|) x x x');
+  });
+
+  it('leaves the bar of a full measure in place when one is typed after it', () => {
+    const score = document([n({ number: Two }), n()]);
+    score.insert(2, [n({ neume: RunningElaphron })], false);
+    expect(score.text()).toBe('^2x x| x');
+  });
+
+  it('moves the start when the first neume becomes one', () => {
+    const score = document([...isons(2), n({ number: Three }), ...isons(4)]);
+    expect(score.text()).toBe('x x^ 3x x x| x x');
+    score.update(2, { quantitativeNeume: RunningElaphron });
+    expect(score.text()).toBe('x x 3x(^) x x| x x');
+    expect(score.warnings()).toEqual([]);
+  });
+});
+
 describe('Bar on several neumes', () => {
   it('marks and numbers them, and undoes it', () => {
     const score = document([n(), n({ time: TimeNeume.Klasma_Top }), n(), n()]);

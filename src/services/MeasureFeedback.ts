@@ -15,6 +15,7 @@ import {
   compare,
   findBoundaryAt,
   getMeasureNumber,
+  getNumberRange,
   getSectionMeasureCount,
   isLongMeasure,
   lowerBound,
@@ -33,10 +34,17 @@ export function findMeasureAtElement(
   measures: readonly Measure[],
   index: number,
 ): Measure | null {
-  const start = after(index - 1);
+  return findMeasureAt(measures, after(index - 1));
+}
+
+/** The measure that goes on after a position. */
+export function findMeasureAt(
+  measures: readonly Measure[],
+  position: BeatBoundary,
+): Measure | null {
   const measure =
-    measures[lowerBound(measures, (m) => compare(m.start, start) <= 0) - 1];
-  return measure !== undefined && compare(start, measure.end) < 0
+    measures[lowerBound(measures, (m) => compare(m.start, position) <= 0) - 1];
+  return measure !== undefined && compare(position, measure.end) < 0
     ? measure
     : null;
 }
@@ -86,8 +94,30 @@ export function findFocusedMeasures(
   focus: MeasureFocus,
 ): FocusedMeasures {
   return focus.kind === 'element'
-    ? { before: findMeasureAtElement(measures, focus.index), after: null }
+    ? {
+        before:
+          findMarkedMeasureInside(derivation, measures, focus.index) ??
+          findMeasureAtElement(measures, focus.index),
+        after: null,
+      }
     : findMeasuresAroundBar(derivation, focus.index, measures);
+}
+
+// The marked measure that starts inside a neume, where only unusual measures
+// are marked: typing a number or using Bar on the neume acts on that one (see
+// getNumberedStart).
+function findMarkedMeasureInside(
+  { numbered }: MeasureDerivation,
+  measures: readonly Measure[],
+  index: number,
+) {
+  const start: BeatBoundary = { index, position: 'inside' };
+  const measure = numbered ? null : findMeasureAt(measures, start);
+  return measure !== null &&
+    !measure.implicit &&
+    compare(measure.start, start) === 0
+    ? measure
+    : null;
 }
 
 /** Formats a beat count for display; unknown beats are "?". */
@@ -191,7 +221,8 @@ export function getMeasureStatus(
 
 /**
  * The 1-based beat an element starts on within its measure. An element that
- * takes no time reports the beat it follows. Null when uncountable, or past
+ * takes no time reports the beat it follows, and a neume that the measure
+ * starts inside is on its first beat. Null when uncountable, or past
  * MAX_MEASURE_BEATS known beats into a long measure.
  */
 function getBeatNumber(
@@ -200,6 +231,9 @@ function getBeatNumber(
   index: number,
 ) {
   const start = after(index - 1);
+  if (compare(start, measure.start) < 0) {
+    return 1;
+  }
   if (
     isLongMeasure(measure) &&
     knownBeatsUpTo(counts, measure.start, start, MAX_MEASURE_BEATS) >
@@ -238,12 +272,8 @@ function toSpan(
   kind: MeasureSpanKind,
   open: boolean,
 ): MeasureSpan | null {
-  const from =
-    measure.start.position === 'inside'
-      ? measure.start.index
-      : measure.start.index + 1;
   // From each end, so that a long measure is not walked.
-  let first = from;
+  let { first } = getNumberRange(measure);
   while (first <= measure.end.index && !holdsBars(elements[first])) {
     first++;
   }
@@ -444,15 +474,11 @@ export function getWarningAnchors(
       continue;
     }
 
-    const from =
-      measure.start.position === 'inside'
-        ? measure.start.index - 1
-        : measure.start.index;
-    const to = end.position === 'inside' ? end.index - 1 : end.index;
+    const { first, last } = getNumberRange(measure);
     const index =
       !measure.endBar && measure.expectedBeats != null
-        ? findNote(elements, from + 1, to, 1)
-        : findNote(elements, to, from + 1, -1);
+        ? findNote(elements, first, last, 1)
+        : findNote(elements, last, first, -1);
     if (index != null) {
       anchors.push({ measure, index, position: 'after', onBar: false });
     }

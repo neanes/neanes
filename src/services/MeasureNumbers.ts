@@ -12,6 +12,7 @@ import {
   deriveMeasures,
   findFirstNote,
   getMeasureSource,
+  getNumberRange,
   isMeasureBreak,
 } from './MeasureDerivation';
 
@@ -88,8 +89,8 @@ export interface MeasureNumberChange {
  *   A marked measure without one draws its count on its first note, if that
  *   is a whole 2 to 12.
  * - Where they are counted, a typed number asks for its measure's count: it
- *   draws the beats of the measure the note starts in, whatever was typed,
- *   when the count is a whole 2 to 12 (the numbers there are). An open
+ *   draws the beats of the note's measure (see getNumberRange), whatever was
+ *   typed, when the count is a whole 2 to 12 (the numbers there are). An open
  *   measure draws its count so far.
  *
  * Only the measures holding notes in [from, to) are read, so incremental
@@ -131,10 +132,9 @@ export function getDrawnMeasureNumbers(
     if (number == null) {
       continue;
     }
-    // A note starts in the measure when it lies in (start.index, end.index]:
-    // a note split by the start boundary starts in the measure before.
-    const first = Math.max(from, measure.start.index + 1);
-    const last = Math.min(to - 1, measure.end.index);
+    const range = getNumberRange(measure);
+    const first = Math.max(from, range.first);
+    const last = Math.min(to - 1, range.last);
     for (let index = first; index <= last; index++) {
       const element = elements[index];
       if (isNote(element) && element.measureNumber != null) {
@@ -232,9 +232,7 @@ function getHiddenNumberRemovals(
  *
  * - Where typed numbers start measures (see numbersStartMeasures), each
  *   measure that draws a number gets its count on its first note, so the
- *   measure keeps its length. A number already there keeps its offsets. A
- *   measure starting inside a neume is left unnumbered (see
- *   getMeasureStartNumbers).
+ *   measure keeps its length. A number already there keeps its offsets.
  * - Otherwise (Bars Only) every drawn number is written where it is drawn.
  *
  * Every other typed number is removed with its offsets: it draws nothing
@@ -332,9 +330,7 @@ function getDrawnTargets(
 
 // Each counted measure's number, on its first note (see
 // getCountedMeasureNumbers). Matches getDrawnMeasureNumbers: a measure draws
-// a number when a note starting in it has one. A typed number cannot start a
-// measure inside a neume, so a measure starting at a bar inside one gets no
-// number rather than one starting a measure of the wrong length.
+// a number when one of its notes has one.
 function getMeasureStartNumbers(
   elements: readonly ScoreElement[],
   derivation: MeasureDerivation,
@@ -342,7 +338,7 @@ function getMeasureStartNumbers(
   const targets = new Map<NoteElement, TargetNumber>();
   for (const measure of derivation.measures) {
     const measureNumber = countedNumber(measure);
-    if (measureNumber == null || measure.start.position === 'inside') {
+    if (measureNumber == null) {
       continue;
     }
     const first = findFirstNote(elements, measure);
@@ -350,7 +346,7 @@ function getMeasureStartNumbers(
       continue;
     }
     const isNumbered = elements
-      .slice(first, measure.end.index + 1)
+      .slice(first, getNumberRange(measure).last + 1)
       .some((element) => isNote(element) && element.measureNumber != null);
     if (!isNumbered) {
       continue;
@@ -370,10 +366,10 @@ function getMeasureStartNumbers(
 /**
  * Deleting a numbered neume moves its number to the next neume that
  * survives, so the measure keeps its start. The number (with its offsets) is
- * dropped if that neume already has one or is past the end of the measure, if
- * a section marker comes first, or if no neume follows. Only where numbers
- * start measures (see numbersStartMeasures); elsewhere a number is a mark and
- * goes with its neume.
+ * dropped if that neume already has one or the measure ends before or inside
+ * it, if a section marker comes first, or if no neume follows. Only where
+ * numbers start measures (see numbersStartMeasures); elsewhere a number is a
+ * mark and goes with its neume.
  */
 export function getMeasureNumberMovesForRemoval(
   elements: readonly ScoreElement[],
@@ -407,7 +403,10 @@ export function getMeasureNumberMovesForRemoval(
       }
       if (
         candidate.measureNumber == null &&
-        !elements.slice(index, next).some(endsMeasure)
+        // The bar inside the numbered neume itself starts the measure.
+        !isMeasureEdge(element.barAfter) &&
+        !elements.slice(index + 1, next).some(endsMeasure) &&
+        !isMeasureEdge(candidate.barInside)
       ) {
         moves.push({
           note: candidate,

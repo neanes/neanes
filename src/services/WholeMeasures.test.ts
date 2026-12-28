@@ -109,9 +109,9 @@ function draw({ elements, startBar }: BarList) {
 }
 
 describe('toggleRangeAsMeasure', () => {
-  function press(text: string, barHeight = BarHeight.Full) {
+  function press(text: string) {
     const { list, start, end } = parse(text);
-    applyBarChanges(toggleRangeAsMeasure(list, start, end, barHeight));
+    applyBarChanges(toggleRangeAsMeasure(list, start, end));
     return draw(list);
   }
 
@@ -147,8 +147,8 @@ describe('toggleRangeAsMeasure', () => {
   });
 
   it('undoes itself where the closing bar is above the next neume', () => {
-    expect(press('x|[xx]e', BarHeight.Half)).toBe('x|xx^e');
-    expect(press('x|[xx]^e', BarHeight.Half)).toBe('xxxe');
+    expect(press('x|[xx]e')).toBe('x|xx^e');
+    expect(press('x|[xx]^e')).toBe('xxxe');
   });
 });
 
@@ -189,11 +189,10 @@ describe('getCopiedMeasureBars', () => {
     expect(copiesBar(text)).toBe(false);
   });
 
-  it('copies a half-height bar above the next neume', () => {
+  it('copies a bar above the next neume', () => {
     const text = 'x|[xx]^ex|';
     expect(copiesBar(text, Karas, BarHeight.Half)).toBe(true);
-    // At full height, the bar divides that neume.
-    expect(copiesBar(text, Karas, BarHeight.Full)).toBe(false);
+    expect(copiesBar(text, Karas, BarHeight.Full)).toBe(true);
 
     // In Bars Only, the height is that of the bar.
     const { list, start, end } = parse(text);
@@ -346,8 +345,8 @@ describe('pasting whole measures', () => {
     expect(paste('x|[xx]|', into, { overwrite: true }).text).toBe(expected);
   });
 
-  it('moves a half-height bar above a first neume that can hold it', () => {
-    const source = styleOf(Karas, BarHeight.Half);
+  it('moves a bar above a first neume that can hold it', () => {
+    const source = styleOf(Karas);
     const from = 'x^[ex]|';
     expect(paste(from, 'x[x]x', { source }).text).toBe('xx^ex|x');
     expect(paste('[ex]|', 'x[x]x', { source }).text).toBe('xx^ex|x');
@@ -359,10 +358,6 @@ describe('pasting whole measures', () => {
     const overwrite = { source, overwrite: true };
     expect(paste(from, 'x[x]exx', overwrite).text).toBe('xx^ex|x');
     expect(paste(from, 'x[x]|^exx', overwrite).text).toBe('xx^ex|x');
-
-    // At full height, the bar divides that neume and stays in it.
-    expect(paste(from, 'x[x]x').text).toBe('xx^ex|x');
-    expect(paste(from, 'x[x]|x').text).toBe('xx|^ex|x');
   });
 
   it('follows the style of the target score', () => {

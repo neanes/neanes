@@ -18,7 +18,7 @@ Select a standalone initial martyria and enable **Show Ambitus** in Properties o
 
 You can add your own text before, between, or after the parts of a standalone initial martyria, for example `Of the Forerunner. Fourth Mode. Δι` or `Second Mode. When he took thee. Πα`.
 
-![Four initial martyriæ with added text: a name in quotation marks, a word in italics, the title of a model melody, and a black rubric before the red mode name](./images/guide-initial-martyria-added-text.png)
+![Four italic initial martyriæ with added text: a name in quotation marks, a word in upright parentheses, the title of a model melody, and a black rubric before the red mode name](./images/guide-initial-martyria-added-text.png)
 
 1. Right-click the initial martyria and choose **Edit Text…**, or select it and use the **Edit Text** button in the bottom toolbar.
 2. Click where the text should go and type. The shaded parts are the mode name, the mode sign if the wording shows one separately, and the starting note. They come from the mode and the style, so you cannot edit, move, or delete them here. The spaces and punctuation between them are ordinary text that you can change.

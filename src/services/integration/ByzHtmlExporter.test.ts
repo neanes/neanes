@@ -458,12 +458,53 @@ describe('ByzHtmlExporter', () => {
       '> end</span',
     ]);
     const styles = [
-      ...html.matchAll(/<span lang="" dir="auto" style="([^"]*)"/g),
+      ...html.matchAll(/<span lang="" dir="ltr"><span style="([^"]*)"/g),
     ];
     expect(styles[0][1]).toContain('font-weight: 700;');
     expect(styles[1][1]).toContain('font-size: 12pt; ');
     expect(styles[1][1]).toContain('color: #123456;');
     expect(styles[2][1]).toContain('font-size: 28pt; ');
+  });
+
+  it('keeps the spaces and the direction of text across its formatting', () => {
+    const psalm = '\u0627\u0644\u0645\u0632\u0645\u0648\u0631';
+    const hijaz = '\u062d\u062c\u0627\u0632';
+    const score = new Score();
+    const modeKey = ModeKeyElement.createFromTemplate(modeKeyTemplates[0]);
+    modeKey.content = [
+      { kind: 'text', text: 'When', color: '#ff0000' },
+      { kind: 'text', text: ' ' },
+      { kind: 'text', text: 'he ', color: '#0000ff' },
+      { kind: 'modeName' },
+      { kind: 'modeSign' },
+      { kind: 'text', text: `. (${psalm} ` },
+      { kind: 'text', text: hijaz, color: '#ff0000' },
+      { kind: 'text', text: ') ' },
+      { kind: 'startingNote' },
+    ];
+
+    const html = new ByzHtmlExporter().exportElements(
+      [modeKey],
+      score.pageSetup,
+      score.paragraphStyles,
+      0,
+      score,
+    );
+
+    const texts = html
+      .replace(/<\/?x-[^>]*>/g, '')
+      .replace(/ style="[^"]*"/g, '')
+      .replace(/<\/span\s*>/g, '</span>');
+    const nest = (direction: string, ...parts: string[]) =>
+      `<span lang="" dir="${direction}">${parts
+        .map((part) => `<span>${part}</span>`)
+        .join('')}</span>`;
+    expect(texts).toContain(nest('ltr', 'When', ' ', 'he '));
+    expect(texts).toContain(
+      nest('ltr', '. ') +
+        nest('rtl', `(${psalm} `, hijaz, ')') +
+        nest('ltr', ' '),
+    );
   });
 
   it('exports paragraph-style text boxes with inline underline text decoration', () => {

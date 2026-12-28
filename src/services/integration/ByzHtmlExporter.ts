@@ -20,12 +20,21 @@ import {
   resolveAddedTextAppearance,
   resolveModeKeyInitialMartyriaStyle,
 } from '@/models/InitialMartyriaResolver';
-import type { InitialMartyriaAppearance } from '@/models/InitialMartyriaStyle';
+import type {
+  InitialMartyriaAppearance,
+  ResolvedInitialMartyriaStyle,
+} from '@/models/InitialMartyriaStyle';
 import {
+  getPrintedModeKeyContent,
   type ModeKeyContentItem,
+  type ModeKeyTextItem,
   orderModeKeyContent,
 } from '@/models/ModeKeyContent';
 import { getModeKeyTrailingGlyphGroups } from '@/models/ModeKeys';
+import {
+  splitTextItemsByDirection,
+  type TextDirection,
+} from '@/models/ModeKeyTextDirection';
 import {
   isBarOnFthora,
   isMeasureBarAboveVariant,
@@ -1438,37 +1447,83 @@ export class ByzHtmlExporter {
       ).initialMartyriaBaseline,
       glyphFontSize: pageSetup.neumeDefaultFontSize,
     });
-    const line = orderModeKeyContent(
-      content,
-      getModeKeyChipOrder(resolvedStyle.style.structure),
+    const line = getPrintedModeKeyContent(
+      orderModeKeyContent(
+        content,
+        getModeKeyChipOrder(resolvedStyle.style.structure),
+      ),
+      ['modeName', 'startingNote'],
     );
     let inner = '';
-    for (const item of line) {
-      if (item.kind === 'modeName') {
-        inner += this.exportModeKeyName(element, indentation);
-      } else if (item.kind === 'startingNote') {
-        inner += this.exportModeKeyNotes(element, indentation);
-      } else if (item.kind === 'text' && item.text.trim() !== '') {
-        const { appearance, underline } = resolveAddedTextAppearance(
-          item,
+    let stretch: ModeKeyTextItem[] = [];
+    const addStretch = () => {
+      // The glyphs keep their own distance, so a space alone between them or
+      // at an end of the line adds nothing.
+      if (stretch.some((item) => item.text.trim() !== '')) {
+        inner += this.exportAddedText(
+          stretch,
           resolvedStyle,
+          raise,
+          indentation,
         );
-        const css = [
-          'position: relative;',
-          `top: ${-Unit.toPt(raise)}pt;`,
-          'white-space: pre;',
-          ...getInlineTextCss({
-            ...appearance,
-            textDecoration: underline ? 'underline' : null,
-          }),
-        ]
-          .join(' ')
-          .replaceAll('"', "'");
-        // The language of the text is not known, and it need not be Greek.
-        inner += `<span lang="" dir="auto" style="${css}">${escapeHtmlAttribute(item.text)}</span\n${this.getIndentationString(indentation)}>`;
       }
+      stretch = [];
+    };
+    for (const item of line) {
+      if (item.kind === 'text') {
+        stretch.push(item);
+        continue;
+      }
+      addStretch();
+      inner +=
+        item.kind === 'modeName'
+          ? this.exportModeKeyName(element, indentation)
+          : this.exportModeKeyNotes(element, indentation);
     }
+    addStretch();
     return inner;
+  }
+
+  /**
+   * Neighboring texts of a mode key. Texts of one direction share an element,
+   * so that a change of formatting within a phrase does not reorder it.
+   */
+  private exportAddedText(
+    items: readonly ModeKeyTextItem[],
+    resolvedStyle: ResolvedInitialMartyriaStyle,
+    raise: number,
+    indentation: number,
+  ) {
+    const lineBreak = `\n${this.getIndentationString(indentation)}`;
+    let result = '';
+    let currentDirection: TextDirection | null = null;
+    for (const { item, direction } of splitTextItemsByDirection(items, 'ltr')) {
+      if (direction !== currentDirection) {
+        if (currentDirection != null) {
+          result += `</span${lineBreak}>`;
+        }
+        // The language of the text is not known, and it need not be Greek.
+        result += `<span lang="" dir="${direction}">`;
+        currentDirection = direction;
+      }
+      const { appearance, underline } = resolveAddedTextAppearance(
+        item,
+        resolvedStyle,
+      );
+      const css = [
+        'position: relative;',
+        `top: ${-Unit.toPt(raise)}pt;`,
+        'white-space: pre;',
+        ...getInlineTextCss({
+          ...appearance,
+          textDecoration: underline ? 'underline' : null,
+        }),
+      ]
+        .join(' ')
+        .replaceAll('"', "'");
+      result += `<span style="${css}">${escapeHtmlAttribute(item.text)}</span${lineBreak}>`;
+    }
+    return `${result}</span${lineBreak}>`;
   }
 
   // BYZHTML's music fonts position marks on the original Greek glyphs.

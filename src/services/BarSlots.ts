@@ -33,7 +33,7 @@ import {
   hidesMeasureStarts,
   lowerBound,
 } from './MeasureDerivation';
-import type { MeasureNumberStyle } from './MeasureNumbers';
+import type { DrawnNumberStyle } from './MeasureNumbers';
 import { getDrawnMeasureNumbers } from './MeasureNumbers';
 
 // Bars are stored between elements (Bar), but layout, rendering and export draw
@@ -127,7 +127,7 @@ interface ElementSlots {
 
 export type BarDrawingStyle = BarStyle &
   BarGlyphStyle &
-  MeasureNumberStyle &
+  DrawnNumberStyle &
   BarMartyriaStyle &
   Pick<PageSetup, 'barLineBreak' | 'barMeasureSides'>;
 

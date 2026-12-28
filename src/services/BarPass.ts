@@ -1,6 +1,7 @@
 import { toRaw } from 'vue';
 
 import type { Bar } from '@/models/Bar';
+import { BarAutomaticNumbers } from '@/models/Bar';
 import type {
   AlternateLineElement,
   MartyriaElement,
@@ -26,10 +27,7 @@ import {
   rederiveSections,
   spliceMeasures,
 } from './MeasureDerivation';
-import {
-  numbersStartMeasures,
-  withoutAutomaticNumbers,
-} from './MeasureNumbers';
+import { numbersStartMeasures } from './MeasureNumbers';
 import type { BarAnalysis } from './NumberedMeasures';
 
 // The pass that runs before every layout: it derives the measures, the bars'
@@ -165,7 +163,7 @@ export function applyStaffBarSlots(
     startBar,
     breakChanges,
   );
-  const alternateStyle = withoutAutomaticNumbers(pickBarStyle(style));
+  const alternateStyle = pickStyleWithoutAutomaticNumbers(style);
   for (const note of caches.get(elements)!.alternateNotes) {
     for (const alternateLine of note.alternateLines) {
       const lineChanged = applyBarSlots(
@@ -205,6 +203,14 @@ export function pickBarStyle(style: BarDrawingStyle) {
   return Object.fromEntries(
     barStyleKeys.map((key) => [key, style[key]]),
   ) as BarStyleValues;
+}
+
+/** pickBarStyle, with only typed numbers drawn (see barAutomaticNumbers). */
+export function pickStyleWithoutAutomaticNumbers(style: BarDrawingStyle) {
+  return {
+    ...pickBarStyle(style),
+    barAutomaticNumbers: BarAutomaticNumbers.Off,
+  };
 }
 
 export function hasStyle(cache: BarCache, style: BarDrawingStyle) {

@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import type { Bar } from '@/models/Bar';
 import {
-  BarAutomaticNumbers,
   BarHeight,
   BarMartyriaPlacement,
   BarRole,
@@ -230,7 +229,6 @@ describe('getCopiedMeasureBars', () => {
         barStylePreset: Karas,
         barHeight: BarHeight.Full,
         barPrintBeatNumbers: true,
-        barAutomaticNumbers: BarAutomaticNumbers.Off,
       }).bars,
     );
     expect(draw(list)).toBe('x|xx|xx|');

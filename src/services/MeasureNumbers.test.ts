@@ -24,7 +24,7 @@ import { PageSetup } from '@/models/PageSetup';
 
 import { applyBarSlots, applyStaffBarSlots } from './BarPass';
 import { deriveMeasures } from './MeasureDerivation';
-import type { MeasureNumberStyle } from './MeasureNumbers';
+import type { DrawnNumberStyle } from './MeasureNumbers';
 import {
   getCountedMeasureNumbers,
   getDrawnMeasureNumbers,
@@ -69,7 +69,7 @@ const NONE = {
   barAutomaticNumbers: BarAutomaticNumbers.Off,
 };
 
-function drawn(elements: ScoreElement[], style: MeasureNumberStyle) {
+function drawn(elements: ScoreElement[], style: DrawnNumberStyle) {
   elements.forEach((element, index) => (element.index = index));
   const numbers = getDrawnMeasureNumbers(
     elements,
@@ -414,7 +414,7 @@ describe('getCountedMeasureNumbers', () => {
 
   // Lays out `elements` in each style and compares the drawn numbers and
   // the measures.
-  function layout(elements: ScoreElement[], style: MeasureNumberStyle) {
+  function layout(elements: ScoreElement[], style: DrawnNumberStyle) {
     elements.forEach((element, index) => (element.index = index));
     const derivation = deriveMeasures({ elements, startBar: null }, style);
     return {

@@ -22,8 +22,12 @@ import {
 
 export type MeasureNumberStyle = Pick<
   PageSetup,
-  'barStylePreset' | 'barPrintBeatNumbers' | 'barAutomaticNumbers'
+  'barStylePreset' | 'barPrintBeatNumbers'
 >;
+
+/** What decides the numbers drawn (see getDrawnMeasureNumbers). */
+export type DrawnNumberStyle = MeasureNumberStyle &
+  Pick<PageSetup, 'barAutomaticNumbers'>;
 
 const beatsToNumber = new Map(
   (Object.entries(measureNumberBeats) as [MeasureNumber, number][]).map(
@@ -62,20 +66,13 @@ function countedNumber(measure: Measure) {
   return getNumberForBeats(measure.beats);
 }
 
-/** The style with only typed numbers drawn (see barAutomaticNumbers). */
-export function withoutAutomaticNumbers<T extends MeasureNumberStyle>(
-  style: T,
-): T {
-  return { ...style, barAutomaticNumbers: BarAutomaticNumbers.Off };
-}
-
 /**
  * Whether a measure is numbered without a typed number. One still open is not,
  * as its count would change while the user types.
  */
 function isNumberedAutomatically(
   measure: Measure,
-  { barAutomaticNumbers }: MeasureNumberStyle,
+  { barAutomaticNumbers }: DrawnNumberStyle,
 ) {
   if (!measure.endBar || measure.beats == null) {
     return false;
@@ -140,11 +137,17 @@ export interface MeasureNumberChange {
 export function getDrawnMeasureNumbers(
   elements: readonly ScoreElement[],
   derivation: Pick<MeasureDerivation, 'measures'>,
-  style: MeasureNumberStyle,
+  style: DrawnNumberStyle,
   from = 0,
   to = elements.length,
 ): Map<NoteElement, MeasureNumber> {
   const drawn = new Map<NoteElement, MeasureNumber>();
+  const drawOnFirstNote = (measure: Measure, number: MeasureNumber) => {
+    const first = findFirstNote(elements, measure);
+    if (first != null && first >= from && first < to) {
+      drawn.set(elements[first] as NoteElement, number);
+    }
+  };
 
   if (numbersAreHidden(style)) {
     return drawn;
@@ -153,9 +156,8 @@ export function getDrawnMeasureNumbers(
     if (numbersStartMeasures(style)) {
       for (const measure of derivation.measures) {
         const number = countedNumber(measure);
-        const first = findFirstNote(elements, measure);
-        if (number != null && first != null && first >= from && first < to) {
-          drawn.set(elements[first] as NoteElement, number);
+        if (number != null) {
+          drawOnFirstNote(measure, number);
         }
       }
     }
@@ -186,10 +188,7 @@ export function getDrawnMeasureNumbers(
       isNumberedAutomatically(measure, style) &&
       !hasTypedNumber(elements, measure)
     ) {
-      const note = findFirstNote(elements, measure);
-      if (note != null && note >= from && note < to) {
-        drawn.set(elements[note] as NoteElement, number);
-      }
+      drawOnFirstNote(measure, number);
     }
   }
 
@@ -368,7 +367,7 @@ function getDrawnTargets(
   for (const [note, measureNumber] of getDrawnMeasureNumbers(
     elements,
     derivation,
-    withoutAutomaticNumbers(style),
+    { ...style, barAutomaticNumbers: BarAutomaticNumbers.Off },
   )) {
     targets.set(note, {
       measureNumber,
@@ -392,10 +391,7 @@ function getMeasureStartNumbers(
       continue;
     }
     const first = findFirstNote(elements, measure);
-    if (first == null) {
-      continue;
-    }
-    if (!hasTypedNumber(elements, measure)) {
+    if (first == null || !hasTypedNumber(elements, measure)) {
       continue;
     }
     // Offsets fit the note they were set on, so a number that moves drops them.

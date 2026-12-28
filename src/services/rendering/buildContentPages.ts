@@ -1,5 +1,7 @@
 export interface PaginationLine {
   height: number;
+  // How far the line is drawn below its height, because of a negative gap.
+  overhang: number;
   pageBreak: boolean;
   footnoteIds: string[];
   chapterMarker: string | null;
@@ -15,7 +17,7 @@ export interface PageReservation {
 
 export interface ContentPage {
   lines: { index: number; top: number }[];
-  // Bottom of the placed content, including any drop-cap span.
+  // Bottom of the placed content, including any drop-cap span or overhang.
   contentBottom: number;
   footnoteIds: string[];
   footnoteOverflow: boolean;
@@ -78,7 +80,10 @@ export function buildContentPages(
   ) => {
     const requiredIds = new Set([...ids, ...groupIds]);
     const candidateBottom =
-      height + candidate.height + candidate.additionalHeight;
+      height +
+      candidate.height +
+      candidate.additionalHeight +
+      candidate.overhang;
     const fitBottom =
       requiredIds.size > 0
         ? Math.max(page.contentBottom, candidateBottom)
@@ -136,7 +141,7 @@ export function buildContentPages(
       height += line.height;
       page.contentBottom = Math.max(
         page.contentBottom,
-        height + line.additionalHeight,
+        height + line.additionalHeight + line.overhang,
       );
       explicitBreak = line.pageBreak;
     }

@@ -1314,13 +1314,7 @@ export class LayoutService {
     const { above, below, thickness } = resolveFootnoteSpacing(pageSetup);
     const paginationLines = contentLines.map((candidate) => {
       const { paragraph, paragraphLineIndex } = candidate;
-      const elements: ScoreElement[] = [];
-      for (const { position } of candidate.positions) {
-        const item = paragraph.paragraph[position.item];
-        if (item.type === 'box' && 'element' in item) {
-          elements.push((item as ElementBox).element);
-        }
-      }
+      const elements = this.getContentLineElements(candidate);
       const reservedContinuationLines =
         paragraphLineIndex === 0 ? paragraph.dropCapContinuationLines : 0;
       // Reserve the full drop-cap height, but only group lines belonging to
@@ -1331,6 +1325,7 @@ export class LayoutService {
       );
       return {
         height: candidate.height,
+        overhang: this.getLineOverhang(elements),
         elements,
         footnoteIds: hasFootnoteReferences
           ? elements.flatMap(elementFootnoteIds)
@@ -1822,11 +1817,54 @@ export class LayoutService {
             height:
               lines.length === 0
                 ? this.getEmptyFootnoteHeight(score.paragraphStyles)
-                : lines.reduce((sum, line) => sum + line.height, 0),
+                : this.getDrawnHeight(lines),
           },
         ] as const;
       }),
     );
+  }
+
+  private static getContentLineElements({ paragraph, positions }: ContentLine) {
+    const elements: ScoreElement[] = [];
+    for (const { position } of positions) {
+      const item = paragraph.paragraph[position.item];
+      if (item.type === 'box' && 'element' in item) {
+        elements.push((item as ElementBox).element);
+      }
+    }
+    return elements;
+  }
+
+  // A negative gap below pulls up what follows, but the box itself is still
+  // drawn at its full height. Inline boxes do not use their gaps.
+  private static getLineOverhang(elements: ScoreElement[]) {
+    let overhang = 0;
+    for (const element of elements) {
+      if (
+        element.elementType === ElementType.ModeKey ||
+        (isBlockElement(element) &&
+          (element.elementType === ElementType.TextBox ||
+            element.elementType === ElementType.RichTextBox))
+      ) {
+        const { marginBottom } = element as
+          TextBoxElement | RichTextBoxElement | ModeKeyElement;
+        overhang = Math.max(overhang, -marginBottom);
+      }
+    }
+    return overhang;
+  }
+
+  private static getDrawnHeight(lines: ContentLine[]) {
+    let top = 0;
+    let drawnHeight = 0;
+    for (const line of lines) {
+      top += line.height;
+      drawnHeight = Math.max(
+        drawnHeight,
+        top + this.getLineOverhang(this.getContentLineElements(line)),
+      );
+    }
+    return drawnHeight;
   }
 
   private static getEmptyFootnoteHeight(paragraphStyles: ParagraphStyle[]) {

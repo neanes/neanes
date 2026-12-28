@@ -9,7 +9,6 @@ import {
 } from '@/models/ParagraphStyle';
 import { getScaleNoteValue, ScaleNote } from '@/models/Scales';
 import { capitalizeInitial } from '@/utils/capitalizeInitial';
-import { deepEquals } from '@/utils/deepEquals';
 import { DEFAULT_FONT_STYLE } from '@/utils/fontConstants';
 import {
   composeNumericVariant,
@@ -58,6 +57,8 @@ import {
   type ResolvedInitialMartyriaStyle,
 } from './InitialMartyriaStyle';
 import {
+  getPrintedModeKeyContent,
+  MODE_KEY_CHIP_KINDS,
   type ModeKeyChipKind,
   type ModeKeyContentItem,
   type ModeKeyTextItem,
@@ -894,6 +895,9 @@ export function resolveInitialMartyriaStyleAppearances(
     mainAppearance,
     greekAppearance,
     primaryAppearance: usesGreekScript ? greekAppearance : mainAppearance,
+    primaryParagraphStyleId: usesGreekScript
+      ? style.greekParagraphStyleId
+      : style.paragraphStyleId,
     paragraphStyles,
     lineHeight: (usesGreekScript ? greek : main).lineHeight,
   };
@@ -1197,9 +1201,13 @@ export function resolveInitialMartyriaStyle(options: {
     options.context.mode,
     flowDirection,
   );
-  const content = orderModeKeyContent(
-    options.content ?? getGeneratedContent(structure, chips),
-    getModeKeyChipOrder(structure),
+  const content =
+    options.content == null
+      ? getGeneratedContent(structure, chips)
+      : orderModeKeyContent(options.content, getModeKeyChipOrder(structure));
+  const printedContent = getPrintedModeKeyContent(
+    content,
+    getPrintedChips(chips, MODE_KEY_CHIP_KINDS),
   );
   const addedTextDefaults = {
     kind: 'text',
@@ -1210,26 +1218,13 @@ export function resolveInitialMartyriaStyle(options: {
   } as const;
 
   const runs: ResolvedInitialMartyriaRun[] = [];
-  for (const [index, item] of content.entries()) {
+  for (const item of printedContent) {
     if (item.kind === 'text') {
-      // A part the wording leaves out takes one of the spaces around it along.
-      const skippedPart =
-        content[index - 1]?.kind !== 'text' &&
-        content[index - 2]?.kind === 'text' &&
-        chips[(content[index - 1] as { kind: ModeKeyChipKind }).kind].length ===
-          0;
-      const previousText = getInlineText(runs.at(-1));
-      const text =
-        skippedPart && previousText?.endsWith(' ') && item.text.startsWith(' ')
-          ? item.text.slice(1)
-          : item.text;
-      if (text !== '') {
-        runs.push({
-          ...addedTextDefaults,
-          ...resolveAddedTextAppearance(item, options.resolvedStyle),
-          content: { layout: 'inline', text },
-        });
-      }
+      runs.push({
+        ...addedTextDefaults,
+        ...resolveAddedTextAppearance(item, options.resolvedStyle),
+        content: { layout: 'inline', text: item.text },
+      });
       continue;
     }
     for (const [componentIndex, component] of chips[item.kind].entries()) {
@@ -1247,14 +1242,8 @@ export function resolveInitialMartyriaStyle(options: {
   return {
     structure,
     flowDirection,
-    runs: joinAddedText(insertFixedGaps(runs, flowDirection)),
+    runs: insertFixedGaps(runs, flowDirection),
   };
-}
-
-function getInlineText(run: ResolvedInitialMartyriaRun | undefined) {
-  return run?.kind === 'text' && run.content.layout === 'inline'
-    ? run.content.text
-    : null;
 }
 
 /** The look of added text: a paragraph style's, or else the mode name's. */
@@ -1380,13 +1369,19 @@ export function getModeKeyContentTemplate(
   mode: ModeKeyMode,
 ) {
   const chips = getInitialMartyriaChips(structure, mode);
+  const order = getModeKeyChipOrder(structure);
   return {
     generated: getGeneratedContent(structure, chips),
-    order: getModeKeyChipOrder(structure),
-    printed: getModeKeyChipOrder(structure).filter(
-      (kind) => chips[kind].length > 0,
-    ),
+    order,
+    printed: getPrintedChips(chips, order),
   };
+}
+
+function getPrintedChips(
+  chips: InitialMartyriaChips,
+  order: readonly ModeKeyChipKind[],
+) {
+  return order.filter((kind) => chips[kind].length > 0);
 }
 
 /** A sign or neume, or lettering drawn like one, rather than running text. */
@@ -1413,14 +1408,11 @@ function insertFixedGaps(
         run.direction === flowDirection &&
         run.cluster.trailingGlyphGroups.length > 0));
   for (const [index, run] of runs.entries()) {
-    let text =
-      run.kind === 'text' && run.semantic === 'addedText'
-        ? getInlineText(run)
-        : null;
-    if (run.kind !== 'text' || text == null) {
+    if (!isInlineTextRun(run) || run.semantic !== 'addedText') {
       result.push(run);
       continue;
     }
+    let { text } = run.content;
     const next = runs[index + 1];
     if (isSymbolBefore(runs[index - 1]) && text.startsWith(' ')) {
       text = text.slice(1);
@@ -1447,33 +1439,6 @@ function insertFixedGaps(
     last.semantic === 'plagalAbbreviation'
   ) {
     result.push({ kind: 'gap' });
-  }
-  return result;
-}
-
-/** Joins neighboring added texts that are set alike. */
-function joinAddedText(runs: readonly ResolvedInitialMartyriaRun[]) {
-  const result: ResolvedInitialMartyriaRun[] = [];
-  for (const run of runs) {
-    const previous = result.at(-1);
-    if (
-      run.kind === 'text' &&
-      previous?.kind === 'text' &&
-      run.semantic === 'addedText' &&
-      run.content.layout === 'inline' &&
-      previous.content.layout === 'inline' &&
-      deepEquals({ ...previous, content: null }, { ...run, content: null })
-    ) {
-      result[result.length - 1] = {
-        ...previous,
-        content: {
-          layout: 'inline',
-          text: previous.content.text + run.content.text,
-        },
-      };
-    } else {
-      result.push(run);
-    }
   }
   return result;
 }

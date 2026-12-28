@@ -31,11 +31,10 @@ export interface ModeKeyTextItem extends ModeKeyTextStyle {
  */
 export type ModeKeyContentItem = ModeKeyTextItem | { kind: ModeKeyChipKind };
 
-const MODE_KEY_TEXT_STYLE_KEYS = [
+const MODE_KEY_TEXT_STRING_KEYS = [
   'paragraphStyleId',
   'fontFamily',
   'fontStyle',
-  'fontSize',
   'color',
 ] as const satisfies readonly (keyof ModeKeyTextStyle)[];
 
@@ -50,15 +49,19 @@ function normalizeTextItem(
     // One line, with ordinary spaces: the renderer never breaks it.
     text: item.text.replace(/\r\n|[\r\n\t\u00a0\u2028\u2029]/g, ' '),
   };
-  for (const key of MODE_KEY_TEXT_STYLE_KEYS) {
+  for (const key of MODE_KEY_TEXT_STRING_KEYS) {
     const value = item[key];
-    if (key === 'fontSize') {
-      if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
-        normalized.fontSize = value;
-      }
-    } else if (typeof value === 'string' && value.trim() !== '') {
+    if (typeof value === 'string' && value.trim() !== '') {
       normalized[key] = value;
     }
+  }
+  const { fontSize } = item;
+  if (
+    typeof fontSize === 'number' &&
+    Number.isFinite(fontSize) &&
+    fontSize > 0
+  ) {
+    normalized.fontSize = fontSize;
   }
   return normalized;
 }
@@ -150,6 +153,40 @@ export function orderModeKeyContent(
   );
 }
 
+/**
+ * What a line prints: its texts and the parts the wording has. A part the
+ * wording leaves out takes one of the spaces around it along.
+ */
+export function getPrintedModeKeyContent(
+  content: readonly ModeKeyContentItem[],
+  printedChips: readonly ModeKeyChipKind[],
+): ModeKeyContentItem[] {
+  const printed: ModeKeyContentItem[] = [];
+  let followsSkippedPart = false;
+  for (const item of content) {
+    if (item.kind !== 'text') {
+      followsSkippedPart = !printedChips.includes(item.kind);
+      if (!followsSkippedPart) {
+        printed.push(item);
+      }
+      continue;
+    }
+    const previous = printed.at(-1);
+    const text =
+      followsSkippedPart &&
+      previous?.kind === 'text' &&
+      previous.text.endsWith(' ') &&
+      item.text.startsWith(' ')
+        ? item.text.slice(1)
+        : item.text;
+    if (text !== '') {
+      printed.push({ ...item, text });
+    }
+    followsSkippedPart = false;
+  }
+  return printed;
+}
+
 /** Whether two lines print the same, whatever parts the wording leaves out. */
 export function modeKeyContentPrintsSame(
   first: readonly ModeKeyContentItem[],
@@ -157,11 +194,7 @@ export function modeKeyContentPrintsSame(
   printedChips: readonly ModeKeyChipKind[],
 ) {
   const printed = (content: readonly ModeKeyContentItem[]) =>
-    tidyLine(
-      content.filter(
-        (item) => item.kind === 'text' || printedChips.includes(item.kind),
-      ),
-    );
+    tidyLine(getPrintedModeKeyContent(content, printedChips));
   return deepEquals(printed(first), printed(second));
 }
 

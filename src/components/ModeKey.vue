@@ -12,7 +12,7 @@
           <span
             v-if="run.kind === 'gap'"
             class="mode-key-gap"
-            :style="{ width: withZoom(runLayouts[index].gapWidth) }"
+            :style="{ width: withZoom(layout.gapWidth) }"
             aria-hidden="true"
           />
           <!-- The browser shapes these texts as one line, so nothing but their
@@ -108,9 +108,7 @@
                   run.cluster.secondary != null
                 "
                 class="pitch-cluster-separator"
-                :style="
-                  getSpacerStyle(runLayouts[index].pitch!.clusterSeparatorWidth)
-                "
+                :style="getSpacerStyle(layout.gapWidth)"
                 aria-hidden="true"
               />
             </template>
@@ -390,9 +388,8 @@ const ambitusContainerStyle = computed(() => {
 
   return {
     color: appearance.color,
-    ...getFaceCss(appearance.fontFamily, appearance.fontStyle),
+    ...getTextShapingCss(appearance),
     fontSize: withZoom(appearance.fontSize),
-    ...getFontVariantCss(appearance),
     lineHeight: 'normal',
     webkitTextStrokeColor: appearance.strokeColor,
     webkitTextStrokeWidth: withZoom(appearance.strokeWidth),
@@ -523,9 +520,8 @@ function getPitchTextStyle(
     color: appearance.color,
     left: withZoom(geometry.text.left),
     position: 'relative',
-    ...getFaceCss(appearance.fontFamily, appearance.fontStyle),
+    ...getTextShapingCss(appearance),
     fontSize: withZoom(pitch.textFontSize),
-    ...getFontVariantCss(appearance),
     webkitTextStrokeColor: appearance.strokeColor,
     webkitTextStrokeWidth: withZoom(appearance.strokeWidth),
     whiteSpace: 'nowrap',

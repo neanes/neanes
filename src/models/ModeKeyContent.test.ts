@@ -112,6 +112,16 @@ describe('ModeKeyContent', () => {
     ).toBe(false);
   });
 
+  it('counts one of the spaces around a part that is not printed', () => {
+    expect(
+      modeKeyContentPrintsSame(
+        [name, text('. '), sign, text(' '), note],
+        [name, sign, text('. '), note],
+        ['modeName', 'startingNote'],
+      ),
+    ).toBe(true);
+  });
+
   it('is saved, loaded, and copied with the mode key', () => {
     const element = ModeKeyElement.createFromTemplate(modeKeyTemplates[0]);
     element.content = [

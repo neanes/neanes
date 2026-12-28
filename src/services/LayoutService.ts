@@ -2488,6 +2488,20 @@ export class LayoutService {
       }
       return metrics;
     };
+    // Scores repeat a few mode key texts, and measuring one forces a reflow.
+    const modeKeySpansWidths = new Map<string, number>();
+    const getModeKeySpansWidth: typeof TextMeasurementService.getSpansWidth = (
+      spans,
+      direction,
+    ) => {
+      const key = JSON.stringify([direction, spans]);
+      let width = modeKeySpansWidths.get(key);
+      if (width === undefined) {
+        width = TextMeasurementService.getSpansWidth(spans, direction);
+        modeKeySpansWidths.set(key, width);
+      }
+      return width;
+    };
     let phase1GreekMelismaIsActive = range?.entry.greekMelismaIsActive ?? false;
     let phase1GreekMelismaSyllables =
       range?.entry.greekMelismaSyllables ?? null;
@@ -2676,6 +2690,7 @@ export class LayoutService {
             resolvedInitialMartyriaStyle,
             false,
             getModeKeyFontMetrics,
+            getModeKeySpansWidth,
           );
           this.addBox(
             pageSetup.innerPageWidth,
@@ -4333,6 +4348,10 @@ export class LayoutService {
     embedded = false,
     getFontMetrics = (font: string) =>
       TextMeasurementService.getFontVerticalMetrics(font),
+    getSpansWidth: typeof TextMeasurementService.getSpansWidth = (
+      spans,
+      direction,
+    ) => TextMeasurementService.getSpansWidth(spans, direction),
   ) {
     const { primaryAppearance } = resolvedStyle;
 
@@ -4346,6 +4365,7 @@ export class LayoutService {
       pageSetup,
       resolvedStyle,
       getFontMetrics,
+      getSpansWidth,
     );
 
     if (!embedded) {
@@ -4373,6 +4393,7 @@ export class LayoutService {
     pageSetup: PageSetup,
     resolvedStyle: ResolvedInitialMartyriaStyle,
     getFontMetrics: typeof TextMeasurementService.getFontVerticalMetrics,
+    getSpansWidth: typeof TextMeasurementService.getSpansWidth,
   ) {
     const neumeFontFamily = element.computedFontFamily;
     const neumeFontSize = element.computedFontSize;
@@ -4424,7 +4445,7 @@ export class LayoutService {
     for (const group of groupInitialMartyriaRuns(runs)) {
       const spans = group.map((index) => runs[index]).filter(isInlineTextRun);
       if (spans.length > 0) {
-        width += TextMeasurementService.getSpansWidth(
+        width += getSpansWidth(
           spans.map((run) => ({
             text: run.content.text,
             languageTag: run.languageTag,
@@ -4441,7 +4462,6 @@ export class LayoutService {
       if (run.kind === 'gap') {
         width += gapWidth;
         runLayouts.push({
-          gapWidth,
           fontSize: 0,
           baselineShift: 0,
           stackedCharacters: null,
@@ -4472,7 +4492,6 @@ export class LayoutService {
         flowTop = Math.min(flowTop, geometry.top);
         width += geometry.width;
         runLayouts.push({
-          gapWidth: 0,
           fontSize,
           baselineShift: 0,
           stackedCharacters: {
@@ -4616,7 +4635,6 @@ export class LayoutService {
           width += trailingMetrics.width;
         }
         runLayouts.push({
-          gapWidth: 0,
           fontSize: glyphAppearance.fontSize,
           baselineShift: 0,
           stackedCharacters: null,
@@ -4625,7 +4643,6 @@ export class LayoutService {
             noteBaselineShift,
             primary,
             secondary,
-            clusterSeparatorWidth: gapWidth,
             noteToTrailingWidth,
             trailingGlueWidth,
             trailingGlyphTopOffsets,
@@ -4661,7 +4678,6 @@ export class LayoutService {
           strokeOverflow,
       );
       runLayouts.push({
-        gapWidth: 0,
         fontSize,
         baselineShift: -glyphBaselineCorrection,
         stackedCharacters: null,
@@ -4748,6 +4764,7 @@ export class LayoutService {
       resolution,
       primaryAppearance: baseTextAppearance,
       runs: runLayouts,
+      gapWidth,
       accessory,
       ambitus,
     };

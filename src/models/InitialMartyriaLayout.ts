@@ -21,6 +21,8 @@ export interface InitialMartyriaLayout {
   primaryAppearance: InitialMartyriaAppearance;
   /** One entry per run in resolution.runs. */
   runs: InitialMartyriaRunLayout[];
+  /** The width of every gap run, and of the gap between two starting notes. */
+  gapWidth: number;
   /** The tempo and ambitus glyphs beside the signature. */
   accessory: InitialMartyriaAccessoryLayout;
   /** Set when the ambitus is drawn. */
@@ -28,8 +30,6 @@ export interface InitialMartyriaLayout {
 }
 
 export interface InitialMartyriaRunLayout {
-  /** The width of a gap; other runs take the width of what they draw. */
-  gapWidth: number;
   /** The size the run's glyphs, inline text, or pitch glyphs are drawn at. */
   fontSize: number;
   /** How far the run's baseline is raised; non-zero for glyph runs only. */
@@ -52,7 +52,6 @@ export interface InitialMartyriaPitchRunLayout {
   noteBaselineShift: number;
   primary: InitialMartyriaPitchGeometry | null;
   secondary: InitialMartyriaPitchGeometry | null;
-  clusterSeparatorWidth: number;
   /** The gap between the last note and the first trailing glyph group. */
   noteToTrailingWidth: number;
   /** The glue between trailing glyph groups. */

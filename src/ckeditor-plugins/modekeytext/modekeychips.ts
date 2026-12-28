@@ -15,6 +15,8 @@ import {
   type ModeKeyTextItem,
   type ModeKeyTextStyle,
 } from '@/models/ModeKeyContent';
+import { RICH_TEXT_DEFAULT_FONT_FAMILY } from '@/utils/fontConstants';
+import { fromRichTextFontFamilyModelValue } from '@/utils/fontFamily';
 import { fromRichTextFontSizeModelValue } from '@/utils/richTextFontSize';
 import { Unit } from '@/utils/Unit';
 
@@ -53,6 +55,13 @@ function fromModelAttributes(node: ModelNode) {
     if (typeof value === 'string') {
       style[property] = value;
     }
+  }
+  // Pasted text can carry a whole CSS list of families.
+  const fontFamily = fromRichTextFontFamilyModelValue(style.fontFamily);
+  if (fontFamily === RICH_TEXT_DEFAULT_FONT_FAMILY) {
+    delete style.fontFamily;
+  } else {
+    style.fontFamily = fontFamily;
   }
   const fontSize = fromRichTextFontSizeModelValue(node.getAttribute(FONT_SIZE));
   if (fontSize != null) {
@@ -162,21 +171,18 @@ function restoreChips(
   for (const node of unwanted) {
     writer.remove(node);
   }
+  const [firstKept] = kept.values();
   let previous: ModelElement | null = null;
-  for (const [index, kind] of expected.entries()) {
+  for (const kind of expected) {
     let chip = kept.get(kind);
     if (chip == null) {
       chip = writer.createElement(MODE_KEY_CHIP, {
         [MODE_KEY_CHIP_KIND]: kind,
       });
-      const next = expected
-        .slice(index + 1)
-        .map((nextKind) => kept.get(nextKind))
-        .find((element) => element != null);
       if (previous != null) {
         writer.insert(chip, previous, 'after');
-      } else if (next != null) {
-        writer.insert(chip, next, 'before');
+      } else if (firstKept != null) {
+        writer.insert(chip, firstKept, 'before');
       } else {
         writer.insert(chip, root, 'end');
       }
@@ -186,7 +192,7 @@ function restoreChips(
   return true;
 }
 
-/** Loads content without an undo step. */
+/** Loads content into a new editor, without an undo step. */
 export function setModeKeyEditorContent(
   model: Model,
   content: readonly ModeKeyContentItem[],
@@ -194,11 +200,7 @@ export function setModeKeyEditorContent(
 ) {
   model.enqueueChange({ isUndoable: false }, (writer) => {
     const root = model.document.getRoot()!;
-    for (const marker of [
-      ...model.markers.getMarkersGroup(HIDDEN_CHIP_MARKER),
-    ]) {
-      writer.removeMarker(marker);
-    }
+    // The post-fixer may already have put chips into the empty line.
     writer.remove(writer.createRangeIn(root));
     const hiddenChips: [ModeKeyChipKind, number][] = [];
     for (const item of content) {

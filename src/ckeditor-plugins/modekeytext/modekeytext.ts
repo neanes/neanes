@@ -33,8 +33,6 @@ import {
   MODE_KEY_TEXT_STYLE,
 } from './modekeychips';
 
-const HOME_KEY = 36;
-const END_KEY = 35;
 const CHIP_CLASS = 'neanes-ck-mode-key-chip';
 class ParagraphStyleCommand extends FontCommand {}
 
@@ -95,17 +93,11 @@ export default class ModeKeyText extends Plugin {
       model: MODE_KEY_CHIP,
       view: (element, { writer }) => {
         const chip = findChip(element);
-        const content = writer.createRawElement(
-          'span',
-          { class: `${CHIP_CLASS}-content` },
-          (host) => chip.render(host),
+        const content = writer.createRawElement('span', {}, (host) =>
+          chip.render(host),
         );
         return toWidget(
-          writer.createContainerElement(
-            'span',
-            { class: CHIP_CLASS, 'data-kind': chip.kind },
-            content,
-          ),
+          writer.createContainerElement('span', { class: CHIP_CLASS }, content),
           writer,
           { label: chip.label },
         );
@@ -412,8 +404,8 @@ export default class ModeKeyText extends Plugin {
 
   /** The end of the line that a key press moves the caret to, if any. */
   private getLineEdge(data: ViewDocumentKeyEventData) {
-    if (data.keyCode === HOME_KEY || data.keyCode === END_KEY) {
-      return data.keyCode === HOME_KEY ? 0 : 'end';
+    if (data.keyCode === keyCodes.home || data.keyCode === keyCodes.end) {
+      return data.keyCode === keyCodes.home ? 0 : 'end';
     }
     const isArrow =
       data.keyCode === keyCodes.arrowleft ||

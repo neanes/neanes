@@ -305,6 +305,8 @@ export interface ResolvedInitialMartyriaStyle {
    * and paints every music-font glyph, whatever the lettering.
    */
   primaryAppearance: InitialMartyriaAppearance;
+  /** The paragraph style primaryAppearance comes from. */
+  primaryParagraphStyleId: string;
   /** The score's paragraph styles, which text added to a mode key can use. */
   paragraphStyles: ParagraphStyle[];
   /**

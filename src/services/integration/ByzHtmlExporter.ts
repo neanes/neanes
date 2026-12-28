@@ -16,10 +16,15 @@ import {
   LineBreakType,
 } from '@/models/Element';
 import {
+  getModeKeyChipOrder,
   resolveAddedTextAppearance,
   resolveModeKeyInitialMartyriaStyle,
 } from '@/models/InitialMartyriaResolver';
 import type { InitialMartyriaAppearance } from '@/models/InitialMartyriaStyle';
+import {
+  type ModeKeyContentItem,
+  orderModeKeyContent,
+} from '@/models/ModeKeyContent';
 import { getModeKeyTrailingGlyphGroups } from '@/models/ModeKeys';
 import {
   isBarOnFthora,
@@ -51,6 +56,7 @@ import { fontCatalog } from '@/services/FontCatalog';
 import { fontService } from '@/services/FontService';
 import { getInitialMartyriaNeumeBaselineCorrection } from '@/services/InitialMartyriaPitchMeasurementService';
 import { GORTHMIKON, PELASTIKON } from '@/utils/constants';
+import { escapeHtmlAttribute } from '@/utils/escapeHtmlAttribute';
 import { resolveFontCss, resolveFontStyle } from '@/utils/fontStyle';
 import {
   FONT_VARIANT_CSS_NAMES,
@@ -83,29 +89,31 @@ type InitialMartyriaStyles = Pick<
   'initialMartyriaStyles' | 'defaultInitialMartyriaStyleId'
 >;
 
-interface ModeKeyAddedText {
-  beforeName: string;
-  beforeNote: string;
-  afterNote: string;
+/** What the text added to a mode key takes its look from. */
+interface ModeKeyTextStyles {
+  pageSetup: PageSetup;
+  paragraphStyles: ParagraphStyle[];
+  martyriaStyles: InitialMartyriaStyles;
 }
 
-function getTextCss(style: InitialMartyriaAppearance) {
+function getInlineTextCss(
+  style: Pick<
+    ResolvedParagraphStyle,
+    keyof InitialMartyriaAppearance | 'textDecoration'
+  >,
+) {
   const font = resolveFontStyle(style.fontFamily, style.fontStyle);
-  return {
-    'font-family': getFontFamilyWithFallback(font.cssFontFamily),
-    'font-size': `${Unit.toPt(style.fontSize)}pt`,
-    'font-weight': font.cssFontWeight,
-    'font-style': font.cssFontStyle,
-    color: style.color,
-    '-webkit-text-stroke-width': `${Unit.toPt(style.strokeWidth)}pt`,
-  };
-}
-
-function escapeHtml(text: string) {
-  return text
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;');
+  return [
+    `font-family: ${getFontFamilyWithFallback(font.cssFontFamily)};`,
+    `font-size: ${Unit.toPt(style.fontSize)}pt;`,
+    `font-weight: ${font.cssFontWeight};`,
+    `font-style: ${font.cssFontStyle};`,
+    ...fontVariantCssDeclarations(style),
+    `color: ${style.color};`,
+    `-webkit-text-stroke-width: ${Unit.toPt(style.strokeWidth)}pt;`,
+    `-webkit-text-stroke-color: ${style.strokeColor};`,
+    `text-decoration: ${style.textDecoration ?? 'none'};`,
+  ];
 }
 
 interface NeumeOffset {
@@ -824,13 +832,7 @@ export class ByzHtmlExporter {
           }
 
           result += this.exportModeKey(element as ModeKeyElement, indentation, {
-            addedText: this.exportModeKeyAddedText(
-              element as ModeKeyElement,
-              pageSetup,
-              paragraphStyles,
-              martyriaStyles,
-              indentation + 2,
-            ),
+            textStyles: { pageSetup, paragraphStyles, martyriaStyles },
           });
           break;
         case ElementType.ImageBox:
@@ -1413,24 +1415,15 @@ export class ByzHtmlExporter {
   }
 
   /**
-   * The added text of a mode key, by the part it follows. The mode name is
-   * always the Greek signature here, which has no separate mode sign.
+   * The line of a mode key with added text. The mode name is always the Greek
+   * signature here, which has no separate mode sign.
    */
-  private exportModeKeyAddedText(
+  private exportModeKeyLine(
     element: ModeKeyElement,
-    pageSetup: PageSetup,
-    paragraphStyles: ParagraphStyle[],
-    martyriaStyles: InitialMartyriaStyles,
+    content: readonly ModeKeyContentItem[],
+    { pageSetup, paragraphStyles, martyriaStyles }: ModeKeyTextStyles,
     indentation: number,
-  ): ModeKeyAddedText {
-    const text: ModeKeyAddedText = {
-      beforeName: '',
-      beforeNote: '',
-      afterNote: '',
-    };
-    if (element.content == null) {
-      return text;
-    }
+  ) {
     const resolvedStyle = resolveModeKeyInitialMartyriaStyle({
       element,
       paragraphStyles,
@@ -1445,45 +1438,42 @@ export class ByzHtmlExporter {
       ).initialMartyriaBaseline,
       glyphFontSize: pageSetup.neumeDefaultFontSize,
     });
-    let place: keyof ModeKeyAddedText = 'beforeName';
-    for (const item of element.content) {
+    const line = orderModeKeyContent(
+      content,
+      getModeKeyChipOrder(resolvedStyle.style.structure),
+    );
+    let inner = '';
+    for (const item of line) {
       if (item.kind === 'modeName') {
-        place = 'beforeNote';
+        inner += this.exportModeKeyName(element, indentation);
       } else if (item.kind === 'startingNote') {
-        place = 'afterNote';
+        inner += this.exportModeKeyNotes(element, indentation);
       } else if (item.kind === 'text' && item.text.trim() !== '') {
         const { appearance, underline } = resolveAddedTextAppearance(
           item,
           resolvedStyle,
         );
         const css = [
-          ...Object.entries({
-            position: 'relative',
-            top: `${-Unit.toPt(raise)}pt`,
-            'white-space': 'pre',
-            ...getTextCss(appearance),
-            'text-decoration': underline ? 'underline' : 'none',
-          }).map(([name, value]) => `${name}: ${value};`),
-          ...fontVariantCssDeclarations(appearance),
+          'position: relative;',
+          `top: ${-Unit.toPt(raise)}pt;`,
+          'white-space: pre;',
+          ...getInlineTextCss({
+            ...appearance,
+            textDecoration: underline ? 'underline' : null,
+          }),
         ]
           .join(' ')
           .replaceAll('"', "'");
         // The language of the text is not known, and it need not be Greek.
-        text[place] +=
-          `<span lang="" dir="auto" style="${css}">${escapeHtml(item.text)}</span\n${this.getIndentationString(indentation)}>`;
+        inner += `<span lang="" dir="auto" style="${css}">${escapeHtmlAttribute(item.text)}</span\n${this.getIndentationString(indentation)}>`;
       }
     }
-    return text;
+    return inner;
   }
 
   // BYZHTML's music fonts position marks on the original Greek glyphs.
-  private exportModeKeySignature(
-    element: ModeKeyElement,
-    indentation: number,
-    addedText?: ModeKeyAddedText,
-  ) {
-    let inner = addedText?.beforeName ?? '';
-    inner += this.exportNeume(ModeSign.Ekhos, indentation);
+  private exportModeKeyName(element: ModeKeyElement, indentation: number) {
+    let inner = this.exportNeume(ModeSign.Ekhos, indentation);
 
     if (element.isPlagal) {
       inner += this.exportNeume(ModeSign.Plagal, indentation);
@@ -1494,8 +1484,11 @@ export class ByzHtmlExporter {
     }
 
     inner += this.exportNeume(element.martyria, indentation);
-    inner += addedText?.beforeNote ?? '';
-    inner += this.exportNeume(element.note, indentation);
+    return inner;
+  }
+
+  private exportModeKeyNotes(element: ModeKeyElement, indentation: number) {
+    let inner = this.exportNeume(element.note, indentation);
     inner += this.exportNeume(
       element.fthoraAboveNote,
       indentation,
@@ -1516,7 +1509,6 @@ export class ByzHtmlExporter {
         inner += this.exportNeume(neume, indentation);
       }
     }
-    inner += addedText?.afterNote ?? '';
 
     return inner;
   }
@@ -1526,14 +1518,19 @@ export class ByzHtmlExporter {
     indentation: number,
     {
       embedded = false,
-      addedText,
-    }: { embedded?: boolean; addedText?: ModeKeyAddedText } = {},
+      textStyles,
+    }: { embedded?: boolean; textStyles?: ModeKeyTextStyles } = {},
   ) {
-    let inner = this.exportModeKeySignature(
-      element,
-      indentation + 2,
-      addedText,
-    );
+    let inner =
+      element.content == null || textStyles == null
+        ? this.exportModeKeyName(element, indentation + 2) +
+          this.exportModeKeyNotes(element, indentation + 2)
+        : this.exportModeKeyLine(
+            element,
+            element.content,
+            textStyles,
+            indentation + 2,
+          );
 
     let rightContainer = false;
 
@@ -1681,20 +1678,11 @@ export class ByzHtmlExporter {
   private getBeatNumberTextCss(paragraphStyles: ParagraphStyle[]) {
     const { beatNumberStyle: style } =
       this.getResolvedDefaultStyles(paragraphStyles);
-    const font = resolveFontStyle(style.fontFamily, style.fontStyle);
 
     return [
       'display: inline-block;',
       'transform: translateX(-50%);',
-      `font-family: ${getFontFamilyWithFallback(font.cssFontFamily)};`,
-      `font-size: ${Unit.toPt(style.fontSize)}pt;`,
-      `font-weight: ${font.cssFontWeight};`,
-      `font-style: ${font.cssFontStyle};`,
-      ...fontVariantCssDeclarations(style),
-      `color: ${style.color};`,
-      `-webkit-text-stroke-width: ${Unit.toPt(style.strokeWidth)}pt;`,
-      `-webkit-text-stroke-color: ${style.strokeColor};`,
-      `text-decoration: ${style.textDecoration ?? 'none'};`,
+      ...getInlineTextCss(style),
     ]
       .join(' ')
       .replaceAll('"', "'");

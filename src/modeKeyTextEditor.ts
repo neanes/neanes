@@ -13,10 +13,10 @@ import {
   UndoEditing,
 } from 'ckeditor5';
 
+import DisableWidgetTypeAround from './ckeditor-plugins/disablewidgettypearound/disablewidgettypearound';
 import FontStyle from './ckeditor-plugins/fontstyle/fontstyle';
 import ModeKeyText from './ckeditor-plugins/modekeytext/modekeytext';
 import NeanesFakeSelectionEditing from './ckeditor-plugins/richtextselection/richtextselection';
-import { DisableWidgetTypeAround } from './customEditor';
 
 /** The one-line editor for the text around an initial martyria's parts. */
 export default class ModeKeyTextEditor extends DecoupledEditor {}

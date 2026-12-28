@@ -231,10 +231,11 @@ import {
   resolveInitialMartyriaStyle,
   toInitialMartyriaAppearance,
 } from '@/models/InitialMartyriaResolver';
-import type {
-  InitialMartyriaAppearance,
-  InitialMartyriaStyle,
-  ResolvedInitialMartyriaRun,
+import {
+  getInitialMartyriaNoteAppearance,
+  type InitialMartyriaAppearance,
+  type InitialMartyriaStyle,
+  type ResolvedInitialMartyriaRun,
 } from '@/models/InitialMartyriaStyle';
 import {
   type ModeKeyChipKind,
@@ -256,6 +257,7 @@ import {
   glyphText,
 } from '@/services/InitialMartyriaPitchMeasurementService';
 import { LayoutService } from '@/services/LayoutService';
+import { toCssText } from '@/utils/cssText';
 import { deepEquals } from '@/utils/deepEquals';
 import { RICH_TEXT_DEFAULT_FONT_FAMILY } from '@/utils/fontConstants';
 import { getTextShapingCss } from '@/utils/initialMartyriaTextCss';
@@ -313,12 +315,9 @@ function hasParagraphStyle(id: string) {
   return props.paragraphStyles.some((style) => style.id === id);
 }
 
-const primaryStyleId = computed(() => {
-  const { style } = resolvedStyle.value;
-  return getInitialMartyriaLexicon(style.structure).usesGreekScript
-    ? style.greekParagraphStyleId
-    : style.paragraphStyleId;
-});
+const primaryStyleId = computed(
+  () => resolvedStyle.value.primaryParagraphStyleId,
+);
 const defaultStyleLabel = computed(() => {
   const label = t(($) => $.toolbar.richTextBox.default, { ns: 'toolbar' });
   const style = props.paragraphStyles.find(
@@ -419,8 +418,8 @@ function getRunAppearance(run: ResolvedInitialMartyriaRun) {
   if (run.kind === 'gap') {
     return primaryAppearance.value;
   }
-  return run.kind === 'startingPitch' && run.noteText != null
-    ? run.noteText.appearance
+  return run.kind === 'startingPitch'
+    ? getInitialMartyriaNoteAppearance(run)
     : run.appearance;
 }
 
@@ -461,25 +460,11 @@ function getChipRuns(kind: ModeKeyChipKind) {
   });
 }
 
-const chipLabels = computed<Record<ModeKeyChipKind, string>>(() => ({
-  modeName: t(($) => $.toolbar.initialMartyria.modeName, { ns: 'toolbar' }),
-  modeSign: t(($) => $.toolbar.initialMartyria.modeSign, { ns: 'toolbar' }),
-  startingNote: t(($) => $.toolbar.initialMartyria.startingNote, {
-    ns: 'toolbar',
-  }),
-}));
-
-const chips = computed(() =>
-  template.value.printed.map((kind) => ({ kind, runs: getChipRuns(kind) })),
-);
-
-function toEditorChip({
-  kind,
-  runs,
-}: (typeof chips.value)[number]): ModeKeyTextChip {
+function createEditorChip(kind: ModeKeyChipKind): ModeKeyTextChip {
+  const runs = getChipRuns(kind);
   return {
     kind,
-    label: chipLabels.value[kind],
+    label: t(($) => $.toolbar.initialMartyria[kind], { ns: 'toolbar' }),
     text: runs
       .filter((run) => run.isWord)
       .map((run) => run.text)
@@ -498,21 +483,16 @@ function toEditorChip({
   };
 }
 
-function getParagraphStyleCss(id: string) {
+function getParagraphStyleCssText(id: string) {
   if (!hasParagraphStyle(id)) {
     return null;
   }
   const style = resolveParagraphStyle(props.paragraphStyles, id);
-  const css = document.createElement('span').style;
-  Object.assign(css, getAppearanceCss(toInitialMartyriaAppearance(style)), {
-    textDecoration: style.textDecoration ?? '',
+  return toCssText({
+    ...getAppearanceCss(toInitialMartyriaAppearance(style)),
+    textDecoration: style.textDecoration ?? undefined,
   });
-  return css.cssText;
 }
-
-const direction = computed(
-  () => getInitialMartyriaLexicon(structure.value).direction,
-);
 
 function readContent(current: ModeKeyTextEditor) {
   // The editor keeps every part, so its content is always valid.
@@ -566,14 +546,17 @@ onMounted(async () => {
     licenseKey: 'GPL',
     language: {
       ui: i18next.language,
-      content: direction.value === 'rtl' ? 'ar' : 'en',
+      content:
+        getInitialMartyriaLexicon(structure.value).direction === 'rtl'
+          ? 'ar'
+          : 'en',
     },
     root: {
       label: t(($) => $.dialog.initialMartyriaText.title, { ns: 'dialog' }),
     },
     modeKeyText: {
-      chips: chips.value.map(toEditorChip),
-      getParagraphStyleCss,
+      chips: template.value.printed.map(createEditorChip),
+      getParagraphStyleCss: getParagraphStyleCssText,
     },
   };
   const created = await ModeKeyTextEditor.create(host, config);

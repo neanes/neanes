@@ -26,7 +26,10 @@ import {
   rederiveSections,
   spliceMeasures,
 } from './MeasureDerivation';
-import { numbersStartMeasures } from './MeasureNumbers';
+import {
+  numbersStartMeasures,
+  withoutAutomaticNumbers,
+} from './MeasureNumbers';
 import type { BarAnalysis } from './NumberedMeasures';
 
 // The pass that runs before every layout: it derives the measures, the bars'
@@ -114,6 +117,7 @@ export function isBoundaryUnchanged(
 export const barStyleKeys = [
   'barStylePreset',
   'barPrintBeatNumbers',
+  'barAutomaticNumbers',
   'barHeight',
   'barLineBreak',
   'barMartyriaPlacement',
@@ -145,6 +149,8 @@ interface BarState {
  * applyBarSlots for a staff and the alternate lines of its notes.
  * Returns the staff's elements whose drawn bars changed, counting a note
  * whose alternate line changed. See applyBarSlots for `breakChanges`.
+ * Alternate lines get no automatic numbers: one often covers part of a measure
+ * that the staff already numbers.
  */
 export function applyStaffBarSlots(
   { elements, startBar }: BarList,
@@ -159,11 +165,12 @@ export function applyStaffBarSlots(
     startBar,
     breakChanges,
   );
+  const alternateStyle = withoutAutomaticNumbers(pickBarStyle(style));
   for (const note of caches.get(elements)!.alternateNotes) {
     for (const alternateLine of note.alternateLines) {
       const lineChanged = applyBarSlots(
         alternateLine.elements,
-        style,
+        alternateStyle,
         undefined,
         alternateLine.startBar,
       );

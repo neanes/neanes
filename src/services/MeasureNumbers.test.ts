@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  BarAutomaticNumbers,
   BarHeight,
   BarMeasureSides,
   BarRole,
@@ -13,10 +14,15 @@ import {
   NoteElement,
   TextBoxElement,
 } from '@/models/Element';
-import { MeasureBar, MeasureNumber, QuantitativeNeume } from '@/models/Neumes';
+import {
+  GorgonNeume,
+  MeasureBar,
+  MeasureNumber,
+  QuantitativeNeume,
+} from '@/models/Neumes';
 import { PageSetup } from '@/models/PageSetup';
 
-import { applyBarSlots } from './BarPass';
+import { applyBarSlots, applyStaffBarSlots } from './BarPass';
 import { deriveMeasures } from './MeasureDerivation';
 import type { MeasureNumberStyle } from './MeasureNumbers';
 import {
@@ -48,16 +54,19 @@ function pageSetup(overrides: Partial<PageSetup>) {
 const SIMONOS_PETRAS = {
   barStylePreset: BarStylePreset.SimonosPetras,
   barPrintBeatNumbers: true,
+  barAutomaticNumbers: BarAutomaticNumbers.Off,
 };
 
 const KARAS = {
   barStylePreset: BarStylePreset.Karas,
   barPrintBeatNumbers: true,
+  barAutomaticNumbers: BarAutomaticNumbers.Off,
 };
 
 const NONE = {
   barStylePreset: BarStylePreset.None,
   barPrintBeatNumbers: true,
+  barAutomaticNumbers: BarAutomaticNumbers.Off,
 };
 
 function drawn(elements: ScoreElement[], style: MeasureNumberStyle) {
@@ -176,6 +185,177 @@ describe('getDrawnMeasureNumbers', () => {
       MeasureNumber.Two,
       null,
     ]);
+  });
+});
+
+describe('automatic numbers', () => {
+  const { MoreThanFour, OtherThanFour } = BarAutomaticNumbers;
+  const { Two, Three, Four, Five, Six, Seven, Nine, Twelve } = MeasureNumber;
+
+  function automatic(barAutomaticNumbers: BarAutomaticNumbers) {
+    return { ...KARAS, barAutomaticNumbers };
+  }
+
+  // A measure of one-beat neumes that ends with a bar.
+  function measure(beats: number) {
+    return Array.from({ length: beats }, (_, i) => n({ bar: i === beats - 1 }));
+  }
+
+  it.each([
+    [1, null, null],
+    [2, null, Two],
+    [3, null, Three],
+    [4, null, null],
+    [5, Five, Five],
+    [6, Six, Six],
+    [7, Seven, Seven],
+    [9, Nine, Nine],
+    [12, Twelve, Twelve],
+    [13, null, null],
+  ])('number a measure of %i beats', (beats, moreThanFour, otherThanFour) => {
+    const rest = Array(beats - 1).fill(null);
+    expect(drawn(measure(beats), automatic(MoreThanFour))).toEqual([
+      moreThanFour,
+      ...rest,
+    ]);
+    expect(drawn(measure(beats), automatic(OtherThanFour))).toEqual([
+      otherThanFour,
+      ...rest,
+    ]);
+    expect(drawn(measure(beats), KARAS)).toEqual([null, ...rest]);
+  });
+
+  it('count the whole of a subdivided measure', () => {
+    const elements = measure(6);
+    elements[3].barAfter = createBar(BarRole.Subdivision);
+
+    expect(drawn(elements, automatic(MoreThanFour))).toEqual([
+      Six,
+      ...Array(5).fill(null),
+    ]);
+  });
+
+  it('are not drawn for a fraction of a beat', () => {
+    const elements = measure(5);
+    elements[4].barAfter = null;
+    const split = n({ bar: true });
+    split.gorgonNeume = GorgonNeume.Gorgon_Top;
+    elements.push(split);
+    // The gorgon takes half a beat, and another half from the neume before.
+    expect(drawn(elements, automatic(OtherThanFour))[0]).toBe(Five);
+
+    elements[4].barAfter = createBar(BarRole.MeasureEdge);
+    expect(drawn(elements, automatic(OtherThanFour))).toEqual(
+      Array(6).fill(null),
+    );
+  });
+
+  it('wait for the bar at the end of the measure', () => {
+    const elements = [...measure(4), n(), n(), n(), n(), n()];
+    const style = automatic(OtherThanFour);
+    expect(drawn(elements, style)).toEqual(Array(9).fill(null));
+
+    elements[8].barAfter = createBar(BarRole.MeasureEdge);
+    expect(drawn(elements, style)[4]).toBe(Five);
+  });
+
+  it.each([0, 2, 4])('give way to a typed number on neume %i', (typed) => {
+    const elements = [...measure(5), ...measure(6)];
+    elements[typed].measureNumber = Two;
+
+    const expected = Array(11).fill(null);
+    expected[typed] = Five;
+    expected[5] = Six;
+    expect(drawn(elements, automatic(MoreThanFour))).toEqual(expected);
+  });
+
+  it('leave a typed number on a measure of 4 beats', () => {
+    const elements = measure(4);
+    elements[0].measureNumber = Two;
+
+    expect(drawn(elements, automatic(MoreThanFour))[0]).toBe(Four);
+  });
+
+  it('go on the neume holding the bar that starts the measure', () => {
+    const hyporoe = n();
+    hyporoe.quantitativeNeume = QuantitativeNeume.Hyporoe;
+    hyporoe.barInside = createBar(BarRole.MeasureEdge);
+    const elements = [n(), n(), n(), hyporoe, ...measure(4)];
+
+    // Its second note and the four after it.
+    const numbers = drawn(elements, automatic(MoreThanFour));
+    expect(numbers[3]).toBe(Five);
+    expect(numbers.filter((number) => number != null)).toHaveLength(1);
+  });
+
+  it('do not depend on which part of a measure is redone', () => {
+    const elements = [...measure(5), ...measure(6)];
+    elements[8].measureNumber = Two;
+    elements.forEach((element, index) => (element.index = index));
+    const style = automatic(OtherThanFour);
+    const derivation = deriveMeasures({ elements, startBar: null }, style);
+    const all = getDrawnMeasureNumbers(elements, derivation, style);
+
+    for (let from = 0; from < elements.length; from++) {
+      for (let to = from; to <= elements.length; to++) {
+        const part = getDrawnMeasureNumbers(
+          elements,
+          derivation,
+          style,
+          from,
+          to,
+        );
+        expect(part).toEqual(
+          new Map(
+            [...all].filter(([{ index }]) => index >= from && index < to),
+          ),
+        );
+      }
+    }
+  });
+
+  it('are ignored in the other styles', () => {
+    for (const style of [SIMONOS_PETRAS, NONE]) {
+      expect(
+        drawn(measure(5), { ...style, barAutomaticNumbers: OtherThanFour }),
+      ).toEqual(Array(5).fill(null));
+    }
+  });
+
+  it('are not written onto neumes when counting stops', () => {
+    const elements = [...measure(5), ...measure(6), ...measure(7)];
+    elements[5].measureNumber = Two;
+
+    for (const next of [NONE, SIMONOS_PETRAS]) {
+      const changes = getCountedMeasureNumbers(
+        { elements, startBar: null },
+        automatic(OtherThanFour),
+        next,
+      );
+      expect(
+        changes.map(({ note, measureNumber }) => [note, measureNumber]),
+      ).toEqual([[elements[5], Six]]);
+    }
+  });
+
+  it('are not drawn on alternate lines, and need no number', () => {
+    const elements = measure(5);
+    const alternate = new AlternateLineElement();
+    alternate.elements = measure(3);
+    elements[0].alternateLines = [alternate];
+    const uncounted = measure(13);
+    const all = [...elements, ...uncounted];
+
+    applyStaffBarSlots(
+      { elements: all, startBar: null },
+      pageSetup(automatic(OtherThanFour)),
+    );
+
+    expect(elements[0].drawnMeasureNumber).toBe(Five);
+    for (const element of alternate.elements) {
+      expect((element as NoteElement).drawnMeasureNumber).toBeNull();
+    }
+    expect(all.some((note) => note.needsMeasureNumber)).toBe(false);
   });
 });
 

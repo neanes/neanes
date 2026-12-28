@@ -1,4 +1,5 @@
 import {
+  BarAutomaticNumbers,
   BarHeight,
   BarLineBreak,
   BarMartyriaPlacement,
@@ -32,6 +33,7 @@ export type BarStyleSettings = Pick<
   | 'barHeight'
   | 'barMeasureSides'
   | 'barPrintBeatNumbers'
+  | 'barAutomaticNumbers'
   | 'barMartyriaPlacement'
   | 'barMartyriaIncludesRightAligned'
   | 'barLineBreak'
@@ -57,7 +59,10 @@ const barStylePresets: Record<
     BarStylePreset.None,
     Pick<
       BarStyleOptions,
-      'barMeasureSides' | 'barPrintBeatNumbers' | 'barLineBreak'
+      | 'barMeasureSides'
+      | 'barPrintBeatNumbers'
+      | 'barAutomaticNumbers'
+      | 'barLineBreak'
     >
   > = {
   // Bars are marks only: no measures are derived. A bar at a line break is
@@ -65,6 +70,7 @@ const barStylePresets: Record<
   [BarStylePreset.None]: {
     barMeasureSides: BarMeasureSides.End,
     barPrintBeatNumbers: true,
+    barAutomaticNumbers: BarAutomaticNumbers.Off,
     barLineBreak: BarLineBreak.Both,
   },
   // Only unusual measures are marked, with a beat number and a full bar at
@@ -73,6 +79,7 @@ const barStylePresets: Record<
     barHeight: BarHeight.Full,
     barMeasureSides: BarMeasureSides.End,
     barPrintBeatNumbers: true,
+    barAutomaticNumbers: BarAutomaticNumbers.Off,
     barMartyriaPlacement: BarMartyriaPlacement.After,
     barMartyriaIncludesRightAligned: false,
     barLineBreak: BarLineBreak.End,
@@ -82,6 +89,7 @@ const barStylePresets: Record<
     barHeight: BarHeight.Half,
     barMeasureSides: BarMeasureSides.Both,
     barPrintBeatNumbers: true,
+    barAutomaticNumbers: BarAutomaticNumbers.Off,
     barMartyriaPlacement: BarMartyriaPlacement.Above,
     barMartyriaIncludesRightAligned: false,
     barLineBreak: BarLineBreak.Both,
@@ -91,7 +99,8 @@ const barStylePresets: Record<
 /**
  * The options the user can choose in each style (see PageSetupDialog). Beat
  * numbers can be hidden only where typed numbers start measures
- * (numbersStartMeasures); elsewhere they always draw. Karas does not offer
+ * (numbersStartMeasures); elsewhere they always draw. They can be automatic
+ * only where they are counted (beatNumbersAreCounted). Karas does not offer
  * the sides of a measure: every stretch is a measure there, so each bar both
  * ends and starts one.
  */
@@ -109,6 +118,7 @@ export const barStyleOptionKeys: Record<
     'barLineBreak',
   ],
   [BarStylePreset.Karas]: [
+    'barAutomaticNumbers',
     'barHeight',
     'barMartyriaPlacement',
     'barMartyriaIncludesRightAligned',
@@ -130,6 +140,7 @@ export function getBarStyle(pageSetup: BarStyleSettings): BarStyleSettings {
     barHeight: pageSetup.barHeight,
     barMeasureSides: pageSetup.barMeasureSides,
     barPrintBeatNumbers: pageSetup.barPrintBeatNumbers,
+    barAutomaticNumbers: pageSetup.barAutomaticNumbers,
     barMartyriaPlacement: pageSetup.barMartyriaPlacement,
     barMartyriaIncludesRightAligned: pageSetup.barMartyriaIncludesRightAligned,
     barLineBreak: pageSetup.barLineBreak,
@@ -208,6 +219,7 @@ const barStyleOptionIsValid: {
   barHeight: (value) => isEnumValue(BarHeight, value),
   barMeasureSides: (value) => isEnumValue(BarMeasureSides, value),
   barPrintBeatNumbers: (value) => typeof value === 'boolean',
+  barAutomaticNumbers: (value) => isEnumValue(BarAutomaticNumbers, value),
   barMartyriaPlacement: (value) => isEnumValue(BarMartyriaPlacement, value),
   barMartyriaIncludesRightAligned: (value) => typeof value === 'boolean',
   barLineBreak: (value) => isEnumValue(BarLineBreak, value),

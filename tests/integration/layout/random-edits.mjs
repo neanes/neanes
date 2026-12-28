@@ -1617,6 +1617,8 @@ if (values.incremental && !replay) {
         barStylePreset: 'Karas',
         barMartyriaPlacement,
         barMartyriaIncludesRightAligned: true,
+        barAutomaticNumbers:
+          barMartyriaPlacement === 'Above' ? 'MoreThanFour' : 'OtherThanFour',
       },
     })),
     {

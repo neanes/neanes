@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Bar } from '@/models/Bar';
-import { BarHeight, BarRole, BarStylePreset, createBar } from '@/models/Bar';
+import {
+  BarAutomaticNumbers,
+  BarHeight,
+  BarRole,
+  BarStylePreset,
+  createBar,
+} from '@/models/Bar';
 import type { ScoreElement } from '@/models/Element';
 import { MartyriaElement, NoteElement } from '@/models/Element';
 import { MeasureNumber, QuantitativeNeume } from '@/models/Neumes';
@@ -75,6 +81,7 @@ function paste(
     barStylePreset: preset,
     barHeight: BarHeight.Full,
     barPrintBeatNumbers: true,
+    barAutomaticNumbers: BarAutomaticNumbers.Off,
   });
   applyBarChanges(bars);
   for (const { note, measureNumber } of numbers) {
@@ -146,6 +153,7 @@ describe('getOverwriteChanges', () => {
         barStylePreset: BarStylePreset.None,
         barHeight: BarHeight.Full,
         barPrintBeatNumbers: true,
+        barAutomaticNumbers: BarAutomaticNumbers.Off,
       }).bars,
     ).toHaveLength(1);
   });

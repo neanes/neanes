@@ -143,6 +143,11 @@ at the end. A stored bar before the number's beats run out ends the measure
 there, with a warning in the editor. Without a number, two such bars mark a
 measure whose beats are drawn if they are a whole 2 to 12.
 
+In Karas, the page setup field `barAutomaticNumbers` (`Off`, `MoreThanFour` or
+`OtherThanFour`) also draws the count of unusual measures on their first note.
+These numbers are only drawn: notes do not report them as `measureNumber`. A
+`measureNumber` on any note of a measure replaces its automatic number.
+
 Layout moves a drawn number left when it would touch its own neume or marks,
 except in Melkite RTL scores. Setting `measureNumberOffsetX` or
 `measureNumberOffsetY` (in em of the neume size, from the number's usual place)

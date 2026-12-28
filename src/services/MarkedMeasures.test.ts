@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { Bar } from '@/models/Bar';
 import {
+  BarAutomaticNumbers,
   BarHeight,
   BarMeasureSides,
   BarRole,
@@ -39,6 +40,7 @@ import {
 const style = {
   barStylePreset: BarStylePreset.SimonosPetras,
   barPrintBeatNumbers: true,
+  barAutomaticNumbers: BarAutomaticNumbers.Off,
 };
 
 // "x" a neume, "e" one with a split point, "M" a martyria, "S" a section

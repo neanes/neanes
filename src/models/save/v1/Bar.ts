@@ -38,6 +38,13 @@ export enum BarMartyriaPlacement {
   After = 'After',
 }
 
+/** Which measures get a beat number automatically (Karas). */
+export enum BarAutomaticNumbers {
+  Off = 'Off',
+  MoreThanFour = 'MoreThanFour',
+  OtherThanFour = 'OtherThanFour',
+}
+
 // A boundary saved on the element it follows (barAfter) or on the neume whose
 // split point it sits at (barInside). Optional fields at their defaults are
 // omitted.

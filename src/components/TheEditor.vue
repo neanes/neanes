@@ -11307,7 +11307,7 @@ function createDefaultScore() {
     );
 
     if (paragraphStylesDefault) {
-      score.paragraphStyles = SaveService.LoadParagraphStyles_v1(
+      score.paragraphStyles = SaveService.LoadParagraphStylesDefault_v1(
         JSON.parse(paragraphStylesDefault),
         defaultParagraphStyles,
       );

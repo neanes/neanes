@@ -1514,9 +1514,12 @@ export class ModeKeyElement extends ScoreElement {
   public gorgonAboveQuantitativeNeumeRight2: GorgonNeume | null = null;
   public quantitativeNeumeAboveNote: ModeSign | null = null;
   public quantitativeNeumeAboveNote2: ModeSign | null = null;
-  // Typography overrides on top of the initial martyria style; null inherits.
+  // Typography overrides on top of the initial martyria style; null inherits
+  // unless noted.
   public color: string | null = null;
   public fontSize: number | null = null;
+  // undefined inherits; null is the font's own line height.
+  public lineHeight: number | null | undefined = undefined;
   public strokeWidth: number | null = null;
   public bpm: number = 120;
   /** The element's own initial martyria style; null follows the score's. */
@@ -1646,6 +1649,7 @@ export class ModeKeyElement extends ScoreElement {
       gorgonAboveQuantitativeNeumeRight2:
         this.gorgonAboveQuantitativeNeumeRight2,
       fontSize: this.fontSize,
+      lineHeight: this.lineHeight,
       strokeWidth: this.strokeWidth,
       marginBottom: this.marginBottom,
       marginTop: this.marginTop,
@@ -1659,6 +1663,7 @@ export class ModeKeyElement extends ScoreElement {
   public getParagraphStyleOverrides(): ParagraphStyleOverrides {
     return {
       fontSize: this.fontSize ?? undefined,
+      lineHeight: this.lineHeight,
       color: this.color ?? undefined,
       strokeWidth: this.strokeWidth ?? undefined,
     };

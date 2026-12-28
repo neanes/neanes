@@ -22,7 +22,7 @@
       :initial-martyria-styles="initialMartyriaStyles"
       :default-initial-martyria-style-id="defaultInitialMartyriaStyleId"
       id-prefix="properties-embedded-mode-key"
-      rich-text-portal
+      embedded
       @update="update"
       @open-style-dialog="emit('open-style-dialog')"
       @update:style-selector-open="emit('update:style-selector-open', $event)"

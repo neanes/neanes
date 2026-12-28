@@ -106,7 +106,7 @@ To make a setting follow the parent again, turn its switch off.
 The formatting panel includes controls for:
 
 - **Font:** family, style, and size
-- **Paragraph layout:** alignment and line height
+- **Paragraph layout:** alignment and line height. For a standalone initial martyria, the line height sets its [height](/guide/initial-martyria.html#set-the-height)
 - **Text appearance:** decoration, color, and outline
 - **Case:** small caps and all small caps
 - **Numbers:** lining or oldstyle figures, tabular or proportional spacing, fractions, slashed zero, and ordinals

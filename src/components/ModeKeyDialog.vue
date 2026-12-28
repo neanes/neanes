@@ -67,11 +67,13 @@
               >
                 <ItemContent class="items-start">
                   <div class="mode-key-preview w-full px-2 py-1">
-                    <ModeKey
-                      class="!w-auto !border-0 [--zoom:1]"
-                      :element="template"
-                      :page-setup="pageSetup"
-                    />
+                    <div :style="template.previewPadding">
+                      <ModeKey
+                        class="!w-auto !border-0 [--zoom:1]"
+                        :element="template"
+                        :page-setup="pageSetup"
+                      />
+                    </div>
                   </div>
                   <ItemDescription>
                     {{ $t(template.descriptionSelector, { ns: 'model' }) }}
@@ -154,6 +156,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useResolvedInitialMartyriaStyle } from '@/composables/useResolvedInitialMartyriaStyle';
 import { ModeKeyElement, TextBoxAlignment } from '@/models/Element';
 import type { InitialMartyriaStyle } from '@/models/InitialMartyriaStyle';
+import { getModeKeyInkOverflow } from '@/models/ModeKeyLineBox';
 import { modeKeyTemplates } from '@/models/ModeKeys';
 import type { ModelSelector } from '@/models/NeumeI18nMappings';
 import type { PageSetup } from '@/models/PageSetup';
@@ -252,27 +255,30 @@ const modeKeyTemplatesForSelectedMode = computed(() => {
 });
 
 function getModeKeyTemplatesForMode(mode: number) {
-  const elements = modeKeyTemplates
+  return modeKeyTemplates
     .filter((x) => x.mode === mode)
-    .map((x) =>
-      Object.assign(
-        ModeKeyElement.createFromTemplate(
-          x,
-          useOptionalDiatonicFthoras.value,
-          TextBoxAlignment.Left,
-        ),
-        {
-          descriptionSelector: x.description,
-          initialMartyriaStyleId: props.element.initialMartyriaStyleId,
+    .map((x) => {
+      const element = ModeKeyElement.createFromTemplate(
+        x,
+        useOptionalDiatonicFthoras.value,
+        TextBoxAlignment.Left,
+      );
+      const geometry = LayoutService.layoutModeKey(
+        element,
+        props.pageSetup,
+        resolvedStyle.value,
+      );
+      const overflow = getModeKeyInkOverflow(geometry);
+
+      return Object.assign(element, {
+        descriptionSelector: x.description,
+        initialMartyriaStyleId: props.element.initialMartyriaStyleId,
+        previewPadding: {
+          paddingTop: `${overflow.top}px`,
+          paddingBottom: `${overflow.bottom}px`,
         },
-      ),
-    );
-
-  for (const element of elements) {
-    LayoutService.layoutModeKey(element, props.pageSetup, resolvedStyle.value);
-  }
-
-  return elements;
+      });
+    });
 }
 
 selectMode(props.element.mode);

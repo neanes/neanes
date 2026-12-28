@@ -385,4 +385,17 @@ describe('Element clipboard and paragraph-style overrides', () => {
       ).toBe(2.25);
     },
   );
+
+  it('distinguishes inherited, normal, and numeric mode key line heights', () => {
+    const element = new ModeKeyElement();
+
+    expect(element.getParagraphStyleOverrides().lineHeight).toBeUndefined();
+
+    for (const lineHeight of [null, 1.5]) {
+      element.lineHeight = lineHeight;
+
+      expect(element.getParagraphStyleOverrides().lineHeight).toBe(lineHeight);
+      expect((element.clone() as ModeKeyElement).lineHeight).toBe(lineHeight);
+    }
+  });
 });

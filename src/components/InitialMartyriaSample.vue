@@ -3,7 +3,11 @@
     ref="frame"
     class="initial-martyria-sample flex w-full"
     :class="justifyClasses[align]"
-    :style="{ '--zoom': zoom }"
+    :style="{
+      '--zoom': zoom,
+      paddingTop: withZoom(sample.inkOverflow.top),
+      paddingBottom: withZoom(sample.inkOverflow.bottom),
+    }"
     aria-hidden="true"
   >
     <ModeKey
@@ -22,10 +26,12 @@ import { useResizeObserver } from '@/composables/useResizeObserver';
 import { ModeKeyElement, TextBoxAlignment } from '@/models/Element';
 import { resolveInitialMartyriaStyleAppearances } from '@/models/InitialMartyriaResolver';
 import type { InitialMartyriaStyle } from '@/models/InitialMartyriaStyle';
+import { getModeKeyInkOverflow } from '@/models/ModeKeyLineBox';
 import { modeKeyTemplates } from '@/models/ModeKeys';
 import type { PageSetup } from '@/models/PageSetup';
 import type { ParagraphStyle } from '@/models/ParagraphStyle';
 import { LayoutService } from '@/services/LayoutService';
+import { withZoom } from '@/utils/withZoom';
 
 /**
  * One initial martyria rendered for a mode key template, exactly as the
@@ -86,6 +92,7 @@ const sample = computed(() => {
     element,
     fontSize: element.computedFontSize,
     width: geometry.width,
+    inkOverflow: getModeKeyInkOverflow(geometry),
   };
 });
 

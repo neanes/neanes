@@ -617,6 +617,12 @@ function getPitchTrailingGlueStyle(runLayout: InitialMartyriaRunLayout) {
   outline: none;
 }
 
+/* The line boxes inside can be taller than the mode key. Only its own box takes
+   clicks, so that they do not cover the element above. */
+.mode-key-container:not(.embedded) > * {
+  pointer-events: none;
+}
+
 .right-container {
   line-height: 0;
   position: absolute;

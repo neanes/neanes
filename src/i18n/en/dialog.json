@@ -97,6 +97,7 @@
     "languageFontNoteDescription": "{{font}}, included with Neanes, supports Church Slavonic text.",
     "useLanguageFont": "Use {{font}}",
     "languageParagraphStyleName": "{{style}} ({{language}})",
+    "lineHeightParagraphStyleName": "{{style}} (Initial Martyria)",
     "setAsDefault": "Set as default",
     "deleteTitle": "Delete \"{{name}}\"?",
     "replacementStyle": "Use instead",

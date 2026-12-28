@@ -18,6 +18,7 @@ import type {
   DropCapElement,
   ImageBoxElement,
   MartyriaElement,
+  ModeKeyElement,
   RichTextBoxElement,
   RichTextFootnoteMarker,
   TempoElement,
@@ -34,7 +35,6 @@ import {
   isTieNeume,
   LineBreakType,
   MeasureBreak,
-  ModeKeyElement,
   NoteElement,
   ScoreElement,
 } from '@/models/Element';
@@ -74,6 +74,7 @@ import type {
   LayoutDiagnosticsOptions,
   LineLayoutDiagnostics,
 } from '@/models/LayoutDiagnostics';
+import { getModeKeyLineBox } from '@/models/ModeKeyLineBox';
 import {
   isBarOnFthora,
   isMeasureBarAboveVariant,
@@ -199,7 +200,6 @@ import {
 import { numbersAreHidden } from './MeasureNumbers';
 import type { MelismaSyllables } from './MelismaHelperGreek';
 import { MelismaHelperGreek } from './MelismaHelperGreek';
-import { ModeKeyMetricsService } from './ModeKeyMetricsService';
 import { buildContentPages } from './rendering/buildContentPages';
 import {
   type InkBounds,
@@ -4325,8 +4325,9 @@ export class LayoutService {
   /**
    * Writes the typography and geometry a mode key renders with onto the
    * element, and returns the geometry for callers that also need its width.
-   * Standalone keys share a compact allocation; embedded keys retain their
-   * native font/ink allocation for the surrounding inline formatting context.
+   * Standalone keys take the height of their line height; embedded keys
+   * retain their native font/ink allocation for the surrounding inline
+   * formatting context.
    */
   public static layoutModeKey(
     element: ModeKeyElement,
@@ -4351,28 +4352,14 @@ export class LayoutService {
     );
 
     if (!embedded) {
-      const metrics = ModeKeyMetricsService.getMetrics(
-        {
-          resolvedStyle,
-          neumeFontFamily: element.computedFontFamily,
-          accessoryFontSize: geometry.layout.accessory.fontSize,
-          accessoryBaselineOffset: geometry.layout.accessory.baselineOffset,
-          tempoStrokeWidth: pageSetup.tempoDefaultStrokeWidth,
-        },
-        (template, optional) => {
-          const sample = ModeKeyElement.createFromTemplate(template, optional);
-          sample.computedFontFamily = element.computedFontFamily;
-          sample.computedFontSize = primaryAppearance.fontSize;
-          return this.getInitialMartyriaGeometry(
-            sample,
-            pageSetup,
-            resolvedStyle,
-            getFontMetrics,
-          ).layout.inkBounds;
-        },
+      Object.assign(
+        geometry,
+        getModeKeyLineBox(
+          resolvedStyle.lineHeight,
+          primaryAppearance.fontSize,
+          getFontMetrics(resolveFontCss(primaryAppearance)),
+        ),
       );
-      geometry.top = -metrics.ascent;
-      geometry.bottom = metrics.descent;
     }
 
     element.computedNeumeFontSize = geometry.neumeFontSize;

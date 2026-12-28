@@ -383,8 +383,9 @@
       :initial-martyria-styles="initialMartyriaStyles"
       :default-initial-martyria-style-id="defaultInitialMartyriaStyleId"
       @update="updateModeKeyAttributes"
-      @update:style-selector-open="onModeKeySelectorOpenChanged"
-      @update:tempo-selector-open="onModeKeySelectorOpenChanged"
+      @update:style-selector-open="onNeumeControlOpenChanged"
+      @update:color-picker-open="onNeumeControlOpenChanged"
+      @update:tempo-selector-open="onNeumeControlOpenChanged"
       @open-selector="openModeKeySelector"
       @open-style-dialog="emit('open-initial-martyria-style-dialog')"
     />
@@ -638,6 +639,7 @@
           history-key="richTextNeumeColorPicker_presetColors"
           rich-text-portal
           @update:model-value="updateNeumeAttributes({ color: $event })"
+          @update:open="onNeumeControlOpenChanged"
         />
       </Field>
     </PaneSection>
@@ -827,7 +829,7 @@ function openModeKeySelector() {
   }
 }
 
-function onModeKeySelectorOpenChanged(isOpen: boolean) {
+function onNeumeControlOpenChanged(isOpen: boolean) {
   if (isOpen) {
     beginSelectionGuard(props.element);
   } else {
@@ -837,7 +839,8 @@ function onModeKeySelectorOpenChanged(isOpen: boolean) {
 
 // Keep the editor logically focused while focus is in this panel or the shared
 // dropdown portal, and show the selection marker while a styling control is
-// engaged. Neume-attribute controls rely on the focus zone alone (no marker).
+// engaged. Apart from the color picker, neume-attribute controls rely on the
+// focus zone alone (no marker).
 const panelRoot = ref<HTMLElement | null>(null);
 attachFocusZone(() => props.element, panelRoot);
 

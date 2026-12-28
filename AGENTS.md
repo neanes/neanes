@@ -20,6 +20,7 @@ Enable the pinned npm first with `corepack enable npm`.
 - `npm run test:integration:mcp` - run self-launching Electron MCP scenarios after `npx vite build`; append `-- --list` to list scenarios.
 - `npm run test:integration:rendering` - run real Electron PDF, PNG, and print-preparation checks after `npx vite build`.
 - `npm run test:integration:saving` - run editor save/recovery checks with a disposable Vite/Electron instance (POSIX desktop session required).
+- `npm run test:integration:silent` - run real Electron silent export checks after `npx vite build`.
 - `npm run test:integration:layout` - build with `VITE_LAYOUT_VERIFY_ENABLED=true`, then drive real edits in disposable Electron instances and fail if any interactive layout differs from a fresh full layout.
 - Integration test setup and fixtures are documented in `tests/README.md`.
 - Single test file: `npx vitest run src/services/LayoutService.test.ts`

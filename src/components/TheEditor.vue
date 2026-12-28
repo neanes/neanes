@@ -6986,6 +6986,10 @@ async function load() {
   if (openWorkspaceResults.silentPdf) {
     for (const file of openWorkspaceResults.files.filter((x) => x.success)) {
       if (!openScore(file)) {
+        await ipcService.reportSilentOpenFailure({
+          filePath: file.filePath,
+          errorMessage: file.errorMessage,
+        });
         continue;
       }
       await onFileMenuExportAsPdf();
@@ -6996,6 +7000,10 @@ async function load() {
   if (openWorkspaceResults.silentHtml) {
     for (const file of openWorkspaceResults.files.filter((x) => x.success)) {
       if (!openScore(file)) {
+        await ipcService.reportSilentOpenFailure({
+          filePath: file.filePath,
+          errorMessage: file.errorMessage,
+        });
         continue;
       }
       await onFileMenuExportAsHtml();
@@ -7011,6 +7019,10 @@ async function load() {
       options.includeTextBoxes =
         openWorkspaceResults.silentLatexIncludeTextBoxes ?? false;
       if (!openScore(file)) {
+        await ipcService.reportSilentOpenFailure({
+          filePath: file.filePath,
+          errorMessage: file.errorMessage,
+        });
         continue;
       }
       await nextTick();
@@ -11370,6 +11382,7 @@ function openScore(args: FileMenuOpenScoreArgs) {
   } catch (error) {
     // Later passes over the same open results skip this file.
     args.success = false;
+    args.errorMessage = error instanceof Error ? error.message : String(error);
     showOpenFailedToast(error);
     return false;
   }

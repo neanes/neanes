@@ -14,52 +14,33 @@
         <span class="block size-full rounded-sm" :style="colorStyle" />
       </Button>
     </PopoverTrigger>
-    <component
-      :is="popoverContentComponent"
-      align="start"
-      :class="contentClass"
+    <ColorPickerPopoverContent
+      :rich-text-portal="richTextPortal"
       @close-auto-focus="onContentCloseAutoFocus"
     >
-      <ColorPickerRoot
-        v-model="color"
-        class="chrome-color-picker"
-        :ui="pickerUi"
-        format="hex"
-      >
-        <ColorPickerCanvas />
-        <ColorPickerSliderHue />
-        <ColorPickerInputHex />
-        <div class="flex flex-wrap gap-1">
-          <ColorPickerSwatch
-            v-for="preset in presetColors"
-            :key="preset"
-            :value="preset"
-          />
-        </div>
-      </ColorPickerRoot>
-    </component>
+      <ColorPickerPanel
+        v-model:color="color"
+        :open="isOpen"
+        :initial-color="modelValue"
+        :history-key="historyKey"
+        :default-colors="defaultColors"
+        @apply="onApply"
+        @cancel="onOpenChange(false)"
+      />
+    </ColorPickerPopoverContent>
   </Popover>
 </template>
 
 <script setup lang="ts">
-import {
-  ColorPickerCanvas,
-  ColorPickerInputHex,
-  ColorPickerRoot,
-  ColorPickerSliderHue,
-  ColorPickerSwatch,
-} from '@vuelor/picker';
 import { cn } from 'cn';
 import type { HTMLAttributes, PropType } from 'vue';
-import { computed, ref, watch } from 'vue';
+import { computed, ref } from 'vue';
 
-import RichTextPopoverContent from '@/components/RichTextPopoverContent.vue';
+import ColorPickerPanel from '@/components/ColorPickerPanel.vue';
+import ColorPickerPopoverContent from '@/components/ColorPickerPopoverContent.vue';
 import { Button } from '@/components/ui/button';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover';
+import { Popover, PopoverTrigger } from '@/components/ui/popover';
+import { toHexColor } from '@/utils/pickerColors';
 
 defineOptions({ inheritAttrs: false });
 
@@ -79,7 +60,7 @@ const props = defineProps({
   },
   historyKey: {
     type: String,
-    default: 'colorPicker_presetColors',
+    default: undefined,
   },
   richTextPortal: {
     type: Boolean,
@@ -87,59 +68,24 @@ const props = defineProps({
   },
   defaultColors: {
     type: Array as PropType<string[]>,
-    default: () => ['#000000', '#800000', '#FF0000'],
-  },
-  class: {
-    type: [String, Array, Object] as PropType<HTMLAttributes['class']>,
     default: undefined,
   },
-  contentClass: {
+  class: {
     type: [String, Array, Object] as PropType<HTMLAttributes['class']>,
     default: undefined,
   },
 });
 
 const isOpen = ref(false);
-const presetColors = ref<string[]>([]);
-const maxHistorySize = 8;
 const color = ref(props.modelValue);
-
-const popoverContentComponent = computed(() =>
-  props.richTextPortal ? RichTextPopoverContent : PopoverContent,
-);
 
 const triggerClass = computed(() =>
   cn('chrome-button color-picker-trigger', props.class),
 );
 
-const contentClass = computed(() =>
-  cn('chrome-menu w-auto p-0', props.contentClass),
-);
-
-const pickerUi = {
-  input: {
-    group: 'chrome-color-picker-input-group',
-    item: 'chrome-color-picker-input-item',
-    label: 'chrome-color-picker-input-label',
-    field: 'chrome-color-picker-input-field',
-  },
-  swatch: {
-    root: 'vuelor-picker-swatch-root',
-  },
-};
-
-const colorStyle = computed(() => {
-  return {
-    backgroundColor: color.value,
-  };
-});
-
-watch(
-  () => props.modelValue,
-  (newValue) => {
-    color.value = newValue;
-  },
-);
+const colorStyle = computed(() => ({
+  backgroundColor: props.modelValue,
+}));
 
 // In rich-text mode the selection guard owns focus: keep the editable focused
 // when opening, and let the guard (not Reka) decide where focus goes on close.
@@ -156,62 +102,18 @@ function onContentCloseAutoFocus(event: Event) {
   }
 }
 
+// Closing without applying, such as with Escape, discards the color.
 function onOpenChange(open: boolean) {
   if (open) {
-    presetColors.value = getPresetColors();
-    isOpen.value = true;
-    emit('update:open', true);
-    return;
+    color.value = toHexColor(props.modelValue);
   }
 
-  commitColor();
+  isOpen.value = open;
+  emit('update:open', open);
 }
 
-function commitColor() {
-  const index = presetColors.value.indexOf(color.value);
-
-  if (index >= 0) {
-    presetColors.value.splice(index, 1);
-  }
-
-  presetColors.value.unshift(color.value);
-  presetColors.value = presetColors.value.slice(0, maxHistorySize);
-  localStorage.setItem(props.historyKey, JSON.stringify(presetColors.value));
-
-  isOpen.value = false;
-
-  if (color.value !== props.modelValue) {
-    emit('update:modelValue', color.value);
-  }
-
-  emit('update:open', false);
-}
-
-function getPresetColors() {
-  const defaultColors = normalizePresetColors(props.defaultColors);
-  const savedColors = localStorage.getItem(props.historyKey);
-
-  if (!savedColors) {
-    return defaultColors;
-  }
-
-  try {
-    const parsedColors = JSON.parse(savedColors);
-    return Array.isArray(parsedColors)
-      ? mergePresetColors(parsedColors, defaultColors)
-      : defaultColors;
-  } catch {
-    return defaultColors;
-  }
-}
-
-function normalizePresetColors(colors: unknown[]) {
-  return colors.filter((color): color is string => typeof color === 'string');
-}
-
-function mergePresetColors(savedColors: unknown[], defaultColors: string[]) {
-  return Array.from(
-    new Set([...normalizePresetColors(savedColors), ...defaultColors]),
-  ).slice(0, maxHistorySize);
+function onApply(value: string) {
+  emit('update:modelValue', value);
+  onOpenChange(false);
 }
 </script>

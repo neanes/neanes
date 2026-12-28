@@ -11,7 +11,6 @@ import type {
 
 import {
   dropHiddenChipSpaces,
-  MODE_KEY_CHIP_KINDS,
   type ModeKeyChipKind,
   type ModeKeyContentItem,
   type ModeKeyTextItem,
@@ -81,6 +80,10 @@ export function isModeKeyChip(
 
 function chipKind(chip: ModelElement) {
   return chip.getAttribute(MODE_KEY_CHIP_KIND) as ModeKeyChipKind;
+}
+
+function getVisibleChips(root: ModelRootElement) {
+  return [...root.getChildren()].filter(isModeKeyChip).map(chipKind);
 }
 
 /**
@@ -246,9 +249,7 @@ export function clearModeKeyEditorText(
         writer.remove(writer.createRangeOn(node));
       }
     }
-    const visibleChips = [...root.getChildren()]
-      .filter(isModeKeyChip)
-      .map(chipKind);
+    const visibleChips = getVisibleChips(root);
     let offset = 0;
     for (const item of dropHiddenChipSpaces(generated, visibleChips)) {
       if (item.kind === 'text') {
@@ -299,9 +300,6 @@ export function getModeKeyEditorContent(
       (a, b) =>
         a.offset - b.offset || order.indexOf(a.kind) - order.indexOf(b.kind),
     );
-  const visibleChips = MODE_KEY_CHIP_KINDS.filter((kind) =>
-    hidden.every((chip) => chip.kind !== kind),
-  );
   const items: ModeKeyContentItem[] = [];
   let offset = 0;
   const addHiddenChips = (end: number) => {
@@ -331,5 +329,5 @@ export function getModeKeyEditorContent(
     }
   }
   addHiddenChips(Infinity);
-  return restoreHiddenChipSpaces(items, visibleChips);
+  return restoreHiddenChipSpaces(items, getVisibleChips(root));
 }

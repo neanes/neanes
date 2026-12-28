@@ -153,6 +153,14 @@ export function orderModeKeyContent(
   );
 }
 
+/** Whether an item is a text, or a part the wording has. */
+function isPrinted(
+  item: ModeKeyContentItem,
+  printedChips: readonly ModeKeyChipKind[],
+) {
+  return item.kind === 'text' || printedChips.includes(item.kind);
+}
+
 /**
  * Drops the space that each part the wording leaves out takes along: one of
  * the two around it, or the only one at an end of the line.
@@ -167,7 +175,7 @@ export function dropHiddenChipSpaces(
   let followsSpace = true;
   for (const item of content) {
     if (item.kind !== 'text') {
-      followsHiddenChip = !printedChips.includes(item.kind);
+      followsHiddenChip = !isPrinted(item, printedChips);
       if (!followsHiddenChip) {
         followsSpace = false;
       }
@@ -184,8 +192,8 @@ export function dropHiddenChipSpaces(
     }
     followsHiddenChip = false;
   }
-  const lastPrinted = items.findLastIndex(
-    (item) => item.kind === 'text' || printedChips.includes(item.kind),
+  const lastPrinted = items.findLastIndex((item) =>
+    isPrinted(item, printedChips),
   );
   const last = items[lastPrinted];
   if (
@@ -193,13 +201,9 @@ export function dropHiddenChipSpaces(
     last?.kind === 'text' &&
     last.text.endsWith(' ')
   ) {
-    items.splice(
-      lastPrinted,
-      1,
-      ...(last.text === ' ' ? [] : [{ ...last, text: last.text.slice(0, -1) }]),
-    );
+    items[lastPrinted] = { ...last, text: last.text.slice(0, -1) };
   }
-  return items;
+  return items.filter((item) => item.kind !== 'text' || item.text !== '');
 }
 
 /**
@@ -211,7 +215,7 @@ export function restoreHiddenChipSpaces(
   printedChips: readonly ModeKeyChipKind[],
 ): ModeKeyContentItem[] {
   const isHidden = (item: ModeKeyContentItem | undefined) =>
-    item != null && item.kind !== 'text' && !printedChips.includes(item.kind);
+    item != null && !isPrinted(item, printedChips);
   const space: ModeKeyTextItem = { kind: 'text', text: ' ' };
   const items: ModeKeyContentItem[] = [];
   for (let index = 0; index < content.length; index++) {
@@ -230,11 +234,13 @@ export function restoreHiddenChipSpaces(
       before == null || (before.kind === 'text' && /\s$/.test(before.text));
     const isSpaceAfter =
       after == null || (after.kind === 'text' && /^\s/.test(after.text));
-    if (!isSpaceBefore && isSpaceAfter) {
-      items.push(space);
+    const chips = content.slice(start, index + 1);
+    if (!isSpaceBefore && !isSpaceAfter) {
+      items.push(...chips);
+      continue;
     }
-    for (const chip of content.slice(start, index + 1)) {
-      if (chip !== content[start] && (isSpaceBefore || isSpaceAfter)) {
+    for (const [chipIndex, chip] of chips.entries()) {
+      if (chipIndex > 0 || !isSpaceBefore) {
         items.push(space);
       }
       items.push(chip);
@@ -251,8 +257,8 @@ export function getPrintedModeKeyContent(
   content: readonly ModeKeyContentItem[],
   printedChips: readonly ModeKeyChipKind[],
 ): ModeKeyContentItem[] {
-  return dropHiddenChipSpaces(content, printedChips).filter(
-    (item) => item.kind === 'text' || printedChips.includes(item.kind),
+  return dropHiddenChipSpaces(content, printedChips).filter((item) =>
+    isPrinted(item, printedChips),
   );
 }
 

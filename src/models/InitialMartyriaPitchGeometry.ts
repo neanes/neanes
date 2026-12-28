@@ -64,11 +64,17 @@ function overlaps(
   );
 }
 
+/**
+ * With hangsLeft, the note name's own left overhang hangs into the gap before
+ * the cell, as it would in running text, and the cell only reserves room for
+ * marks that reach past it. Otherwise the cell contains all of the ink.
+ */
 export function getInitialMartyriaPitchGeometry(
   text: PitchAtomBounds,
   fthora?: PitchAtomBounds,
   quantitative?: PitchAtomBounds,
   strokeOverflow = 0,
+  hangsLeft = false,
 ): InitialMartyriaPitchGeometry {
   const paintedText = getPaintedBounds(text);
   const textPlacement = { left: 0, baseline: 0, bounds: paintedText };
@@ -101,8 +107,9 @@ export function getInitialMartyriaPitchGeometry(
   const atoms = [textPlacement, fthoraPlacement, quantitativePlacement].filter(
     (atom): atom is NonNullable<typeof atom> => atom != null,
   );
+  const hangingWidth = hangsLeft ? Math.max(0, -text.inkLeft) : 0;
   const left = Math.min(
-    ...atoms.map((atom) => atom.left + atom.bounds.inkLeft),
+    ...atoms.map((atom) => atom.left + atom.bounds.inkLeft + hangingWidth),
     -strokeOverflow,
   );
   const right = Math.max(

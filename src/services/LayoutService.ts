@@ -51,6 +51,7 @@ import type {
 import {
   getInitialMartyriaContext,
   getInitialMartyriaFixedSeparatorSize,
+  getInitialMartyriaNoteGapsOnLeft,
   getInitialMartyriaSeparatorAfter,
   getInitialMartyriaSeparatorBefore,
   type InitialMartyriaSeparator,
@@ -4536,7 +4537,10 @@ export class LayoutService {
         // marks above them move with them.
         const noteBaselineShift =
           run.noteText == null ? -neumeBaselineCorrection : 0;
-        const measureNote = (note: InitialMartyriaPitchNote | null) =>
+        const measureNote = (
+          note: InitialMartyriaPitchNote | null,
+          hangsLeft: boolean,
+        ) =>
           note == null
             ? null
             : measureInitialMartyriaPitchGeometry(
@@ -4554,10 +4558,25 @@ export class LayoutService {
                   glyphFontSize: glyphAppearance.fontSize,
                   textStrokeWidth: appearance.strokeWidth,
                   glyphStrokeWidth: glyphAppearance.strokeWidth,
+                  hangsLeft,
                 },
               );
-        const primary = measureNote(run.cluster.primary);
-        const secondary = measureNote(run.cluster.secondary);
+        // A note name overhangs a gap on its left like any other text. Without
+        // one its cell contains the overhang, which could otherwise be clipped.
+        const hasNoteText = run.noteText != null;
+        const gapsOnLeft = getInitialMartyriaNoteGapsOnLeft(
+          resolution,
+          runIndex,
+          run,
+        );
+        const primary = measureNote(
+          run.cluster.primary,
+          hasNoteText && gapsOnLeft.primary,
+        );
+        const secondary = measureNote(
+          run.cluster.secondary,
+          hasNoteText && gapsOnLeft.secondary,
+        );
         for (const geometry of [primary, secondary]) {
           if (geometry == null) {
             continue;

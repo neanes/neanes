@@ -24,6 +24,7 @@ import {
 } from 'ckeditor5';
 
 import type { ModeKeyChipKind } from '@/models/ModeKeyContent';
+import type { TextDirection } from '@/models/ModeKeyTextDirection';
 
 import {
   isModeKeyChip,
@@ -32,8 +33,14 @@ import {
   MODE_KEY_CHIP_KIND,
   MODE_KEY_TEXT_STYLE,
 } from './modekeychips';
+import {
+  getTextDirectionOfMarker,
+  markTextDirections,
+  TEXT_DIRECTION_MARKER,
+} from './modekeytextdirection';
 
 const CHIP_CLASS = 'neanes-ck-mode-key-chip';
+const DIRECTION_CLASS = 'neanes-ck-mode-key-text-direction';
 class ParagraphStyleCommand extends FontCommand {}
 
 const STYLE_ATTRIBUTE = 'data-neanes-paragraph-style';
@@ -50,6 +57,8 @@ export interface ModeKeyTextChip {
 export interface ModeKeyTextConfig {
   /** The chips the wording prints, in order. */
   chips: ModeKeyTextChip[];
+  /** The direction of the text the wording's language sets. */
+  textDirection: TextDirection;
   /** The CSS of a paragraph style, or null when the score does not have it. */
   getParagraphStyleCss: (id: string) => string | null;
 }
@@ -77,6 +86,7 @@ export default class ModeKeyText extends Plugin {
       this.textConfig.chips.map((chip) => chip.kind),
     );
     this.registerChipConversion();
+    this.registerTextDirections();
     this.registerParagraphStyle();
     this.keepOnOneLine();
     this.keepChipsInPlace();
@@ -111,6 +121,24 @@ export default class ModeKeyText extends Plugin {
           { class: CHIP_CLASS },
           writer.createText(findChip(element).text),
         ),
+    });
+  }
+
+  private registerTextDirections() {
+    const { editor } = this;
+    markTextDirections(
+      editor.model,
+      this.textConfig.textDirection,
+      editor.locale.contentLanguageDirection,
+    );
+    editor.conversion.for('editingDowncast').markerToHighlight({
+      model: TEXT_DIRECTION_MARKER,
+      view: ({ markerName }) => ({
+        classes: DIRECTION_CLASS,
+        attributes: { dir: getTextDirectionOfMarker(markerName) },
+        // Outside every other span, so that formatting does not split it.
+        priority: 1,
+      }),
     });
   }
 

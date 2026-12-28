@@ -6,3 +6,7 @@
   background: color-mix(in srgb, currentcolor 9%, transparent);
   cursor: default;
 }
+
+.neanes-ck-mode-key-text-direction {
+  unicode-bidi: isolate;
+}

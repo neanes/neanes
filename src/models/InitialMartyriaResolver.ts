@@ -65,6 +65,7 @@ import {
   orderModeKeyContent,
 } from './ModeKeyContent';
 import { getModeKeyTrailingGlyphGroups } from './ModeKeys';
+import { splitTextItemsByDirection } from './ModeKeyTextDirection';
 
 type InitialMartyriaComponent =
   | {
@@ -1091,6 +1092,16 @@ export function getInitialMartyriaParagraphStyleUsage(
   return usage;
 }
 
+/** The direction in which the parts of an initial martyria follow each other. */
+export function getInitialMartyriaFlowDirection(
+  structure: InitialMartyriaStructure,
+  pageSetup: Pick<PageSetup, 'direction'>,
+) {
+  return getInitialMartyriaLexicon(structure).direction === 'rtl'
+    ? 'rtl'
+    : pageSetup.direction;
+}
+
 export function resolveInitialMartyriaStyle(options: {
   context: InitialMartyriaContext;
   resolvedStyle: ResolvedInitialMartyriaStyle;
@@ -1104,8 +1115,10 @@ export function resolveInitialMartyriaStyle(options: {
     options.resolvedStyle;
   const structure = style.structure;
   const lexicon = getInitialMartyriaLexicon(structure);
-  const flowDirection =
-    lexicon.direction === 'rtl' ? 'rtl' : options.pageSetup.direction;
+  const flowDirection = getInitialMartyriaFlowDirection(
+    structure,
+    options.pageSetup,
+  );
   const transliteratedNoteNames =
     structure.transliterateNoteNames && !lexicon.usesGreekScript
       ? lexicon.transliteratedNoteNames
@@ -1218,15 +1231,27 @@ export function resolveInitialMartyriaStyle(options: {
   } as const;
 
   const runs: ResolvedInitialMartyriaRun[] = [];
-  for (const item of printedContent) {
-    if (item.kind === 'text') {
+  let stretch: ModeKeyTextItem[] = [];
+  const addStretch = () => {
+    for (const { item, direction } of splitTextItemsByDirection(
+      stretch,
+      lexicon.direction,
+    )) {
       runs.push({
         ...addedTextDefaults,
         ...resolveAddedTextAppearance(item, options.resolvedStyle),
+        direction,
         content: { layout: 'inline', text: item.text },
       });
+    }
+    stretch = [];
+  };
+  for (const item of printedContent) {
+    if (item.kind === 'text') {
+      stretch.push(item);
       continue;
     }
+    addStretch();
     for (const [componentIndex, component] of chips[item.kind].entries()) {
       const run = resolveComponent(component);
       if (componentIndex > 0) {
@@ -1238,6 +1263,7 @@ export function resolveInitialMartyriaStyle(options: {
       runs.push(run);
     }
   }
+  addStretch();
 
   return {
     structure,

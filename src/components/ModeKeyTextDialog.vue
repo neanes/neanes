@@ -227,6 +227,7 @@ import type { ModeKeyElement } from '@/models/Element';
 import { getInitialMartyriaLexicon } from '@/models/InitialMartyriaLexicon';
 import {
   getInitialMartyriaContext,
+  getInitialMartyriaFlowDirection,
   getModeKeyContentTemplate,
   resolveInitialMartyriaStyle,
   toInitialMartyriaAppearance,
@@ -567,7 +568,8 @@ onMounted(async () => {
     language: {
       ui: i18next.language,
       content:
-        getInitialMartyriaLexicon(structure.value).direction === 'rtl'
+        getInitialMartyriaFlowDirection(structure.value, props.pageSetup) ===
+        'rtl'
           ? 'ar'
           : 'en',
     },
@@ -576,6 +578,7 @@ onMounted(async () => {
     },
     modeKeyText: {
       chips: template.value.printed.map(createEditorChip),
+      textDirection: getInitialMartyriaLexicon(structure.value).direction,
       getParagraphStyleCss: getParagraphStyleCssText,
     },
   };

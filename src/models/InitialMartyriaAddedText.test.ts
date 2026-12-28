@@ -175,6 +175,26 @@ describe('text added to an initial martyria', () => {
     expect(runs[second[0]].kind).toBe('startingPitch');
   });
 
+  it('gives right-to-left text in a left-to-right line its own direction', () => {
+    const psalm = '\u0627\u0644\u0645\u0632\u0645\u0648\u0631';
+    const { runs } = resolveContent('englishTraditionalSign', 1, [
+      name,
+      sign,
+      text(` ${psalm}`),
+      text('. ', { color: '#ff0000' }),
+      note,
+    ]);
+    const texts = runs.filter((run) => run.kind === 'text').slice(-3);
+    expect(texts).toMatchObject([
+      { direction: 'rtl', content: { text: psalm } },
+      { direction: 'rtl', content: { text: '.' } },
+      { direction: 'ltr', content: { text: ' ' } },
+    ]);
+    // The phrase is drawn as a whole, apart from the space and the note.
+    const groups = groupInitialMartyriaRuns(runs).slice(-3);
+    expect(groups.map((group) => group.length)).toEqual([2, 1, 1]);
+  });
+
   it('lets the note hang over text on either side', () => {
     const resolution = resolveContent('englishTraditionalSign', 1, [
       name,

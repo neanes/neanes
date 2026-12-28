@@ -426,9 +426,9 @@ function tryRefocusEditable(editor: Editor) {
  */
 function restoreDomSelection(editor: Editor) {
   const { domConverter, document: viewDocument } = editor.editing.view;
-  const { anchor, focus, isFake } = viewDocument.selection;
+  const { anchor, focus } = viewDocument.selection;
 
-  if (isFake || anchor == null || focus == null) {
+  if (anchor == null || focus == null) {
     return;
   }
 

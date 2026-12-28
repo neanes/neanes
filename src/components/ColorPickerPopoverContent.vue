@@ -7,6 +7,7 @@
     sticky="always"
     :collision-padding="4"
     class="chrome-menu z-[51] w-auto p-0"
+    data-editor-shortcuts="ignore"
     @focus-outside.prevent
   >
     <slot />

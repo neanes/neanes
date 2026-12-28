@@ -93,6 +93,7 @@
         :model-value="primaryAppearance.color"
         :rich-text-portal="embedded"
         @update:model-value="update({ color: $event })"
+        @update:open="emit('update:color-picker-open', $event)"
       />
       <ParagraphStyleClearButton
         :disabled="element.color == null"
@@ -159,6 +160,7 @@ const emit = defineEmits<{
   update: [values: Partial<ModeKeyElement>];
   'open-style-dialog': [];
   'update:style-selector-open': [value: boolean];
+  'update:color-picker-open': [value: boolean];
 }>();
 
 const { resolvedStyle, primaryAppearance, hasOverrides } =

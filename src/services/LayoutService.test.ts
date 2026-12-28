@@ -161,7 +161,7 @@ describe('reference marker layout geometry', () => {
 });
 
 describe('LayoutService.calculateMartyriae', () => {
-  it('forks the pitch after a note and updates it without changing the main melody', () => {
+  it('forks the pitch before a note and updates it without changing the main melody', () => {
     const setup = new PageSetup();
     const key = new ModeKeyElement();
     key.scaleNote = ScaleNote.Ga;
@@ -189,6 +189,18 @@ describe('LayoutService.calculateMartyriae', () => {
       setup,
       contexts.get(anchor),
     );
+    expect(bodyMartyria.note).toBe(Note.Ga);
+    expect(mainMartyria.note).toBe(Note.Thi);
+    key.scaleNote = ScaleNote.Thi;
+    contexts = LayoutService.calculateMartyriae(
+      [key, anchor, mainMartyria],
+      setup,
+    );
+    LayoutService.calculateMartyriae(
+      [bodyMartyria],
+      setup,
+      contexts.get(anchor),
+    );
     expect(bodyMartyria.note).toBe(Note.Thi);
     const bodyNote = new NoteElement();
     bodyNote.quantitativeNeume = QuantitativeNeume.Oligon;
@@ -198,7 +210,7 @@ describe('LayoutService.calculateMartyriae', () => {
       contexts.get(anchor),
     );
     expect(bodyMartyria.note).toBe(Note.Ke);
-    expect(mainMartyria.note).toBe(Note.Thi);
+    expect(mainMartyria.note).toBe(Note.Ke);
   });
 
   it('limits a pass to a mode-key span and records the checkpoint at its end', () => {
@@ -255,6 +267,27 @@ describe('LayoutService.calculateMartyriae', () => {
     LayoutService.calculateMartyriae([manual, automatic], setup, initial);
     expect(automatic.note).toBe(Note.Pa);
     expect(automatic.scale).toBe(Scale.Diatonic);
+  });
+
+  it('captures a note anchor before its interval and fthora', () => {
+    const initial = {
+      note: getNoteValue(Note.Ke),
+      scale: Scale.SoftChromatic,
+      shift: 1,
+    };
+    const anchor = new NoteElement();
+    anchor.quantitativeNeume = QuantitativeNeume.Apostrophos;
+    anchor.fthora = Fthora.HardChromaticThi_Top;
+    anchor.footnoteId = 'body';
+    const after = new MartyriaElement();
+    const contexts = LayoutService.calculateMartyriae(
+      [anchor, after],
+      new PageSetup(),
+      initial,
+    );
+    expect(anchor.fthora).toBe(Fthora.HardChromaticThi_Top);
+    expect(after.note).toBe(Note.Thi);
+    expect(contexts.get(anchor)).toEqual(initial);
   });
 
   it('captures a martyria anchor after its attached interval and fthora', () => {

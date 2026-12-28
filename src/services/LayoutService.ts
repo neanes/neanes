@@ -10678,16 +10678,24 @@ export class LayoutService {
       }
     };
 
+    const currentContext = (): MusicalContext => ({
+      note: currentNote,
+      scale: currentScale,
+      shift: currentShift,
+    });
+
     const recordCheckpoint = (index: number) => {
       if (
         checkpoints !== undefined &&
         this.endsParagraph(elements[index - 1], elements[index])
       ) {
-        checkpoints.musicalEntries.set(elements[index], {
-          note: currentNote,
-          scale: currentScale,
-          shift: currentShift,
-        });
+        checkpoints.musicalEntries.set(elements[index], currentContext());
+      }
+    };
+
+    const recordFootnoteContext = (element: ScoreElement) => {
+      if (elementFootnoteIds(element).length > 0) {
+        contexts.set(element, currentContext());
       }
     };
 
@@ -10696,6 +10704,11 @@ export class LayoutService {
       recordCheckpoint(index);
       if (element.elementType === ElementType.Note) {
         const note = element as NoteElement;
+
+        // A note's footnote is sung in place of the music from that note on, so
+        // it starts where the note does. Other references, such as a martyria,
+        // set the state the footnote starts in, so they are recorded after.
+        recordFootnoteContext(note);
 
         currentNote += getNeumeValue(note.quantitativeNeume)!;
         currentNoteVirtual = currentNote + currentShift;
@@ -10946,12 +10959,8 @@ export class LayoutService {
           }
         }
       }
-      if (elementFootnoteIds(element).length > 0) {
-        contexts.set(element, {
-          note: currentNote,
-          scale: currentScale,
-          shift: currentShift,
-        });
+      if (element.elementType !== ElementType.Note) {
+        recordFootnoteContext(element);
       }
     }
 

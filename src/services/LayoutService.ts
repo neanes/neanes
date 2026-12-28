@@ -4437,6 +4437,7 @@ export class LayoutService {
     });
     let flowTop = -getFontMetrics(flowFont).ascent;
     let width = 0;
+    let rightAccessoryWidth = 0;
 
     const gapWidth = getInitialMartyriaFixedGapWidth(
       baseTextAppearance.fontSize,
@@ -4685,6 +4686,9 @@ export class LayoutService {
       });
     }
 
+    // A standalone key sets some accessories apart, at the end of its line.
+    let mainWidth = width;
+
     if (element.tempo != null) {
       const tempoFont = resolveFontCss({
         fontFamily: neumeFontFamily,
@@ -4704,7 +4708,13 @@ export class LayoutService {
           tempoMetrics.actualBoundingBoxDescent +
           tempoStrokeOverflow,
       );
-      width += accessory.tempoMarginLeft + tempoMetrics.width;
+      const tempoWidth = accessory.tempoMarginLeft + tempoMetrics.width;
+      width += tempoWidth;
+      if (element.tempoAlignRight) {
+        rightAccessoryWidth += tempoWidth;
+      } else {
+        mainWidth += tempoWidth;
+      }
     }
 
     let ambitus: InitialMartyriaAmbitusLayout | null = null;
@@ -4756,7 +4766,15 @@ export class LayoutService {
         lowMarginLeft: 4 + lowMetrics.actualBoundingBoxLeft,
         highMarginRight:
           4 - (highMetrics.width - highMetrics.actualBoundingBoxRight),
+        dashMargin: 10,
       };
+      rightAccessoryWidth +=
+        punctuationMetrics.width +
+        ambitus.lowMarginLeft +
+        lowMetrics.width +
+        2 * ambitus.dashMargin +
+        highMetrics.width +
+        ambitus.highMarginRight;
     }
 
     const layout: InitialMartyriaLayout = {
@@ -4774,6 +4792,8 @@ export class LayoutService {
       flowTop,
       top,
       width,
+      mainWidth,
+      rightAccessoryWidth,
       neumeFontSize: glyphFontSize,
       layout,
     };

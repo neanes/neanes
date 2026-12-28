@@ -25,7 +25,7 @@ You can add your own text before, between, or after the parts of a standalone in
 
 The text stays when you choose a different initial martyria. To remove it, choose **Clear all text** in the same dialog and press **Update**. This also restores the original punctuation.
 
-The text stays on one line, and Neanes warns you when it is wider than the page. Use a [rich text box](#insert-an-initial-martyria-in-rich-text) instead for a longer rubric that needs several lines, for text that contains neumes, or to reword the mode name itself.
+The text stays on one line, and Neanes warns you when it does not fit, counting the ambitus and tempo on the same line. Use a [rich text box](#insert-an-initial-martyria-in-rich-text) instead for a longer rubric that needs several lines, for text that contains neumes, or to reword the mode name itself.
 
 ## Initial Martyria Styles
 

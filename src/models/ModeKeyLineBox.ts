@@ -1,3 +1,4 @@
+import { TextBoxAlignment } from './Element';
 import type { InitialMartyriaLayout } from './InitialMartyriaLayout';
 
 /**
@@ -17,6 +18,27 @@ export function getModeKeyLineBox(
   const baseline = (height + font.ascent - font.descent) / 2;
 
   return { top: -baseline, bottom: height - baseline };
+}
+
+/**
+ * Whether a standalone mode key runs into the ambitus and tempo at the right end
+ * of its line, or past the line. Centered text is centered in the whole line, so
+ * it needs the room of the accessories on both sides.
+ */
+export function isModeKeyTooWide(
+  {
+    mainWidth,
+    rightAccessoryWidth,
+  }: { mainWidth: number; rightAccessoryWidth: number },
+  alignment: TextBoxAlignment,
+  lineWidth: number,
+) {
+  const reserved =
+    alignment === TextBoxAlignment.Center
+      ? 2 * rightAccessoryWidth
+      : rightAccessoryWidth;
+
+  return mainWidth + reserved > lineWidth;
 }
 
 /**

@@ -402,7 +402,7 @@ const ambitusStyleLow = computed(
     ({
       ...ambitusStyle.value,
       marginLeft: withZoom(layout.value.ambitus!.lowMarginLeft),
-      marginRight: withZoom(10),
+      marginRight: withZoom(layout.value.ambitus!.dashMargin),
     }) as CSSProperties,
 );
 
@@ -410,7 +410,7 @@ const ambitusStyleHigh = computed(
   () =>
     ({
       ...ambitusStyle.value,
-      marginLeft: withZoom(10),
+      marginLeft: withZoom(layout.value.ambitus!.dashMargin),
       marginRight: withZoom(layout.value.ambitus!.highMarginRight),
     }) as CSSProperties,
 );

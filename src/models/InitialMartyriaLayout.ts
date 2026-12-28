@@ -72,4 +72,6 @@ export interface InitialMartyriaAmbitusLayout {
   lowMarginLeft: number;
   /** Margin after the high note, compensating for its right ink overhang. */
   highMarginRight: number;
+  /** Margin on each side of the dash between the notes. */
+  dashMargin: number;
 }

@@ -244,6 +244,7 @@ import {
   normalizeModeKeyContent,
   orderModeKeyContent,
 } from '@/models/ModeKeyContent';
+import { isModeKeyTooWide } from '@/models/ModeKeyLineBox';
 import type { PageSetup } from '@/models/PageSetup';
 import {
   getParagraphStyleDisplayName,
@@ -506,10 +507,29 @@ function onContentChanged() {
   const { generated, printed } = template.value;
   hasAddedText.value = !modeKeyContentPrintsSame(content, generated, printed);
   const copy = toRaw(props.element).clone();
-  copy.content = content;
-  isTooWide.value =
-    LayoutService.layoutModeKey(copy, props.pageSetup, resolvedStyle.value)
-      .width > props.pageSetup.innerPageWidth;
+  // A clone leaves out the tempo and the ambitus notes, which take up room too.
+  const {
+    tempo,
+    tempoAlignRight,
+    ambitusLowNote,
+    ambitusLowRootSign,
+    ambitusHighNote,
+    ambitusHighRootSign,
+  } = props.element;
+  Object.assign(copy, {
+    content,
+    tempo,
+    tempoAlignRight,
+    ambitusLowNote,
+    ambitusLowRootSign,
+    ambitusHighNote,
+    ambitusHighRootSign,
+  });
+  isTooWide.value = isModeKeyTooWide(
+    LayoutService.layoutModeKey(copy, props.pageSetup, resolvedStyle.value),
+    copy.alignment,
+    props.pageSetup.innerPageWidth,
+  );
 }
 
 function clearAllText() {

@@ -94,8 +94,30 @@ export function findFocusedMeasures(
   focus: MeasureFocus,
 ): FocusedMeasures {
   return focus.kind === 'element'
-    ? { before: findMeasureAtElement(measures, focus.index), after: null }
+    ? {
+        before:
+          findMarkedMeasureInside(derivation, measures, focus.index) ??
+          findMeasureAtElement(measures, focus.index),
+        after: null,
+      }
     : findMeasuresAroundBar(derivation, focus.index, measures);
+}
+
+// The marked measure that starts inside a neume, where only unusual measures
+// are marked: typing a number or using Bar on the neume acts on that one (see
+// getNumberedStart).
+function findMarkedMeasureInside(
+  { numbered }: MeasureDerivation,
+  measures: readonly Measure[],
+  index: number,
+) {
+  const start: BeatBoundary = { index, position: 'inside' };
+  const measure = numbered ? null : findMeasureAt(measures, start);
+  return measure !== null &&
+    !measure.implicit &&
+    compare(measure.start, start) === 0
+    ? measure
+    : null;
 }
 
 /** Formats a beat count for display; unknown beats are "?". */
@@ -199,7 +221,8 @@ export function getMeasureStatus(
 
 /**
  * The 1-based beat an element starts on within its measure. An element that
- * takes no time reports the beat it follows. Null when uncountable, or past
+ * takes no time reports the beat it follows, and a neume that the measure
+ * starts inside is on its first beat. Null when uncountable, or past
  * MAX_MEASURE_BEATS known beats into a long measure.
  */
 function getBeatNumber(
@@ -208,6 +231,9 @@ function getBeatNumber(
   index: number,
 ) {
   const start = after(index - 1);
+  if (compare(start, measure.start) < 0) {
+    return 1;
+  }
   if (
     isLongMeasure(measure) &&
     knownBeatsUpTo(counts, measure.start, start, MAX_MEASURE_BEATS) >

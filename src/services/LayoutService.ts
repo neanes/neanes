@@ -187,6 +187,7 @@ import {
   getLyricsTop,
   includeLyricsInLineHeight,
 } from './LyricsLayout';
+import { numbersAreHidden } from './MeasureNumbers';
 import type { MelismaSyllables } from './MelismaHelperGreek';
 import { MelismaHelperGreek } from './MelismaHelperGreek';
 import { ModeKeyMetricsService } from './ModeKeyMetricsService';
@@ -8574,19 +8575,23 @@ export class LayoutService {
 
   // Sets where the drawn number of a note is: at its anchor, moved left to
   // clear the note's own neumes, or beside a bar above the neume. Spacing keeps
-  // it clear of everything else.
+  // it clear of everything else. A number that is only shown in the editor moves
+  // in the same way, but takes no room.
   private static placeBeatNumber(
     note: NoteElement,
     pageSetup: PageSetup,
     font: BeatNumberFont,
   ) {
     note.computedMeasureNumberBox = null;
+    note.computedMeasureNumberAnchorBox = null;
     note.computedMeasureNumberShift = 0;
     note.computedMeasureNumberRise = 0;
     note.computedMeasureNumberReservedShift = 0;
     note.computedMeasureNumberReservedRise = 0;
 
-    const number = note.drawnMeasureNumber;
+    const drawn = note.drawnMeasureNumber;
+    const number =
+      drawn ?? (numbersAreHidden(pageSetup) ? note.measureNumber : null);
     if (number == null) {
       return;
     }
@@ -8603,10 +8608,14 @@ export class LayoutService {
     );
 
     const { shift, rise } = this.getOwnBeatNumberMove(note, box, pageSetup);
+    note.computedMeasureNumberAnchorBox = box;
     note.computedMeasureNumberShift = shift;
     note.computedMeasureNumberRise = rise;
     note.computedMeasureNumberReservedShift = shift;
     note.computedMeasureNumberReservedRise = rise;
+    if (drawn == null) {
+      return;
+    }
 
     const offset = getBeatNumberOffset(note);
     note.computedMeasureNumberBox = moveBox(
@@ -8659,8 +8668,7 @@ export class LayoutService {
   // stays.
   private static realignBeatNumber(note: NoteElement, pageSetup: PageSetup) {
     const reservedShift = note.computedMeasureNumberReservedShift;
-    const reservedRise = note.computedMeasureNumberReservedRise;
-    const box = note.computedMeasureNumberBox;
+    const box = note.computedMeasureNumberAnchorBox;
     if (
       box === null ||
       reservedShift === 0 ||
@@ -8668,13 +8676,7 @@ export class LayoutService {
     ) {
       return;
     }
-    const x = reservedShift * pageSetup.neumeDefaultFontSize;
-    const y = reservedRise * pageSetup.neumeDefaultFontSize;
-    const { shift, rise } = this.getOwnBeatNumberMove(
-      note,
-      moveBox(box, x, y),
-      pageSetup,
-    );
+    const { shift, rise } = this.getOwnBeatNumberMove(note, box, pageSetup);
     note.computedMeasureNumberShift = Math.min(reservedShift, shift);
     note.computedMeasureNumberRise = rise;
   }

@@ -193,6 +193,12 @@ describe('toggleBarBefore', () => {
     ['x:x', 1, ['x|x', 'xx']],
     ['xe', 1, ['x^e', 'xe']],
     ['Me', 1, ['M^e', 'Me']],
+    // A bar already directly before the neume is the one it acts on, but not
+    // one on a martyria.
+    ['x|e', 1, ['xe', 'x^e']],
+    ['x:e', 1, ['x|e', 'xe']],
+    ['x|^e', 1, ['x|e', 'xe']],
+    ['M|e', 1, ['M|^e', 'M|e']],
     ['xttx', 1, ['xtt|x', 'xttx']],
     ['xt', 1, ['xt']],
   ])('%s, element %i', (before, index, expected) => {
@@ -243,6 +249,23 @@ describe('cycleBarType', () => {
     expect(cycle('xe', 1, MeasureBarRight, 3)).toEqual(['x|e', 'xe|', 'xe']);
     // A bar on the martyria is not the neume's.
     expect(cycle('M|e', 1, MeasureBarTop, 3)).toEqual(['M|^e', 'M|e|', 'M|e']);
+  });
+
+  it('adds a bar on the first press where a hidden one starts a measure', () => {
+    // As left by a numbered measure of Simonos Petras.
+    const list = parse('xe');
+    const neume = list.elements[1] as NoteElement;
+    const hidden = edge({ startsMeasure: true, startOnly: true });
+    neume.barInside = hidden;
+    recordHiddenBar(hidden, true);
+
+    applyBarChanges(cycleBarType(list, neume, MeasureBarRight));
+
+    expect(visibleBar(list.elements[0].barAfter)).toMatchObject({
+      glyph: MeasureBarRight,
+      startOnly: false,
+    });
+    expect(neume.barInside).toBe(hidden);
   });
 
   it('keeps a bar on a martyria, whatever follows it', () => {
@@ -850,6 +873,15 @@ describe('groupAsMeasure', () => {
     const elements = [note(), note()];
 
     expect(groupAsMeasure(listOf(elements), 0, 1)).toHaveLength(1);
+  });
+
+  it.each([
+    ['txx', 'txx|'],
+    ['exx', '^exx|'],
+  ])('starts at the first element of %s', (before, expected) => {
+    const list = parse(before);
+    applyBarChanges(groupAsMeasure(list, 0, 2));
+    expect(draw(list)).toBe(expected);
   });
 });
 

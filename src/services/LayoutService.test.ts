@@ -7,6 +7,7 @@ import {
 } from 'tex-linebreak';
 import { describe, expect, it } from 'vitest';
 
+import { BarStylePreset } from '../models/Bar';
 import type { ScoreElement } from '../models/Element';
 import {
   DropCapElement,
@@ -2721,6 +2722,66 @@ describe('beat number layout', () => {
           expect(touchesOwnNeumes(note)).toBe(false);
         }
       }
+    });
+
+    it('moves a number that only the editor shows, without room for it', () => {
+      const hidden = new PageSetup();
+      hidden.barStylePreset = BarStylePreset.SimonosPetras;
+      hidden.barPrintBeatNumbers = false;
+      const values = {
+        quantitativeNeume: QuantitativeNeume.RunningElaphron,
+        measureBarLeft: MeasureBar.MeasureBarTopAbove,
+      };
+      const printed = createNote(values);
+      place(printed);
+      const unprinted = createNote({ ...values, computedMeasureNumber: null });
+      place(unprinted, size * 0.2, hidden);
+
+      expect(printed.computedMeasureNumberShift).toBeLessThan(0);
+      expect(unprinted.computedMeasureNumberShift).toBe(
+        printed.computedMeasureNumberShift,
+      );
+      expect(unprinted.computedMeasureNumberRise).toBe(
+        printed.computedMeasureNumberRise,
+      );
+      expect(unprinted.computedMeasureNumberBox).toBeNull();
+    });
+
+    it('moves a number that only the editor shows clear of an ison aligned higher', () => {
+      const hidden = new PageSetup();
+      hidden.barStylePreset = BarStylePreset.SimonosPetras;
+      hidden.barPrintBeatNumbers = false;
+      const align = (values: Partial<NoteElement>, pageSetup: PageSetup) => {
+        const note = createNote({
+          quantitativeNeume: QuantitativeNeume.RunningElaphron,
+          measureBarLeft: MeasureBar.MeasureBarTopAbove,
+          ison: Ison.Unison,
+          ...values,
+        });
+        place(note, size * 0.45, pageSetup);
+        const rise = note.computedMeasureNumberRise;
+        const high = new NoteElement();
+        high.quantitativeNeume = QuantitativeNeume.Ison;
+        high.ison = Ison.Unison;
+        high.isonOffsetY = -0.3;
+        const line = new Line();
+        line.elements = [note, high];
+        const page = new Page();
+        page.lines = [line];
+        LayoutService.alignIsonIndicators([page], pageSetup);
+        expect(note.computedMeasureNumberRise).not.toBe(rise);
+        return note;
+      };
+
+      const printed = align({}, setup);
+      const unprinted = align({ computedMeasureNumber: null }, hidden);
+      expect(unprinted.computedMeasureNumberShift).toBe(
+        printed.computedMeasureNumberShift,
+      );
+      expect(unprinted.computedMeasureNumberRise).toBe(
+        printed.computedMeasureNumberRise,
+      );
+      expect(unprinted.computedMeasureNumberBox).toBeNull();
     });
 
     it('stays clear of an ison that is aligned higher', () => {

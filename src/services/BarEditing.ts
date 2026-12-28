@@ -334,16 +334,26 @@ export function positionBefore(
 
 /**
  * Where Bar Before puts a bar on an element: before a neume or martyria, and
- * else just before the next one. Null when it could not be drawn.
+ * else just before the next one. A bar already directly before a neume with a
+ * split point stays where it is, unless it is on a martyria, whose bar is not
+ * the neume's. Null when it could not be drawn.
  */
 function getBarBeforePosition(
   list: BarList,
   element: ScoreElement,
 ): BeatBoundary | null {
-  const index = list.elements.indexOf(element);
-  return holdsBars(element)
-    ? positionBefore(list.elements, index)
-    : positionAfter(list, index);
+  const { elements } = list;
+  const index = elements.indexOf(element);
+  if (!holdsBars(element)) {
+    return positionAfter(list, index);
+  }
+  const position = positionBefore(elements, index);
+  const directlyBefore: BeatBoundary = { index: index - 1, position: 'after' };
+  return visibleBar(getBarAt(list, position)) == null &&
+    visibleBar(getBarAt(list, directlyBefore)) != null &&
+    !isMartyria(elements[index - 1])
+    ? directlyBefore
+    : position;
 }
 
 // Where the bar after an element goes, or null when it could not be drawn.
@@ -507,10 +517,11 @@ export function cycleBarType(
     return [toAddedBar(list, after, added)];
   }
 
-  if (!half && hasSplitPoint(element) && element.barInside != null) {
+  const inside = hasSplitPoint(element) ? visibleBar(element.barInside) : null;
+  if (!half && hasSplitPoint(element) && inside != null) {
     return [
       { element, key: 'barInside', value: null },
-      ...mergeBarBefore(list, index, withType(element.barInside, type)),
+      ...mergeBarBefore(list, index, withType(inside, type)),
     ];
   }
   const before = positionBefore(elements, index, half);
@@ -586,7 +597,9 @@ export function groupAsMeasure(
   const changes: BarChange[] = [];
   for (const index of [start - 1, end]) {
     const position = positionAfter(list, index);
-    if (position === null || position.index < 0) {
+    // Elements without bars at the start of the staff, such as a mode key, put
+    // the position after them, but it is still the start.
+    if (position === null || (index < 0 && position.position === 'after')) {
       continue;
     }
     const bar = getBarAt(list, position);

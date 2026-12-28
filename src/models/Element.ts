@@ -654,6 +654,10 @@ export class NoteElement extends FootnoteAnchorElement {
     top: number;
     bottom: number;
   } | null = null;
+  // The same ink at the number's anchor, before any move. Also set for a number
+  // that only the editor shows, which takes no room.
+  public computedMeasureNumberAnchorBox: NoteElement['computedMeasureNumberBox'] =
+    null;
   // How far left of its anchor the drawn number moves to clear the note's own
   // neumes, in em (set by layout; see getBeatNumberOffset). Negative for a
   // number to the right of a bar above the neume. Also set for a number the

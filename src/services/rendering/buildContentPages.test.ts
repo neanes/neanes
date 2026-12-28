@@ -5,6 +5,7 @@ import { buildContentPages, type PaginationLine } from './buildContentPages';
 function line(height: number, footnoteIds: string[] = []): PaginationLine {
   return {
     height,
+    overhang: 0,
     pageBreak: false,
     footnoteIds,
     chapterMarker: null,
@@ -42,6 +43,25 @@ describe('whole-footnote page selection', () => {
     expect(paginate(lines, heights)).toEqual(first);
     expect(membership(first)).toEqual([[0], [1, 2]]);
     expect(JSON.stringify(lines)).toBe(input);
+  });
+
+  it('moves a line whose overhang does not fit without moving what follows', () => {
+    const box = { ...line(20), overhang: 80 };
+    expect(membership(paginate([line(70), box, line(10)]))).toEqual([
+      [0],
+      [1, 2],
+    ]);
+    const [page] = paginate([box, line(10)]);
+    expect(page.lines.map(({ top }) => top)).toEqual([0, 20]);
+    expect(page.contentBottom).toBe(100);
+  });
+
+  it('keeps footnotes clear of an overhang', () => {
+    const lines = [line(20, ['a']), { ...line(20), overhang: 40 }];
+    const heights = new Map([['a', 10]]);
+    // 80 of content, 19 of spacing and 10 of footnote.
+    expect(membership(paginate(lines, heights, 109))).toEqual([[0, 1]]);
+    expect(membership(paginate(lines, heights, 108))).toEqual([[0], [1]]);
   });
 
   it('retains the initial empty page for empty prepared content', () => {

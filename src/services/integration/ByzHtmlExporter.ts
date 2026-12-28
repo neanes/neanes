@@ -41,7 +41,7 @@ import {
 } from '@/services/BeatNumbers';
 import { fontCatalog } from '@/services/FontCatalog';
 import { GORTHMIKON, PELASTIKON } from '@/utils/constants';
-import { type ResolvedFontStyle, resolveFontStyle } from '@/utils/fontStyle';
+import { resolveFontCss, resolveFontStyle } from '@/utils/fontStyle';
 import {
   FONT_VARIANT_CSS_NAMES,
   FONT_VARIANT_PROPERTIES,
@@ -332,7 +332,6 @@ export class ByzHtmlExporter {
           this.getDropCapAdjustment(
             pageSetup,
             defaultDropCapStyle,
-            defaultDropCapFont,
             lyricsStyle,
           ),
         )}pt;
@@ -1693,17 +1692,13 @@ export class ByzHtmlExporter {
   getDropCapAdjustment(
     pageSetup: PageSetup,
     defaultDropCapStyle: ResolvedParagraphStyle,
-    defaultDropCapFont: ResolvedFontStyle,
     lyricsStyle: ResolvedParagraphStyle,
   ) {
     const neumeHeight = TextMeasurementService.getFontHeight(
       pageSetup.neumeDefaultFontCss,
     );
-    const font = `${defaultDropCapFont.cssFontStyle} normal ${
-      defaultDropCapFont.cssFontWeight
-    } ${defaultDropCapStyle.fontSize}px/${
-      defaultDropCapStyle.lineHeight ?? 'normal'
-    } "${defaultDropCapFont.cssFontFamily}"`;
+    // Line height does not affect canvas font metrics.
+    const font = resolveFontCss(defaultDropCapStyle);
 
     const fontBoundingBoxDescent =
       TextMeasurementService.getFontBoundingBoxDescent(font);

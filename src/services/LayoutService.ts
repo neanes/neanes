@@ -12,7 +12,6 @@ import {
   MAX_COST,
   MaxAdjustmentExceededError,
   PARAGRAPH_START,
-  positionItems,
 } from 'tex-linebreak';
 
 import type {
@@ -139,6 +138,7 @@ import {
 import {
   createElasticItems,
   measureLine,
+  positionLines,
   scaleLines,
 } from '@/services/GlyphScaling';
 import {
@@ -1327,13 +1327,7 @@ export class LayoutService {
     const { above, below, thickness } = resolveFootnoteSpacing(pageSetup);
     const paginationLines = contentLines.map((candidate) => {
       const { paragraph, paragraphLineIndex } = candidate;
-      const elements: ScoreElement[] = [];
-      for (const { position } of candidate.positions) {
-        const item = paragraph.paragraph[position.item];
-        if (item.type === 'box' && 'element' in item) {
-          elements.push((item as ElementBox).element);
-        }
-      }
+      const elements = this.getContentLineElements(candidate);
       const reservedContinuationLines =
         paragraphLineIndex === 0 ? paragraph.dropCapContinuationLines : 0;
       // Reserve the full drop-cap height, but only group lines belonging to
@@ -1344,6 +1338,7 @@ export class LayoutService {
       );
       return {
         height: candidate.height,
+        overhang: this.getLineOverhang(elements),
         elements,
         footnoteIds: hasFootnoteReferences
           ? elements.flatMap(elementFootnoteIds)
@@ -1835,11 +1830,54 @@ export class LayoutService {
             height:
               lines.length === 0
                 ? this.getEmptyFootnoteHeight(score.paragraphStyles)
-                : lines.reduce((sum, line) => sum + line.height, 0),
+                : this.getDrawnHeight(lines),
           },
         ] as const;
       }),
     );
+  }
+
+  private static getContentLineElements({ paragraph, positions }: ContentLine) {
+    const elements: ScoreElement[] = [];
+    for (const { position } of positions) {
+      const item = paragraph.paragraph[position.item];
+      if (item.type === 'box' && 'element' in item) {
+        elements.push((item as ElementBox).element);
+      }
+    }
+    return elements;
+  }
+
+  // A negative gap below pulls up what follows, but the box itself is still
+  // drawn at its full height. Inline boxes do not use their gaps.
+  private static getLineOverhang(elements: ScoreElement[]) {
+    let overhang = 0;
+    for (const element of elements) {
+      if (
+        element.elementType === ElementType.ModeKey ||
+        (isBlockElement(element) &&
+          (element.elementType === ElementType.TextBox ||
+            element.elementType === ElementType.RichTextBox))
+      ) {
+        const { marginBottom } = element as
+          TextBoxElement | RichTextBoxElement | ModeKeyElement;
+        overhang = Math.max(overhang, -marginBottom);
+      }
+    }
+    return overhang;
+  }
+
+  private static getDrawnHeight(lines: ContentLine[]) {
+    let top = 0;
+    let drawnHeight = 0;
+    for (const line of lines) {
+      top += line.height;
+      drawnHeight = Math.max(
+        drawnHeight,
+        top + this.getLineOverhang(this.getContentLineElements(line)),
+      );
+    }
+    return drawnHeight;
   }
 
   private static getEmptyFootnoteHeight(paragraphStyles: ParagraphStyle[]) {
@@ -4347,7 +4385,7 @@ export class LayoutService {
     const baseTextAppearance = resolvedStyle.primaryAppearance;
     const fixedSeparatorFontSize = baseTextAppearance.fontSize;
     const glyphFontSize = getInitialMartyriaGlyphFontSize(
-      baseTextAppearance,
+      resolvedStyle,
       neumeFontFamily,
     );
     const resolution = resolveInitialMartyriaStyle({
@@ -5024,10 +5062,10 @@ export class LayoutService {
         : lineLengths;
       const adjustmentRatio = ratios[lineIndex] ?? 0;
 
-      const stretchUsed =
-        adjustmentRatio > 0 ? adjustmentRatio * totalStretch : 0;
-      const shrinkUsed =
-        adjustmentRatio < 0 ? Math.abs(adjustmentRatio) * totalShrink : 0;
+      // A rigid line can have an infinite ratio but uses no stretch or shrink.
+      const usedRatio = Number.isFinite(adjustmentRatio) ? adjustmentRatio : 0;
+      const stretchUsed = Math.max(usedRatio, 0) * totalStretch;
+      const shrinkUsed = Math.max(-usedRatio, 0) * totalShrink;
 
       const { anonymousBoxOverlays, glueOverlays, nonAnonymousBoxOverlays } =
         this.getOverlayDiagnosticsForLine(
@@ -5485,7 +5523,10 @@ export class LayoutService {
           noteElement.lyricsParagraphStyleId,
           overrides,
         );
-        const css = resolveFontCss(resolvedLyricsStyle);
+        const css = resolveFontCss(
+          resolvedLyricsStyle,
+          pageSetup.neumeDefaultFontFamily,
+        );
         lyricsFont = {
           css,
           fontVariantCaps: resolvedLyricsStyle.fontVariantCaps ?? 'normal',
@@ -7984,14 +8025,15 @@ export class LayoutService {
         solution.requestedMaxAdjustmentRatio,
       );
     }
-    const positions: PositionedItem[] = positionItems(
+    const positions: PositionedItem[] = positionLines(
       pendingParagraph,
       lineLengths,
       breakpoints,
+      ratios,
     );
     const diagnosticPositions =
       workspace.diagnostics != null
-        ? positionItems(pendingParagraph, lineLengths, breakpoints, {
+        ? positionLines(pendingParagraph, lineLengths, breakpoints, ratios, {
             includeGlue: true,
           })
         : null;

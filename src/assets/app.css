@@ -108,6 +108,11 @@
 }
 
 @font-face {
+  font-family: 'GFS Porson';
+  src: url('./fonts/GFSPorson.otf');
+}
+
+@font-face {
   font-family: 'Old Standard';
   src: url('./fonts/OldStandard-Bold.otf');
   font-weight: bold;

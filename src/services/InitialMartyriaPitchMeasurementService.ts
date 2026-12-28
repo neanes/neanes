@@ -1,12 +1,13 @@
 import type { InitialMartyriaAccessoryLayout } from '@/models/InitialMartyriaLayout';
+import { getInitialMartyriaLexicon } from '@/models/InitialMartyriaLexicon';
 import type {
   InitialMartyriaPitchGeometry,
   PitchAtomBounds,
 } from '@/models/InitialMartyriaPitchGeometry';
 import { getInitialMartyriaPitchGeometry } from '@/models/InitialMartyriaPitchGeometry';
 import type {
-  InitialMartyriaAppearance,
   InitialMartyriaPitchNote,
+  ResolvedInitialMartyriaStyle,
 } from '@/models/InitialMartyriaStyle';
 import type { Neume } from '@/models/Neumes';
 import { fontService } from '@/services/FontService';
@@ -147,6 +148,7 @@ const CAPITAL_HEIGHT_MEASUREMENT_FONT_SIZE = 1000;
  * either font has no usable capital height.
  */
 function getMatchedNeumeFontSize(options: {
+  textCapital: string;
   textFontFamily: string;
   textFontStyle: string;
   textFontSize: number;
@@ -155,7 +157,7 @@ function getMatchedNeumeFontSize(options: {
 }) {
   const textCapitalHeight =
     (TextMeasurementService.getTextHeight(
-      'H',
+      options.textCapital,
       resolveFontCss({
         fontFamily: options.textFontFamily,
         fontStyle: options.textFontStyle,
@@ -179,16 +181,26 @@ function getMatchedNeumeFontSize(options: {
  * The size an initial martyria draws its music-font glyphs at: the size whose
  * capital height matches the style's primary text, or the text size itself
  * when no match exists.
+ *
+ * The capital is one of the primary text's own script, because a face can cover
+ * one script and leave the other to the fallback family: GFS Porson has Greek
+ * letters but no Latin ones. Iota stands for Greek because Porson's eta would
+ * come out too tall: it dips just below the baseline, and canvas rounds bounds
+ * outward.
  */
 export function getInitialMartyriaGlyphFontSize(
-  primaryAppearance: Pick<
-    InitialMartyriaAppearance,
-    'fontFamily' | 'fontStyle' | 'fontSize' | 'fontVariantCaps'
+  resolvedStyle: Pick<
+    ResolvedInitialMartyriaStyle,
+    'style' | 'primaryAppearance'
   >,
   neumeFontFamily: string,
 ) {
+  const { style, primaryAppearance } = resolvedStyle;
   return (
     getMatchedNeumeFontSize({
+      textCapital: getInitialMartyriaLexicon(style.structure).usesGreekScript
+        ? '\u0399'
+        : 'H',
       textFontFamily: primaryAppearance.fontFamily,
       textFontStyle: primaryAppearance.fontStyle,
       textFontSize: primaryAppearance.fontSize,

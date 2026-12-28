@@ -1,5 +1,5 @@
 import type { InputItem } from 'tex-linebreak';
-import { forcedBreak, MAX_COST, positionItems } from 'tex-linebreak';
+import { forcedBreak, MAX_COST } from 'tex-linebreak';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -16,6 +16,7 @@ import { PageSetup } from '@/models/PageSetup';
 import { resolvePageMargins } from '@/utils/PageMargins';
 
 import { footnotePageSetup } from './FootnoteLayout';
+import { positionLines } from './GlyphScaling';
 import { LayoutService } from './LayoutService';
 
 const gapWidth = 5;
@@ -30,6 +31,17 @@ function elementBox(element: ScoreElement, width: number) {
   return { type: 'box', width, element } as InputItem;
 }
 
+const noBreak: InputItem = {
+  type: 'penalty',
+  cost: MAX_COST,
+  width: 0,
+  flagged: false,
+};
+
+function glue(width: number, stretch = 0, shrink = 0): InputItem {
+  return { type: 'glue', width, stretch, shrink };
+}
+
 function createNotes(count: number) {
   return Array.from({ length: count }, () => new NoteElement());
 }
@@ -38,14 +50,10 @@ function createNotes(count: number) {
 function createParagraph(elements: ScoreElement[]) {
   const items: InputItem[] = elements.flatMap((element, index) => [
     elementBox(element, 20 + ((index * 7) % 23)),
-    { type: 'glue', width: gapWidth, stretch: 2.5, shrink: 1.5 },
+    glue(gapWidth, 2.5, 1.5),
   ]);
   items.pop();
-  items.push(
-    { type: 'penalty', cost: MAX_COST, width: 0, flagged: false },
-    { type: 'glue', width: 0, stretch: 0, shrink: 0 },
-    forcedBreak(),
-  );
+  items.push(noBreak, glue(0), forcedBreak());
   return items;
 }
 
@@ -85,7 +93,7 @@ function placeLines(
   const paragraph = {
     diagnostics: null,
     paragraph: items,
-    positions: positionItems(items, scaled.lineLengths, breakpoints),
+    positions: positionLines(items, scaled.lineLengths, breakpoints, ratios),
     ratios,
     lineHeights: ratios.map(() => 70),
     lineScales: scaled.scales,
@@ -123,6 +131,83 @@ function placeLines(
 }
 
 describe('glyph scaling in layout', () => {
+  it('places wide centered lyrics when the first line cannot stretch enough', () => {
+    const setup = createPageSetup();
+    setup.rightMargin = setup.pageWidth - setup.leftMargin - 110;
+    const notes = createNotes(2);
+    // Each 100px lyric projects 30px on either side of its 40px neume.
+    const items = notes.flatMap((note, index) => {
+      note.neumeWidth = 40;
+      note.lyricsWidth = 100;
+      const { leftProjection, rightProjection } = LayoutService[
+        'getLyricProjections'
+      ](note, false);
+      const end: InputItem[] =
+        index === 0
+          ? [
+              { ...noBreak, cost: 0, width: rightProjection } as InputItem,
+              glue(rightProjection + gapWidth, 2, 1),
+            ]
+          : [noBreak, glue(rightProjection, MAX_COST), forcedBreak()];
+      return [
+        noBreak,
+        glue(leftProjection),
+        elementBox(note, note.neumeWidth),
+        ...end,
+      ];
+    });
+    const lines = placeLines(items, setup, 0, 0, 1);
+    expect(lines.map((line) => line.glyphScale)).toEqual([1.02, 1]);
+    for (const note of notes) {
+      expect(note.x).toBeCloseTo(setup.leftMargin + 30);
+      expect(note.drawnX).toBeCloseTo(setup.leftMargin + 30 * note.glyphScale);
+      expect(note.width).toBe(40);
+    }
+  });
+
+  it.each([
+    { width: 110, scale: 1.02, ratio: Infinity },
+    { width: 90, scale: 0.98, ratio: -Infinity },
+  ])(
+    'reports the actual width of a rigid line at target $width',
+    ({ width, scale, ratio }) => {
+      const setup = createPageSetup();
+      const [first, second] = createNotes(2);
+      const items: InputItem[] = [
+        elementBox(first, 45),
+        noBreak,
+        glue(10),
+        elementBox(second, 45),
+        forcedBreak(),
+      ];
+      const { solution, lineLengths } = breakParagraph(items, setup, 0, width);
+      const [line] = LayoutService['computeLineDiagnostics'](
+        items,
+        [],
+        lineLengths,
+        solution.breakpoints,
+        solution.ratios,
+        0,
+        positionLines(
+          items,
+          lineLengths,
+          solution.breakpoints,
+          solution.ratios,
+        ),
+      );
+
+      expect(line.targetWidth).toBeCloseTo(width / scale);
+      expect(line).toMatchObject({
+        naturalContentWidth: 100,
+        actualContentWidth: 100,
+        stretchUsed: 0,
+        shrinkUsed: 0,
+        adjustmentRatio: ratio,
+        recomputedBadness: null,
+      });
+    },
+  );
+
   it('applies only when the setting is on', () => {
     const items = createParagraph(createNotes(60));
 

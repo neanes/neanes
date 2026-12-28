@@ -200,7 +200,7 @@ and how a stored or imported face name decomposes back into family + style.
 ### 2.2 Bundled and system sources
 
 Bundled fonts are static registry entries matching the app's `@font-face` rules:
-most bundled families are declared in `App.vue`, while Source Serif's
+most bundled families are declared in `src/assets/app.css`, while Source Serif's
 expanded face set lives in `src/assets/fonts/source-serif.css` and is imported
 from `src/assets/main.css`.
 
@@ -856,7 +856,8 @@ This subsystem preserves these invariants:
   alternates. `FontAlternatesService.test.ts` guards it against the font files,
   and `src/services/bundledFonts.ts` reports missing catalog entries.
 - The bundled font catalog and CSS declarations must stay in sync, including the
-  Source Serif optical families in `source-serif.css`; bundled exact families are
+  Source Serif optical families in `source-serif.css` (checked by
+  `FontCatalog.test.ts`); bundled exact families are
   declared/preloaded, while system exact faces may be lazily bound with local
   `@font-face` rules.
 - The web build does not call `queryLocalFonts`.

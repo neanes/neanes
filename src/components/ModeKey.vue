@@ -257,6 +257,7 @@ import type {
 import type { PageSetup } from '@/models/PageSetup';
 import { DEFAULT_FONT_STYLE } from '@/utils/fontConstants';
 import { resolveFontStyle } from '@/utils/fontStyle';
+import { getFontFamilyWithFallback } from '@/utils/getFontFamilyWithFallback';
 import { withZoom } from '@/utils/withZoom';
 
 defineEmits(['select-single']);
@@ -293,7 +294,7 @@ const { observe: observeRightAccessory } = useResizeObserver();
 function faceCss(fontFamily: string, fontStyle: string) {
   const font = resolveFontStyle(fontFamily, fontStyle);
   return {
-    fontFamily: font.cssFontFamily,
+    fontFamily: getFontFamilyWithFallback(font.cssFontFamily),
     fontStyle: font.cssFontStyle,
     fontWeight: font.cssFontWeight,
   };

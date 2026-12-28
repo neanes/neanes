@@ -333,14 +333,15 @@ Distance Between Baselines = Lyrics Vertical Offset + Neume Descent + Lyrics Asc
     const textStyleRegistry = new LatexTextStyleRegistry(paragraphStyles);
     // The typography every mode key inherits unless it overrides it: the
     // score's initial martyria style resolved through the paragraph styles.
-    const defaultModeKeyAppearance = resolveScoreInitialMartyriaStyle({
+    const defaultModeKeyStyle = resolveScoreInitialMartyriaStyle({
       paragraphStyles,
       ...martyriaStyles,
-    }).primaryAppearance;
+    });
+    const defaultModeKeyAppearance = defaultModeKeyStyle.primaryAppearance;
     // Mode keys are drawn in the neume font at the size matched to their
     // text, so the default size is that glyph size, as each element's is.
     const defaultModeKeyFontSize = getInitialMartyriaGlyphFontSize(
-      defaultModeKeyAppearance,
+      defaultModeKeyStyle,
       pageSetup.neumeDefaultFontFamily,
     );
 

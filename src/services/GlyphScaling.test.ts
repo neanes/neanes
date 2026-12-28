@@ -4,14 +4,13 @@ import {
   breakLines,
   forcedBreak,
   MAX_COST,
-  positionItems,
 } from 'tex-linebreak';
 import { describe, expect, it } from 'vitest';
 
 import { toDrawnX, toUnscaledX } from '@/utils/glyphScale';
 
 import type { GlyphScalingLimits } from './GlyphScaling';
-import { createElasticItems, scaleLines } from './GlyphScaling';
+import { createElasticItems, positionLines, scaleLines } from './GlyphScaling';
 
 const limits: GlyphScalingLimits = { minimum: 0.98, maximum: 1.02 };
 
@@ -22,6 +21,13 @@ function box(width: number): InputItem {
 function glue(width: number, stretch = 3, shrink = 2): InputItem {
   return { type: 'glue', width, stretch, shrink };
 }
+
+const noBreak: InputItem = {
+  type: 'penalty',
+  cost: MAX_COST,
+  width: 0,
+  flagged: false,
+};
 
 // A repeatable sequence of numbers from 0 to 1.
 function createRandom(seed: number) {
@@ -49,11 +55,7 @@ function createParagraph(seed: number, justified: boolean) {
     items.push(glue(4 + random() * 4));
   }
   items.pop();
-  items.push(
-    { type: 'penalty', cost: MAX_COST, width: 0, flagged: false },
-    glue(0, justified ? 0 : MAX_COST, 0),
-    forcedBreak(),
-  );
+  items.push(noBreak, glue(0, justified ? 0 : MAX_COST, 0), forcedBreak());
   return items;
 }
 
@@ -82,9 +84,13 @@ function solve(
   );
   // Where each line's last item ends when it is drawn.
   const ends = scaled.scales.map(() => 0);
-  for (const position of positionItems(items, scaled.lineLengths, breakpoints, {
-    includeGlue: true,
-  })) {
+  for (const position of positionLines(
+    items,
+    scaled.lineLengths,
+    breakpoints,
+    scaled.ratios,
+    { includeGlue: true },
+  )) {
     ends[position.line] = toDrawnX(
       {
         glyphScale: scaled.scales[position.line],
@@ -149,7 +155,38 @@ describe('createElasticItems', () => {
   });
 });
 
+describe('positionLines', () => {
+  it('leaves a line that cannot stretch at its natural width', () => {
+    const items = [box(45), noBreak, glue(10, 0, 0), box(45), forcedBreak()];
+    const positions = positionLines(items, 110, [0, 4], [Infinity], {
+      includeGlue: true,
+    });
+
+    expect(positions.map(({ xOffset, width }) => [xOffset, width])).toEqual([
+      [0, 45],
+      [45, 10],
+      [55, 45],
+    ]);
+  });
+});
+
 describe('scaleLines', () => {
+  it.each([
+    [110, 1.02, Infinity],
+    [101.5, 1.015, 0],
+  ])(
+    'keeps a protected melisma at fixed spacing for target %s',
+    (length, scale, ratio) => {
+      const items = [box(45), noBreak, glue(10, 0, 0), box(45), forcedBreak()];
+      const result = solve(items, length);
+      expect(result.scales).toEqual([scale]);
+      expect(result.ends[0]).toBeCloseTo(100 * scale);
+      // The length stays at the margin, so a line left short is reported.
+      expect(result.lineLengths[0]).toBeCloseTo(length / scale);
+      expect(result.ratios).toEqual([ratio]);
+    },
+  );
+
   it.each(seeds)('ends justified lines at the margin (%i)', (seed) => {
     const { ends, elasticRatios } = solve(createParagraph(seed, true), 620);
 

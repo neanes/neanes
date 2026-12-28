@@ -1,3 +1,5 @@
+import { accessSync, readFileSync } from 'node:fs';
+
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -17,9 +19,63 @@ import {
   selectFontFaceByStyle,
 } from '@/services/FontCatalog';
 import { loadBundledFontFace } from '@/services/loadBundledFont.testHelper';
+import { normalizeFontFamily } from '@/utils/fontFamily';
+import {
+  normalizeCssFontWeight,
+  type ResolvedFontStyle,
+  resolveFontStyle,
+} from '@/utils/fontStyle';
 import { compareFontStyles } from '@/utils/fontStyleAxes';
 
+// The @font-face rules of a stylesheet, with descriptors defaulted as CSS does.
+function readDeclaredFaces(stylesheet: string) {
+  const url = new URL(`../assets/${stylesheet}`, import.meta.url);
+  const css = readFileSync(url, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+
+  return [...css.matchAll(/@font-face\s*{([^}]*)}/g)].map(([, body]) => {
+    const descriptor = (name: string) =>
+      new RegExp(`(?:^|;)\\s*${name}\\s*:\\s*([^;]+)`).exec(body)?.[1].trim();
+    const source = /url\(['"]?([^'")]+)/.exec(body)![1];
+
+    // Throws for a rule whose url() points at a file that does not exist.
+    accessSync(new URL(source, url));
+
+    return {
+      cssFontFamily: normalizeFontFamily(descriptor('font-family')!),
+      cssFontWeight: normalizeCssFontWeight(descriptor('font-weight')),
+      cssFontStyle: descriptor('font-style') ?? 'normal',
+      fileName: source.split('/').at(-1)!,
+    };
+  });
+}
+
+function compareFaces(a: ResolvedFontStyle, b: ResolvedFontStyle) {
+  const key = (face: ResolvedFontStyle) =>
+    `${face.cssFontFamily} | ${face.cssFontWeight} | ${face.cssFontStyle}`;
+  return key(a).localeCompare(key(b));
+}
+
 describe('FontCatalog bundled fonts', () => {
+  // Nothing at runtime reports a bundled face without an @font-face rule: the
+  // browser draws the fallback family, document.fonts.load() resolves to an
+  // empty list, and document.fonts.check() returns true.
+  it('matches the @font-face rules face by face', () => {
+    const declared = ['app.css', 'fonts/source-serif.css'].flatMap(
+      readDeclaredFaces,
+    );
+    const cataloged = fontCatalog.bundledFamilies().flatMap((family) =>
+      fontCatalog.getStyles(family).map((fontStyle) => ({
+        ...resolveFontStyle(family, fontStyle),
+        // Neume families deliberately carry no file name in the catalog.
+        fileName:
+          fontCatalog.getBundledFaceFileName(family, fontStyle) ??
+          expect.any(String),
+      })),
+    );
+
+    expect(declared.sort(compareFaces)).toEqual(cataloged.sort(compareFaces));
+  });
+
   it('lists the bundled families', () => {
     expect(fontCatalog.bundledFamilies()).toEqual([
       'Source Serif',

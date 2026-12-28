@@ -24,6 +24,11 @@ export function escapeFontName(name: string): string {
   return name.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
 }
 
+// A comma-separated CSS family list with every name double-quoted.
+export function quoteFontFamilyList(names: string[]): string {
+  return names.map((name) => `"${escapeFontName(name)}"`).join(', ');
+}
+
 export function normalizeFontFamily(fontFamily: string): string {
   const values = significantCssComponentValues(
     parseCssComponentValues(fontFamily),

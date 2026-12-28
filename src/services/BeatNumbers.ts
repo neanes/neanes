@@ -161,7 +161,7 @@ const isNear = (a: InkBox, b: InkBox, gap: number) =>
   a.top < b.bottom + gap &&
   a.bottom > b.top - gap;
 
-const moveBox = (box: InkBox, x: number, y: number): InkBox => ({
+export const moveBox = (box: InkBox, x: number, y: number): InkBox => ({
   left: box.left + x,
   right: box.right + x,
   top: box.top + y,

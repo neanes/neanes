@@ -12,7 +12,7 @@ import type { PageSetup } from '@/models/PageSetup';
 import { isSectionMarker } from '@/utils/runningMarkers';
 
 import type { BarList } from './BarEditing';
-import { findNote, hasSplitPoint, isNote } from './BarEditing';
+import { findNote, isNote, positionBefore } from './BarEditing';
 import type {
   BeatBoundary,
   Beats,
@@ -239,9 +239,7 @@ export function getNumberedStart(
   elements: readonly ScoreElement[],
   index: number,
 ): BeatBoundary {
-  return hasSplitPoint(elements[index])
-    ? { index, position: 'inside' }
-    : after(index - 1);
+  return positionBefore(elements, index);
 }
 
 /**
@@ -776,9 +774,7 @@ function deriveNumbered(
           next === undefined ? null : getNumberedStart(elements, next.index),
         ),
       );
-    } else if (
-      findNote(elements, getNumberRange(measure).first, index, 1) === index
-    ) {
+    } else if (findFirstNote(elements, measure) === index) {
       measure.expectedBeats = beats;
     }
   });

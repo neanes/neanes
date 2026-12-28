@@ -68,7 +68,7 @@ function findEdgesBefore(
 function findClosingBars(
   list: BarList,
   last: number,
-  goesAbove: (bar: Bar) => boolean,
+  goesAbove: (bar: Bar) => boolean = () => true,
 ): BeatBoundary[] {
   const { elements } = list;
   const found: BeatBoundary[] = [];
@@ -120,7 +120,7 @@ export function toggleRangeAsMeasure(
   const last = findNote(list.elements, end, start, -1);
   if (first !== null && last !== null && !hasEdgeBetween(list, first, last)) {
     const opening = findOpeningBars(list, first);
-    const closing = findClosingBars(list, last, () => true);
+    const closing = findClosingBars(list, last);
     if (opening !== null && closing.length > 0) {
       return [...opening, ...closing].map((position) =>
         toBarChange(list, position, null),
@@ -243,7 +243,8 @@ export function takeStartBarAbove({ elements, startBar }: BarList) {
  * `getBar` gives the bars before `index` as the paste leaves them. One that the
  * user does not see (see visibleBar) does not count. In Bars Only a bar that
  * is there stays, whatever its type; elsewhere the start bar replaces a
- * subdivision. It then settles above the first neume if it goes there (see getBarSettlements).
+ * subdivision. It then settles above the first neume if it goes there (see
+ * getBarSettlements).
  */
 export function needsStartBar(
   list: BarList,

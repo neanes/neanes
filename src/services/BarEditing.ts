@@ -322,10 +322,10 @@ export function getSettledPosition(
 
 // Where the bar before a neume or martyria goes: above a neume with a split
 // point if it goes above those, else after the previous element.
-function positionBefore(
+export function positionBefore(
   elements: readonly ScoreElement[],
   index: number,
-  goesAbove: boolean,
+  goesAbove = true,
 ): BeatBoundary {
   return goesAbove && hasSplitPoint(elements[index])
     ? { index, position: 'inside' }
@@ -342,8 +342,8 @@ function getBarBeforePosition(
 ): BeatBoundary | null {
   const index = list.elements.indexOf(element);
   return holdsBars(element)
-    ? positionBefore(list.elements, index, true)
-    : positionAfter(list, index, true);
+    ? positionBefore(list.elements, index)
+    : positionAfter(list, index);
 }
 
 // Where the bar after an element goes, or null when it could not be drawn.
@@ -351,7 +351,7 @@ function getBarBeforePosition(
 function positionAfter(
   list: BarList,
   index: number,
-  goesAbove: boolean,
+  goesAbove = true,
 ): BeatBoundary | null {
   const drawn = getDrawnPosition(list.elements, index);
   if (drawn === null) {
@@ -400,7 +400,7 @@ export function cycleBar(
   element: ScoreElement,
   role: BarRole,
 ): BarChange[] {
-  const position = positionAfter(list, list.elements.indexOf(element), true);
+  const position = positionAfter(list, list.elements.indexOf(element));
   if (position === null) {
     return [];
   }
@@ -585,11 +585,8 @@ export function groupAsMeasure(
 ): BarChange[] {
   const changes: BarChange[] = [];
   for (const index of [start - 1, end]) {
-    const position = positionAfter(list, index, true);
-    if (
-      position === null ||
-      (position.index < 0 && position.position === 'after')
-    ) {
+    const position = positionAfter(list, index);
+    if (position === null || position.index < 0) {
       continue;
     }
     const bar = getBarAt(list, position);

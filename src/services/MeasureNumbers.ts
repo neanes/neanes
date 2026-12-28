@@ -89,8 +89,8 @@ export interface MeasureNumberChange {
  *   A marked measure without one draws its count on its first note, if that
  *   is a whole 2 to 12.
  * - Where they are counted, a typed number asks for its measure's count: it
- *   draws the beats of the note's measure (see getNumberRange), whatever was typed,
- *   when the count is a whole 2 to 12 (the numbers there are). An open
+ *   draws the beats of the note's measure (see getNumberRange), whatever was
+ *   typed, when the count is a whole 2 to 12 (the numbers there are). An open
  *   measure draws its count so far.
  *
  * Only the measures holding notes in [from, to) are read, so incremental
@@ -366,10 +366,10 @@ function getMeasureStartNumbers(
 /**
  * Deleting a numbered neume moves its number to the next neume that
  * survives, so the measure keeps its start. The number (with its offsets) is
- * dropped if that neume already has one or the measure ends before or inside it, if
- * a section marker comes first, or if no neume follows. Only where numbers
- * start measures (see numbersStartMeasures); elsewhere a number is a mark and
- * goes with its neume.
+ * dropped if that neume already has one or the measure ends before or inside
+ * it, if a section marker comes first, or if no neume follows. Only where
+ * numbers start measures (see numbersStartMeasures); elsewhere a number is a
+ * mark and goes with its neume.
  */
 export function getMeasureNumberMovesForRemoval(
   elements: readonly ScoreElement[],

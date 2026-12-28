@@ -646,7 +646,8 @@ export class NoteElement extends FootnoteAnchorElement {
 
   // The ink of the drawn number, from the left of the neume and down from its
   // baseline (set by layout). Null when no number is drawn. It is where spacing
-  // reserves room, moved by computedMeasureNumberReservedShift.
+  // reserves room: at the user's offsets, or else moved by the reserved shift
+  // and rise.
   public computedMeasureNumberBox: {
     left: number;
     right: number;
@@ -662,7 +663,7 @@ export class NoteElement extends FootnoteAnchorElement {
   // beside a bar above the neume does.
   public computedMeasureNumberRise: number = 0;
   // The shift and rise before ison indicators are aligned. Aligning can only
-  // reduce the shift. 0 for a number the user placed.
+  // reduce the shift.
   public computedMeasureNumberReservedShift: number = 0;
   public computedMeasureNumberReservedRise: number = 0;
 

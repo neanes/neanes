@@ -2609,12 +2609,11 @@ describe('beat number layout', () => {
     });
   }
 
+  const getBoxes = (note: NoteElement) =>
+    LayoutService['getNoteCollisionGlyphBoxes'](note, setup, bars);
+
   function touchesOwnNeumes(note: NoteElement) {
-    const boxes = LayoutService['getNoteCollisionGlyphBoxes'](
-      note,
-      setup,
-      bars,
-    );
+    const boxes = getBoxes(note);
     const number = boxes.pop()!;
     expect(number.collisionKind).toBe('beatNumber');
     return boxes.some((box) =>
@@ -2651,8 +2650,13 @@ describe('beat number layout', () => {
 
     const placed = createNote({ ...touching, measureNumberOffsetX: 0.1 });
     place(placed);
-    expect(placed.computedMeasureNumberReservedShift).toBe(0);
     expect(touchesOwnNeumes(placed)).toBe(true);
+
+    // It is drawn at its box.
+    const boxes = getBoxes(placed);
+    expect(LayoutService['getDrawnNoteBoxes'](placed, boxes, size)).toEqual(
+      boxes,
+    );
 
     // Resetting it shows where layout would put it.
     const automatic = createNote(touching);
@@ -2685,11 +2689,7 @@ describe('beat number layout', () => {
       ['isonIndicator', { ison: Ison.Unison }],
     ];
     const boxOf = (note: NoteElement) => {
-      const boxes = LayoutService['getNoteCollisionGlyphBoxes'](
-        note,
-        setup,
-        bars,
-      );
+      const boxes = getBoxes(note);
       return {
         number: boxes.at(-1)!,
         bar: boxes.find((box) => box.isBarAbove)!,
@@ -2733,11 +2733,7 @@ describe('beat number layout', () => {
         ison: Ison.Unison,
       });
       place(note, size * 0.45);
-      const reserved = LayoutService['getNoteCollisionGlyphBoxes'](
-        note,
-        setup,
-        bars,
-      ).at(-1)!;
+      const reserved = getBoxes(note).at(-1)!;
       const high = new NoteElement();
       high.quantitativeNeume = QuantitativeNeume.Ison;
       high.ison = Ison.Unison;
@@ -2745,11 +2741,7 @@ describe('beat number layout', () => {
       line.elements = [note, high];
       LayoutService.alignIsonIndicators([page], setup);
 
-      const boxes = LayoutService['getNoteCollisionGlyphBoxes'](
-        note,
-        setup,
-        bars,
-      );
+      const boxes = getBoxes(note);
       expect(boxes.at(-1)).toEqual(reserved);
       const drawn = LayoutService['getDrawnNoteBoxes'](note, boxes, size);
       const number = drawn.pop()!;
@@ -2793,11 +2785,7 @@ describe('beat number layout', () => {
     expect(note.computedMeasureNumberShift).toBe(0);
     // Spacing still has the room it reserved.
     expect(note.computedMeasureNumberBox).toEqual(box);
-    const reserved = LayoutService['getNoteCollisionGlyphBoxes'](
-      note,
-      setup,
-      bars,
-    );
+    const reserved = getBoxes(note);
     const drawn = LayoutService['getDrawnNoteBoxes'](note, reserved, size);
     expect(drawn.at(-1)!.left - reserved.at(-1)!.left).toBeCloseTo(
       shift * size,

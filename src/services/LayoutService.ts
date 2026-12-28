@@ -169,6 +169,7 @@ import {
   getBeatNumberShift,
   hasManualBeatNumberOffset,
   measureBeatNumber,
+  moveBox,
 } from './BeatNumbers';
 import { fontService } from './FontService';
 import { automaticFootnoteMarker } from './FootnoteMarker';
@@ -3736,16 +3737,12 @@ export class LayoutService {
   }
 
   // A note's collision boxes with its beat number where it is drawn, not where
-  // spacing reserves room. A number placed by the user reserves no shift and is
-  // drawn at its box.
+  // spacing reserves room.
   private static getDrawnNoteBoxes(
     note: NoteElement,
     boxes: NoteGlyphBox[],
     neumeSize: number,
   ) {
-    if (hasManualBeatNumberOffset(note)) {
-      return boxes;
-    }
     const x =
       (note.computedMeasureNumberReservedShift -
         note.computedMeasureNumberShift) *
@@ -3756,13 +3753,7 @@ export class LayoutService {
       neumeSize;
     return boxes.map((box) =>
       box.collisionKind === 'beatNumber'
-        ? {
-            ...box,
-            left: box.left + x,
-            right: box.right + x,
-            top: box.top + y,
-            bottom: box.bottom + y,
-          }
+        ? { ...box, ...moveBox(box, x, y) }
         : box,
     );
   }
@@ -6324,7 +6315,7 @@ export class LayoutService {
       ).map((box) => ({
         ...box,
         collisionKind: glyph.kind,
-        ...(glyph.isBarAbove ? { isBarAbove: true } : {}),
+        isBarAbove: glyph.isBarAbove,
       }));
     });
     return boxes;
@@ -6486,7 +6477,7 @@ export class LayoutService {
       neume: Neume | null | undefined,
       offsetX?: number | null,
       offsetY?: number | null,
-      isBarAbove = false,
+      isBarAbove?: boolean,
     ) => {
       if (neume != null && !isTieNeume(neume)) {
         glyphs.push({
@@ -8614,18 +8605,15 @@ export class LayoutService {
     const { shift, rise } = this.getOwnBeatNumberMove(note, box, pageSetup);
     note.computedMeasureNumberShift = shift;
     note.computedMeasureNumberRise = rise;
-    if (!hasManualBeatNumberOffset(note)) {
-      note.computedMeasureNumberReservedShift = shift;
-      note.computedMeasureNumberReservedRise = rise;
-    }
+    note.computedMeasureNumberReservedShift = shift;
+    note.computedMeasureNumberReservedRise = rise;
 
     const offset = getBeatNumberOffset(note);
-    note.computedMeasureNumberBox = {
-      left: box.left + offset.x * size,
-      right: box.right + offset.x * size,
-      top: box.top + offset.y * size,
-      bottom: box.bottom + offset.y * size,
-    };
+    note.computedMeasureNumberBox = moveBox(
+      box,
+      offset.x * size,
+      offset.y * size,
+    );
   }
 
   // The move that clears the note's own neumes, for a number whose ink at its
@@ -8644,11 +8632,7 @@ export class LayoutService {
       0,
     ).filter((neume) => neume.collisionKind !== 'beatNumber');
     const size = pageSetup.neumeDefaultFontSize;
-    const number = {
-      ...box,
-      left: box.left + bodyLeft,
-      right: box.right + bodyLeft,
-    };
+    const number = moveBox(box, bodyLeft, 0);
     const bar = neumes.find((neume) => neume.isBarAbove);
     if (bar !== undefined) {
       return getBeatNumberMoveBesideBar(
@@ -8671,24 +8655,24 @@ export class LayoutService {
 
   // Aligning can lift an ison clear of the number's anchor, or up to a number
   // beside a bar above the neume. Spacing keeps the room it reserved, so that
-  // line breaks do not depend on the alignment.
+  // line breaks do not depend on the alignment. A number placed by the user
+  // stays.
   private static realignBeatNumber(note: NoteElement, pageSetup: PageSetup) {
     const reservedShift = note.computedMeasureNumberReservedShift;
     const reservedRise = note.computedMeasureNumberReservedRise;
     const box = note.computedMeasureNumberBox;
-    if (box === null || reservedShift === 0) {
+    if (
+      box === null ||
+      reservedShift === 0 ||
+      hasManualBeatNumberOffset(note)
+    ) {
       return;
     }
     const x = reservedShift * pageSetup.neumeDefaultFontSize;
     const y = reservedRise * pageSetup.neumeDefaultFontSize;
     const { shift, rise } = this.getOwnBeatNumberMove(
       note,
-      {
-        left: box.left + x,
-        right: box.right + x,
-        top: box.top + y,
-        bottom: box.bottom + y,
-      },
+      moveBox(box, x, y),
       pageSetup,
     );
     note.computedMeasureNumberShift = Math.min(reservedShift, shift);

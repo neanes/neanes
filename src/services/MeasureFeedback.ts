@@ -15,6 +15,7 @@ import {
   compare,
   findBoundaryAt,
   getMeasureNumber,
+  getNumberRange,
   getSectionMeasureCount,
   isLongMeasure,
   lowerBound,
@@ -245,12 +246,8 @@ function toSpan(
   kind: MeasureSpanKind,
   open: boolean,
 ): MeasureSpan | null {
-  const from =
-    measure.start.position === 'inside'
-      ? measure.start.index
-      : measure.start.index + 1;
   // From each end, so that a long measure is not walked.
-  let first = from;
+  let { first } = getNumberRange(measure);
   while (first <= measure.end.index && !holdsBars(elements[first])) {
     first++;
   }
@@ -451,15 +448,11 @@ export function getWarningAnchors(
       continue;
     }
 
-    const from =
-      measure.start.position === 'inside'
-        ? measure.start.index - 1
-        : measure.start.index;
-    const to = end.position === 'inside' ? end.index - 1 : end.index;
+    const { first, last } = getNumberRange(measure);
     const index =
       !measure.endBar && measure.expectedBeats != null
-        ? findNote(elements, from + 1, to, 1)
-        : findNote(elements, to, from + 1, -1);
+        ? findNote(elements, first, last, 1)
+        : findNote(elements, last, first, -1);
     if (index != null) {
       anchors.push({ measure, index, position: 'after', onBar: false });
     }

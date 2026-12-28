@@ -144,8 +144,10 @@ describe('getBeatNumberMoveBesideBar', () => {
     getBeatNumberMoveBesideBar(from, bar, boxes, 100, isRtl);
 
   it('goes to the side of the bar where the measure is', () => {
-    expect(move()).toEqual({ shift: -0.33, rise: 0 });
-    expect(move([], number, true)).toEqual({ shift: -0.01, rise: 0 });
+    expect(move().shift).toBeCloseTo(-0.43);
+    expect(move().rise).toBe(0);
+    expect(move([], number, true).shift).toBeCloseTo(0.09);
+    expect(move([], number, true).rise).toBe(0);
   });
 
   it('goes no lower than the bar', () => {

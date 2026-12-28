@@ -2716,7 +2716,7 @@ describe('beat number layout', () => {
           });
           place(note, size * width);
           const { number, bar } = boxOf(note);
-          expect(number.left - bar.right).toBeCloseTo(0.04 * size);
+          expect(number.left - bar.right).toBeCloseTo(0.14 * size);
           expect(number.bottom).toBeLessThanOrEqual(bar.bottom + 1e-6);
           expect(touchesOwnNeumes(note)).toBe(false);
         }

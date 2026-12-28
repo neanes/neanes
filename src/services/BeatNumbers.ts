@@ -30,6 +30,8 @@ const FALLBACK_CLEARANCE = 0.1;
 const MINIMUM_GAP = 0.02;
 const SHIFTED_GAP = 0.04;
 const MAXIMUM_SHIFT = 0.6;
+// Between a number and the bar above the neume that its measure starts at.
+const BAR_GAP = 0.14;
 // A number beside a bar above the neume moves up instead, at most this far, as
 // moving left would put it before the bar.
 const MAXIMUM_RISE = 1;
@@ -182,10 +184,11 @@ export function getBeatNumberMoveBesideBar(
   neumeSize: number,
   isRtl: boolean,
 ) {
+  const barGap = BAR_GAP * neumeSize;
   const gap = SHIFTED_GAP * neumeSize;
   const x = isRtl
-    ? bar.left - gap - number.right
-    : bar.right + gap - number.left;
+    ? bar.left - barGap - number.right
+    : bar.right + barGap - number.left;
   const lowest = Math.max(0, number.bottom - bar.bottom);
   let rise = lowest;
   // Visit boxes from the bottom, since clearing one can reveal another above it.

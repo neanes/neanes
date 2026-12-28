@@ -85,6 +85,7 @@ describe('detached layout reconciliation', () => {
       const pages = buildContentPages(
         boxes.map(({ height }) => ({
           height,
+          overhang: 0,
           pageBreak: false,
           footnoteIds: [],
           chapterMarker: null,

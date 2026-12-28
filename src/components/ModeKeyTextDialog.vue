@@ -175,6 +175,7 @@ import {
   shallowRef,
   toRaw,
   useTemplateRef,
+  watch,
 } from 'vue';
 
 import {
@@ -211,6 +212,7 @@ import {
   unregisterEditor,
   useActiveEditorForOwner,
   useEditorCommandObservableState,
+  useEditorCommandStates,
 } from '@/composables/useRichTextEditorRegistry';
 import { provideRichTextPortalRoot } from '@/composables/useRichTextPortalRoot';
 import {
@@ -253,6 +255,7 @@ import {
   resolveParagraphStyle,
 } from '@/models/ParagraphStyle';
 import { fontService } from '@/services/FontService';
+import type { HistoryState } from '@/services/history/CommandService';
 import {
   getInitialMartyriaGlyphFontSize,
   getInitialMartyriaNeumeBaselineCorrection,
@@ -277,7 +280,10 @@ const props = defineProps<{
   defaultInitialMartyriaStyleId: string;
 }>();
 
-const emit = defineEmits<{ update: [content: ModeKeyContentItem[] | null] }>();
+const emit = defineEmits<{
+  update: [content: ModeKeyContentItem[] | null];
+  'update:history': [state: HistoryState];
+}>();
 const open = defineModel<boolean>('open', { required: true });
 
 const { t, i18next } = useTranslation();
@@ -285,6 +291,15 @@ const controls = useTemplateRef<HTMLElement>('controls');
 const popups = useTemplateRef<HTMLElement>('popups');
 const line = useTemplateRef<HTMLElement>('line');
 const editor = shallowRef<ModeKeyTextEditor | null>(null);
+const historyStates = useEditorCommandStates(editor, ['undo', 'redo']);
+watch(
+  () => ({
+    canUndo: historyStates.undo.isEnabled,
+    canRedo: historyStates.redo.isEnabled,
+  }),
+  (state) => emit('update:history', state),
+  { immediate: true },
+);
 const hasAddedText = ref(false);
 const isTooWide = ref(false);
 let loadedContent: ModeKeyContentItem[] = [];

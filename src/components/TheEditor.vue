@@ -109,6 +109,7 @@ import {
   clearActiveEditor,
   focusLastActiveEditorForOwner,
   isActiveEditorForOwner,
+  resolveActiveOrLastEditorForOwner,
   useActiveEditorForOwner,
 } from '@/composables/useRichTextEditorRegistry';
 import { useRichTextFootnotes } from '@/composables/useRichTextFootnotes';
@@ -649,6 +650,12 @@ const modeKeyDialogElement = computed(
   () => modeKeyDialogTarget.value?.element ?? null,
 );
 const modeKeyTextDialogIsOpen = ref(false);
+// The key the dialog was opened for, whatever is selected later.
+const modeKeyTextDialogElement = shallowRef<ModeKeyElement | null>(null);
+const modeKeyTextDialogHistory = shallowRef<HistoryState>({
+  canUndo: false,
+  canRedo: false,
+});
 const syllablePositioningDialogIsOpen = ref(false);
 const playbackSettingsDialogIsOpen = ref(false);
 const pageSetupDialogIsOpen = ref(false);
@@ -2759,7 +2766,7 @@ const {
   close: async (workspace) => {
     removeWorkspace(workspace);
     if (workspaces.value.length === 0) {
-      onFileMenuNewScore();
+      createNewScore();
     }
     return await discardRecoverySnapshot(workspace.id);
   },
@@ -3372,6 +3379,7 @@ function openModeKeyDialog() {
 }
 
 function openModeKeyTextDialog() {
+  modeKeyTextDialogElement.value = selectedElement.value as ModeKeyElement;
   modeKeyTextDialogIsOpen.value = true;
 }
 
@@ -4179,9 +4187,22 @@ function publishHistoryState(state: HistoryState) {
   }
   canUndo.value = state.canUndo;
   canRedo.value = state.canRedo;
+  publishMenuHistoryState();
+}
+
+/** The native menu acts on the text in the dialog while that is open. */
+function publishMenuHistoryState() {
+  const state = modeKeyTextDialogIsOpen.value
+    ? modeKeyTextDialogHistory.value
+    : { canUndo: canUndo.value, canRedo: canRedo.value };
   EventBus.$emit(IpcRendererChannels.SetCanUndo, state.canUndo);
   EventBus.$emit(IpcRendererChannels.SetCanRedo, state.canRedo);
 }
+
+watch(
+  [modeKeyTextDialogIsOpen, modeKeyTextDialogHistory],
+  publishMenuHistoryState,
+);
 
 async function openFootnoteFromContextMenu(reference: ScoreElement) {
   // Reka releases its focus scope in a timer during menu unmount. Wait for
@@ -7363,6 +7384,10 @@ async function closeWorkspaceImpl(workspace: Workspace) {
 }
 
 async function onCloseWorkspaces(args: CloseWorkspacesArgs) {
+  if (dialogOpen.value) {
+    return;
+  }
+
   const workspacesToClose: Workspace[] = workspaces.value.filter(
     (workspace) => {
       const index: number = tabs.value.findIndex((x) => x.key === workspace.id);
@@ -9874,7 +9899,15 @@ function recalculateTextBoxHeights() {
   });
 }
 
+// The native menu stays available while a dialog is open. A dialog may edit the
+// selection, so the score must not change behind it.
 function onFileMenuNewScore() {
+  if (!dialogOpen.value) {
+    createNewScore();
+  }
+}
+
+function createNewScore() {
   const workspace = new Workspace();
   workspace.tempFileName = getTempFilename();
   workspace.score = createDefaultScore();
@@ -10826,11 +10859,29 @@ function reselectBarAfterHistoryReplay(owner: ScoreElement | Staff | null) {
 }
 
 function onFileMenuUndo() {
-  replayHistory('undo');
+  undoOrRedo('undo');
 }
 
 function onFileMenuRedo() {
-  replayHistory('redo');
+  undoOrRedo('redo');
+}
+
+function undoOrRedo(action: 'undo' | 'redo') {
+  if (!dialogOpen.value) {
+    replayHistory(action);
+    return;
+  }
+
+  // The native menu stays available while a dialog is open, and then acts on
+  // what is typed in the dialog.
+  const editor = modeKeyTextDialogIsOpen.value
+    ? resolveActiveOrLastEditorForOwner(modeKeyTextDialogElement.value)
+    : null;
+  if (editor == null || document.activeElement instanceof HTMLInputElement) {
+    document.execCommand(action);
+  } else {
+    editor.execute(action);
+  }
 }
 
 function trailingCaretPageNumber() {
@@ -11618,7 +11669,7 @@ function removeWorkspace(workspace: Workspace) {
       ] as Workspace;
     } else {
       // TODO support closing all workspaces
-      onFileMenuNewScore();
+      createNewScore();
     }
   }
 }
@@ -12565,17 +12616,16 @@ function renderTabLabel(tab: Tab) {
       "
     />
     <ModeKeyTextDialog
-      v-if="modeKeyTextDialogIsOpen"
+      v-if="modeKeyTextDialogIsOpen && modeKeyTextDialogElement != null"
       v-model:open="modeKeyTextDialogIsOpen"
-      :element="selectedElement as ModeKeyElement"
+      :element="modeKeyTextDialogElement"
       :fonts="fonts"
       :page-setup="score.pageSetup"
       :paragraph-styles="score.paragraphStyles"
       :initial-martyria-styles="score.initialMartyriaStyles"
       :default-initial-martyria-style-id="score.defaultInitialMartyriaStyleId"
-      @update="
-        updateModeKey(selectedElement as ModeKeyElement, { content: $event })
-      "
+      @update:history="modeKeyTextDialogHistory = $event"
+      @update="updateModeKey(modeKeyTextDialogElement, { content: $event })"
     />
     <SyllablePositioningDialog
       v-if="syllablePositioningDialogIsOpen"

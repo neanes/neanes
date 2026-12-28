@@ -2860,6 +2860,14 @@ ipcMain.handle(IpcRendererChannels.ExitApplication, async () => {
     }
   }
 
+  if (silent) {
+    // Closing the window doesn't quit the app on macOS, and there is nobody to
+    // quit it by hand.
+    await automation.close().catch(console.error);
+    app.exit();
+    return;
+  }
+
   if (pendingUpdateInstall || quitting) {
     // Explicit exits bypass will-quit. Keep automation alive when macOS only
     // closes the window, but finish cleanup before quitting or installing updates.

@@ -52,6 +52,11 @@ martyriae** and bars above the martyria. It requires the bar above the first, an
 after the second, which has a tempo above it, clear of the tempo and inside the
 right margin.
 
+An added text check renders mode keys with text around their generated parts. It
+requires the text to keep its own font, size, color and spaces, and a text split
+by a part the wording does not print to be as wide as the same text in one
+piece. `added-text-mode-keys.pdf` and `added-text-mode-keys.png` are retained.
+
 A glyph scaling check renders a score with the setting on. It requires each
 scale within the limits, scaled lines that end at the right margin, and no more
 PDF form objects than without scaling. `glyph-scaling.pdf` is retained.

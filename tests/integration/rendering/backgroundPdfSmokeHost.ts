@@ -12,6 +12,7 @@ import {
   NoteElement,
 } from '../../../src/models/save/v1/Element';
 import type { ScoreRenderSnapshot } from '../../../src/services/rendering/scoreRenderSnapshot';
+import { checkAddedTextModeKeys } from './addedTextModeKeyChecks';
 import { checkPdfBatches } from './backgroundPdfBatchChecks';
 import {
   checkPdfSettling,
@@ -143,6 +144,7 @@ async function run() {
   await checkAlternateLineSpacing(english, owner);
   assert.equal(BrowserWindow.getAllWindows().length, startCount);
   await checkClassicModeKeys({ snapshot: english, root, output, owner });
+  await checkAddedTextModeKeys({ snapshot: english, root, output, owner });
   assert.equal(BrowserWindow.getAllWindows().length, startCount);
   await checkRightMartyriaBars({ snapshot: english, root, owner });
   assert.equal(BrowserWindow.getAllWindows().length, startCount);

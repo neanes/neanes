@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   isSameColor,
   mergeRecentColors,
+  toHexColor,
   withRecentColor,
 } from './pickerColors';
 
@@ -11,6 +12,11 @@ describe('pickerColors', () => {
     expect(isSameColor('#ed0000', '#ED0000')).toBe(true);
     expect(isSameColor('#f00', '#FF0000')).toBe(true);
     expect(isSameColor('#ed0000', '#ed0001')).toBe(false);
+  });
+
+  it('writes hex colors in full, without transparency', () => {
+    expect(toHexColor('#f00')).toBe('#FF0000');
+    expect(toHexColor('#12345680')).toBe('#123456');
   });
 
   it('puts a recent color first without repeating it', () => {
@@ -35,5 +41,11 @@ describe('pickerColors', () => {
       '#000000',
     ]);
     expect(mergeRecentColors({ a: 1 }, ['#000000'])).toEqual(['#000000']);
+  });
+
+  it('lists a color once however it is written', () => {
+    expect(mergeRecentColors(['#f00', '#ff0000'], ['#FF0000'])).toEqual([
+      '#FF0000',
+    ]);
   });
 });

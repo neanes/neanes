@@ -59,6 +59,7 @@ import ColorPickerPopoverContent from '@/components/ColorPickerPopoverContent.vu
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Popover, PopoverTrigger } from '@/components/ui/popover';
+import { isSameColor, toHexColor } from '@/utils/pickerColors';
 
 const emit = defineEmits<{
   'update:modelValue': [value: string];
@@ -98,6 +99,8 @@ const props = defineProps({
 const isOpen = ref(false);
 const draftColor = ref(props.previewColor);
 const draftSameAsText = ref(props.sameAsText);
+// The outline color to return to when "Same as text" is unticked.
+let customColor = props.previewColor;
 const sameAsTextCheckboxId = useId();
 
 const swatchStyle = computed(() => ({
@@ -116,7 +119,8 @@ watch(
 // Closing without applying, such as with Escape, discards the changes.
 function onOpenChange(open: boolean) {
   if (open) {
-    draftColor.value = props.previewColor;
+    draftColor.value = toHexColor(props.previewColor);
+    customColor = draftColor.value;
     draftSameAsText.value = props.sameAsText;
   }
 
@@ -125,11 +129,26 @@ function onOpenChange(open: boolean) {
 
 function onApply(value: string) {
   isOpen.value = false;
-  emit('update:modelValue', draftSameAsText.value ? 'currentcolor' : value);
+
+  if (draftSameAsText.value) {
+    emit('update:modelValue', 'currentcolor');
+  } else if (props.sameAsText && isSameColor(value, props.textColor)) {
+    // Only unlinked from the text, so keep its color as written. Hex would
+    // drop the transparency.
+    emit('update:modelValue', props.textColor);
+  } else {
+    emit('update:modelValue', value);
+  }
 }
 
 function onSameAsTextChanged(value: boolean | 'indeterminate') {
   draftSameAsText.value = value === true;
-  draftColor.value = props.textColor;
+
+  if (draftSameAsText.value) {
+    customColor = draftColor.value;
+    draftColor.value = toHexColor(props.textColor);
+  } else {
+    draftColor.value = customColor;
+  }
 }
 </script>

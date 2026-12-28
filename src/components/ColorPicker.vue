@@ -40,6 +40,7 @@ import ColorPickerPanel from '@/components/ColorPickerPanel.vue';
 import ColorPickerPopoverContent from '@/components/ColorPickerPopoverContent.vue';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverTrigger } from '@/components/ui/popover';
+import { toHexColor } from '@/utils/pickerColors';
 
 defineOptions({ inheritAttrs: false });
 
@@ -104,7 +105,7 @@ function onContentCloseAutoFocus(event: Event) {
 // Closing without applying, such as with Escape, discards the color.
 function onOpenChange(open: boolean) {
   if (open) {
-    color.value = props.modelValue;
+    color.value = toHexColor(props.modelValue);
   }
 
   isOpen.value = open;

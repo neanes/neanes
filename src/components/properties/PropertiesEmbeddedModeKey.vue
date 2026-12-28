@@ -26,6 +26,7 @@
       @update="update"
       @open-style-dialog="emit('open-style-dialog')"
       @update:style-selector-open="emit('update:style-selector-open', $event)"
+      @update:color-picker-open="emit('update:color-picker-open', $event)"
     />
 
     <Field orientation="horizontal">
@@ -172,6 +173,7 @@ const emit = defineEmits<{
   'open-selector': [];
   'open-style-dialog': [];
   'update:style-selector-open': [value: boolean];
+  'update:color-picker-open': [value: boolean];
   'update:tempo-selector-open': [value: boolean];
 }>();
 

@@ -19,65 +19,52 @@
         </span>
       </Button>
     </PopoverTrigger>
-    <PopoverContent align="start" class="chrome-menu w-auto p-0">
-      <ColorPickerRoot
-        v-model="pickerColor"
-        class="chrome-color-picker"
-        :ui="pickerUi"
-        format="hex"
-        :disabled="pickerDisabled"
+    <PopoverContent
+      align="start"
+      prioritize-position
+      sticky="always"
+      :collision-padding="4"
+      class="chrome-menu z-[51] w-auto p-0"
+      @focus-outside.prevent
+    >
+      <ColorPickerPanel
+        v-model:color="draftColor"
+        :open="isOpen"
+        :initial-color="previewColor"
+        :changed="draftSameAsText !== sameAsText"
+        :disabled="draftSameAsText"
+        :history-key="historyKey"
+        :default-colors="defaultColors"
+        @apply="onApply"
+        @cancel="isOpen = false"
       >
-        <div class="space-y-2">
-          <div class="flex items-center gap-2 px-2.5">
+        <template #before>
+          <div class="flex items-center gap-2">
             <Checkbox
               :id="sameAsTextCheckboxId"
-              :model-value="sameAsText"
-              :disabled="sameAsTextDisabled"
+              :model-value="draftSameAsText"
               @update:model-value="onSameAsTextChanged"
             />
             <label
               :for="sameAsTextCheckboxId"
               class="text-xs text-popover-foreground"
-              :class="sameAsTextDisabled ? 'opacity-50' : ''"
             >
               {{ sameAsTextLabel }}
             </label>
           </div>
 
           <div class="h-px chrome-separator" />
-
-          <div
-            class="space-y-2 px-2.5"
-            :class="pickerDisabled ? 'pointer-events-none opacity-50' : ''"
-          >
-            <ColorPickerCanvas />
-            <ColorPickerSliderHue />
-            <ColorPickerInputHex />
-            <div class="flex flex-wrap gap-1">
-              <ColorPickerSwatch
-                v-for="preset in presetColors"
-                :key="preset"
-                :value="preset"
-              />
-            </div>
-          </div>
-        </div>
-      </ColorPickerRoot>
+        </template>
+      </ColorPickerPanel>
     </PopoverContent>
   </Popover>
 </template>
 
 <script setup lang="ts">
-import {
-  ColorPickerCanvas,
-  ColorPickerInputHex,
-  ColorPickerRoot,
-  ColorPickerSliderHue,
-  ColorPickerSwatch,
-} from '@vuelor/picker';
 import type { PropType } from 'vue';
 import { computed, ref, useId, watch } from 'vue';
 
+import ColorPickerPanel from '@/components/ColorPickerPanel.vue';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -130,38 +117,13 @@ const props = defineProps({
 });
 
 const isOpen = ref(false);
-const presetColors = ref<string[]>([]);
-const maxHistorySize = 8;
-const pickerColor = ref(props.previewColor);
-const shouldCommitOnClose = ref(true);
+const draftColor = ref(props.previewColor);
+const draftSameAsText = ref(props.sameAsText);
 const sameAsTextCheckboxId = useId();
-
-const pickerDisabled = computed(() => props.disabled || props.sameAsText);
-
-const sameAsTextDisabled = computed(() => props.disabled);
-
-const pickerUi = {
-  input: {
-    group: 'chrome-color-picker-input-group',
-    item: 'chrome-color-picker-input-item',
-    label: 'chrome-color-picker-input-label',
-    field: 'chrome-color-picker-input-field',
-  },
-  swatch: {
-    root: 'vuelor-picker-swatch-root',
-  },
-};
 
 const swatchStyle = computed(() => ({
   backgroundColor: props.previewColor,
 }));
-
-watch(
-  () => props.previewColor,
-  (newValue) => {
-    pickerColor.value = newValue;
-  },
-);
 
 watch(
   () => props.disabled,
@@ -172,80 +134,23 @@ watch(
   },
 );
 
+// Closing without applying, such as with Escape, discards the changes.
 function onOpenChange(open: boolean) {
   if (open) {
-    shouldCommitOnClose.value = true;
-    presetColors.value = getPresetColors();
-    pickerColor.value = props.previewColor;
-    isOpen.value = true;
-    return;
+    draftColor.value = props.previewColor;
+    draftSameAsText.value = props.sameAsText;
   }
 
-  if (!shouldCommitOnClose.value) {
-    shouldCommitOnClose.value = true;
-    isOpen.value = false;
-    return;
-  }
-
-  commitColor();
+  isOpen.value = open;
 }
 
-function commitColor() {
+function onApply(value: string) {
   isOpen.value = false;
-
-  if (!pickerDisabled.value && pickerColor.value !== props.previewColor) {
-    const index = presetColors.value.indexOf(pickerColor.value);
-
-    if (index >= 0) {
-      presetColors.value.splice(index, 1);
-    }
-
-    presetColors.value.unshift(pickerColor.value);
-    presetColors.value = presetColors.value.slice(0, maxHistorySize);
-    localStorage.setItem(props.historyKey, JSON.stringify(presetColors.value));
-
-    emit('update:modelValue', pickerColor.value);
-  }
+  emit('update:modelValue', draftSameAsText.value ? 'currentcolor' : value);
 }
 
 function onSameAsTextChanged(value: boolean | 'indeterminate') {
-  if (value === true) {
-    pickerColor.value = props.textColor;
-    emit('update:modelValue', 'currentcolor');
-    return;
-  }
-
-  if (props.sameAsText) {
-    pickerColor.value = props.textColor;
-    emit('update:modelValue', props.textColor);
-  }
-}
-
-function getPresetColors() {
-  const defaultColors = normalizePresetColors(props.defaultColors);
-  const savedColors = localStorage.getItem(props.historyKey);
-
-  if (!savedColors) {
-    return defaultColors;
-  }
-
-  try {
-    const parsedColors = JSON.parse(savedColors);
-    return Array.isArray(parsedColors)
-      ? mergePresetColors(parsedColors, defaultColors)
-      : defaultColors;
-  } catch {
-    return defaultColors;
-  }
-}
-
-function normalizePresetColors(colors: unknown[]) {
-  return colors.filter((color): color is string => typeof color === 'string');
-}
-
-function mergePresetColors(savedColors: unknown[], defaultColors: string[]) {
-  return Array.from(
-    new Set([...normalizePresetColors(savedColors), ...defaultColors]),
-  ).slice(0, maxHistorySize);
+  draftSameAsText.value = value === true;
+  draftColor.value = props.textColor;
 }
 </script>

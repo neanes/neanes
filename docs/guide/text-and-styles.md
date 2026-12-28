@@ -115,6 +115,12 @@ The formatting panel includes controls for:
 
 Available typographic features vary by font. Use the controls in a paragraph style for formatting that should be shared; the same controls in an element's Properties pane create a local override instead.
 
+### Choose a color
+
+Every color setting in Neanes opens the same color picker. Click one of the small color squares to apply that color at once. The squares show the colors you used most recently.
+
+To mix a different color, use the color area and the slider, or type a hex value. Compare **Current** and **New**, then choose **OK** to apply the color or **Cancel** to keep the one you had. Clicking outside the picker does not discard a color you are mixing.
+
 ### Understand synthesized font styles
 
 Some fonts do not include separate bold or italic faces. Neanes can synthesize the missing formatting so that older scores and fonts with a limited set of styles remain usable.

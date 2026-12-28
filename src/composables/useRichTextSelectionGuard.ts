@@ -415,5 +415,34 @@ function tryRefocusEditable(editor: Editor) {
     return;
   }
 
+  restoreDomSelection(editor);
   editor.editing.view.focus();
+}
+
+/**
+ * Put the browser's selection back where the editor's selection is. A text
+ * field in a popup takes it away, and focusing the editable would then place
+ * the caret at the start, which the editor would read as the user's choice.
+ */
+function restoreDomSelection(editor: Editor) {
+  const { domConverter, document: viewDocument } = editor.editing.view;
+  const { anchor, focus, isFake } = viewDocument.selection;
+
+  if (isFake || anchor == null || focus == null) {
+    return;
+  }
+
+  const domAnchor = domConverter.viewPositionToDom(anchor);
+  const domFocus = domConverter.viewPositionToDom(focus);
+
+  if (domAnchor != null && domFocus != null) {
+    document
+      .getSelection()!
+      .setBaseAndExtent(
+        domAnchor.parent,
+        domAnchor.offset,
+        domFocus.parent,
+        domFocus.offset,
+      );
+  }
 }

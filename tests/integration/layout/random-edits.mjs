@@ -279,7 +279,7 @@ function chooseEdit(editor, rolls, lastIndex) {
 // Resolves a scripted target from the current layout, so the page-move
 // sequence does not depend on fixed staff indices. `lines` lists each page's
 // lines as staff index ranges; a negative line counts from the page end.
-function resolveTarget(editor, { at, page, line, after = 0 }) {
+function resolveTarget(editor, { at, page, line, after = 0, before }) {
   const elements = editor.elements.value;
   const lines = [];
   for (const [index, element] of elements.entries()) {
@@ -315,6 +315,14 @@ function resolveTarget(editor, { at, page, line, after = 0 }) {
     }
     case 'end':
       index = pick(line).end;
+      break;
+    case 'noteBefore':
+      index = elements.findLastIndex(
+        (element, candidate) => candidate < before && isNote(candidate),
+      );
+      if (index < 0) {
+        index = undefined;
+      }
       break;
     case 'pageStart':
       // The first page start after `after` that is a note after a note with
@@ -1117,15 +1125,15 @@ async function runSequence(fixture, seed) {
       ...edit,
     }));
     // A footnote on a page-1 note: an empty body, body notes and a martyria
-    // that inherits the anchor's musical context, a context change at the
-    // anchor, marker changes, removal and undo.
+    // that inherits the musical context before the anchor, a context change
+    // at the note before it, marker changes, removal and undo.
     const footnoteEdits = [
       { id: 'ref', kind: 'footnote', select: middle },
       { kind: 'footnoteBody', again: 'ref', value: 'Oligon' },
       { kind: 'footnoteBody', again: 'ref', value: 'Martyria' },
       {
         kind: 'fthora',
-        again: 'ref',
+        noteBefore: 'ref',
         value: 'HardChromaticPa_Top',
         expect: ['bodyChanged'],
       },
@@ -1297,9 +1305,17 @@ async function runSequence(fixture, seed) {
           lastIndex,
         ));
       const template = edit.bar && edit.select ? { ...edit } : null;
+      const targetOf = (name) =>
+        trace.edits.find(({ id }) => id === name).target;
       if (edit.again) {
-        edit.target = trace.edits.find(({ id }) => id === edit.again).target;
+        edit.target = targetOf(edit.again);
         delete edit.again;
+      } else if (edit.noteBefore) {
+        edit.target = await inEditor(resolveTarget, {
+          at: 'noteBefore',
+          before: targetOf(edit.noteBefore).index,
+        });
+        delete edit.noteBefore;
       } else if (edit.beforeBar) {
         edit.target = { index: barTarget - 1, type: 'Note' };
         delete edit.beforeBar;
@@ -1601,6 +1617,8 @@ if (values.incremental && !replay) {
         barStylePreset: 'Karas',
         barMartyriaPlacement,
         barMartyriaIncludesRightAligned: true,
+        barAutomaticNumbers:
+          barMartyriaPlacement === 'Above' ? 'MoreThanFour' : 'OtherThanFour',
       },
     })),
     {

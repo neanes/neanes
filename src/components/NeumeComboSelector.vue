@@ -132,8 +132,13 @@ import type { NeumeCombination } from '@/models/NeumeCommonCombinations';
 import { VocalExpressionNeume } from '@/models/Neumes';
 import type { PageSetup } from '@/models/PageSetup';
 import type { ParagraphStyle } from '@/models/ParagraphStyle';
-import { applyBarSlots } from '@/services/BarPass';
+import {
+  applyBarSlots,
+  pickStyleWithoutAutomaticNumbers,
+} from '@/services/BarPass';
+import { getBeatNumberFont } from '@/services/BeatNumbers';
 import { fontService } from '@/services/FontService';
+import { LayoutService } from '@/services/LayoutService';
 import { NeumeMappingService } from '@/services/NeumeMappingService';
 
 const emit = defineEmits(['select-neume-combo']);
@@ -169,11 +174,15 @@ const beatNumberCss = useBeatNumberCss(
 );
 
 const { lyricService } = useEditorServices();
-const displayCombos = computed(() =>
-  allNeumeCombinations.value.map((combo) => {
+const displayCombos = computed(() => {
+  // Automatic numbers are left out, as they are not part of a combination.
+  const barStyle = pickStyleWithoutAutomaticNumbers(props.pageSetup);
+  const beatNumberFont = getBeatNumberFont(props.paragraphStyles);
+  return allNeumeCombinations.value.map((combo) => {
     // Copies, with the bars drawn as the score's style draws them.
     const notes = combo.elements.map((note) => note.clone());
-    applyBarSlots(notes, props.pageSetup);
+    applyBarSlots(notes, barStyle);
+    LayoutService.placeBeatNumbers(notes, props.pageSetup, beatNumberFont);
     return {
       ...combo,
       previewNotes: notes.map((note, index) => ({
@@ -184,8 +193,8 @@ const displayCombos = computed(() =>
         ),
       })),
     };
-  }),
-);
+  });
+});
 
 function getLyricsPreviewStyle(note: NoteElement) {
   if (!note.vareia) {

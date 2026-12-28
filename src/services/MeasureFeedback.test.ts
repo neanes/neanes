@@ -156,6 +156,42 @@ describe('getMeasureStatus', () => {
   });
 });
 
+describe('a neume with a measure starting inside it', () => {
+  // The measure starts at the second note of the neume.
+  function derivePlaced(style: BarStyle, startsMeasure: boolean) {
+    const elements = [
+      n(),
+      n({
+        neume: QuantitativeNeume.RunningElaphron,
+        number: MeasureNumber.Three,
+      }),
+      n(),
+      n({ after: '|' }),
+      n(),
+    ];
+    elements[1].barInside = createBar(BarRole.MeasureEdge, { startsMeasure });
+    return derive(elements, style);
+  }
+
+  it('is on the first beat of the measure it numbers', () => {
+    const { derivation, counts } = derivePlaced(SIMONOS_PETRAS, true);
+    const statusAt = (index: number) =>
+      getMeasureStatus(derivation, counts, { kind: 'element', index });
+
+    expect(statusAt(0)).toBeNull();
+    expect(statusAt(1)).toMatchObject({ kind: 'measure', beat: 1, of: '3' });
+    expect(statusAt(2)).toMatchObject({ kind: 'measure', beat: 2, of: '3' });
+  });
+
+  it('is in the measure before where every measure is marked', () => {
+    const { derivation, counts } = derivePlaced(KARAS, false);
+
+    expect(
+      getMeasureStatus(derivation, counts, { kind: 'element', index: 1 }),
+    ).toMatchObject({ number: 1 });
+  });
+});
+
 describe('findMeasureAtElement', () => {
   it('puts a neume with a bar inside it in the measure it starts in', () => {
     const elements = [

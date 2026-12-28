@@ -143,7 +143,7 @@
           id="properties-rich-text-box-gap-below"
           class="w-28"
           unit="pt"
-          :min="0"
+          :min="-maxHeight"
           :max="maxHeight"
           :step="0.5"
           :model-value="element.marginBottom"

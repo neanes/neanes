@@ -1,7 +1,6 @@
 import { toRaw } from 'vue';
 
 import type { Bar } from '@/models/Bar';
-import { barTypesAreChosen } from '@/models/Bar';
 import type { Score } from '@/models/Score';
 
 import type { BarChange, BarList } from './BarEditing';
@@ -9,7 +8,7 @@ import {
   getBarAt,
   getDrawnPosition,
   getSettledPosition,
-  isHalfHeight,
+  goesAboveSplitPoints,
   isNote,
   mergeBars,
   toBarChange,
@@ -26,6 +25,7 @@ import {
   isBoundaryUnchanged,
 } from './BarPass';
 import type { BarDrawingStyle } from './BarSlots';
+import { stopsChoosingBarTypes } from './BarStyleChanges';
 import type { BeatBoundary } from './BeatCounting';
 import { endsMeasureAt } from './MarkedMeasures';
 import { numbersStartMeasures } from './MeasureNumbers';
@@ -41,26 +41,27 @@ import { getNumberedMeasureBars } from './NumberedMeasures';
  *
  * - A bar among elements that cannot hold bars (after a text box before a mode
  *   key, say) goes just before the next neume or martyria, where it is drawn.
- * - A half-height bar directly before a neume with a split point goes above
- *   it (see goesAboveNext).
+ * - A bar directly before a neume with a split point goes above it (see
+ *   goesAboveSplitPoints and goesAboveNext), unless it ends a marked measure,
+ *   which keeps its beats.
  *
  * Where bars meet, the stronger one stays (see mergeBars).
  *
  * Only bars that were not there, between the same two elements, in the last
- * pass are moved, so a score keeps the bars it was saved with. Changing the
- * bar height settles every half-height bar, except in Bars Only, which does not
- * use it.
+ * pass are moved, so a score keeps the bars it was saved with. Leaving
+ * Bars Only settles every bar, as full-height ones can be directly before a
+ * neume with a split point there.
  *
  * Runs after every edit, so it looks only near the edits since the last pass
- * (see recordBarEdits), or at every bar when they are unknown or the bar
- * height changed.
+ * (see recordBarEdits), or at every bar when they are unknown or the
+ * score left Bars Only.
  */
 export function getBarSettlements(score: Score): BarChange[] {
   const { staves, pageSetup } = toRaw(score);
   return staves.map(toRaw).flatMap((staff) => {
     const elements = toRaw(staff.elements);
     const cache = getLastPass(elements);
-    if (!cache?.pending || heightChanged(cache.style, pageSetup)) {
+    if (!cache?.pending || stopsChoosingBarTypes(cache.style, pageSetup)) {
       return withAlternateLines(staff).flatMap((list) =>
         getListSettlements(list, pageSetup),
       );
@@ -82,13 +83,6 @@ export function getBarSettlements(score: Score): BarChange[] {
   });
 }
 
-function heightChanged(previous: BarGlyphStyle, next: BarGlyphStyle) {
-  return (
-    !barTypesAreChosen(next.barStylePreset) &&
-    previous.barHeight !== next.barHeight
-  );
-}
-
 // Settles the bars after the elements in [from, to); -1 is the start bar.
 function getListSettlements(
   list: BarList,
@@ -99,7 +93,8 @@ function getListSettlements(
   const elements = toRaw(list.elements);
   const raw: BarList = { elements, startBar: list.startBar };
   const cache = getLastPass(elements);
-  const settlesAll = cache !== undefined && heightChanged(cache.style, style);
+  const settlesAll =
+    cache !== undefined && stopsChoosingBarTypes(cache.style, style);
   const moves: { index: number; bar: Bar; target: BeatBoundary }[] = [];
 
   const last = Math.min(to, elements.length - 1);
@@ -115,7 +110,7 @@ function getListSettlements(
     let target = getSettledPosition(
       elements,
       drawn,
-      isHalfHeight(bar, style) && !bar.startsMeasure,
+      goesAboveSplitPoints(bar, style),
     );
     // A measure keeps its beats. Asked only of a bar that would move, as
     // finding the measure counts its beats.

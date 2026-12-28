@@ -37,13 +37,14 @@ import {
   compare,
   findBoundaryAt,
   findFirstNote,
+  getNumberedStart,
   hidesMeasureStarts,
   isMarkedMeasureSpan,
   isMeasureBreak,
   lowerBound,
   MAX_MEASURE_BEATS,
 } from './MeasureDerivation';
-import { findMeasureAtElement, findMeasuresAroundBar } from './MeasureFeedback';
+import { findMeasureAt, findMeasuresAroundBar } from './MeasureFeedback';
 import type { MeasureNumberChange } from './MeasureNumbers';
 import { getNumberForBeats } from './MeasureNumbers';
 
@@ -214,9 +215,9 @@ export function toggleTypedNumber(
   if (analysis === null) {
     return { bars: [], numbers };
   }
-  const measure = findMeasureAtElement(
+  const measure = findMeasureAt(
     analysis.derivation.measures,
-    list.elements.indexOf(note),
+    getNumberedStart(list.elements, list.elements.indexOf(note)),
   );
   if (measure === null || !isMarked(list, analysis, measure)) {
     return { bars: [], numbers };
@@ -255,7 +256,7 @@ export function toggleNumberedMeasure(
     return noEdit;
   }
   const extent = getMeasureExtent(list, first, end);
-  const current = findMeasureAtElement(derivation.measures, first);
+  const current = findMeasureAt(derivation.measures, extent.start);
   if (
     current !== null &&
     isMarked(list, analysis, current) &&
@@ -450,6 +451,21 @@ export function getMeasureFixes(
   });
 }
 
+// Whether a measure starts with the first note of a neume with a split point.
+function startsBeforeSplitPoint(
+  counts: readonly ElementBeatCount[],
+  { start, end }: Measure,
+) {
+  if (start.position === 'inside') {
+    return false;
+  }
+  let first = start.index + 1;
+  while (first < end.index && counts[first].duration === 0) {
+    first++;
+  }
+  return counts[first].splitOffset !== undefined;
+}
+
 // Where a fix ends a measure, with the beats it gives it, or null if it does
 // not apply (see MeasureFix).
 function findFix(
@@ -459,9 +475,8 @@ function findFix(
 ): { end: BeatBoundary; beats: number } | null {
   const isHeld = measure.warnings.includes('heldOverBar');
   if (isHeld || measure.warnings.includes('oddBeats')) {
-    // A measure that starts inside a neume would be numbered on the neume
-    // after, which Bar never does.
-    if (measure.start.position === 'inside' || measure.beats === null) {
+    // Bar never starts a measure directly before a neume with a split point.
+    if (measure.beats === null || startsBeforeSplitPoint(counts, measure)) {
       return null;
     }
     const fixed =

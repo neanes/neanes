@@ -1,5 +1,5 @@
 import type { ScoreElement } from '@/models/Element';
-import { ElementType } from '@/models/Element';
+import { ElementType, MeasureBreak } from '@/models/Element';
 
 import type { BeatBoundary, ElementBeatCount } from './BeatCounting';
 import { isZeroBeatsBetween } from './BeatCounting';
@@ -7,16 +7,13 @@ import type { Measure } from './MeasureDerivation';
 import { after, lowerBound } from './MeasureDerivation';
 
 /**
- * Sets whether layout discourages a line break after each element in [from, to)
- * because it would split a measure (see ScoreElement.lineBreakSplitsMeasure),
- * and adds those that changed to `changed`. `measures` are the score's
- * measures, in order.
+ * Sets where in a measure a line break after each element in [from, to) falls
+ * (see ScoreElement.measureBreak) and whether a measure starts inside it, and
+ * adds those that changed to `changed`.
+ * `measures` are the score's measures, in order.
  *
- * A break splits a measure unless it is at one of its ends or subdivisions, or
- * only elements without beats, such as a martyria, are between them. A measure
- * whose beats are not known, such as a long one, is not kept together. A break
- * after a martyria is never discouraged: it usually ends a phrase, and what
- * follows it in the measure is the pickup to the next one.
+ * A break is at an end or a subdivision of a measure also when only elements
+ * without beats, such as a martyria, are between them.
  */
 export function markMeasureBreaks(
   elements: readonly ScoreElement[],
@@ -29,24 +26,39 @@ export function markMeasureBreaks(
   let m = lowerBound(measures, ({ end }) => end.index < from);
   for (let index = from; index < to; index++) {
     const element = elements[index];
+    let startsMeasureInside = startsInside(measures[m], index);
     while (m < measures.length && measures[m].end.index <= index) {
       m++;
+      startsMeasureInside ||= startsInside(measures[m], index);
     }
     const measure = measures[m] as Measure | undefined;
-    const splits =
-      element.elementType !== ElementType.Martyria &&
+    const measureBreak =
       measure !== undefined &&
       measure.beats !== null &&
-      measure.start.index <= index &&
-      !isAtBoundary(measure, index, counts);
-    if (element.lineBreakSplitsMeasure !== splits) {
-      element.lineBreakSplitsMeasure = splits;
+      measure.start.index <= index
+        ? getMeasureBreak(element, measure, index, counts)
+        : MeasureBreak.None;
+    if (
+      element.measureBreak !== measureBreak ||
+      element.startsMeasureInside !== startsMeasureInside
+    ) {
+      element.measureBreak = measureBreak;
+      element.startsMeasureInside = startsMeasureInside;
       changed.add(element);
     }
   }
 }
 
-function isAtBoundary(
+function startsInside(measure: Measure | undefined, index: number) {
+  return (
+    measure !== undefined &&
+    measure.start.position === 'inside' &&
+    measure.start.index === index
+  );
+}
+
+function getMeasureBreak(
+  element: ScoreElement,
   measure: Measure,
   index: number,
   counts: readonly ElementBeatCount[],
@@ -54,7 +66,11 @@ function isAtBoundary(
   const position = after(index);
   const isAt = (boundary: BeatBoundary) =>
     isZeroBeatsBetween(counts, position, boundary);
-  return (
-    isAt(measure.start) || isAt(measure.end) || measure.subdivisions.some(isAt)
-  );
+  if (isAt(measure.start) || isAt(measure.end)) {
+    return MeasureBreak.None;
+  }
+  return element.elementType === ElementType.Martyria ||
+    measure.subdivisions.some(isAt)
+    ? MeasureBreak.Division
+    : MeasureBreak.Split;
 }

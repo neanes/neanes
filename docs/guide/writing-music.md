@@ -112,7 +112,7 @@ In **Karas**, select a quantitative neume or martyria and press <kbd>Ctrl</kbd>/
 
 A subdivision (theseos) splits a measure into groups. Only **Karas** has them. Press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd>, choose `Insert > Subdivision`, or choose **Subdivision** in the main toolbar. Add <kbd>Alt</kbd> for one before the selected element. Using **Bar** on a subdivision turns it into a bar, and the other way around.
 
-Some neumes, such as Running Elaphron and Kentemata with Oligon, hold a half-height bar above them. A half-height bar that would be directly before one of these neumes goes above it. The exception is a bar after a martyria, which stays with the martyria. On one of these neumes, choosing **Bar** when the bar is after it moves a bar above the neume before removing it.
+Some neumes, such as Running Elaphron and Kentemata with Oligon, hold a half-height bar above them, because a measure starts at their second note. A bar that would be directly before one of these neumes goes above it. A measure number on such a neume counts from the second note and appears to the right of the bar. There are two exceptions: a bar after a martyria stays with the martyria, and in **Simonos Petras** the bar at the end of a measure stays there. On one of these neumes, choosing **Bar** when the bar is after it moves a bar above the neume before removing it.
 
 In **Insert** mode, neumes typed with the element selected go before the bar that follows it. To continue after the bar, press <kbd>Right Arrow</kbd> to select the bar, then type.
 
@@ -145,10 +145,10 @@ To change how a bar looks, choose its type in **Bars Only**. The other styles de
 On a selected quantitative neume, the **Measure Number** control adds a number from 2 to 12 above the music; choose the same number again to remove it. What the number means depends on the bar style:
 
 - **Simonos Petras**: you choose the number. It starts a measure of that many beats at its neume, and Neanes adds the bar where those beats end. See [Number measures as in the Simonos Petras scores](#number-measures-as-in-the-simonos-petras-scores).
-- **Karas**: Neanes counts the number. **Measure Number** is a single button that adds a number above the selected neume, or removes it. You decide which neumes of a measure show one. It shows the beats of the whole measure that the neume starts in, and it updates when you move the bars. While you edit, a question mark shows where there is no number to draw: outside a measure, or where the beats are not a whole number from 2 to 12.
+- **Karas**: Neanes counts the number. **Measure Number** is a single button that adds a number above the selected neume, or removes it. You decide which neumes of a measure show one, or let Neanes number unusual measures with [**Automatic beat numbers**](/guide/page-layout.html#choose-a-bar-style) in Page Setup. It shows the beats of the whole measure that the neume starts in, or of the measure that starts at a bar above the neume, and it updates when you move the bars. While you edit, a question mark shows where there is no number to draw: outside a measure, or where the beats are not a whole number from 2 to 12.
 - With the **Bars Only** style, the number is printed as you typed it.
 
-A measure number that would touch its neume or one of its signs, such as an ison indicator, moves a little to the left. If a number is too large to fit there, it stays in its usual place. To place a number yourself, use the **Neume Positioning** dialog. Neanes then leaves it where you put it, until you click **Reset position** beside its offsets.
+A measure number that would touch its neume or one of its signs, such as an ison indicator, moves a little to the left. If a number is too large to fit there, it stays in its usual place. A number on a neume with a bar above it goes to the right of the bar instead, and moves a little down, or up, if it would touch one of the neume's signs. To place a number yourself, use the **Neume Positioning** dialog. Neanes then leaves it where you put it, until you click **Reset position** beside its offsets.
 
 To change the look of measure numbers, edit the **Beat Number** paragraph style. See [Style beat numbers](/guide/page-layout.html#style-beat-numbers).
 

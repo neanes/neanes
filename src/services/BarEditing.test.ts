@@ -65,7 +65,7 @@ function bars(elements: ScoreElement[]) {
 }
 
 function press(element: ScoreElement, role: BarRole) {
-  applyBarChanges(cycleBar(listOf([element]), element, role, BarHeight.Full));
+  applyBarChanges(cycleBar(listOf([element]), element, role));
   return bars([element])[0];
 }
 
@@ -169,42 +169,42 @@ describe('cycleBar', () => {
   });
 
   it.each([
-    // A half-height bar goes above a split-point neume that follows.
-    ['xe', BarHeight.Half, ['x^e', 'xe']],
-    ['xe', BarHeight.Full, ['x|e', 'xe']],
-    ['Me', BarHeight.Half, ['M|e', 'Me']],
+    // A bar goes above a split-point neume that follows.
+    ['xe', ['x^e', 'xe']],
+    ['Me', ['M|e', 'Me']],
     // Among elements without bars it goes just before the next neume.
-    ['ttx', BarHeight.Half, ['tt|x', 'ttx']],
-    ['tte', BarHeight.Half, ['tt^e', 'tte']],
-    ['xtx', BarHeight.Half, ['x|tx', 'xtx']],
-    ['tt', BarHeight.Half, ['tt']],
-  ])('after the first of %s at %s height', (before, height, expected) => {
+    ['ttx', ['tt|x', 'ttx']],
+    ['tte', ['tt^e', 'tte']],
+    ['xtx', ['x|tx', 'xtx']],
+    ['tt', ['tt']],
+  ])('after the first of %s', (before, expected) => {
     const list = parse(before);
     for (const drawing of expected) {
-      applyBarChanges(cycleBar(list, list.elements[0], MeasureEdge, height));
+      applyBarChanges(cycleBar(list, list.elements[0], MeasureEdge));
       expect(draw(list)).toBe(drawing);
     }
   });
 });
 
 describe('toggleBarBefore', () => {
-  const { Full, Half } = BarHeight;
-
   it.each([
-    ['x', 0, Half, ['|x', 'x']],
-    ['xx', 1, Half, ['x|x', 'xx']],
-    ['x:x', 1, Half, ['x|x', 'xx']],
-    ['xe', 1, Half, ['x^e', 'xe']],
-    ['xe', 1, Full, ['x|e', 'xe']],
-    ['Me', 1, Half, ['M^e', 'Me']],
-    ['xttx', 1, Half, ['xtt|x', 'xttx']],
-    ['xt', 1, Half, ['xt']],
-  ])('%s, element %i, %s height', (before, index, height, expected) => {
+    ['x', 0, ['|x', 'x']],
+    ['xx', 1, ['x|x', 'xx']],
+    ['x:x', 1, ['x|x', 'xx']],
+    ['xe', 1, ['x^e', 'xe']],
+    ['Me', 1, ['M^e', 'Me']],
+    // A bar already directly before the neume is the one it acts on, but not
+    // one on a martyria.
+    ['x|e', 1, ['xe', 'x^e']],
+    ['x:e', 1, ['x|e', 'xe']],
+    ['x|^e', 1, ['x|e', 'xe']],
+    ['M|e', 1, ['M|^e', 'M|e']],
+    ['xttx', 1, ['xtt|x', 'xttx']],
+    ['xt', 1, ['xt']],
+  ])('%s, element %i', (before, index, expected) => {
     const list = parse(before);
     for (const drawing of expected) {
-      applyBarChanges(
-        toggleBarBefore(list, list.elements[index], MeasureEdge, height),
-      );
+      applyBarChanges(toggleBarBefore(list, list.elements[index], MeasureEdge));
       expect(draw(list)).toBe(drawing);
     }
   });
@@ -249,6 +249,23 @@ describe('cycleBarType', () => {
     expect(cycle('xe', 1, MeasureBarRight, 3)).toEqual(['x|e', 'xe|', 'xe']);
     // A bar on the martyria is not the neume's.
     expect(cycle('M|e', 1, MeasureBarTop, 3)).toEqual(['M|^e', 'M|e|', 'M|e']);
+  });
+
+  it('adds a bar on the first press where a hidden one starts a measure', () => {
+    // As left by a numbered measure of Simonos Petras.
+    const list = parse('xe');
+    const neume = list.elements[1] as NoteElement;
+    const hidden = edge({ startsMeasure: true, startOnly: true });
+    neume.barInside = hidden;
+    recordHiddenBar(hidden, true);
+
+    applyBarChanges(cycleBarType(list, neume, MeasureBarRight));
+
+    expect(visibleBar(list.elements[0].barAfter)).toMatchObject({
+      glyph: MeasureBarRight,
+      startOnly: false,
+    });
+    expect(neume.barInside).toBe(hidden);
   });
 
   it('keeps a bar on a martyria, whatever follows it', () => {
@@ -636,9 +653,7 @@ describe('a bar placed on a martyria', () => {
   it('is left alone by Bar Before', () => {
     const list = parse('x!M');
     const toggle = () => {
-      applyBarChanges(
-        toggleBarBefore(list, list.elements[1], MeasureEdge, BarHeight.Half),
-      );
+      applyBarChanges(toggleBarBefore(list, list.elements[1], MeasureEdge));
       return draw(list);
     };
     expect(toggle()).toBe('xM');
@@ -696,7 +711,7 @@ describe('settling bars after an edit', () => {
     ).toBe('x^e');
   });
 
-  it('leaves full-height bars and bars on a martyria in place', () => {
+  it('moves full-height bars too, but not a bar on a martyria', () => {
     expect(
       edit(
         'x|',
@@ -704,21 +719,23 @@ describe('settling bars after an edit', () => {
         BarHeight.Full,
         BarStylePreset.Karas,
       ),
-    ).toBe('x|e');
+    ).toBe('x^e');
     expect(edit('M|', (elements) => [add(elements, 1, 'e')])).toBe('M|e');
   });
 
-  it('leaves the bars a score was saved with, until the height changes', () => {
+  it('leaves the bars a score was saved with, until it leaves Bars Only', () => {
     expect(edit('x|ett|tx', (elements) => [add(elements, 6, 'x')])).toBe(
       'x|ett|txx',
     );
     const workspace = new Workspace();
     const { staff, pageSetup } = workspace.score;
     Object.assign(staff, parse('x|ett|tx'));
-    pageSetup.barStylePreset = BarStylePreset.Karas;
-    pageSetup.barHeight = BarHeight.Full;
     applyStaffBarSlots(staff, pageSetup);
-    updatePageSetup(workspace, { barHeight: BarHeight.Half }, 'page');
+    updatePageSetup(
+      workspace,
+      { barStylePreset: BarStylePreset.Karas, barHeight: BarHeight.Full },
+      'page',
+    );
     expect(draw(staff)).toBe('x^ett|tx');
   });
 
@@ -802,7 +819,7 @@ describe('settling bars after an edit', () => {
     expect(draw(staff)).toBe("tt|'e");
   });
 
-  it('selects the neume when a new height moves the selected bar above it', () => {
+  it('selects the neume when a new style moves the selected bar above it', () => {
     for (const [before, after] of [
       ['x|e', 'x^e'],
       ['|e', '^e'],
@@ -810,12 +827,14 @@ describe('settling bars after an edit', () => {
       const workspace = new Workspace();
       const { staff, pageSetup } = workspace.score;
       Object.assign(staff, parse(before));
-      pageSetup.barStylePreset = BarStylePreset.Karas;
-      pageSetup.barHeight = BarHeight.Full;
       applyStaffBarSlots(staff, pageSetup);
       workspace.selectedBarOwner =
         staff.startBar == null ? staff.elements[0] : staff;
-      updatePageSetup(workspace, { barHeight: BarHeight.Half }, 'page');
+      updatePageSetup(
+        workspace,
+        { barStylePreset: BarStylePreset.Karas },
+        'page',
+      );
       expect(draw(staff)).toBe(after);
       expect(workspace.selectedBarOwner).toBeNull();
       expect(workspace.selectedElement).toBe(staff.elements.at(-1));
@@ -840,7 +859,7 @@ describe('groupAsMeasure', () => {
     const elements = [note(), note(), note(), note()];
     elements[0].barAfter = sub();
 
-    applyBarChanges(groupAsMeasure(listOf(elements), 1, 2, BarHeight.Full));
+    applyBarChanges(groupAsMeasure(listOf(elements), 1, 2));
 
     expect(bars(elements).map(([after]) => after)).toEqual([
       MeasureEdge,
@@ -853,9 +872,16 @@ describe('groupAsMeasure', () => {
   it('needs no bar at the start of the staff', () => {
     const elements = [note(), note()];
 
-    expect(groupAsMeasure(listOf(elements), 0, 1, BarHeight.Full)).toHaveLength(
-      1,
-    );
+    expect(groupAsMeasure(listOf(elements), 0, 1)).toHaveLength(1);
+  });
+
+  it.each([
+    ['txx', 'txx|'],
+    ['exx', '^exx|'],
+  ])('starts at the first element of %s', (before, expected) => {
+    const list = parse(before);
+    applyBarChanges(groupAsMeasure(list, 0, 2));
+    expect(draw(list)).toBe(expected);
   });
 });
 

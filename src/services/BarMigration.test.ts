@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { Bar } from '@/models/Bar';
 import {
+  BarAutomaticNumbers,
   BarHeight,
   BarLineBreak,
   BarMartyriaPlacement,
@@ -393,6 +394,7 @@ describe('bar serialization', () => {
     score.pageSetup.barStylePreset = BarStylePreset.Karas;
     score.pageSetup.barHeight = BarHeight.Full;
     score.pageSetup.barLineBreak = BarLineBreak.Start;
+    score.pageSetup.barAutomaticNumbers = BarAutomaticNumbers.MoreThanFour;
     score.pageSetup.barMeasureSides = BarMeasureSides.Both;
     score.pageSetup.barMartyriaPlacement = BarMartyriaPlacement.After;
     expect(JSON.stringify(save(score))).not.toContain('IncludesRightAligned');
@@ -404,6 +406,7 @@ describe('bar serialization', () => {
       barStylePreset: BarStylePreset.Karas,
       barHeight: BarHeight.Full,
       barLineBreak: BarLineBreak.Start,
+      barAutomaticNumbers: BarAutomaticNumbers.MoreThanFour,
       barMeasureSides: BarMeasureSides.Both,
       barMartyriaPlacement: BarMartyriaPlacement.After,
       barMartyriaIncludesRightAligned: true,

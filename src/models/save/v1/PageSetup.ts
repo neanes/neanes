@@ -7,6 +7,7 @@ import type {
 import { Unit } from '@/utils/Unit';
 
 import type {
+  BarAutomaticNumbers,
   BarHeight,
   BarLineBreak,
   BarMartyriaPlacement,
@@ -142,6 +143,7 @@ export class PageSetup {
   public barStylePreset: BarStylePreset | undefined = undefined;
   public barHeight: BarHeight | undefined = undefined;
   public barPrintBeatNumbers: boolean | undefined = undefined;
+  public barAutomaticNumbers: BarAutomaticNumbers | undefined = undefined;
   public barLineBreak: BarLineBreak | undefined = undefined;
   public barMeasureSides: BarMeasureSides | undefined = undefined;
   public barMartyriaPlacement: BarMartyriaPlacement | undefined = undefined;

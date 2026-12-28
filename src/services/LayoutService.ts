@@ -1,4 +1,10 @@
-import type { Box, Glue, InputItem, PositionedItem } from 'tex-linebreak';
+import type {
+  Box,
+  Glue,
+  InputItem,
+  Penalty,
+  PositionedItem,
+} from 'tex-linebreak';
 import {
   adjustmentRatios,
   breakLines,
@@ -28,6 +34,7 @@ import {
   isRightAlignedMartyria,
   isTieNeume,
   LineBreakType,
+  MeasureBreak,
   NoteElement,
   ScoreElement,
 } from '@/models/Element';
@@ -68,6 +75,7 @@ import type {
 } from '@/models/LayoutDiagnostics';
 import { getModeKeyLineBox } from '@/models/ModeKeyLineBox';
 import {
+  isBarOnFthora,
   isMeasureBarAboveVariant,
   measureBarLeftToAbove,
 } from '@/models/NeumeReplacements';
@@ -165,10 +173,12 @@ import {
   getBeatNumberAnchor,
   getBeatNumberBox,
   getBeatNumberFont,
+  getBeatNumberMoveBesideBar,
   getBeatNumberOffset,
   getBeatNumberShift,
   hasManualBeatNumberOffset,
   measureBeatNumber,
+  moveBox,
 } from './BeatNumbers';
 import { fontService } from './FontService';
 import { automaticFootnoteMarker } from './FootnoteMarker';
@@ -186,6 +196,7 @@ import {
   getLyricsTop,
   includeLyricsInLineHeight,
 } from './LyricsLayout';
+import { numbersAreHidden } from './MeasureNumbers';
 import type { MelismaSyllables } from './MelismaHelperGreek';
 import { MelismaHelperGreek } from './MelismaHelperGreek';
 import { buildContentPages } from './rendering/buildContentPages';
@@ -211,6 +222,12 @@ const maxAdjustmentRatioSearchIterations = 24;
 // this amount. A relaxed cap can multiply the contribution.
 const minGlueStretch = 0.1;
 const minGlueShrink = 0;
+
+// The cost of a line break that splits a measure, and the total cost of one
+// inside a paragraph's final measure.
+const splitMeasurePenalty = MAX_COST * 0.075;
+const finalMeasurePenalty = MAX_COST * 0.2;
+
 // Pixel tolerance for geometry reconstructed after line positioning.
 const melismaGeometryTolerance = 1e-9;
 // Vertical slop when testing vareia collision boxes against measure bar
@@ -478,6 +495,7 @@ interface NoteGlyphBox {
   top: number;
   bottom: number;
   collisionKind?: NoteCollisionGlyph['kind'] | 'beatNumber';
+  isBarAbove?: boolean;
 }
 
 interface NoteCollisionGlyph {
@@ -487,6 +505,8 @@ interface NoteCollisionGlyph {
   y: number;
   offsetX?: number | null;
   offsetY?: number | null;
+  /** Whether it is the bar above the neume. */
+  isBarAbove?: boolean;
 }
 
 type MeasureBarAnchorEdge = 'left' | 'right';
@@ -1064,6 +1084,7 @@ export class LayoutService {
     for (const element of barChanges) {
       element.updated = true;
     }
+    this.placeAlternateBeatNumbers(score);
 
     endPhase();
     endPhase = startSpan('processPages.orderFootnotes');
@@ -1314,13 +1335,7 @@ export class LayoutService {
     const { above, below, thickness } = resolveFootnoteSpacing(pageSetup);
     const paginationLines = contentLines.map((candidate) => {
       const { paragraph, paragraphLineIndex } = candidate;
-      const elements: ScoreElement[] = [];
-      for (const { position } of candidate.positions) {
-        const item = paragraph.paragraph[position.item];
-        if (item.type === 'box' && 'element' in item) {
-          elements.push((item as ElementBox).element);
-        }
-      }
+      const elements = this.getContentLineElements(candidate);
       const reservedContinuationLines =
         paragraphLineIndex === 0 ? paragraph.dropCapContinuationLines : 0;
       // Reserve the full drop-cap height, but only group lines belonging to
@@ -1331,6 +1346,7 @@ export class LayoutService {
       );
       return {
         height: candidate.height,
+        overhang: this.getLineOverhang(elements),
         elements,
         footnoteIds: hasFootnoteReferences
           ? elements.flatMap(elementFootnoteIds)
@@ -1822,11 +1838,54 @@ export class LayoutService {
             height:
               lines.length === 0
                 ? this.getEmptyFootnoteHeight(score.paragraphStyles)
-                : lines.reduce((sum, line) => sum + line.height, 0),
+                : this.getDrawnHeight(lines),
           },
         ] as const;
       }),
     );
+  }
+
+  private static getContentLineElements({ paragraph, positions }: ContentLine) {
+    const elements: ScoreElement[] = [];
+    for (const { position } of positions) {
+      const item = paragraph.paragraph[position.item];
+      if (item.type === 'box' && 'element' in item) {
+        elements.push((item as ElementBox).element);
+      }
+    }
+    return elements;
+  }
+
+  // A negative gap below pulls up what follows, but the box itself is still
+  // drawn at its full height. Inline boxes do not use their gaps.
+  private static getLineOverhang(elements: ScoreElement[]) {
+    let overhang = 0;
+    for (const element of elements) {
+      if (
+        element.elementType === ElementType.ModeKey ||
+        (isBlockElement(element) &&
+          (element.elementType === ElementType.TextBox ||
+            element.elementType === ElementType.RichTextBox))
+      ) {
+        const { marginBottom } = element as
+          TextBoxElement | RichTextBoxElement | ModeKeyElement;
+        overhang = Math.max(overhang, -marginBottom);
+      }
+    }
+    return overhang;
+  }
+
+  private static getDrawnHeight(lines: ContentLine[]) {
+    let top = 0;
+    let drawnHeight = 0;
+    for (const line of lines) {
+      top += line.height;
+      drawnHeight = Math.max(
+        drawnHeight,
+        top + this.getLineOverhang(this.getContentLineElements(line)),
+      );
+    }
+    return drawnHeight;
   }
 
   private static getEmptyFootnoteHeight(paragraphStyles: ParagraphStyle[]) {
@@ -3732,22 +3791,23 @@ export class LayoutService {
   }
 
   // A note's collision boxes with its beat number where it is drawn, not where
-  // spacing reserves room. A number placed by the user reserves no shift and is
-  // drawn at its box.
+  // spacing reserves room.
   private static getDrawnNoteBoxes(
     note: NoteElement,
     boxes: NoteGlyphBox[],
     neumeSize: number,
   ) {
-    const offset =
-      Math.max(
-        0,
-        note.computedMeasureNumberReservedShift -
-          note.computedMeasureNumberShift,
-      ) * neumeSize;
+    const x =
+      (note.computedMeasureNumberReservedShift -
+        note.computedMeasureNumberShift) *
+      neumeSize;
+    const y =
+      (note.computedMeasureNumberReservedRise -
+        note.computedMeasureNumberRise) *
+      neumeSize;
     return boxes.map((box) =>
       box.collisionKind === 'beatNumber'
-        ? { ...box, left: box.left + offset, right: box.right + offset }
+        ? { ...box, ...moveBox(box, x, y) }
         : box,
     );
   }
@@ -4754,7 +4814,8 @@ export class LayoutService {
 
   // Adds the glue after a tempo or an inline box. A line can break at glue
   // after a box at no cost, so where that would split a measure, a penalty
-  // before the glue takes the break instead.
+  // before the glue takes the break instead. It costs nothing at a subdivision,
+  // unless that is in the final measure (see applyFinalMeasurePenalty).
   private static addGlueAfterElement(
     element: ScoreElement,
     nextElement: ScoreElement | null,
@@ -4763,7 +4824,7 @@ export class LayoutService {
   ) {
     // At a paragraph end the glue is removed, and nothing may break there.
     if (
-      element.lineBreakSplitsMeasure &&
+      element.measureBreak !== MeasureBreak.None &&
       nextElement !== null &&
       !this.endsParagraph(element, nextElement)
     ) {
@@ -6282,9 +6343,19 @@ export class LayoutService {
           baseGlyphName,
           glyphName,
         );
+        // The font puts a bar that directly follows a fthora on top of it,
+        // wherever the user moved the fthora.
+        const offset = glyph.isBarAbove
+          ? (this.getBarOnFthoraOffset(
+              fontFamily,
+              baseGlyphName,
+              resolvedGlyphNames[index - 1],
+              glyphName,
+            ) ?? anchorOffset)
+          : anchorOffset;
 
-        x += anchorOffset.x * fontSize + this.emToPx(glyph.offsetX, fontSize);
-        y += anchorOffset.y * fontSize + this.emToPx(glyph.offsetY, fontSize);
+        x += offset.x * fontSize + this.emToPx(glyph.offsetX, fontSize);
+        y += offset.y * fontSize + this.emToPx(glyph.offsetY, fontSize);
       }
 
       return this.getGlyphCollisionBoxes(
@@ -6293,9 +6364,34 @@ export class LayoutService {
         x,
         y,
         fontSize,
-      ).map((box) => ({ ...box, collisionKind: glyph.kind }));
+      ).map((box) => ({
+        ...box,
+        collisionKind: glyph.kind,
+        isBarAbove: glyph.isBarAbove,
+      }));
     });
     return boxes;
+  }
+
+  // Where a bar goes that follows `previous`, or null if that is not a mark
+  // that bars go on top of.
+  private static getBarOnFthoraOffset(
+    fontFamily: string,
+    base: SbmuflGlyphName,
+    previous: SbmuflGlyphName,
+    bar: SbmuflGlyphName,
+  ) {
+    const anchor = 'barlineAboveFthora';
+    const top = fontService.getAnchor(fontFamily, previous, anchor);
+    const foot = fontService.getAnchor(fontFamily, bar, anchor);
+    if (top === undefined || foot === undefined) {
+      return null;
+    }
+    const fthora = fontService.getMarkOffset(fontFamily, base, previous);
+    return {
+      x: fthora.x + top[0] - foot[0],
+      y: fthora.y - (top[1] - foot[1]),
+    };
   }
 
   private static getNoteCollisionGlyphs(
@@ -6454,6 +6550,7 @@ export class LayoutService {
       neume: Neume | null | undefined,
       offsetX?: number | null,
       offsetY?: number | null,
+      isBarAbove?: boolean,
     ) => {
       if (neume != null && !isTieNeume(neume)) {
         glyphs.push({
@@ -6463,24 +6560,36 @@ export class LayoutService {
           y: 0,
           offsetX,
           offsetY,
+          isBarAbove,
         });
       }
     };
 
+    const measureBarLeft = note.measureBarLeft ?? note.computedMeasureBarLeft;
+    const addBarAbove = () => {
+      if (isMeasureBarAboveVariant(measureBarLeft)) {
+        add(
+          measureBarLeft,
+          note.measureBarLeftOffsetX,
+          note.measureBarLeftOffsetY,
+          true,
+        );
+      }
+    };
+    const isOnFthora = isBarOnFthora(note.quantitativeNeume);
+
+    // In the order they are drawn, which decides where the bar is.
     for (const slot of noteMarkSlots) {
+      if (slot === fthoraSlot && !isOnFthora) {
+        addBarAbove();
+      }
       const neume = slot.neume(note);
       if (neume != null) {
         add(neume, slot.offsetX(note), slot.offsetY(note));
       }
-    }
-
-    const measureBarLeft = note.measureBarLeft ?? note.computedMeasureBarLeft;
-    if (isMeasureBarAboveVariant(measureBarLeft)) {
-      add(
-        measureBarLeft,
-        note.measureBarLeftOffsetX,
-        note.measureBarLeftOffsetY,
-      );
+      if (slot === fthoraSlot && isOnFthora) {
+        addBarAbove();
+      }
     }
 
     add(note.tie, note.tieOffsetX, note.tieOffsetY);
@@ -7026,8 +7135,8 @@ export class LayoutService {
    * element. It is weaker than every rule of getBreakCost.
    */
   private static addMeasureBreakCost(element: ScoreElement, breakCost: number) {
-    return element.lineBreakSplitsMeasure
-      ? this.discourageBreak(breakCost, MAX_COST * 0.075)
+    return element.measureBreak === MeasureBreak.Split
+      ? this.discourageBreak(breakCost, splitMeasurePenalty)
       : breakCost;
   }
 
@@ -7749,14 +7858,89 @@ export class LayoutService {
       // penalties in getBreakCost. This deliberately stacks with those rules
       // when the tail is a melisma tail: they describe the shape of the
       // melisma, this one describes the shape of the final line.
-      item.cost = this.discourageBreak(item.cost, MAX_COST * 0.15);
+      // Its label replaces that of the final measure rule, if both apply.
+      this.discourageBreakpoint(
+        item,
+        diagnosticItems?.[i],
+        MAX_COST * 0.15,
+        `runt-${tailNoteCount}-note`,
+      );
+    }
+  }
 
-      if (diagnosticItems != null) {
-        // The penalty after a note is the unlabeled
-        // boundary opportunity, so there is no existing label to preserve.
-        const diagnosticItem = diagnosticItems[i];
-        diagnosticItem.cost = item.cost;
-        diagnosticItem.label = `runt-${tailNoteCount}-note`;
+  // Discourages a break at an existing penalty item, and keeps its diagnostics
+  // mirror, if any, in step.
+  private static discourageBreakpoint(
+    item: Penalty,
+    diagnosticItem: LayoutDiagnosticItem | undefined,
+    penalty: number,
+    label: string,
+  ) {
+    item.cost = this.discourageBreak(item.cost, penalty);
+
+    if (diagnosticItem !== undefined) {
+      diagnosticItem.cost = item.cost;
+      diagnosticItem.label = label;
+    }
+  }
+
+  /**
+   * Discourages line breaks inside the paragraph's final measure, more than
+   * inside others, so that the final line does not start partway through it.
+   * Subdivisions count too. A final line with only the whole measure is fine.
+   *
+   * A break after a martyria stays free. Does nothing where the final measure
+   * is not known: in Bars Only, or where its beats cannot be counted.
+   *
+   * @param items The paragraph's items, mutated in place.
+   * @param diagnosticItems The parallel diagnostics mirror, or null when
+   *   diagnostics are not being collected.
+   */
+  private static applyFinalMeasurePenalty(
+    items: InputItem[],
+    diagnosticItems: LayoutDiagnosticItem[] | null,
+  ) {
+    // The final measure is the one of the last note, not one that a bar after
+    // that note opens.
+    let hasNoteAfter = false;
+
+    for (let i = items.length - 1; i >= 0; i--) {
+      const item = items[i];
+      if (!this.isElementBox(item)) {
+        continue;
+      }
+
+      if (!hasNoteAfter) {
+        hasNoteAfter = this.isNoteBox(item);
+        if (hasNoteAfter && item.element.startsMeasureInside) {
+          return;
+        }
+        continue;
+      }
+
+      const { elementType, measureBreak, startsMeasureInside } = item.element;
+      if (measureBreak === MeasureBreak.None) {
+        return;
+      }
+      if (elementType === ElementType.Martyria) {
+        continue;
+      }
+
+      const penalty = items[i + 1];
+      if (penalty.type === 'penalty' && penalty.cost < MAX_COST) {
+        this.discourageBreakpoint(
+          penalty,
+          diagnosticItems?.[i + 1],
+          measureBreak === MeasureBreak.Split
+            ? finalMeasurePenalty - splitMeasurePenalty
+            : finalMeasurePenalty,
+          'final-measure',
+        );
+      }
+
+      // The breaks before this neume are in the measure before.
+      if (startsMeasureInside) {
+        return;
       }
     }
   }
@@ -7828,6 +8012,12 @@ export class LayoutService {
 
     // Force break and end paragraph
     this.forceBreak(workspace);
+
+    // Discourage breakpoints that split the final measure.
+    this.applyFinalMeasurePenalty(
+      pendingParagraph,
+      workspace.diagnostics?.items ?? null,
+    );
 
     // Discourage breakpoints that leave a one- or two-note final line.
     this.applyRuntPenalty(
@@ -8233,6 +8423,7 @@ export class LayoutService {
         note.computedMeasureBarRightTrailingSpacing;
       note.computedIsonOffsetYPrevious = note.computedIsonOffsetY;
       note.computedMeasureNumberShiftPrevious = note.computedMeasureNumberShift;
+      note.computedMeasureNumberRisePrevious = note.computedMeasureNumberRise;
       note.vareiaInternalSpacingPrevious = note.vareiaInternalSpacing;
     } else if (element.elementType === ElementType.TextBox) {
       const textbox = element as TextBoxElement;
@@ -8342,6 +8533,8 @@ export class LayoutService {
         note.computedIsonOffsetYPrevious !== note.computedIsonOffsetY ||
         note.computedMeasureNumberShiftPrevious !==
           note.computedMeasureNumberShift ||
+        note.computedMeasureNumberRisePrevious !==
+          note.computedMeasureNumberRise ||
         note.vareiaInternalSpacingPrevious !== note.vareiaInternalSpacing;
     }
 
@@ -8543,18 +8736,67 @@ export class LayoutService {
     return noteElement.neumeWidth;
   }
 
-  // Sets where the drawn number of a note is: at its anchor, or moved left to
-  // clear the note's own neumes. Spacing keeps it clear of everything else.
+  // Layout does not lay out alternate lines, but their numbers move like the
+  // others. A note whose alternate line changed is drawn again.
+  private static placeAlternateBeatNumbers(score: Score) {
+    let font: BeatNumberFont | undefined;
+    for (const staff of score.staves) {
+      for (const element of staff.elements) {
+        if (element.elementType !== ElementType.Note) {
+          continue;
+        }
+        for (const line of (element as NoteElement).alternateLines) {
+          font ??= getBeatNumberFont(score.paragraphStyles);
+          const notes = line.elements.filter(
+            (child) => child.elementType === ElementType.Note,
+          ) as NoteElement[];
+          if (this.placeBeatNumbers(notes, score.pageSetup, font)) {
+            element.updated = true;
+          }
+        }
+      }
+    }
+  }
+
+  /**
+   * Places the numbers of notes that are not laid out (alternate lines and
+   * previews). The moves are in em, so they fit any size the notes are drawn
+   * at. Returns whether any number moved.
+   */
+  public static placeBeatNumbers(
+    notes: readonly NoteElement[],
+    pageSetup: PageSetup,
+    font: BeatNumberFont,
+  ) {
+    let moved = false;
+    for (const note of notes) {
+      const { x, y } = getBeatNumberOffset(note);
+      this.placeBeatNumber(note, pageSetup, font);
+      const offset = getBeatNumberOffset(note);
+      moved ||= offset.x !== x || offset.y !== y;
+    }
+    return moved;
+  }
+
+  // Sets where the drawn number of a note is: at its anchor, moved left to
+  // clear the note's own neumes, or beside a bar above the neume. Spacing keeps
+  // it clear of everything else. A number that is only shown in the editor moves
+  // in the same way, but takes no room.
   private static placeBeatNumber(
     note: NoteElement,
     pageSetup: PageSetup,
     font: BeatNumberFont,
   ) {
     note.computedMeasureNumberBox = null;
+    note.computedMeasureNumberAnchorBox = null;
     note.computedMeasureNumberShift = 0;
+    note.computedMeasureNumberRise = 0;
     note.computedMeasureNumberReservedShift = 0;
+    note.computedMeasureNumberReservedRise = 0;
 
-    const number = note.drawnMeasureNumber;
+    const drawn = note.drawnMeasureNumber;
+    const number =
+      drawn ?? (numbersAreHidden(pageSetup) ? note.measureNumber : null);
     if (number == null) {
       return;
     }
@@ -8570,28 +8812,27 @@ export class LayoutService {
       font.strokeWidth,
     );
 
-    // Spacing does not make room for a number that moves left in RTL, where
-    // the next neume is on that side.
-    if (!pageSetup.melkiteRtl) {
-      const shift = this.getOwnBeatNumberShift(note, box, pageSetup);
-      note.computedMeasureNumberShift = shift;
-      if (!hasManualBeatNumberOffset(note)) {
-        note.computedMeasureNumberReservedShift = shift;
-      }
+    const { shift, rise } = this.getOwnBeatNumberMove(note, box, pageSetup);
+    note.computedMeasureNumberAnchorBox = box;
+    note.computedMeasureNumberShift = shift;
+    note.computedMeasureNumberRise = rise;
+    note.computedMeasureNumberReservedShift = shift;
+    note.computedMeasureNumberReservedRise = rise;
+    if (drawn == null) {
+      return;
     }
 
     const offset = getBeatNumberOffset(note);
-    note.computedMeasureNumberBox = {
-      left: box.left + offset.x * size,
-      right: box.right + offset.x * size,
-      top: box.top + offset.y * size,
-      bottom: box.bottom + offset.y * size,
-    };
+    note.computedMeasureNumberBox = moveBox(
+      box,
+      offset.x * size,
+      offset.y * size,
+    );
   }
 
-  // The shift that clears the note's own neumes, for a number whose ink at its
-  // anchor is `box`.
-  private static getOwnBeatNumberShift(
+  // The move that clears the note's own neumes, for a number whose ink at its
+  // anchor is `box`: beside a bar above the neume, or else to the left.
+  private static getOwnBeatNumberMove(
     note: NoteElement,
     box: NonNullable<NoteElement['computedMeasureNumberBox']>,
     pageSetup: PageSetup,
@@ -8604,30 +8845,45 @@ export class LayoutService {
       new Map(),
       0,
     ).filter((neume) => neume.collisionKind !== 'beatNumber');
-    return getBeatNumberShift(
-      { ...box, left: box.left + bodyLeft, right: box.right + bodyLeft },
-      neumes,
-      pageSetup.neumeDefaultFontSize,
-    );
+    const size = pageSetup.neumeDefaultFontSize;
+    const number = moveBox(box, bodyLeft, 0);
+    const bar = neumes.find((neume) => neume.isBarAbove);
+    if (bar !== undefined) {
+      return getBeatNumberMoveBesideBar(
+        number,
+        bar,
+        neumes.filter((neume) => !neume.isBarAbove),
+        size,
+        pageSetup.melkiteRtl,
+      );
+    }
+    // Spacing does not make room for a number that moves left in RTL, where
+    // the next neume is on that side.
+    return {
+      shift: pageSetup.melkiteRtl
+        ? 0
+        : getBeatNumberShift(number, neumes, size),
+      rise: 0,
+    };
   }
 
-  // Aligning can lift an ison clear of the number's anchor. Spacing keeps the
-  // room it reserved, so that line breaks do not depend on the alignment.
-  private static relaxBeatNumberShift(note: NoteElement, pageSetup: PageSetup) {
-    const reserved = note.computedMeasureNumberReservedShift;
-    const box = note.computedMeasureNumberBox;
-    if (box === null || reserved === 0) {
+  // Aligning can lift an ison clear of the number's anchor, or up to a number
+  // beside a bar above the neume. Spacing keeps the room it reserved, so that
+  // line breaks do not depend on the alignment. A number placed by the user
+  // stays.
+  private static realignBeatNumber(note: NoteElement, pageSetup: PageSetup) {
+    const reservedShift = note.computedMeasureNumberReservedShift;
+    const box = note.computedMeasureNumberAnchorBox;
+    if (
+      box === null ||
+      reservedShift === 0 ||
+      hasManualBeatNumberOffset(note)
+    ) {
       return;
     }
-    const offset = reserved * pageSetup.neumeDefaultFontSize;
-    note.computedMeasureNumberShift = Math.min(
-      reserved,
-      this.getOwnBeatNumberShift(
-        note,
-        { ...box, left: box.left + offset, right: box.right + offset },
-        pageSetup,
-      ),
-    );
+    const { shift, rise } = this.getOwnBeatNumberMove(note, box, pageSetup);
+    note.computedMeasureNumberShift = Math.min(reservedShift, shift);
+    note.computedMeasureNumberRise = rise;
   }
 
   public static getMartyriaWidth(
@@ -10532,16 +10788,24 @@ export class LayoutService {
       }
     };
 
+    const currentContext = (): MusicalContext => ({
+      note: currentNote,
+      scale: currentScale,
+      shift: currentShift,
+    });
+
     const recordCheckpoint = (index: number) => {
       if (
         checkpoints !== undefined &&
         this.endsParagraph(elements[index - 1], elements[index])
       ) {
-        checkpoints.musicalEntries.set(elements[index], {
-          note: currentNote,
-          scale: currentScale,
-          shift: currentShift,
-        });
+        checkpoints.musicalEntries.set(elements[index], currentContext());
+      }
+    };
+
+    const recordFootnoteContext = (element: ScoreElement) => {
+      if (elementFootnoteIds(element).length > 0) {
+        contexts.set(element, currentContext());
       }
     };
 
@@ -10550,6 +10814,11 @@ export class LayoutService {
       recordCheckpoint(index);
       if (element.elementType === ElementType.Note) {
         const note = element as NoteElement;
+
+        // A note's footnote is sung in place of the music from that note on, so
+        // it starts where the note does. Other references, such as a martyria,
+        // set the state the footnote starts in, so they are recorded after.
+        recordFootnoteContext(note);
 
         currentNote += getNeumeValue(note.quantitativeNeume)!;
         currentNoteVirtual = currentNote + currentShift;
@@ -10800,12 +11069,8 @@ export class LayoutService {
           }
         }
       }
-      if (elementFootnoteIds(element).length > 0) {
-        contexts.set(element, {
-          note: currentNote,
-          scale: currentScale,
-          shift: currentShift,
-        });
+      if (element.elementType !== ElementType.Note) {
+        recordFootnoteContext(element);
       }
     }
 
@@ -10915,7 +11180,7 @@ export class LayoutService {
             minOffset -
             note.isonOffsetYBeforeAdjustment +
             (note.isonOffsetY ?? 0);
-          this.relaxBeatNumberShift(note, pageSetup);
+          this.realignBeatNumber(note, pageSetup);
         }
       }
     }
@@ -12561,11 +12826,20 @@ const noteFthoraSlots: Array<{
 // The ordered list of optional marks shared by the shaped-width and collision
 // paths. Each path adds or excludes its own special cases separately. Beat
 // numbers are not here: they are text (see computedMeasureNumberBox).
-const noteMarkSlots: Array<{
+interface NoteMarkSlot {
   neume: (note: NoteElement) => Neume | null;
   offsetX: (note: NoteElement) => number | null;
   offsetY: (note: NoteElement) => number | null;
-}> = [
+}
+
+// A bar above the neume is drawn before or after it (see isBarOnFthora).
+const fthoraSlot: NoteMarkSlot = {
+  neume: (note) => note.fthora,
+  offsetX: (note) => note.fthoraOffsetX,
+  offsetY: (note) => note.fthoraOffsetY,
+};
+
+const noteMarkSlots: NoteMarkSlot[] = [
   {
     neume: (note) => (note.stavros ? VocalExpressionNeume.Cross_Top : null),
     offsetX: (note) => note.stavrosOffsetX,
@@ -12596,11 +12870,7 @@ const noteMarkSlots: Array<{
     offsetX: (note) => note.secondaryGorgonNeumeOffsetX,
     offsetY: (note) => note.secondaryGorgonNeumeOffsetY,
   },
-  {
-    neume: (note) => note.fthora,
-    offsetX: (note) => note.fthoraOffsetX,
-    offsetY: (note) => note.fthoraOffsetY,
-  },
+  fthoraSlot,
   {
     neume: (note) => note.secondaryFthora,
     offsetX: (note) => note.secondaryFthoraOffsetX,

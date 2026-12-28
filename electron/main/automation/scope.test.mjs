@@ -101,7 +101,8 @@ describe('stdio scope publication', () => {
     // Includes host file discovery and an inline batch envelope; detailed
     // settings/style constraints remain in the single-document tools.
     // Includes initial martyria style schemas and the embedded key action.
-    expect(JSON.stringify({ tools }).length).toBeLessThan(173500);
+    // Includes the automatic beat numbers page setting.
+    expect(JSON.stringify({ tools }).length).toBeLessThan(173600);
     expect(
       JSON.stringify(
         tools.map(({ name, description, inputSchema }) => ({

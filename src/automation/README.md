@@ -125,8 +125,9 @@ Edits follow the editor's rules (`src/services/BarEditing.ts`,
 `src/services/elementRemoval.ts`): removing elements keeps bars in place,
 changing a neume to one without a split point moves the bar inside it to
 before it (replacing one also keeps that bar, unless the replacement gives a
-`barInsideRole`, null included), a printed half-height bar directly before a neume with a split point goes
-inside it (except one after a martyria), a bar that could not be drawn
+`barInsideRole`, null included), a bar directly before a neume with a split point goes
+inside it (except one after a martyria or at the end of a marked measure, and in
+Bars Only only at half height), a bar that could not be drawn
 where it is goes just before the next neume or martyria (see
 `getBarSettlements` in `src/services/BarSettlement.ts`), and in the Simonos Petras
 style a removed note's `measureNumber` moves to the next note. A `barInside` on
@@ -135,10 +136,17 @@ a neume without a split point is rejected.
 Where numbers start measures (Simonos Petras), a `measureNumber` is enough to
 form a measure: once its beats are there, the same undo step stores a bar at
 both ends, the first with `barAfterStartsMeasure`. A bar that only starts a
-measure also has `barAfterStartOnly`, which hides it in styles with bars only
+measure also has `barAfterStartOnly` (with `barInside` in place of `barAfter`
+where the number is on a neume with a split point, whose first note is not in
+the measure), which hides it in styles with bars only
 at the end. A stored bar before the number's beats run out ends the measure
 there, with a warning in the editor. Without a number, two such bars mark a
 measure whose beats are drawn if they are a whole 2 to 12.
+
+In Karas, the page setup field `barAutomaticNumbers` (`Off`, `MoreThanFour` or
+`OtherThanFour`) also draws the count of unusual measures on their first note.
+These numbers are only drawn: notes do not report them as `measureNumber`. A
+`measureNumber` on any note of a measure replaces its automatic number.
 
 Layout moves a drawn number left when it would touch its own neume or marks,
 except in Melkite RTL scores. Setting `measureNumberOffsetX` or

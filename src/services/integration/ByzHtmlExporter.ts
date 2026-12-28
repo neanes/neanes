@@ -16,7 +16,10 @@ import {
   LineBreakType,
 } from '@/models/Element';
 import { getModeKeyTrailingGlyphGroups } from '@/models/ModeKeys';
-import { isMeasureBarAboveVariant } from '@/models/NeumeReplacements';
+import {
+  isBarOnFthora,
+  isMeasureBarAboveVariant,
+} from '@/models/NeumeReplacements';
 import type { Neume } from '@/models/Neumes';
 import {
   MeasureBar,
@@ -887,11 +890,16 @@ export class ByzHtmlExporter {
   ) {
     let inner = '';
 
-    if (element.measureBarLeft) {
-      inner += this.exportNeume(element.measureBarLeft, indentation + 2, {
-        x: element.measureBarLeftOffsetX,
-        y: element.measureBarLeftOffsetY,
-      });
+    const measureBarLeft = this.exportNeume(
+      element.measureBarLeft,
+      indentation + 2,
+      { x: element.measureBarLeftOffsetX, y: element.measureBarLeftOffsetY },
+    );
+    const isBarAbove = isMeasureBarAboveVariant(element.measureBarLeft);
+    const isOnFthora = isBarOnFthora(element.quantitativeNeume);
+
+    if (!isBarAbove) {
+      inner += measureBarLeft;
     }
 
     if (element.vareia) {
@@ -948,12 +956,21 @@ export class ByzHtmlExporter {
       this.config.classGorgon,
     );
 
+    // A bar right after a fthora goes on top of it (see isBarOnFthora).
+    if (isBarAbove && !isOnFthora) {
+      inner += measureBarLeft;
+    }
+
     inner += this.exportNeume(
       element.fthora,
       indentation + 2,
       { x: element.fthoraOffsetX, y: element.fthoraOffsetY },
       this.config.classFthora,
     );
+
+    if (isBarAbove && isOnFthora) {
+      inner += measureBarLeft;
+    }
 
     inner += this.exportNeume(
       element.secondaryFthora,

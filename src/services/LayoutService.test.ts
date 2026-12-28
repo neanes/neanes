@@ -7,10 +7,12 @@ import {
 } from 'tex-linebreak';
 import { describe, expect, it } from 'vitest';
 
+import { BarStylePreset } from '../models/Bar';
 import type { ScoreElement } from '../models/Element';
 import {
   DropCapElement,
   MartyriaElement,
+  MeasureBreak,
   ModeKeyElement,
   NoteElement,
   RichTextBoxElement,
@@ -26,6 +28,7 @@ import {
   Note,
   QuantitativeNeume,
   restNeumes,
+  TimeNeume,
 } from '../models/Neumes';
 import { Line, Page } from '../models/Page';
 import { PageSetup } from '../models/PageSetup';
@@ -38,6 +41,7 @@ import {
 import { resolvePageMargins } from '../utils/PageMargins';
 import { fontService } from './FontService';
 import { LayoutService } from './LayoutService';
+import { NeumeMappingService } from './NeumeMappingService';
 
 const itif = (condition: boolean) => (condition ? it : it.skip);
 
@@ -160,7 +164,7 @@ describe('reference marker layout geometry', () => {
 });
 
 describe('LayoutService.calculateMartyriae', () => {
-  it('forks the pitch after a note and updates it without changing the main melody', () => {
+  it('forks the pitch before a note and updates it without changing the main melody', () => {
     const setup = new PageSetup();
     const key = new ModeKeyElement();
     key.scaleNote = ScaleNote.Ga;
@@ -188,6 +192,18 @@ describe('LayoutService.calculateMartyriae', () => {
       setup,
       contexts.get(anchor),
     );
+    expect(bodyMartyria.note).toBe(Note.Ga);
+    expect(mainMartyria.note).toBe(Note.Thi);
+    key.scaleNote = ScaleNote.Thi;
+    contexts = LayoutService.calculateMartyriae(
+      [key, anchor, mainMartyria],
+      setup,
+    );
+    LayoutService.calculateMartyriae(
+      [bodyMartyria],
+      setup,
+      contexts.get(anchor),
+    );
     expect(bodyMartyria.note).toBe(Note.Thi);
     const bodyNote = new NoteElement();
     bodyNote.quantitativeNeume = QuantitativeNeume.Oligon;
@@ -197,7 +213,7 @@ describe('LayoutService.calculateMartyriae', () => {
       contexts.get(anchor),
     );
     expect(bodyMartyria.note).toBe(Note.Ke);
-    expect(mainMartyria.note).toBe(Note.Thi);
+    expect(mainMartyria.note).toBe(Note.Ke);
   });
 
   it('limits a pass to a mode-key span and records the checkpoint at its end', () => {
@@ -254,6 +270,27 @@ describe('LayoutService.calculateMartyriae', () => {
     LayoutService.calculateMartyriae([manual, automatic], setup, initial);
     expect(automatic.note).toBe(Note.Pa);
     expect(automatic.scale).toBe(Scale.Diatonic);
+  });
+
+  it('captures a note anchor before its interval and fthora', () => {
+    const initial = {
+      note: getNoteValue(Note.Ke),
+      scale: Scale.SoftChromatic,
+      shift: 1,
+    };
+    const anchor = new NoteElement();
+    anchor.quantitativeNeume = QuantitativeNeume.Apostrophos;
+    anchor.fthora = Fthora.HardChromaticThi_Top;
+    anchor.footnoteId = 'body';
+    const after = new MartyriaElement();
+    const contexts = LayoutService.calculateMartyriae(
+      [anchor, after],
+      new PageSetup(),
+      initial,
+    );
+    expect(anchor.fthora).toBe(Fthora.HardChromaticThi_Top);
+    expect(after.note).toBe(Note.Thi);
+    expect(contexts.get(anchor)).toEqual(initial);
   });
 
   it('captures a martyria anchor after its attached interval and fthora', () => {
@@ -678,16 +715,16 @@ describe.each([true, false])(
 );
 
 describe('LayoutService.addMeasureBreakCost', () => {
-  const addCost = (cost: number, splits = true) => {
+  const addCost = (cost: number, measureBreak = MeasureBreak.Split) => {
     const note = new NoteElement();
-    note.lineBreakSplitsMeasure = splits;
+    note.measureBreak = measureBreak;
     return LayoutService['addMeasureBreakCost'](note, cost);
   };
 
   it('adds a cost only where a break splits a measure', () => {
     expect(addCost(0)).toBe(MAX_COST * 0.075);
     expect(addCost(MAX_COST * 0.5)).toBe(MAX_COST * 0.575);
-    expect(addCost(MAX_COST * 0.5, false)).toBe(MAX_COST * 0.5);
+    expect(addCost(MAX_COST * 0.5, MeasureBreak.None)).toBe(MAX_COST * 0.5);
   });
 
   it('never prohibits a break or weakens a cost', () => {
@@ -744,9 +781,9 @@ describe('LayoutService.addGlueAfterElement', () => {
   const getItems = (
     element: ScoreElement,
     nextElement: ScoreElement | null,
-    splits = true,
+    measureBreak = MeasureBreak.Split,
   ) => {
-    element.lineBreakSplitsMeasure = splits;
+    element.measureBreak = measureBreak;
     const pendingParagraph: InputItem[] = [];
     LayoutService['addGlueAfterElement'](element, nextElement, glue, {
       pendingParagraph,
@@ -770,9 +807,17 @@ describe('LayoutService.addGlueAfterElement', () => {
         { type: 'penalty', cost: MAX_COST * 0.075, width: 0, flagged: false },
         glue,
       ]);
-      expect(getItems(create(), new NoteElement(), false)).toEqual([glue]);
+      expect(getItems(create(), new NoteElement(), MeasureBreak.None)).toEqual([
+        glue,
+      ]);
     },
   );
+
+  it('adds a free break at a subdivision, for the final measure rule', () => {
+    expect(
+      getItems(new TempoElement(), new NoteElement(), MeasureBreak.Division),
+    ).toEqual([{ type: 'penalty', cost: 0, width: 0, flagged: false }, glue]);
+  });
 
   it('adds no break at the end of a paragraph', () => {
     const tempo = new TempoElement();
@@ -780,6 +825,104 @@ describe('LayoutService.addGlueAfterElement', () => {
     expect(getItems(tempo, new ModeKeyElement())).toEqual([glue]);
     tempo.lineBreak = true;
     expect(getItems(tempo, new NoteElement())).toEqual([glue]);
+  });
+});
+
+describe('LayoutService.applyFinalMeasurePenalty', () => {
+  const { None, Division, Split } = MeasureBreak;
+
+  // The costs after a paragraph of notes, whose breaks have the costs that
+  // Phase 1 gives them, plus `cost`. A measure starts inside the note at
+  // `startsInside`, if any.
+  const getCosts = (
+    measureBreaks: MeasureBreak[],
+    cost = 0,
+    startsInside?: number,
+  ) => {
+    const { items, notes, breakPenalties } = getRuntPenaltyItems(
+      measureBreaks.length,
+    );
+    measureBreaks.forEach((measureBreak, i) => {
+      notes[i].measureBreak = measureBreak;
+      notes[i].startsMeasureInside = i === startsInside;
+      breakPenalties[i].cost = LayoutService['addMeasureBreakCost'](
+        notes[i],
+        cost,
+      );
+    });
+    LayoutService['applyFinalMeasurePenalty'](items, null);
+    return breakPenalties.map((penalty) => penalty.cost / MAX_COST);
+  };
+
+  it('discourages breaks inside the final measure more than others', () => {
+    expect(getCosts([Split, Split, None, Split, Split, None])).toEqual([
+      0.075, 0.075, 0, 0.2, 0.2, 0,
+    ]);
+  });
+
+  it('discourages breaks at subdivisions of the final measure only', () => {
+    expect(getCosts([Division, Split, None, Split, Division, None])).toEqual([
+      0, 0.075, 0, 0.2, 0.2, 0,
+    ]);
+  });
+
+  it('applies where the final measure has no bar at its end', () => {
+    expect(getCosts([Split, None, Split, Split])).toEqual([
+      0.075, 0, 0.2, 0.075,
+    ]);
+  });
+
+  it('applies to a whole paragraph inside one measure', () => {
+    expect(getCosts([Split, Split, None])).toEqual([0.2, 0.2, 0]);
+  });
+
+  it('does not reach the measure before one that starts inside a neume', () => {
+    // The break after the neume is in the final measure.
+    expect(getCosts([Division, Split, Split, Split, None], 0, 2)).toEqual([
+      0, 0.075, 0.2, 0.2, 0,
+    ]);
+  });
+
+  it('does nothing where the final measure starts inside the last note', () => {
+    expect(getCosts([Split, Split, None], 0, 2)).toEqual([0.075, 0.075, 0]);
+    expect(getCosts([Split, Split, Split], 0, 2)).toEqual([
+      0.075, 0.075, 0.075,
+    ]);
+  });
+
+  it('does nothing where the final measure is not known', () => {
+    expect(getCosts([None, None, None])).toEqual([0, 0, 0]);
+    expect(getCosts([Split, None, None, None])).toEqual([0.075, 0, 0, 0]);
+  });
+
+  it('adds to other costs without prohibiting the break', () => {
+    expect(getCosts([Split, None], MAX_COST * 0.5)[0]).toBe(0.7);
+    expect(getCosts([Split, None], MAX_COST * 0.9)[0]).toBe(0.95);
+    expect(getCosts([Split, None], MAX_COST)[0]).toBe(1);
+  });
+
+  it('leaves the break after a martyria free', () => {
+    const martyria = new MartyriaElement();
+    martyria.measureBreak = Division;
+    const { items, notes, breakPenalties } = getRuntPenaltyItems(2);
+    notes[0].measureBreak = Split;
+    notes[1].measureBreak = None;
+    const martyriaPenalty = penaltyItem(0);
+    items.splice(
+      3,
+      0,
+      elementBox(martyria),
+      penaltyItem(MAX_COST),
+      glueItem(0, 0, 0),
+      martyriaPenalty,
+      glueItem(5, 5, 5),
+    );
+
+    LayoutService['applyFinalMeasurePenalty'](items, null);
+
+    expect(martyriaPenalty.cost).toBe(0);
+    // The walk goes on past the martyria.
+    expect(breakPenalties[0].cost).toBeGreaterThan(0);
   });
 });
 
@@ -2583,7 +2726,11 @@ describe('beat number layout', () => {
     digitWidth = size * 0.2,
     pageSetup = setup,
   ) {
-    LayoutService['placeBeatNumber'](note, pageSetup, {
+    LayoutService['placeBeatNumber'](note, pageSetup, createFont(digitWidth));
+  }
+
+  function createFont(digitWidth: number) {
+    return {
       css: '',
       fontVariantCaps: 'normal',
       strokeWidth: 0,
@@ -2604,15 +2751,14 @@ describe('beat number layout', () => {
           },
         ],
       ]),
-    });
+    };
   }
 
+  const getBoxes = (note: NoteElement) =>
+    LayoutService['getNoteCollisionGlyphBoxes'](note, setup, bars);
+
   function touchesOwnNeumes(note: NoteElement) {
-    const boxes = LayoutService['getNoteCollisionGlyphBoxes'](
-      note,
-      setup,
-      bars,
-    );
+    const boxes = getBoxes(note);
     const number = boxes.pop()!;
     expect(number.collisionKind).toBe('beatNumber');
     return boxes.some((box) =>
@@ -2649,8 +2795,13 @@ describe('beat number layout', () => {
 
     const placed = createNote({ ...touching, measureNumberOffsetX: 0.1 });
     place(placed);
-    expect(placed.computedMeasureNumberReservedShift).toBe(0);
     expect(touchesOwnNeumes(placed)).toBe(true);
+
+    // It is drawn at its box.
+    const boxes = getBoxes(placed);
+    expect(LayoutService['getDrawnNoteBoxes'](placed, boxes, size)).toEqual(
+      boxes,
+    );
 
     // Resetting it shows where layout would put it.
     const automatic = createNote(touching);
@@ -2662,6 +2813,228 @@ describe('beat number layout', () => {
       placed.computedMeasureNumberBox!.left -
         automatic.computedMeasureNumberBox!.left,
     ).toBeCloseTo((0.1 + automatic.computedMeasureNumberShift) * size);
+  });
+
+  describe('with a bar above the neume', () => {
+    const neumes = [
+      QuantitativeNeume.Hyporoe,
+      QuantitativeNeume.KentemataPlusOligon,
+      QuantitativeNeume.OligonPlusHyporoePlusKentemata,
+      QuantitativeNeume.OligonPlusRunningElaphronPlusKentemata,
+      QuantitativeNeume.OligonPlusHyporoe,
+      QuantitativeNeume.PetastiPlusHyporoe,
+      QuantitativeNeume.PetastiPlusRunningElaphron,
+      QuantitativeNeume.RunningElaphron,
+    ];
+    // Marks, with the anchor a neume needs to have one.
+    const marks: [string, Partial<NoteElement>][] = [
+      ['measureNumber', {}],
+      ['gorgonTop', { gorgonNeume: GorgonNeume.Gorgon_Top }],
+      ['klasmaTop', { timeNeume: TimeNeume.Klasma_Top }],
+      ['isonIndicator', { ison: Ison.Unison }],
+    ];
+    const boxOf = (note: NoteElement) => {
+      const boxes = getBoxes(note);
+      return {
+        number: boxes.at(-1)!,
+        bar: boxes.find((box) => box.isBarAbove)!,
+      };
+    };
+
+    it('places the numbers of notes that are not laid out', () => {
+      const values = {
+        quantitativeNeume: QuantitativeNeume.KentemataPlusOligon,
+        measureBarLeft: MeasureBar.MeasureBarTopAbove,
+      };
+      const laidOut = createNote(values);
+      place(laidOut);
+      const note = createNote(values);
+      const placeAll = () =>
+        LayoutService.placeBeatNumbers([note], setup, createFont(size * 0.2));
+
+      expect(placeAll()).toBe(true);
+      expect(note.computedMeasureNumberShift).toBeLessThan(0);
+      expect(note.computedMeasureNumberShift).toBe(
+        laidOut.computedMeasureNumberShift,
+      );
+      expect(note.computedMeasureNumberRise).toBe(
+        laidOut.computedMeasureNumberRise,
+      );
+      expect(placeAll()).toBe(false);
+      note.measureBarLeft = null;
+      expect(placeAll()).toBe(true);
+    });
+
+    it.each(neumes)('puts a number right of the bar on %s', (neume) => {
+      for (const width of [0.2, 0.45]) {
+        for (const [anchor, mark] of marks) {
+          const { glyphName } = NeumeMappingService.getMapping(neume);
+          if (
+            fontService.getAnchor(
+              setup.neumeDefaultFontFamily,
+              glyphName,
+              anchor,
+            ) === undefined
+          ) {
+            continue;
+          }
+          const note = createNote({
+            quantitativeNeume: neume,
+            measureBarLeft: MeasureBar.MeasureBarTopAbove,
+            ...mark,
+          });
+          place(note, size * width);
+          const { number, bar } = boxOf(note);
+          expect(number.left - bar.right).toBeCloseTo(0.14 * size);
+          expect(number.bottom).toBeLessThanOrEqual(
+            bar.bottom + size * 0.1 + 1e-6,
+          );
+          expect(touchesOwnNeumes(note)).toBe(false);
+        }
+      }
+    });
+
+    it('puts a number under an ison where it fits just below the bar', () => {
+      const placed = (values: Partial<NoteElement>) => {
+        const note = createNote({
+          measureBarLeft: MeasureBar.MeasureBarTopAbove,
+          ison: Ison.Unison,
+          ...values,
+        });
+        place(note);
+        const ison = getBoxes(note).find((box) => box.top < -size * 1.2)!;
+        return { ...boxOf(note), ison };
+      };
+
+      const under = placed({
+        quantitativeNeume: QuantitativeNeume.KentemataPlusOligon,
+      });
+      expect(under.number.top).toBeGreaterThan(under.ison.bottom);
+      expect(under.number.bottom).toBeGreaterThan(under.bar.bottom);
+
+      // A gorgon takes the room.
+      const over = placed({
+        quantitativeNeume: QuantitativeNeume.KentemataPlusOligon,
+        gorgonNeume: GorgonNeume.Gorgon_Top,
+      });
+      expect(over.number.bottom).toBeLessThan(over.ison.top);
+    });
+
+    // Positions as the font shapes the glyphs in the order they are drawn.
+    it.each([
+      [QuantitativeNeume.Hyporoe, 0.234, 1.205],
+      [QuantitativeNeume.OligonPlusHyporoe, 0.906, 1.52],
+      [QuantitativeNeume.PetastiPlusHyporoe, 0.611, 1.377],
+      [QuantitativeNeume.KentemataPlusOligon, 0.194, 0.59],
+      [QuantitativeNeume.OligonPlusHyporoePlusKentemata, 0.424, 0.862],
+      [QuantitativeNeume.OligonPlusRunningElaphronPlusKentemata, 0.467, 0.856],
+      [QuantitativeNeume.PetastiPlusRunningElaphron, 0.473, 0.94],
+      [QuantitativeNeume.RunningElaphron, 0.535, 0.59],
+    ])('puts the bar on %s with a fthora at %d, %d', (neume, x, y) => {
+      for (const mark of [{}, { ison: Ison.Unison }, { fthoraOffsetX: 1 }]) {
+        const note = createNote({
+          quantitativeNeume: neume,
+          measureBarLeft: MeasureBar.MeasureBarTopAbove,
+          fthora: Fthora.DiatonicPa_Top,
+          ...mark,
+        });
+        place(note);
+        const { number, bar } = boxOf(note);
+        expect((bar.left + bar.right) / 2 / size).toBeCloseTo(x, 2);
+        expect(-bar.bottom / size).toBeCloseTo(y, 2);
+        expect(number.left - bar.right).toBeCloseTo(0.14 * size);
+        expect(touchesOwnNeumes(note)).toBe(false);
+      }
+    });
+
+    it('moves a number that only the editor shows, without room for it', () => {
+      const hidden = new PageSetup();
+      hidden.barStylePreset = BarStylePreset.SimonosPetras;
+      hidden.barPrintBeatNumbers = false;
+      const values = {
+        quantitativeNeume: QuantitativeNeume.RunningElaphron,
+        measureBarLeft: MeasureBar.MeasureBarTopAbove,
+      };
+      const printed = createNote(values);
+      place(printed);
+      const unprinted = createNote({ ...values, computedMeasureNumber: null });
+      place(unprinted, size * 0.2, hidden);
+
+      expect(printed.computedMeasureNumberShift).toBeLessThan(0);
+      expect(unprinted.computedMeasureNumberShift).toBe(
+        printed.computedMeasureNumberShift,
+      );
+      expect(unprinted.computedMeasureNumberRise).toBe(
+        printed.computedMeasureNumberRise,
+      );
+      expect(unprinted.computedMeasureNumberBox).toBeNull();
+    });
+
+    it('moves a number that only the editor shows clear of an ison aligned higher', () => {
+      const hidden = new PageSetup();
+      hidden.barStylePreset = BarStylePreset.SimonosPetras;
+      hidden.barPrintBeatNumbers = false;
+      const align = (values: Partial<NoteElement>, pageSetup: PageSetup) => {
+        const note = createNote({
+          quantitativeNeume: QuantitativeNeume.RunningElaphron,
+          measureBarLeft: MeasureBar.MeasureBarTopAbove,
+          ison: Ison.Unison,
+          ...values,
+        });
+        place(note, size * 0.45, pageSetup);
+        const rise = note.computedMeasureNumberRise;
+        const high = new NoteElement();
+        high.quantitativeNeume = QuantitativeNeume.Ison;
+        high.ison = Ison.Unison;
+        high.isonOffsetY = -0.3;
+        const line = new Line();
+        line.elements = [note, high];
+        const page = new Page();
+        page.lines = [line];
+        LayoutService.alignIsonIndicators([page], pageSetup);
+        expect(note.computedMeasureNumberRise).not.toBe(rise);
+        return note;
+      };
+
+      const printed = align({}, setup);
+      const unprinted = align({ computedMeasureNumber: null }, hidden);
+      expect(unprinted.computedMeasureNumberShift).toBe(
+        printed.computedMeasureNumberShift,
+      );
+      expect(unprinted.computedMeasureNumberRise).toBe(
+        printed.computedMeasureNumberRise,
+      );
+      expect(unprinted.computedMeasureNumberBox).toBeNull();
+    });
+
+    it('stays clear of an ison that is aligned higher', () => {
+      const line = new Line();
+      const page = new Page();
+      page.lines = [line];
+      const note = createNote({
+        quantitativeNeume: QuantitativeNeume.RunningElaphron,
+        measureBarLeft: MeasureBar.MeasureBarTopAbove,
+        ison: Ison.Unison,
+      });
+      place(note, size * 0.45);
+      const reserved = getBoxes(note).at(-1)!;
+      const high = new NoteElement();
+      high.quantitativeNeume = QuantitativeNeume.Ison;
+      high.ison = Ison.Unison;
+      high.isonOffsetY = -0.3;
+      line.elements = [note, high];
+      LayoutService.alignIsonIndicators([page], setup);
+
+      const boxes = getBoxes(note);
+      expect(boxes.at(-1)).toEqual(reserved);
+      const drawn = LayoutService['getDrawnNoteBoxes'](note, boxes, size);
+      const number = drawn.pop()!;
+      expect(
+        drawn.some((box) =>
+          LayoutService['noteGlyphBoxesOverlap'](number, box),
+        ),
+      ).toBe(false);
+    });
   });
 
   it('leaves a number in a Melkite RTL score', () => {
@@ -2696,11 +3069,7 @@ describe('beat number layout', () => {
     expect(note.computedMeasureNumberShift).toBe(0);
     // Spacing still has the room it reserved.
     expect(note.computedMeasureNumberBox).toEqual(box);
-    const reserved = LayoutService['getNoteCollisionGlyphBoxes'](
-      note,
-      setup,
-      bars,
-    );
+    const reserved = getBoxes(note);
     const drawn = LayoutService['getDrawnNoteBoxes'](note, reserved, size);
     expect(drawn.at(-1)!.left - reserved.at(-1)!.left).toBeCloseTo(
       shift * size,

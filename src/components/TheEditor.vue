@@ -2499,14 +2499,7 @@ async function initialize() {
         updateMartyria,
         setIson,
         cycleBarOn(element: ScoreElement, role: BarRole) {
-          applyBarEdit(
-            cycleBar(
-              activeStaff.value,
-              element,
-              role,
-              score.value.pageSetup.barHeight,
-            ),
-          );
+          applyBarEdit(cycleBar(activeStaff.value, element, role));
         },
         cycleBarTypeOn(element: ScoreElement, glyph: MeasureBar) {
           applyBarEdit(cycleBarType(activeStaff.value, element, glyph));
@@ -7707,17 +7700,11 @@ function toggleBar(role: BarRole) {
     return;
   }
 
-  const { barHeight } = score.value.pageSetup;
   const range = getNormalizedSelectionRange();
   if (range != null) {
     if (role === BarRole.MeasureEdge) {
       applyBarEdit(
-        toggleRangeAsMeasure(
-          toRaw(activeStaff.value),
-          range.start,
-          range.end,
-          barHeight,
-        ),
+        toggleRangeAsMeasure(toRaw(activeStaff.value), range.start, range.end),
       );
     }
     return;
@@ -7742,7 +7729,7 @@ function toggleBar(role: BarRole) {
 
   const target = getBarTarget();
   if (target != null) {
-    applyBarEdit(cycleBar(target.list, target.element, role, barHeight));
+    applyBarEdit(cycleBar(target.list, target.element, role));
   }
 }
 
@@ -7793,8 +7780,7 @@ function toggleBarBeforeSelection(role: BarRole) {
     return;
   }
 
-  const { barHeight } = score.value.pageSetup;
-  applyBarEdit(toggleBarBefore(target.list, target.element, role, barHeight));
+  applyBarEdit(toggleBarBefore(target.list, target.element, role));
 }
 
 // The bar types of the toolbar and the W shortcuts. Only Bars Only lets the

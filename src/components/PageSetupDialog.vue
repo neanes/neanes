@@ -1675,6 +1675,42 @@
                           })
                         }}</FieldLabel>
                       </Field>
+                      <Field
+                        v-if="barOptionOffered('barAutomaticNumbers')"
+                        orientation="horizontal"
+                      >
+                        <FieldContent>
+                          <FieldLabel for="page-setup-bar-automatic-numbers">{{
+                            $t(($) => $.dialog.pageSetup.barAutomaticNumbers, {
+                              ns: 'dialog',
+                            })
+                          }}</FieldLabel>
+                          <FieldDescription>{{
+                            $t(
+                              ($) =>
+                                $.dialog.pageSetup
+                                  .barAutomaticNumbersDescription,
+                              { ns: 'dialog' },
+                            )
+                          }}</FieldDescription>
+                        </FieldContent>
+                        <Select v-model="form.barAutomaticNumbers">
+                          <SelectTrigger id="page-setup-bar-automatic-numbers"
+                            ><SelectValue
+                          /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem
+                              v-for="[
+                                value,
+                                label,
+                              ] in barAutomaticNumbersOptions"
+                              :key="value"
+                              :value="value"
+                              >{{ $t(label, { ns: 'dialog' }) }}</SelectItem
+                            >
+                          </SelectContent>
+                        </Select>
+                      </Field>
                     </FieldGroup>
                   </FieldSet>
                   <FieldSet>
@@ -2034,6 +2070,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useBeatNumberCss } from '@/composables/useBeatNumberCss';
 import {
+  BarAutomaticNumbers,
   BarHeight,
   BarLineBreak,
   BarMartyriaPlacement,
@@ -2345,6 +2382,20 @@ const barMeasureSidesOptions = new Map<BarMeasureSides, DialogSelector>([
   [BarMeasureSides.End, ($) => $.dialog.pageSetup.barSidesEnd],
   [BarMeasureSides.Both, ($) => $.dialog.pageSetup.barSidesBoth],
 ]);
+
+const barAutomaticNumbersOptions = new Map<BarAutomaticNumbers, DialogSelector>(
+  [
+    [BarAutomaticNumbers.Off, ($) => $.dialog.pageSetup.barAutomaticNumbersOff],
+    [
+      BarAutomaticNumbers.MoreThanFour,
+      ($) => $.dialog.pageSetup.barAutomaticNumbersMoreThanFour,
+    ],
+    [
+      BarAutomaticNumbers.OtherThanFour,
+      ($) => $.dialog.pageSetup.barAutomaticNumbersOtherThanFour,
+    ],
+  ],
+);
 
 const barMartyriaPlacementOptions = new Map<
   BarMartyriaPlacement,

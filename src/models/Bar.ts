@@ -142,6 +142,13 @@ export enum BarMartyriaPlacement {
   After = 'After',
 }
 
+/** Which measures get a beat number automatically (Karas). */
+export enum BarAutomaticNumbers {
+  Off = 'Off',
+  MoreThanFour = 'MoreThanFour',
+  OtherThanFour = 'OtherThanFour',
+}
+
 /** The beats in a measure a typed number starts. */
 export const measureNumberBeats: Record<MeasureNumber, number> = {
   [MeasureNumber.Two]: 2,

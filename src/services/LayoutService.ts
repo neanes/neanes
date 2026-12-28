@@ -1084,6 +1084,7 @@ export class LayoutService {
     for (const element of barChanges) {
       element.updated = true;
     }
+    this.placeAlternateBeatNumbers(score);
 
     endPhase();
     endPhase = startSpan('processPages.orderFootnotes');
@@ -8746,6 +8747,48 @@ export class LayoutService {
     }
 
     return noteElement.neumeWidth;
+  }
+
+  // Layout does not lay out alternate lines, but their numbers move like the
+  // others. A note whose alternate line changed is drawn again.
+  private static placeAlternateBeatNumbers(score: Score) {
+    let font: BeatNumberFont | undefined;
+    for (const staff of score.staves) {
+      for (const element of staff.elements) {
+        if (element.elementType !== ElementType.Note) {
+          continue;
+        }
+        for (const line of (element as NoteElement).alternateLines) {
+          font ??= getBeatNumberFont(score.paragraphStyles);
+          const notes = line.elements.filter(
+            (child) => child.elementType === ElementType.Note,
+          ) as NoteElement[];
+          if (this.placeBeatNumbers(notes, score.pageSetup, font)) {
+            element.updated = true;
+          }
+        }
+      }
+    }
+  }
+
+  /**
+   * Places the numbers of notes that are not laid out (alternate lines and
+   * previews). The moves are in em, so they fit any size the notes are drawn
+   * at. Returns whether any number moved.
+   */
+  public static placeBeatNumbers(
+    notes: readonly NoteElement[],
+    pageSetup: PageSetup,
+    font: BeatNumberFont,
+  ) {
+    let moved = false;
+    for (const note of notes) {
+      const { x, y } = getBeatNumberOffset(note);
+      this.placeBeatNumber(note, pageSetup, font);
+      const offset = getBeatNumberOffset(note);
+      moved ||= offset.x !== x || offset.y !== y;
+    }
+    return moved;
   }
 
   // Sets where the drawn number of a note is: at its anchor, moved left to

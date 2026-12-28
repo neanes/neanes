@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  BarAutomaticNumbers,
   BarHeight,
   BarLineBreak,
   BarMartyriaPlacement,
@@ -25,6 +26,7 @@ import {
   restoreBarStyleDefaults,
   selectBarStylePreset,
 } from './BarStyles';
+import { beatNumbersAreCounted } from './MeasureDerivation';
 import { numbersStartMeasures } from './MeasureNumbers';
 
 function style(preset: BarStylePreset) {
@@ -170,6 +172,15 @@ describe('barStyleOptionKeys', () => {
       expect(barStyleOptionKeys[preset].includes('barPrintBeatNumbers')).toBe(
         numbersStartMeasures(style(preset)),
       );
+    }
+  });
+
+  it('offers automatic numbers exactly where numbers are counted', () => {
+    for (const preset of Object.values(BarStylePreset)) {
+      expect(barStyleOptionKeys[preset].includes('barAutomaticNumbers')).toBe(
+        beatNumbersAreCounted(style(preset)),
+      );
+      expect(style(preset).barAutomaticNumbers).toBe(BarAutomaticNumbers.Off);
     }
   });
 

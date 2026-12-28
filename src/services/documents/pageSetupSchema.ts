@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import {
+  BarAutomaticNumbers,
   BarHeight,
   BarLineBreak,
   BarMartyriaPlacement,
@@ -75,6 +76,7 @@ export const pageSetupSchema = z.strictObject({
   barStylePreset: z.enum(BarStylePreset),
   barHeight: z.enum(BarHeight),
   barPrintBeatNumbers: z.boolean(),
+  barAutomaticNumbers: z.enum(BarAutomaticNumbers),
   barLineBreak: z.enum(BarLineBreak),
   barMeasureSides: z.enum(BarMeasureSides),
   barMartyriaPlacement: z.enum(BarMartyriaPlacement),

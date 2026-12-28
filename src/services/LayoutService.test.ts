@@ -2726,7 +2726,11 @@ describe('beat number layout', () => {
     digitWidth = size * 0.2,
     pageSetup = setup,
   ) {
-    LayoutService['placeBeatNumber'](note, pageSetup, {
+    LayoutService['placeBeatNumber'](note, pageSetup, createFont(digitWidth));
+  }
+
+  function createFont(digitWidth: number) {
+    return {
       css: '',
       fontVariantCaps: 'normal',
       strokeWidth: 0,
@@ -2747,7 +2751,7 @@ describe('beat number layout', () => {
           },
         ],
       ]),
-    });
+    };
   }
 
   const getBoxes = (note: NoteElement) =>
@@ -2836,6 +2840,30 @@ describe('beat number layout', () => {
         bar: boxes.find((box) => box.isBarAbove)!,
       };
     };
+
+    it('places the numbers of notes that are not laid out', () => {
+      const values = {
+        quantitativeNeume: QuantitativeNeume.KentemataPlusOligon,
+        measureBarLeft: MeasureBar.MeasureBarTopAbove,
+      };
+      const laidOut = createNote(values);
+      place(laidOut);
+      const note = createNote(values);
+      const placeAll = () =>
+        LayoutService.placeBeatNumbers([note], setup, createFont(size * 0.2));
+
+      expect(placeAll()).toBe(true);
+      expect(note.computedMeasureNumberShift).toBeLessThan(0);
+      expect(note.computedMeasureNumberShift).toBe(
+        laidOut.computedMeasureNumberShift,
+      );
+      expect(note.computedMeasureNumberRise).toBe(
+        laidOut.computedMeasureNumberRise,
+      );
+      expect(placeAll()).toBe(false);
+      note.measureBarLeft = null;
+      expect(placeAll()).toBe(true);
+    });
 
     it.each(neumes)('puts a number right of the bar on %s', (neume) => {
       for (const width of [0.2, 0.45]) {

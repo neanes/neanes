@@ -1,17 +1,19 @@
-import { measureNumberBeats } from '@/models/Bar';
+import { BarAutomaticNumbers, measureNumberBeats } from '@/models/Bar';
 import type { NoteElement, ScoreElement } from '@/models/Element';
 import type { MeasureNumber } from '@/models/Neumes';
 import type { PageSetup } from '@/models/PageSetup';
 
 import type { BarList } from './BarEditing';
 import { isMeasureEdge, isNote } from './BarEditing';
-import type { Beats } from './BeatCounting';
+import type { Beats, ElementBeatCount } from './BeatCounting';
+import { beatsBetween, countBeats } from './BeatCounting';
 import type { BarStyle, Measure, MeasureDerivation } from './MeasureDerivation';
 import {
   beatNumbersAreCounted,
   deriveMeasures,
   findFirstNote,
   getMeasureSource,
+  getNumberedStart,
   getNumberRange,
   isMeasureBreak,
 } from './MeasureDerivation';
@@ -24,6 +26,10 @@ export type MeasureNumberStyle = Pick<
   PageSetup,
   'barStylePreset' | 'barPrintBeatNumbers'
 >;
+
+/** What decides the numbers drawn (see getDrawnMeasureNumbers). */
+export type DrawnNumberStyle = MeasureNumberStyle &
+  Pick<PageSetup, 'barAutomaticNumbers'>;
 
 const beatsToNumber = new Map(
   (Object.entries(measureNumberBeats) as [MeasureNumber, number][]).map(
@@ -63,6 +69,39 @@ function countedNumber(measure: Measure) {
 }
 
 /**
+ * Whether a measure is numbered without a typed number. One still open is not,
+ * as its count would change while the user types.
+ */
+function isNumberedAutomatically(
+  measure: Measure,
+  { barAutomaticNumbers }: DrawnNumberStyle,
+) {
+  if (!measure.endBar || measure.beats == null) {
+    return false;
+  }
+  switch (barAutomaticNumbers) {
+    case BarAutomaticNumbers.Off:
+      return false;
+    case BarAutomaticNumbers.MoreThanFour:
+      return measure.beats > 4;
+    case BarAutomaticNumbers.OtherThanFour:
+      return measure.beats !== 4;
+  }
+}
+
+/** Whether a note of the measure has a typed number. */
+function hasTypedNumber(elements: readonly ScoreElement[], measure: Measure) {
+  const { first, last } = getNumberRange(measure);
+  for (let index = first; index <= last; index++) {
+    const element = elements[index];
+    if (isNote(element) && element.measureNumber != null) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
  * The number to choose on a note when a key that has `numbers` is pressed: the
  * one after the current number, or the first. After the last it is the current
  * number again, since choosing that removes it.
@@ -91,7 +130,8 @@ export interface MeasureNumberChange {
  * - Where they are counted, a typed number asks for its measure's count: it
  *   draws the beats of the note's measure (see getNumberRange), whatever was
  *   typed, when the count is a whole 2 to 12 (the numbers there are). An open
- *   measure draws its count so far.
+ *   measure draws its count so far. A closed measure without a typed number
+ *   can draw its count on its first note (see barAutomaticNumbers).
  *
  * Only the measures holding notes in [from, to) are read, so incremental
  * layout pays for the notes it redoes.
@@ -99,11 +139,17 @@ export interface MeasureNumberChange {
 export function getDrawnMeasureNumbers(
   elements: readonly ScoreElement[],
   derivation: Pick<MeasureDerivation, 'measures'>,
-  style: MeasureNumberStyle,
+  style: DrawnNumberStyle,
   from = 0,
   to = elements.length,
 ): Map<NoteElement, MeasureNumber> {
   const drawn = new Map<NoteElement, MeasureNumber>();
+  const drawOnFirstNote = (measure: Measure, number: MeasureNumber) => {
+    const first = findFirstNote(elements, measure);
+    if (first != null && first >= from && first < to) {
+      drawn.set(elements[first] as NoteElement, number);
+    }
+  };
 
   if (numbersAreHidden(style)) {
     return drawn;
@@ -112,9 +158,8 @@ export function getDrawnMeasureNumbers(
     if (numbersStartMeasures(style)) {
       for (const measure of derivation.measures) {
         const number = countedNumber(measure);
-        const first = findFirstNote(elements, measure);
-        if (number != null && first != null && first >= from && first < to) {
-          drawn.set(elements[first] as NoteElement, number);
+        if (number != null) {
+          drawOnFirstNote(measure, number);
         }
       }
     }
@@ -140,6 +185,12 @@ export function getDrawnMeasureNumbers(
       if (isNote(element) && element.measureNumber != null) {
         drawn.set(element, number);
       }
+    }
+    if (
+      isNumberedAutomatically(measure, style) &&
+      !hasTypedNumber(elements, measure)
+    ) {
+      drawOnFirstNote(measure, number);
     }
   }
 
@@ -232,10 +283,13 @@ function getHiddenNumberRemovals(
  *
  * - Where typed numbers start measures (see numbersStartMeasures), each
  *   measure that draws a number gets its count on its first note, so the
- *   measure keeps its length. A number already there keeps its offsets.
+ *   measure keeps its length. If that note has a split point, the measure
+ *   starts there instead, and the count is from there. A number already there
+ *   keeps its offsets.
  * - Otherwise (Bars Only) every drawn number is written where it is drawn.
  *
- * Every other typed number is removed with its offsets: it draws nothing
+ * Automatic numbers are not kept: nothing on the notes asks for them. Every
+ * other typed number is removed with its offsets: it draws nothing
  * while counted, and would draw or start a measure once typed. Covers the
  * alternate lines of the notes too. Derives each list that can draw a number
  * once, so call it only when counting stops; the change lays out the score
@@ -268,9 +322,10 @@ export function getCountedMeasureNumbers(
     if (typed) {
       // Beat counting identifies elements by index.
       elements.forEach((element, index) => (element.index = index));
-      const derivation = deriveMeasures(visited, previous);
+      const counts = countBeats(elements);
+      const derivation = deriveMeasures(visited, previous, counts);
       const targets = startsMeasures
-        ? getMeasureStartNumbers(elements, derivation)
+        ? getMeasureStartNumbers(elements, derivation, counts)
         : getDrawnTargets(elements, derivation, previous);
       for (const element of elements) {
         if (!isNote(element)) {
@@ -307,7 +362,7 @@ export function getCountedMeasureNumbers(
   return result;
 }
 
-// Each drawn number, kept where it is drawn.
+// Each drawn number that was typed, kept where it is drawn.
 function getDrawnTargets(
   elements: readonly ScoreElement[],
   derivation: MeasureDerivation,
@@ -317,7 +372,7 @@ function getDrawnTargets(
   for (const [note, measureNumber] of getDrawnMeasureNumbers(
     elements,
     derivation,
-    style,
+    { ...style, barAutomaticNumbers: BarAutomaticNumbers.Off },
   )) {
     targets.set(note, {
       measureNumber,
@@ -329,26 +384,28 @@ function getDrawnTargets(
 }
 
 // Each counted measure's number, on its first note (see
-// getCountedMeasureNumbers). Matches getDrawnMeasureNumbers: a measure draws
-// a number when one of its notes has one.
+// getCountedMeasureNumbers), when one of its notes has a typed one.
 function getMeasureStartNumbers(
   elements: readonly ScoreElement[],
   derivation: MeasureDerivation,
+  counts: readonly ElementBeatCount[],
 ) {
   const targets = new Map<NoteElement, TargetNumber>();
   for (const measure of derivation.measures) {
-    const measureNumber = countedNumber(measure);
-    if (measureNumber == null) {
+    if (countedNumber(measure) == null) {
       continue;
     }
     const first = findFirstNote(elements, measure);
-    if (first == null) {
+    if (first == null || !hasTypedNumber(elements, measure)) {
       continue;
     }
-    const isNumbered = elements
-      .slice(first, getNumberRange(measure).last + 1)
-      .some((element) => isNote(element) && element.measureNumber != null);
-    if (!isNumbered) {
+    // The beats from where the number starts its measure. A measure that starts
+    // before a neume with a split point is longer: the beats before that point
+    // are not in the numbered measure.
+    const measureNumber = getNumberForBeats(
+      beatsBetween(counts, getNumberedStart(elements, first), measure.end),
+    );
+    if (measureNumber == null) {
       continue;
     }
     // Offsets fit the note they were set on, so a number that moves drops them.

@@ -57,7 +57,7 @@
     "@nabla/vite-plugin-eslint": "^3.0.1",
     "@phosphor-icons/vue": "^2.2.1",
     "@tailwindcss/vite": "^4.3.5",
-    "@tanstack/vue-table": "^9.3.1",
+    "@tanstack/vue-table": "^9.3.4",
     "@types/cldr": "^7.1.4",
     "@types/mime-types": "^3.0.1",
     "@types/node": "^26.6.12",

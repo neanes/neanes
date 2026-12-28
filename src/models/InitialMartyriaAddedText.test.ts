@@ -111,6 +111,20 @@ describe('text added to an initial martyria', () => {
     ).toMatch(/<pitch> z$/);
   });
 
+  it('sets off a sign that only a later wording prints', () => {
+    for (const [without, withSign] of [
+      ['englishModeNames', 'englishModeNamesWithSign'],
+      ['arabicOrdinalText', 'arabicOrdinal'],
+    ] as const) {
+      const { generated } = getModeKeyContentTemplate(
+        styleFromWording(without).structure,
+        7,
+      );
+      expect(print(withSign, 7, generated)).toBe(print(withSign, 7, null));
+      expect(print(without, 7, generated)).toBe(print(without, 7, null));
+    }
+  });
+
   it('sets text in the look of the mode name unless it has its own', () => {
     const custom = new ParagraphStyle();
     custom.id = 'custom';

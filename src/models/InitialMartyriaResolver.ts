@@ -1343,24 +1343,31 @@ export function getModeKeyChipOrder(
     : ['modeName', 'modeSign', 'startingNote'];
 }
 
-/** The line of an initial martyria without added text. */
+/**
+ * The line of an initial martyria without added text. A part it does not print
+ * is spaced like the others, so that it fits in if the wording changes.
+ */
 function getGeneratedContent(
   structure: InitialMartyriaStructure,
   chips: InitialMartyriaChips,
 ): ModeKeyContentItem[] {
-  const content: ModeKeyContentItem[] = [];
-  let text = '';
-  for (const kind of getModeKeyChipOrder(structure)) {
-    const isPrinted = chips[kind].length > 0;
-    if (isPrinted && text !== '') {
-      content.push({ kind: 'text', text });
-    }
-    content.push({ kind });
-    if (isPrinted) {
-      text = kind === 'modeName' ? `${chips.terminalPunctuation} ` : ' ';
-    }
-  }
-  return content;
+  const order = getModeKeyChipOrder(structure);
+  // The punctuation sets the name off from what is printed after it.
+  const punctuation =
+    getPrintedChips(chips, order).at(-1) === 'modeName'
+      ? ''
+      : chips.terminalPunctuation;
+  return order.flatMap((kind, index): ModeKeyContentItem[] =>
+    index === order.length - 1
+      ? [{ kind }]
+      : [
+          { kind },
+          {
+            kind: 'text',
+            text: kind === 'modeName' ? `${punctuation} ` : ' ',
+          },
+        ],
+  );
 }
 
 /** What the editor of a mode key's line starts from. */

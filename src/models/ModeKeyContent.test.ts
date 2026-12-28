@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 
 import { ModeKeyElement } from '@/models/Element';
 import {
+  dropHiddenChipSpaces,
+  type ModeKeyContentItem,
   modeKeyContentPrintsSame,
   normalizeModeKeyContent,
   orderModeKeyContent,
+  restoreHiddenChipSpaces,
 } from '@/models/ModeKeyContent';
 import { modeKeyTemplates } from '@/models/ModeKeys';
 import { Score } from '@/models/Score';
@@ -120,6 +123,57 @@ describe('ModeKeyContent', () => {
         ['modeName', 'startingNote'],
       ),
     ).toBe(true);
+  });
+
+  it('keeps a part that is not printed apart from its neighbors', () => {
+    const withoutSign = ['modeName', 'startingNote'] as const;
+    // What an editor shows without the sign, and what is kept of it.
+    for (const [shown, kept] of [
+      [
+        [name, text(' (x). '), sign, note],
+        [name, text(' (x). '), sign, text(' '), note],
+      ],
+      [
+        [name, sign, text(' x'), note],
+        [name, text(' '), sign, text(' x'), note],
+      ],
+      [
+        [name, text('a '), sign, text(' b'), note],
+        [name, text('a '), sign, text(' '), text(' b'), note],
+      ],
+      [
+        [name, note, sign],
+        [name, note, text(' '), sign],
+      ],
+      [
+        [sign, name, note],
+        [sign, text(' '), name, note],
+      ],
+      [
+        [name, text('('), sign, text(')'), note],
+        [name, text('('), sign, text(')'), note],
+      ],
+    ]) {
+      expect(restoreHiddenChipSpaces(shown, withoutSign)).toEqual(kept);
+      const printed = (line: ModeKeyContentItem[]) =>
+        line.map((item) =>
+          item.kind === 'text'
+            ? item.text
+            : item.kind === 'modeSign'
+              ? ''
+              : '|',
+        );
+      expect(printed(dropHiddenChipSpaces(kept, withoutSign)).join('')).toBe(
+        printed(shown).join(''),
+      );
+    }
+  });
+
+  it('keeps several parts that are not printed apart', () => {
+    const shown = [name, sign, note];
+    const kept = restoreHiddenChipSpaces(shown, ['modeName']);
+    expect(kept).toEqual([name, text(' '), sign, text(' '), note]);
+    expect(dropHiddenChipSpaces(kept, ['modeName'])).toEqual(shown);
   });
 
   it('is saved, loaded, and copied with the mode key', () => {

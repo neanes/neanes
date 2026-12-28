@@ -154,37 +154,106 @@ export function orderModeKeyContent(
 }
 
 /**
- * What a line prints: its texts and the parts the wording has. A part the
- * wording leaves out takes one of the spaces around it along.
+ * Drops the space that each part the wording leaves out takes along: one of
+ * the two around it, or the only one at an end of the line.
  */
+export function dropHiddenChipSpaces(
+  content: readonly ModeKeyContentItem[],
+  printedChips: readonly ModeKeyChipKind[],
+): ModeKeyContentItem[] {
+  const items: ModeKeyContentItem[] = [];
+  let followsHiddenChip = false;
+  // Whether what is printed so far ends in a space, or is still empty.
+  let followsSpace = true;
+  for (const item of content) {
+    if (item.kind !== 'text') {
+      followsHiddenChip = !printedChips.includes(item.kind);
+      if (!followsHiddenChip) {
+        followsSpace = false;
+      }
+      items.push(item);
+      continue;
+    }
+    const text: string =
+      followsHiddenChip && followsSpace && item.text.startsWith(' ')
+        ? item.text.slice(1)
+        : item.text;
+    if (text !== '') {
+      items.push({ ...item, text });
+      followsSpace = text.endsWith(' ');
+    }
+    followsHiddenChip = false;
+  }
+  const lastPrinted = items.findLastIndex(
+    (item) => item.kind === 'text' || printedChips.includes(item.kind),
+  );
+  const last = items[lastPrinted];
+  if (
+    lastPrinted < items.length - 1 &&
+    last?.kind === 'text' &&
+    last.text.endsWith(' ')
+  ) {
+    items.splice(
+      lastPrinted,
+      1,
+      ...(last.text === ' ' ? [] : [{ ...last, text: last.text.slice(0, -1) }]),
+    );
+  }
+  return items;
+}
+
+/**
+ * Undoes dropHiddenChipSpaces, so that a part stands apart from its neighbors
+ * once a wording prints it. A part set tight on both sides stays tight.
+ */
+export function restoreHiddenChipSpaces(
+  content: readonly ModeKeyContentItem[],
+  printedChips: readonly ModeKeyChipKind[],
+): ModeKeyContentItem[] {
+  const isHidden = (item: ModeKeyContentItem | undefined) =>
+    item != null && item.kind !== 'text' && !printedChips.includes(item.kind);
+  const space: ModeKeyTextItem = { kind: 'text', text: ' ' };
+  const items: ModeKeyContentItem[] = [];
+  for (let index = 0; index < content.length; index++) {
+    if (!isHidden(content[index])) {
+      items.push(content[index]);
+      continue;
+    }
+    // Hidden parts next to each other take their spaces along as a group.
+    const start = index;
+    while (isHidden(content[index + 1])) {
+      index++;
+    }
+    const before = content[start - 1];
+    const after = content[index + 1];
+    const isSpaceBefore =
+      before == null || (before.kind === 'text' && /\s$/.test(before.text));
+    const isSpaceAfter =
+      after == null || (after.kind === 'text' && /^\s/.test(after.text));
+    if (!isSpaceBefore && isSpaceAfter) {
+      items.push(space);
+    }
+    for (const chip of content.slice(start, index + 1)) {
+      if (chip !== content[start] && (isSpaceBefore || isSpaceAfter)) {
+        items.push(space);
+      }
+      items.push(chip);
+    }
+    if (isSpaceBefore && after != null) {
+      items.push(space);
+    }
+  }
+  return items;
+}
+
+/** What a line prints: its texts and the parts the wording has. */
 export function getPrintedModeKeyContent(
   content: readonly ModeKeyContentItem[],
   printedChips: readonly ModeKeyChipKind[],
 ): ModeKeyContentItem[] {
-  const printed: ModeKeyContentItem[] = [];
-  let followsSkippedPart = false;
-  for (const item of content) {
-    if (item.kind !== 'text') {
-      followsSkippedPart = !printedChips.includes(item.kind);
-      if (!followsSkippedPart) {
-        printed.push(item);
-      }
-      continue;
-    }
-    const previous = printed.at(-1);
-    const text =
-      followsSkippedPart &&
-      previous?.kind === 'text' &&
-      previous.text.endsWith(' ') &&
-      item.text.startsWith(' ')
-        ? item.text.slice(1)
-        : item.text;
-    if (text !== '') {
-      printed.push({ ...item, text });
-    }
-    followsSkippedPart = false;
-  }
-  return printed;
+  return dropHiddenChipSpaces(content, printedChips).filter(
+    (item) => item.kind === 'text' || printedChips.includes(item.kind),
+  );
 }
 
 /** Whether two lines print the same, whatever parts the wording leaves out. */

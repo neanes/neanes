@@ -10,10 +10,13 @@ import type {
 } from 'ckeditor5';
 
 import {
+  dropHiddenChipSpaces,
+  MODE_KEY_CHIP_KINDS,
   type ModeKeyChipKind,
   type ModeKeyContentItem,
   type ModeKeyTextItem,
   type ModeKeyTextStyle,
+  restoreHiddenChipSpaces,
 } from '@/models/ModeKeyContent';
 import { RICH_TEXT_DEFAULT_FONT_FAMILY } from '@/utils/fontConstants';
 import { fromRichTextFontFamilyModelValue } from '@/utils/fontFamily';
@@ -203,7 +206,7 @@ export function setModeKeyEditorContent(
     // The post-fixer may already have put chips into the empty line.
     writer.remove(writer.createRangeIn(root));
     const hiddenChips: [ModeKeyChipKind, number][] = [];
-    for (const item of content) {
+    for (const item of dropHiddenChipSpaces(content, visibleChips)) {
       if (item.kind === 'text') {
         writer.insertText(item.text, toModelAttributes(item), root, 'end');
       } else if (visibleChips.includes(item.kind)) {
@@ -243,13 +246,15 @@ export function clearModeKeyEditorText(
         writer.remove(writer.createRangeOn(node));
       }
     }
-    const chips = [...root.getChildren()].filter(isModeKeyChip);
+    const visibleChips = [...root.getChildren()]
+      .filter(isModeKeyChip)
+      .map(chipKind);
     let offset = 0;
-    for (const item of generated) {
+    for (const item of dropHiddenChipSpaces(generated, visibleChips)) {
       if (item.kind === 'text') {
         writer.insertText(item.text, toModelAttributes(item), root, offset);
         offset += item.text.length;
-      } else if (chips.some((chip) => chipKind(chip) === item.kind)) {
+      } else if (visibleChips.includes(item.kind)) {
         offset++;
       }
     }
@@ -294,6 +299,9 @@ export function getModeKeyEditorContent(
       (a, b) =>
         a.offset - b.offset || order.indexOf(a.kind) - order.indexOf(b.kind),
     );
+  const visibleChips = MODE_KEY_CHIP_KINDS.filter((kind) =>
+    hidden.every((chip) => chip.kind !== kind),
+  );
   const items: ModeKeyContentItem[] = [];
   let offset = 0;
   const addHiddenChips = (end: number) => {
@@ -323,5 +331,5 @@ export function getModeKeyEditorContent(
     }
   }
   addHiddenChips(Infinity);
-  return items;
+  return restoreHiddenChipSpaces(items, visibleChips);
 }

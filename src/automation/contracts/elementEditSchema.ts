@@ -194,7 +194,7 @@ function editPropertySchema(type: ElementType) {
     }
     if (key === 'modeKeyLine') {
       value = value.describe(
-        'Supply the whole line: each generated part exactly once, even one the wording does not print, with text between them that includes the spaces and punctuation, for example [{"kind":"modeName"},{"kind":"text","text":" "},{"kind":"modeSign"},{"kind":"startingNote"},{"kind":"text","text":" (Hicaz)"}]. Null removes all added text.',
+        'Supply the whole line: each generated part exactly once, even one the wording does not print, with text between them that includes the spaces and punctuation, for example [{"kind":"modeName"},{"kind":"text","text":" "},{"kind":"modeSign"},{"kind":"text","text":" "},{"kind":"startingNote"},{"kind":"text","text":" (Hicaz)"}]. Put a space on both sides of an unprinted part; only one is drawn. Null removes all added text.',
       );
     }
     if (

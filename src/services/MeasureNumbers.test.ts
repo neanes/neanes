@@ -502,6 +502,36 @@ describe('getCountedMeasureNumbers', () => {
     ]);
   });
 
+  it('counts from the split point of the first neume, where the number starts', () => {
+    const score = (neume: QuantitativeNeume) => {
+      const elements = [n(), n(), n({ number: MeasureNumber.Four, bar: true })];
+      elements[0].quantitativeNeume = neume;
+      return elements;
+    };
+    const change = (elements: NoteElement[]) =>
+      getCountedMeasureNumbers(
+        { elements, startBar: null },
+        KARAS,
+        SIMONOS_PETRAS,
+      );
+
+    const elements = score(QuantitativeNeume.KentemataPlusOligon);
+    expect(layout(elements, KARAS).measures[0].beats).toBe(4);
+    apply(change(elements));
+    expect(elements.map((note) => note.measureNumber)).toEqual([
+      MeasureNumber.Three,
+      null,
+      null,
+    ]);
+    const [measure] = deriveMeasures(
+      { elements, startBar: null },
+      SIMONOS_PETRAS,
+    ).measures;
+    expect(measure.start).toEqual({ index: 0, position: 'inside' });
+    expect(measure.beats).toBe(3);
+    expect(measure.warnings).toEqual([]);
+  });
+
   it('keeps a mid-measure number in place with the None style', () => {
     const elements = [
       n(),

@@ -5,13 +5,15 @@ import type { PageSetup } from '@/models/PageSetup';
 
 import type { BarList } from './BarEditing';
 import { isMeasureEdge, isNote } from './BarEditing';
-import type { Beats } from './BeatCounting';
+import type { Beats, ElementBeatCount } from './BeatCounting';
+import { beatsBetween, countBeats } from './BeatCounting';
 import type { BarStyle, Measure, MeasureDerivation } from './MeasureDerivation';
 import {
   beatNumbersAreCounted,
   deriveMeasures,
   findFirstNote,
   getMeasureSource,
+  getNumberedStart,
   getNumberRange,
   isMeasureBreak,
 } from './MeasureDerivation';
@@ -281,7 +283,9 @@ function getHiddenNumberRemovals(
  *
  * - Where typed numbers start measures (see numbersStartMeasures), each
  *   measure that draws a number gets its count on its first note, so the
- *   measure keeps its length. A number already there keeps its offsets.
+ *   measure keeps its length. If that note has a split point, the measure
+ *   starts there instead, and the count is from there. A number already there
+ *   keeps its offsets.
  * - Otherwise (Bars Only) every drawn number is written where it is drawn.
  *
  * Automatic numbers are not kept: nothing on the notes asks for them. Every
@@ -318,9 +322,10 @@ export function getCountedMeasureNumbers(
     if (typed) {
       // Beat counting identifies elements by index.
       elements.forEach((element, index) => (element.index = index));
-      const derivation = deriveMeasures(visited, previous);
+      const counts = countBeats(elements);
+      const derivation = deriveMeasures(visited, previous, counts);
       const targets = startsMeasures
-        ? getMeasureStartNumbers(elements, derivation)
+        ? getMeasureStartNumbers(elements, derivation, counts)
         : getDrawnTargets(elements, derivation, previous);
       for (const element of elements) {
         if (!isNote(element)) {
@@ -383,15 +388,24 @@ function getDrawnTargets(
 function getMeasureStartNumbers(
   elements: readonly ScoreElement[],
   derivation: MeasureDerivation,
+  counts: readonly ElementBeatCount[],
 ) {
   const targets = new Map<NoteElement, TargetNumber>();
   for (const measure of derivation.measures) {
-    const measureNumber = countedNumber(measure);
-    if (measureNumber == null) {
+    if (countedNumber(measure) == null) {
       continue;
     }
     const first = findFirstNote(elements, measure);
     if (first == null || !hasTypedNumber(elements, measure)) {
+      continue;
+    }
+    // The beats from where the number starts its measure. A measure that starts
+    // before a neume with a split point is longer: the beats before that point
+    // are not in the numbered measure.
+    const measureNumber = getNumberForBeats(
+      beatsBetween(counts, getNumberedStart(elements, first), measure.end),
+    );
+    if (measureNumber == null) {
       continue;
     }
     // Offsets fit the note they were set on, so a number that moves drops them.

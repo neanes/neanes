@@ -25,6 +25,8 @@ export interface InitialMartyriaPitchMeasurementOptions {
   glyphFontSize: number;
   textStrokeWidth: number;
   glyphStrokeWidth: number;
+  /** Let the note's left overhang hang into the gap before it. */
+  hangsLeft: boolean;
 }
 
 /** Ink and advance bounds of one measured run, relative to its baseline. */
@@ -128,6 +130,7 @@ export function measureInitialMartyriaPitchGeometry(
     fthora,
     quantitative,
     Math.max(options.textStrokeWidth, options.glyphStrokeWidth) / 2,
+    options.hangsLeft,
   );
 }
 

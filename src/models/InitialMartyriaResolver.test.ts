@@ -5,6 +5,7 @@ import { createDefaultInitialMartyriaTypography } from '@/models/InitialMartyria
 import { createInitialMartyriaStyle } from '@/models/InitialMartyriaGrammar';
 import {
   getInitialMartyriaFixedSeparatorSize,
+  getInitialMartyriaNoteGapsOnLeft,
   getInitialMartyriaParagraphStyleUsage,
   getInitialMartyriaSeparatorAfter,
   getInitialMartyriaSeparatorBefore,
@@ -73,6 +74,95 @@ describe('InitialMartyriaResolver', () => {
     expect(getInitialMartyriaSeparatorAfter(resolution, signIndex)).toBe(
       'fixed',
     );
+  });
+
+  describe('gaps on the left of the starting notes', () => {
+    // One note, two notes, and one note with a trailing neume.
+    const ONE_NOTE = 100;
+    const TWO_NOTES = 603;
+    const TRAILING_NEUME = 604;
+
+    const gapsFor = (
+      wording: Parameters<typeof styleFromWording>[0],
+      templateId: number,
+      {
+        transliterate = false,
+        flowDirection = undefined as 'rtl' | undefined,
+      } = {},
+    ) => {
+      const { structure } = styleFromWording(wording);
+      const resolution = resolve(
+        styleFor({ ...structure, transliterateNoteNames: transliterate }),
+        elementForTemplate(templateId),
+      );
+      const index = resolution.runs.findIndex(
+        (run) => run.kind === 'startingPitch',
+      );
+      const run = resolution.runs[index];
+      if (run.kind !== 'startingPitch') {
+        throw new Error('The key has no starting pitch');
+      }
+      return getInitialMartyriaNoteGapsOnLeft(
+        {
+          ...resolution,
+          flowDirection: flowDirection ?? resolution.flowDirection,
+        },
+        index,
+        run,
+      );
+    };
+
+    it('uses the separator before the notes in a left-to-right key', () => {
+      expect(gapsFor('englishTraditionalSign', ONE_NOTE).primary).toBe(true);
+      expect(gapsFor('englishTraditionalSign', TWO_NOTES)).toEqual({
+        primary: true,
+        secondary: true,
+      });
+    });
+
+    it('finds only the gap between the notes when they end a right-to-left key', () => {
+      const options = { flowDirection: 'rtl' } as const;
+
+      expect(gapsFor('englishTraditionalSign', TWO_NOTES, options)).toEqual({
+        primary: false,
+        secondary: true,
+      });
+      expect(gapsFor('arabicOrdinalText', TWO_NOTES)).toEqual({
+        primary: false,
+        secondary: true,
+      });
+    });
+
+    it('uses the separator before a sign that follows the notes in Arabic', () => {
+      expect(gapsFor('arabicOrdinal', ONE_NOTE).primary).toBe(true);
+      expect(gapsFor('arabicOrdinal', TWO_NOTES)).toEqual({
+        primary: true,
+        secondary: true,
+      });
+    });
+
+    it('places Arabic note names and trailing neumes from right to left', () => {
+      const options = { transliterate: true };
+
+      expect(gapsFor('arabicOrdinalText', ONE_NOTE, options).primary).toBe(
+        false,
+      );
+      expect(gapsFor('arabicOrdinalText', TWO_NOTES, options)).toEqual({
+        primary: true,
+        secondary: false,
+      });
+      expect(
+        gapsFor('arabicOrdinalText', TRAILING_NEUME, options).primary,
+      ).toBe(true);
+      expect(gapsFor('arabicOrdinal', TWO_NOTES, options)).toEqual({
+        primary: true,
+        secondary: true,
+      });
+    });
+
+    it('ignores trailing neumes to the right of Greek note names', () => {
+      expect(gapsFor('arabicOrdinalText', TRAILING_NEUME).primary).toBe(false);
+    });
   });
 
   it('resolves inherited, explicit, and missing style references', () => {

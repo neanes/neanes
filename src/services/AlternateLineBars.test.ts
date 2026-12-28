@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { toRaw } from 'vue';
 
-import { BarHeight, BarRole, BarStylePreset } from '@/models/Bar';
+import { BarRole, BarStylePreset } from '@/models/Bar';
 import { AlternateLineElement, NoteElement } from '@/models/Element';
 import { MeasureBar, MeasureNumber, QuantitativeNeume } from '@/models/Neumes';
 import { Workspace } from '@/models/Workspace';
@@ -111,9 +111,9 @@ describe('bars on an alternate line', () => {
   it('go after or before the last neume in Karas, and stay as it grows', () => {
     const score = document(Karas, 2);
     const { line, last, applyBars } = score;
-    applyBars(toggleBarBefore(line, last(), MeasureEdge, BarHeight.Half));
+    applyBars(toggleBarBefore(line, last(), MeasureEdge));
     expect(line.elements[0].barAfter?.role).toBe(MeasureEdge);
-    applyBars(cycleBar(line, last(), Subdivision, BarHeight.Half));
+    applyBars(cycleBar(line, last(), Subdivision));
     const bar = line.elements[1].barAfter;
     expect(bar?.role).toBe(Subdivision);
 

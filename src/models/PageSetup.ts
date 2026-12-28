@@ -1,5 +1,6 @@
 import { Unit } from '../utils/Unit';
 import {
+  BarAutomaticNumbers,
   BarHeight,
   BarLineBreak,
   BarMartyriaPlacement,
@@ -206,6 +207,9 @@ export class PageSetup {
   // Whether typed beat numbers are drawn where they start measures (see
   // numbersStartMeasures). Otherwise only the editor shows them.
   public barPrintBeatNumbers = true;
+  // Which measures get a beat number without a typed one, where numbers are
+  // counted (see beatNumbersAreCounted).
+  public barAutomaticNumbers: BarAutomaticNumbers = BarAutomaticNumbers.Off;
   public barLineBreak: BarLineBreak = BarLineBreak.Both;
   public barMeasureSides: BarMeasureSides = BarMeasureSides.End;
   public barMartyriaPlacement: BarMartyriaPlacement =

@@ -98,10 +98,27 @@ try {
     },
   ]);
   elements = await body();
+  assert.equal(
+    elements.elements[0].properties.note,
+    'Ga',
+    'A footnote starts before its reference note',
+  );
+  assert.equal(elements.elements[2].properties.note, 'Thi');
+  main = await call('get_elements', args);
+  assert.equal(main.elements[2].properties.note, 'Thi');
+  await edit([
+    {
+      action: 'update',
+      elementRef: main.elements[0].elementRef,
+      elementType: 'Martyria',
+      properties: { note: 'Thi' },
+    },
+  ]);
+  elements = await body();
   assert.equal(elements.elements[0].properties.note, 'Thi');
   assert.equal(elements.elements[2].properties.note, 'Ke');
   main = await call('get_elements', args);
-  assert.equal(main.elements[2].properties.note, 'Thi');
+  assert.equal(main.elements[2].properties.note, 'Ke');
   await eventually(async () =>
     assert.equal(
       await evaluate("document.querySelectorAll('.footnote-reference').length"),

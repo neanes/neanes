@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  BarAutomaticNumbers,
   BarHeight,
   BarLineBreak,
   BarMartyriaPlacement,
@@ -156,7 +157,8 @@ function drawn(elements: readonly ScoreElement[]) {
       holder.measureBarRightOffsetX,
       holder.computedMeasureNumber,
       holder.needsMeasureNumber,
-      holder.lineBreakSplitsMeasure,
+      holder.measureBreak,
+      holder.startsMeasureInside,
     ].join();
   });
 }
@@ -287,6 +289,14 @@ const styles = [
     barStylePreset: BarStylePreset.SimonosPetras,
     barMartyriaPlacement: BarMartyriaPlacement.After,
     barMartyriaIncludesRightAligned: true,
+  },
+  {
+    barStylePreset: BarStylePreset.Karas,
+    barAutomaticNumbers: BarAutomaticNumbers.MoreThanFour,
+  },
+  {
+    barStylePreset: BarStylePreset.Karas,
+    barAutomaticNumbers: BarAutomaticNumbers.OtherThanFour,
   },
 ];
 

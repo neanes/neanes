@@ -2,6 +2,7 @@ import { toRaw } from 'vue';
 
 import type { Bar } from '@/models/Bar';
 import {
+  BarAutomaticNumbers,
   BarHeight,
   BarLineBreak,
   BarMartyriaPlacement,
@@ -65,6 +66,7 @@ import {
   resolveParagraphStyle,
 } from '@/models/ParagraphStyle';
 import type {
+  BarAutomaticNumbers as BarAutomaticNumbers_v1,
   BarHeight as BarHeight_v1,
   BarLineBreak as BarLineBreak_v1,
   BarMartyriaPlacement as BarMartyriaPlacement_v1,
@@ -2442,6 +2444,10 @@ export class SaveService {
       p.barPrintBeatNumbers,
       defaults.barPrintBeatNumbers,
     );
+    pageSetup.barAutomaticNumbers = ifChanged(
+      p.barAutomaticNumbers,
+      defaults.barAutomaticNumbers,
+    ) as BarAutomaticNumbers_v1 | undefined;
     pageSetup.barLineBreak = ifChanged(
       p.barLineBreak,
       defaults.barLineBreak,
@@ -2474,6 +2480,11 @@ export class SaveService {
     );
     pageSetup.barHeight = pick(p.barHeight, BarHeight, pageSetup.barHeight);
     pageSetup.barPrintBeatNumbers = p.barPrintBeatNumbers !== false;
+    pageSetup.barAutomaticNumbers = pick(
+      p.barAutomaticNumbers,
+      BarAutomaticNumbers,
+      pageSetup.barAutomaticNumbers,
+    );
     pageSetup.barLineBreak = pick(
       p.barLineBreak,
       BarLineBreak,

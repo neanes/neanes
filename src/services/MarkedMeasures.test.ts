@@ -240,12 +240,12 @@ describe('toggling a measure', () => {
     expect(toggle(x(500), 0, 499)).toBe(`[${x(12)}|${x(488)}`);
   });
 
-  it('ends on the beat inside a neume with a split point, but starts before one', () => {
+  it('starts and ends on the beat inside a neume with a split point', () => {
     // The first note of the running elaphron finishes the beat before it.
     expect(toggle('xxexx', 0, 1)).toBe('[xx(|)exx');
     expect(toggle('[xx(|)exx', 0, 1)).toBe('xxexx');
-    expect(toggle('xxexx', 2, 3)).toBe('xx[ex|x');
-    expect(toggle('xx[ex|x', 2, 3)).toBe('xxexx');
+    expect(toggle('xxexx', 2, 3)).toBe('xx([)ex|x');
+    expect(toggle('xx([)ex|x', 2, 3)).toBe('xxexx');
     expect(toggle('xxexx', 0, 2)).toBe('[xxe|xx');
     expect(toggle('xxexx', 1, 3)).toBe('x[xex|x');
   });

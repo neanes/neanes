@@ -1,6 +1,7 @@
 import { toRaw } from 'vue';
 
 import type { Bar } from '@/models/Bar';
+import { BarAutomaticNumbers } from '@/models/Bar';
 import type {
   AlternateLineElement,
   MartyriaElement,
@@ -114,6 +115,7 @@ export function isBoundaryUnchanged(
 export const barStyleKeys = [
   'barStylePreset',
   'barPrintBeatNumbers',
+  'barAutomaticNumbers',
   'barHeight',
   'barLineBreak',
   'barMartyriaPlacement',
@@ -145,6 +147,8 @@ interface BarState {
  * applyBarSlots for a staff and the alternate lines of its notes.
  * Returns the staff's elements whose drawn bars changed, counting a note
  * whose alternate line changed. See applyBarSlots for `breakChanges`.
+ * Alternate lines get no automatic numbers: one often covers part of a measure
+ * that the staff already numbers.
  */
 export function applyStaffBarSlots(
   { elements, startBar }: BarList,
@@ -159,11 +163,12 @@ export function applyStaffBarSlots(
     startBar,
     breakChanges,
   );
+  const alternateStyle = pickStyleWithoutAutomaticNumbers(style);
   for (const note of caches.get(elements)!.alternateNotes) {
     for (const alternateLine of note.alternateLines) {
       const lineChanged = applyBarSlots(
         alternateLine.elements,
-        style,
+        alternateStyle,
         undefined,
         alternateLine.startBar,
       );
@@ -198,6 +203,14 @@ export function pickBarStyle(style: BarDrawingStyle) {
   return Object.fromEntries(
     barStyleKeys.map((key) => [key, style[key]]),
   ) as BarStyleValues;
+}
+
+/** pickBarStyle, with only typed numbers drawn (see barAutomaticNumbers). */
+export function pickStyleWithoutAutomaticNumbers(style: BarDrawingStyle) {
+  return {
+    ...pickBarStyle(style),
+    barAutomaticNumbers: BarAutomaticNumbers.Off,
+  };
 }
 
 export function hasStyle(cache: BarCache, style: BarDrawingStyle) {

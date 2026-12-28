@@ -96,8 +96,8 @@ function fitCopiedBars(
       ? getNumberChangesForStyle(list, previous, next)
       : [];
     // The bar above the first neume divides its beats, so the numbers are
-    // counted with it. It stays where numbers start measures, as none can start
-    // one inside a neume.
+    // counted with it. It stays where numbers start measures, as the number on
+    // that neume starts one there.
     if (list === passage && !numbersStartMeasures(next)) {
       takeStartBarAbove(passage);
     }

@@ -83,6 +83,23 @@ function toFontVariantOverride(
   return isFontVariantNormal(value) ? null : value;
 }
 
+/** Where in a measure a line break falls (see ScoreElement.measureBreak). */
+export enum MeasureBreak {
+  /**
+   * Not inside a measure: at its start or end, in no measure, or in one whose
+   * beats are not known, such as a long one.
+   */
+  None = 'None',
+  /**
+   * Inside a measure where a break is welcome: at a subdivision, or after a
+   * martyria, which usually ends a phrase, so that what follows it in the
+   * measure is the pickup to the next one.
+   */
+  Division = 'Division',
+  /** Anywhere else inside a measure. */
+  Split = 'Split',
+}
+
 export abstract class ScoreElement {
   abstract elementType: ElementType;
   abstract clone(args?: ElementCloneArgs): ScoreElement;
@@ -116,10 +133,15 @@ export abstract class ScoreElement {
     return toDrawnX(this, this.x);
   }
 
-  // Whether a line break after this element would split a measure, which layout
-  // discourages. Always false for a martyria, where a break is welcome. Set by
-  // applyBarSlots (see markMeasureBreaks).
-  public lineBreakSplitsMeasure: boolean = false;
+  // Where in a measure a line break after this element would fall, which sets
+  // how much layout discourages it. Set by applyBarSlots (see
+  // markMeasureBreaks).
+  public measureBreak: MeasureBreak = MeasureBreak.None;
+
+  // Whether a measure starts at the split point inside this neume, with or
+  // without a bar there. The breaks on its two sides are then in different
+  // measures. Set along with measureBreak.
+  public startsMeasureInside: boolean = false;
 
   // Break state belongs to the position, so it transfers when one element
   // replaces another at the same position.
@@ -280,6 +302,7 @@ export class NoteElement extends FootnoteAnchorElement {
   public computedMeasureBarRightTrailingSpacingPrevious: number = 0;
   public computedIsonOffsetYPrevious: number | null = null;
   public computedMeasureNumberShiftPrevious: number = 0;
+  public computedMeasureNumberRisePrevious: number = 0;
   public vareiaInternalSpacingPrevious: number = 0;
 
   // Fthora helper
@@ -645,20 +668,30 @@ export class NoteElement extends FootnoteAnchorElement {
 
   // The ink of the drawn number, from the left of the neume and down from its
   // baseline (set by layout). Null when no number is drawn. It is where spacing
-  // reserves room, moved by computedMeasureNumberReservedShift.
+  // reserves room: at the user's offsets, or else moved by the reserved shift
+  // and rise.
   public computedMeasureNumberBox: {
     left: number;
     right: number;
     top: number;
     bottom: number;
   } | null = null;
+  // The same ink at the number's anchor, before any move. Also set for a number
+  // that only the editor shows, which takes no room.
+  public computedMeasureNumberAnchorBox: NoteElement['computedMeasureNumberBox'] =
+    null;
   // How far left of its anchor the drawn number moves to clear the note's own
-  // neumes, in em (set by layout; see getBeatNumberOffset). Also set for a
-  // number the user placed, which does not use it until it is reset.
+  // neumes, in em (set by layout; see getBeatNumberOffset). Negative for a
+  // number to the right of a bar above the neume. Also set for a number the
+  // user placed, which does not use it until it is reset.
   public computedMeasureNumberShift: number = 0;
-  // The shift before ison indicators are aligned, which can only reduce it.
-  // 0 for a number the user placed.
+  // How far above its anchor the number moves, in the same way. Only a number
+  // beside a bar above the neume does.
+  public computedMeasureNumberRise: number = 0;
+  // The shift and rise before ison indicators are aligned. Aligning can only
+  // reduce the shift.
   public computedMeasureNumberReservedShift: number = 0;
+  public computedMeasureNumberReservedRise: number = 0;
 
   public get drawnMeasureNumber() {
     return this.computedMeasureNumber === undefined

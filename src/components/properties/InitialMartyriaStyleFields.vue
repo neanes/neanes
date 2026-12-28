@@ -70,7 +70,7 @@
         :id="`${idPrefix}-line-height`"
         unit="unitless"
         :nullable="true"
-        :min="0"
+        :min="0.1"
         :step="0.1"
         :model-value="resolvedStyle.lineHeight"
         :format-options="fraction2FormatOptions"

@@ -67,6 +67,7 @@ import type {
   LineLayoutDiagnostics,
 } from '@/models/LayoutDiagnostics';
 import {
+  isBarOnFthora,
   isMeasureBarAboveVariant,
   measureBarLeftToAbove,
 } from '@/models/NeumeReplacements';
@@ -6302,9 +6303,19 @@ export class LayoutService {
           baseGlyphName,
           glyphName,
         );
+        // The font puts a bar that directly follows a fthora on top of it,
+        // wherever the user moved the fthora.
+        const offset = glyph.isBarAbove
+          ? (this.getBarOnFthoraOffset(
+              fontFamily,
+              baseGlyphName,
+              resolvedGlyphNames[index - 1],
+              glyphName,
+            ) ?? anchorOffset)
+          : anchorOffset;
 
-        x += anchorOffset.x * fontSize + this.emToPx(glyph.offsetX, fontSize);
-        y += anchorOffset.y * fontSize + this.emToPx(glyph.offsetY, fontSize);
+        x += offset.x * fontSize + this.emToPx(glyph.offsetX, fontSize);
+        y += offset.y * fontSize + this.emToPx(glyph.offsetY, fontSize);
       }
 
       return this.getGlyphCollisionBoxes(
@@ -6320,6 +6331,27 @@ export class LayoutService {
       }));
     });
     return boxes;
+  }
+
+  // Where a bar goes that follows `previous`, or null if that is not a mark
+  // that bars go on top of.
+  private static getBarOnFthoraOffset(
+    fontFamily: string,
+    base: SbmuflGlyphName,
+    previous: SbmuflGlyphName,
+    bar: SbmuflGlyphName,
+  ) {
+    const anchor = 'barlineAboveFthora';
+    const top = fontService.getAnchor(fontFamily, previous, anchor);
+    const foot = fontService.getAnchor(fontFamily, bar, anchor);
+    if (top === undefined || foot === undefined) {
+      return null;
+    }
+    const fthora = fontService.getMarkOffset(fontFamily, base, previous);
+    return {
+      x: fthora.x + top[0] - foot[0],
+      y: fthora.y - (top[1] - foot[1]),
+    };
   }
 
   private static getNoteCollisionGlyphs(
@@ -6493,21 +6525,31 @@ export class LayoutService {
       }
     };
 
+    const measureBarLeft = note.measureBarLeft ?? note.computedMeasureBarLeft;
+    const addBarAbove = () => {
+      if (isMeasureBarAboveVariant(measureBarLeft)) {
+        add(
+          measureBarLeft,
+          note.measureBarLeftOffsetX,
+          note.measureBarLeftOffsetY,
+          true,
+        );
+      }
+    };
+    const isOnFthora = isBarOnFthora(note.quantitativeNeume);
+
+    // In the order they are drawn, which decides where the bar is.
     for (const slot of noteMarkSlots) {
+      if (slot === fthoraSlot && !isOnFthora) {
+        addBarAbove();
+      }
       const neume = slot.neume(note);
       if (neume != null) {
         add(neume, slot.offsetX(note), slot.offsetY(note));
       }
-    }
-
-    const measureBarLeft = note.measureBarLeft ?? note.computedMeasureBarLeft;
-    if (isMeasureBarAboveVariant(measureBarLeft)) {
-      add(
-        measureBarLeft,
-        note.measureBarLeftOffsetX,
-        note.measureBarLeftOffsetY,
-        true,
-      );
+      if (slot === fthoraSlot && isOnFthora) {
+        addBarAbove();
+      }
     }
 
     add(note.tie, note.tieOffsetX, note.tieOffsetY);
@@ -12612,11 +12654,20 @@ const noteFthoraSlots: Array<{
 // The ordered list of optional marks shared by the shaped-width and collision
 // paths. Each path adds or excludes its own special cases separately. Beat
 // numbers are not here: they are text (see computedMeasureNumberBox).
-const noteMarkSlots: Array<{
+interface NoteMarkSlot {
   neume: (note: NoteElement) => Neume | null;
   offsetX: (note: NoteElement) => number | null;
   offsetY: (note: NoteElement) => number | null;
-}> = [
+}
+
+// A bar above the neume is drawn before or after it (see isBarOnFthora).
+const fthoraSlot: NoteMarkSlot = {
+  neume: (note) => note.fthora,
+  offsetX: (note) => note.fthoraOffsetX,
+  offsetY: (note) => note.fthoraOffsetY,
+};
+
+const noteMarkSlots: NoteMarkSlot[] = [
   {
     neume: (note) => (note.stavros ? VocalExpressionNeume.Cross_Top : null),
     offsetX: (note) => note.stavrosOffsetX,
@@ -12647,11 +12698,7 @@ const noteMarkSlots: Array<{
     offsetX: (note) => note.secondaryGorgonNeumeOffsetX,
     offsetY: (note) => note.secondaryGorgonNeumeOffsetY,
   },
-  {
-    neume: (note) => note.fthora,
-    offsetX: (note) => note.fthoraOffsetX,
-    offsetY: (note) => note.fthoraOffsetY,
-  },
+  fthoraSlot,
   {
     neume: (note) => note.secondaryFthora,
     offsetX: (note) => note.secondaryFthoraOffsetX,

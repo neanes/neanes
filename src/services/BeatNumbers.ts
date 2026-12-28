@@ -32,9 +32,10 @@ const SHIFTED_GAP = 0.04;
 const MAXIMUM_SHIFT = 0.6;
 // Between a number and the bar above the neume that its measure starts at.
 const BAR_GAP = 0.14;
-// A number beside a bar above the neume moves up instead, at most this far, as
-// moving left would put it before the bar.
+// A number beside a bar above the neume moves up or down instead, as moving left
+// would put it before the bar: at most this far up, and this far below the bar.
 const MAXIMUM_RISE = 1;
+const MAXIMUM_DROP = 0.1;
 
 type InkBox = NonNullable<NoteElement['computedMeasureNumberBox']>;
 
@@ -173,9 +174,10 @@ export const moveBox = (box: InkBox, x: number, y: number): InkBox => ({
 /**
  * How a number moves from its anchor when a measure starts at a bar above the
  * neume, in em of the neume size: to the side of the bar where the measure is
- * (`shift` is to the left, so it is negative left to right), not lower than the
- * bar, and up (`rise`) until it clears the note's own neumes. It stays beside
- * the bar if that is too far. The boxes are in pixels, from the same origin.
+ * (`shift` is to the left, so it is negative left to right) and not lower than
+ * the bar. If it touches the note's own neumes there, it moves a little lower,
+ * or else up (`rise`) until it clears them. It stays beside the bar if that is
+ * too far. The boxes are in pixels, from the same origin.
  */
 export function getBeatNumberMoveBesideBar(
   number: InkBox,
@@ -190,10 +192,26 @@ export function getBeatNumberMoveBesideBar(
     ? bar.left - barGap - number.right
     : bar.right + barGap - number.left;
   const lowest = Math.max(0, number.bottom - bar.bottom);
+  const touches = (box: InkBox, rise: number) =>
+    isNear(moveBox(number, x, -rise), box, MINIMUM_GAP * neumeSize);
+
+  // Visit boxes from the top, since clearing one can reveal another below it.
+  let drop = lowest;
+  for (const box of [...neumes].sort((a, b) => a.top - b.top)) {
+    if (touches(box, drop)) {
+      drop = number.top - (box.bottom + gap);
+    }
+  }
+  const isBesideBar =
+    number.bottom - drop <= bar.bottom + MAXIMUM_DROP * neumeSize;
+  if (isBesideBar && !neumes.some((box) => touches(box, drop))) {
+    return { shift: -x / neumeSize, rise: drop / neumeSize };
+  }
+
   let rise = lowest;
   // Visit boxes from the bottom, since clearing one can reveal another above it.
   for (const box of [...neumes].sort((a, b) => b.bottom - a.bottom)) {
-    if (isNear(moveBox(number, x, -rise), box, MINIMUM_GAP * neumeSize)) {
+    if (touches(box, rise)) {
       rise = number.bottom - (box.top - gap);
     }
   }

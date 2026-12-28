@@ -59,7 +59,22 @@
       :neume="note.secondaryGorgonNeume!"
       :style="secondaryGorgonStyle"
     />
+    <!-- A bar right after a fthora goes on top of it (see isBarOnFthora). -->
+    <Neume
+      v-if="isMeasureBarAbove && !isBarOnFthora(note.quantitativeNeume)"
+      :neume="getMeasureBarLeft!"
+      :style="measureBarLeftStyle"
+      :class="{ 'selected-bar': isLeftBarSelected }"
+      @mousedown.left.exact="onPressBar($event, measureBarLeftSource)"
+    />
     <Neume v-if="hasFthora" :neume="note.fthora!" :style="fthoraStyle" />
+    <Neume
+      v-if="isMeasureBarAbove && isBarOnFthora(note.quantitativeNeume)"
+      :neume="getMeasureBarLeft!"
+      :style="measureBarLeftStyle"
+      :class="{ 'selected-bar': isLeftBarSelected }"
+      @mousedown.left.exact="onPressBar($event, measureBarLeftSource)"
+    />
     <Neume
       v-if="hasSecondaryFthora"
       :neume="note.secondaryFthora!"
@@ -91,13 +106,6 @@
       :style="noteIndicatorStyle"
     />
     <Neume v-if="hasIson" :neume="note.ison!" :style="isonStyle" />
-    <Neume
-      v-if="hasMeasureBarLeft && isMeasureBarAbove"
-      :neume="getMeasureBarLeft!"
-      :style="measureBarLeftStyle"
-      :class="{ 'selected-bar': isLeftBarSelected }"
-      @mousedown.left.exact="onPressBar($event, measureBarLeftSource)"
-    />
     <Popover v-if="barWarning != null">
       <PopoverTrigger as-child>
         <button
@@ -157,6 +165,7 @@ import {
 } from '@/components/ui/popover';
 import type { Bar } from '@/models/Bar';
 import type { NoteElement } from '@/models/Element';
+import { isBarOnFthora } from '@/models/NeumeReplacements';
 import {
   QuantitativeNeume,
   TimeNeume,

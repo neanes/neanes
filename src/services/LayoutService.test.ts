@@ -2718,9 +2718,64 @@ describe('beat number layout', () => {
           place(note, size * width);
           const { number, bar } = boxOf(note);
           expect(number.left - bar.right).toBeCloseTo(0.14 * size);
-          expect(number.bottom).toBeLessThanOrEqual(bar.bottom + 1e-6);
+          expect(number.bottom).toBeLessThanOrEqual(
+            bar.bottom + size * 0.1 + 1e-6,
+          );
           expect(touchesOwnNeumes(note)).toBe(false);
         }
+      }
+    });
+
+    it('puts a number under an ison where it fits just below the bar', () => {
+      const placed = (values: Partial<NoteElement>) => {
+        const note = createNote({
+          measureBarLeft: MeasureBar.MeasureBarTopAbove,
+          ison: Ison.Unison,
+          ...values,
+        });
+        place(note);
+        const ison = getBoxes(note).find((box) => box.top < -size * 1.2)!;
+        return { ...boxOf(note), ison };
+      };
+
+      const under = placed({
+        quantitativeNeume: QuantitativeNeume.KentemataPlusOligon,
+      });
+      expect(under.number.top).toBeGreaterThan(under.ison.bottom);
+      expect(under.number.bottom).toBeGreaterThan(under.bar.bottom);
+
+      // A gorgon takes the room.
+      const over = placed({
+        quantitativeNeume: QuantitativeNeume.KentemataPlusOligon,
+        gorgonNeume: GorgonNeume.Gorgon_Top,
+      });
+      expect(over.number.bottom).toBeLessThan(over.ison.top);
+    });
+
+    // Positions as the font shapes the glyphs in the order they are drawn.
+    it.each([
+      [QuantitativeNeume.Hyporoe, 0.234, 1.205],
+      [QuantitativeNeume.OligonPlusHyporoe, 0.906, 1.52],
+      [QuantitativeNeume.PetastiPlusHyporoe, 0.611, 1.377],
+      [QuantitativeNeume.KentemataPlusOligon, 0.194, 0.59],
+      [QuantitativeNeume.OligonPlusHyporoePlusKentemata, 0.424, 0.862],
+      [QuantitativeNeume.OligonPlusRunningElaphronPlusKentemata, 0.467, 0.856],
+      [QuantitativeNeume.PetastiPlusRunningElaphron, 0.473, 0.94],
+      [QuantitativeNeume.RunningElaphron, 0.535, 0.59],
+    ])('puts the bar on %s with a fthora at %d, %d', (neume, x, y) => {
+      for (const mark of [{}, { ison: Ison.Unison }, { fthoraOffsetX: 1 }]) {
+        const note = createNote({
+          quantitativeNeume: neume,
+          measureBarLeft: MeasureBar.MeasureBarTopAbove,
+          fthora: Fthora.DiatonicPa_Top,
+          ...mark,
+        });
+        place(note);
+        const { number, bar } = boxOf(note);
+        expect((bar.left + bar.right) / 2 / size).toBeCloseTo(x, 2);
+        expect(-bar.bottom / size).toBeCloseTo(y, 2);
+        expect(number.left - bar.right).toBeCloseTo(0.14 * size);
+        expect(touchesOwnNeumes(note)).toBe(false);
       }
     });
 

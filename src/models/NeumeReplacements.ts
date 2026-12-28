@@ -819,6 +819,21 @@ export const getTertiaryNeume = (neume: QuantitativeNeume) =>
 export const isMeasureBarAbove = (neume: QuantitativeNeume) =>
   measureBarAboveNeumes.includes(neume);
 
+// The fthora of these neumes is at their split point, where the bar goes.
+const barOnFthoraNeumes: Neume[] = [
+  QuantitativeNeume.Hyporoe,
+  QuantitativeNeume.OligonPlusHyporoe,
+  QuantitativeNeume.PetastiPlusHyporoe,
+];
+
+/**
+ * Whether a bar above the neume goes on top of its fthora. The music font puts
+ * a bar that directly follows a fthora on top of it, so the bar is drawn after
+ * the fthora of these neumes, and before the fthora of others.
+ */
+export const isBarOnFthora = (neume: QuantitativeNeume) =>
+  barOnFthoraNeumes.includes(neume);
+
 // The editor's default chromatic interpretation when a fthora is selected.
 export function getDefaultChromaticFthoraNote(
   fthora: Fthora | null,

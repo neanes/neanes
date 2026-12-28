@@ -62,7 +62,9 @@
         >
           {{ $t(($) => $.dialog.common.cancel, { ns: 'dialog' }) }}
         </Button>
-        <Button type="button" size="sm" @click="confirm">
+        <!-- Leaves focus in the hex field, which resets an invalid value when
+             it loses focus. -->
+        <Button type="button" size="sm" @mousedown.prevent @click="confirm">
           {{ $t(($) => $.toolbar.common.ok, { ns: 'toolbar' }) }}
         </Button>
       </div>
@@ -167,6 +169,10 @@ function apply(value: string) {
 }
 
 async function confirm() {
+  if (parseHex(getHexInput().value) == null) {
+    return;
+  }
+
   await readHexInput();
 
   if (hasChanges()) {
@@ -183,12 +189,6 @@ function onEnter(event: KeyboardEvent) {
   }
 
   event.preventDefault();
-
-  const hexInput = getHexInput();
-  if (event.target === hexInput && parseHex(hexInput.value) == null) {
-    return;
-  }
-
   void confirm();
 }
 

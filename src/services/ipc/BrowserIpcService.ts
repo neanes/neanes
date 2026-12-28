@@ -240,6 +240,10 @@ export class BrowserIpcService implements IIpcService {
     return false;
   }
 
+  public async reportSilentOpenFailure(): Promise<void> {
+    return Promise.resolve();
+  }
+
   public async exitApplication(): Promise<void> {
     return Promise.resolve();
   }

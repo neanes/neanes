@@ -150,6 +150,7 @@ export enum IpcRendererChannels {
   OpenScoreDialog = 'OpenScoreDialog',
   OpenImageDialog = 'OpenImageDialog',
 
+  ReportSilentOpenFailure = 'ReportSilentOpenFailure',
   ExitApplication = 'ExitApplication',
   CancelExit = 'CancelExit',
 
@@ -168,6 +169,12 @@ export interface FileMenuOpenScoreArgs {
   sourceMtimeMs?: number | null;
   sourceSize?: number | null;
   success: boolean;
+  errorMessage?: string;
+}
+
+export interface SilentOpenFailure {
+  filePath: string;
+  errorMessage?: string;
 }
 
 export interface OpenWorkspaceFromArgvArgs {

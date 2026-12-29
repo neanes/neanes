@@ -367,6 +367,8 @@ export class NoteElement extends FootnoteAnchorElement {
         : null),
       quantitativeNeume: this.quantitativeNeume,
       acceptsLyrics: this.acceptsLyrics,
+      ignoreAttractions: this.ignoreAttractions,
+      spaceAfter: this.spaceAfter,
       measureBarLeft: this.measureBarLeft,
       measureBarLeftOffsetX: this.measureBarLeftOffsetX,
       measureBarLeftOffsetY: this.measureBarLeftOffsetY,
@@ -1187,8 +1189,12 @@ export class MartyriaElement extends FootnoteAnchorElement {
       quantitativeNeumeFthora: this.quantitativeNeumeFthora,
       quantitativeNeumeChromaticFthoraNote:
         this.quantitativeNeumeChromaticFthoraNote,
+      tempoLeft: this.tempoLeft,
       tempo: this.tempo,
+      tempoRight: this.tempoRight,
       bpm: this.bpm,
+      spaceAfter: this.spaceAfter,
+      verticalOffset: this.verticalOffset,
     } as Partial<MartyriaElement>;
   }
 }
@@ -1215,6 +1221,7 @@ export class TempoElement extends ScoreElement {
     return {
       neume: this.neume,
       bpm: this.bpm,
+      spaceAfter: this.spaceAfter,
     } as Partial<TempoElement>;
   }
 
@@ -1374,7 +1381,17 @@ export class TextBoxElement extends ScoreElement {
 
   public cloneFormat() {
     const format = this.getClipboardProperties();
+    // The text stays, and so does the kind of box, which decides which of the
+    // texts are shown and saved.
     delete format.content;
+    delete format.contentBottom;
+    delete format.contentLeft;
+    delete format.contentCenter;
+    delete format.contentRight;
+    delete format.multipanel;
+    delete format.inline;
+    delete format.runningMarkerRole;
+    delete format.runningMarkerText;
     return format;
   }
 
@@ -1471,6 +1488,7 @@ export class RichTextBoxElement extends ScoreElement {
       contentCenter: this.contentCenter,
       languageCode: this.languageCode,
       textDirection: this.textDirection,
+      scrollable: this.scrollable,
       multipanel: this.multipanel,
       inline: this.inline,
       centerOnPage: this.centerOnPage,
@@ -1640,6 +1658,9 @@ export class ModeKeyElement extends ScoreElement {
       scale: this.scale,
       scaleNote: this.scaleNote,
       fthora: this.fthora,
+      tempo: this.tempo,
+      tempoAlignRight: this.tempoAlignRight,
+      bpm: this.bpm,
       martyria: this.martyria,
       fthoraAboveNote: this.fthoraAboveNote,
       fthoraAboveNote2: this.fthoraAboveNote2,

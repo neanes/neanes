@@ -106,7 +106,7 @@ To attach a tempo sign to a martyria instead, select the martyria and use its bo
 
 ### Add barlines and measure numbers
 
-The way you add bars depends on the bar style in Page Setup. **Bar** and **Subdivision** mark measures, so they are not available in the [**Bars Only**](#add-bars-in-the-bars-only-style) style, which new scores use until you choose another.
+The way you add bars depends on the bar style in Page Setup. **Bar** and **Subdivision** mark measures, so they are not available in the [**Manual**](#add-bars-in-the-manual-style) style, which new scores use until you choose another.
 
 In **Karas**, select a quantitative neume or martyria and press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>B</kbd>, choose `Insert > Bar`, or choose **Bar** in the main toolbar to put a bar after it. The element stays selected, so you can keep adding signs to it, and choosing **Bar** again removes the bar. To put a bar before the selected element instead, press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Alt</kbd>+<kbd>B</kbd>, choose `Insert > Bar Before`, or open the menu beside **Bar** and choose **Before**; do the same again to remove it.
 
@@ -120,25 +120,25 @@ In **Karas**, to make several neumes one measure, select them and press <kbd>Ctr
 
 In **Simonos Petras**, the **Bar** command makes the selected neumes a measure instead of placing a single bar. Its toolbar button is called **Mark as Measure**, and **Bar Before** and **Subdivision** are not available. See [Number measures as in the Simonos Petras scores](#number-measures-as-in-the-simonos-petras-scores).
 
-When you cut or copy whole measures in **Karas** or **Bars Only**, the bars at both ends go with them. When you paste them, Neanes adds the bar before them only if there is not one already, and none at the start of a section. If the selection starts or ends partway through a measure, the bars at its ends are not copied.
+When you cut or copy whole measures in **Karas** or **Manual**, the bars at both ends go with them. When you paste them, Neanes adds the bar before them only if there is not one already, and none at the start of a section. If the selection starts or ends partway through a measure, the bars at its ends are not copied.
 
 A bar can also go before the first neume of a score. Moving left from that neume selects the bar, and moving left again goes to the start of the score.
 
-#### Add bars in the Bars Only style
+#### Add bars in the Manual style
 
-In the **Bars Only** style, which new scores and scores from earlier versions use until you choose another, you choose the type of each bar. In place of **Bar** and **Subdivision**, the right end of the main toolbar has a button for each type: single, double, and theseos at full height in the top row, and at half height in the bottom row. You can also hold <kbd>W</kbd> and press <kbd>J</kbd> (single), <kbd>K</kbd> (double), or <kbd>L</kbd> (theseos), adding <kbd>Shift</kbd> for half height.
+In the **Manual** style, which new scores and scores from earlier versions use until you choose another, you choose the type of each bar. In place of **Bar** and **Subdivision**, the right end of the main toolbar has a button for each type: single, double, and theseos at full height in the top row, and at half height in the bottom row. You can also hold <kbd>W</kbd> and press <kbd>J</kbd> (single), <kbd>K</kbd> (double), or <kbd>L</kbd> (theseos), adding <kbd>Shift</kbd> for half height.
 
 Choose a type to add a bar before the selected element, choose it again to move the bar after the element, and again to remove it. If there are bars on both sides, the first press removes the one after. Choosing another type changes the bar after the element or, if there is none, the bar before it. With a bar selected, choosing a type changes that bar, and its current type is highlighted.
 
 A half-height bar you add before a martyria goes above it, and a bar after a martyria stays after it. This also works for a martyria that is aligned right, except that a half-height bar goes after the martyria if it has a tempo sign above it. A bar you add after the last neume before a martyria stays between the two. To move it to the martyria, select the martyria and choose the type there.
 
-When you cut or copy a martyria in **Bars Only**, the bars you placed on it go with it.
+When you cut or copy a martyria in **Manual**, the bars you placed on it go with it.
 
 #### How bars are drawn
 
 In the styles that mark measures, Neanes chooses how each bar is drawn from the bar style in Page Setup and the measures on either side. In styles that allow measure subdivisions, a subdivided measure gets double bars unless it is longer than 12 beats. A bar above a neume is at half height. The style also decides whether a bar next to a martyria goes above or after it, and where a bar is drawn when a line breaks there. Deleting all the neumes of a measure leaves the stronger of its two bars.
 
-To change how a bar looks, choose its type in **Bars Only**. The other styles decide this themselves: in **Karas**, add a subdivision to a measure to give it double bars.
+To change how a bar looks, choose its type in **Manual**. The other styles decide this themselves: in **Karas**, add a subdivision to a measure to give it double bars.
 
 #### Add measure numbers
 
@@ -146,7 +146,7 @@ On a selected quantitative neume, the **Measure Number** control adds a number f
 
 - **Simonos Petras**: you choose the number. It starts a measure of that many beats at its neume, and Neanes adds the bar where those beats end. See [Number measures as in the Simonos Petras scores](#number-measures-as-in-the-simonos-petras-scores).
 - **Karas**: Neanes counts the number. **Measure Number** is a single button that adds a number above the selected neume, or removes it. You decide which neumes of a measure show one. To let Neanes number unusual measures instead, turn on [**Automatic beat numbers**](/guide/page-layout.html#choose-a-bar-style) in Page Setup; the control is then unavailable. The number shows the beats of the whole measure that the neume starts in, or of the measure that starts at a bar above the neume, and it updates when you move the bars. While you edit, a question mark shows where there is no number to draw: outside a measure, or where the beats are not a whole number from 2 to 12.
-- With the **Bars Only** style, the number is printed as you typed it.
+- With the **Manual** style, the number is printed as you typed it.
 
 A measure number that would touch its neume or one of its signs, such as an ison indicator, moves a little to the left. If a number is too large to fit there, it stays in its usual place. A number on a neume with a bar above it goes to the right of the bar instead, and moves a little down, or up, if it would touch one of the neume's signs. To place a number yourself, use the **Neume Positioning** dialog. Neanes then leaves it where you put it, until you click **Reset position** beside its offsets.
 

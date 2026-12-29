@@ -358,7 +358,7 @@ function getNumbersToCount(list: BarList): PlacedNumberChange[] {
  *   measure keeps its length. If that note has a split point, the measure
  *   starts there instead, and the count is from there. A number already there
  *   keeps its offsets.
- * - Otherwise (Bars Only) every drawn number is written where it is drawn.
+ * - Otherwise (Manual) every drawn number is written where it is drawn.
  *
  * Every other stored number is removed with its offsets: it draws nothing
  * while counted, and would draw or start a measure once typed. Where numbers

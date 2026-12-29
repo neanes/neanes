@@ -37,27 +37,27 @@ import { BarChangeSet } from './MarkedMeasures';
 import type { BarStyle } from './MeasureDerivation';
 import { after, subdivisionBarsAreAllowed } from './MeasureDerivation';
 
-// The setting of a score in Bars Only that decides how its bars look.
-type BarsOnlySettings = Pick<PageSetup, 'barLineBreak'>;
+// The setting of a score in Manual that decides how its bars look.
+type ManualSettings = Pick<PageSetup, 'barLineBreak'>;
 
 // What happens to a score's bars when its bar style changes, and to copied bars
-// pasted into a score with another style. Only Bars Only uses glyph overrides:
+// pasted into a score with another style. Only Manual uses glyph overrides:
 // they go when a score leaves that style, and entering it saves what the old
 // style drew.
 
 /**
- * The changes to the types of bars when the score's style changes: to Bars Only
- * they keep the look of the bars (see getBarsOnlyChanges), and from Bars Only
+ * The changes to the types of bars when the score's style changes: to Manual
+ * they keep the look of the bars (see getManualChanges), and from Manual
  * they remove the glyph overrides, because the new style decides how bars look.
  */
 export function getBarTypeChanges(
   score: Score,
-  next: Pick<PageSetup, 'barStylePreset'> & BarsOnlySettings,
+  next: Pick<PageSetup, 'barStylePreset'> & ManualSettings,
 ): BarChange[] {
   const { pageSetup } = toRaw(score);
   if (startsChoosingBarTypes(pageSetup, next)) {
     return getBarLists(score).flatMap((list) =>
-      getBarsOnlyChanges(list, pageSetup, next),
+      getManualChanges(list, pageSetup, next),
     );
   }
   return stopsChoosingBarTypes(pageSetup, next)
@@ -65,7 +65,7 @@ export function getBarTypeChanges(
     : [];
 }
 
-/** Whether a change of style is from Bars Only, so that glyph overrides go. */
+/** Whether a change of style is from Manual, so that glyph overrides go. */
 export function stopsChoosingBarTypes(
   previous: Pick<PageSetup, 'barStylePreset'>,
   next: Pick<PageSetup, 'barStylePreset'>,
@@ -95,8 +95,8 @@ export function dropOverrides(list: BarList) {
 }
 
 /**
- * Whether a change of style is to Bars Only, so that each bar gets a type (see
- * getBarsOnlyChanges).
+ * Whether a change of style is to Manual, so that each bar gets a type (see
+ * getManualChanges).
  */
 export function startsChoosingBarTypes(
   previous: Pick<PageSetup, 'barStylePreset'>,
@@ -109,19 +109,19 @@ export function startsChoosingBarTypes(
 }
 
 /**
- * The changes that keep the look of copied bars in a score in Bars Only (see
- * getBarsOnlyChanges), for a list and the alternate lines of its notes. A
+ * The changes that keep the look of copied bars in a score in Manual (see
+ * getManualChanges), for a list and the alternate lines of its notes. A
  * passage may have no start bar, so a bar that would move before its first
  * element stays after it.
  */
 export function getCopiedBarChanges(
   list: BarList,
   previous: BarDrawingStyle,
-  next: BarsOnlySettings,
+  next: ManualSettings,
   { isPassage }: { isPassage: boolean },
 ): BarChange[] {
   return withAlternateLines(list).flatMap((line) =>
-    getBarsOnlyChanges(line, previous, next, {
+    getManualChanges(line, previous, next, {
       isPassage: isPassage && line === list,
     }),
   );
@@ -129,23 +129,23 @@ export function getCopiedBarChanges(
 
 /**
  * The changes that keep the look of a list's bars when the style changes to
- * Bars Only, which has no measures and draws each bar as its own type.
+ * Manual, which has no measures and draws each bar as its own type.
  *
  * - Each bar gets the type that the current style draws on one line, or a short
  *   one if it is drawn above a neume or martyria. So a double
  *   stays double, and a subdivision drawn as a bar, because it shares a
  *   boundary with a measure edge (across a martyria, say), becomes one.
  * - A bar that the current style draws on the other side of a martyria moves
- *   there, because Bars Only draws each bar on its own side, and one drawn
- *   above a martyria is marked as placed on it (see getPlaceInBarsOnly). Bars
+ *   there, because Manual draws each bar on its own side, and one drawn
+ *   above a martyria is marked as placed on it (see getPlaceInManual). Bars
  *   that meet there merge.
  *
  * What follows a passage (`isPassage`) is unknown, and it may have no start bar.
  */
-function getBarsOnlyChanges(
+function getManualChanges(
   list: BarList,
   previous: BarDrawingStyle,
-  next: BarsOnlySettings,
+  next: ManualSettings,
   { isPassage = false } = {},
 ): BarChange[] {
   const changes = new BarChangeSet(list);
@@ -156,10 +156,10 @@ function getBarsOnlyChanges(
     previous,
   )) {
     const { index } = position;
-    const place: PlaceInBarsOnly =
+    const place: PlaceInManual =
       position.position === 'inside'
         ? { to: index, isAbove: true, onMartyria: false }
-        : getPlaceInBarsOnly(list, index, previous, next, isPassage);
+        : getPlaceInManual(list, index, previous, next, isPassage);
     const typed = withType(
       bar,
       place.isAbove ? withGlyphHeight(glyph, BarHeight.Half) : glyph,
@@ -184,7 +184,7 @@ function getBarsOnlyChanges(
   return changes.toBarChanges();
 }
 
-interface PlaceInBarsOnly {
+interface PlaceInManual {
   /** The element after which to store the bar. */
   to: number;
   /** Whether it is drawn at half height, above a martyria. */
@@ -194,7 +194,7 @@ interface PlaceInBarsOnly {
 }
 
 /**
- * Where Bars Only has to keep the bar after element `index` to draw it where
+ * Where Manual has to keep the bar after element `index` to draw it where
  * the current style, `previous`, does: a bar drawn above a martyria goes before
  * it, marked, and one drawn after it, after it.
  *
@@ -203,13 +203,13 @@ interface PlaceInBarsOnly {
  * martyria only if that neither loses nor adds a copy on the next line. If the
  * style does not place bars at the martyria, they stay where they are.
  */
-function getPlaceInBarsOnly(
+function getPlaceInManual(
   list: BarList,
   index: number,
   previous: BarDrawingStyle,
-  next: BarsOnlySettings,
+  next: ManualSettings,
   isPassage: boolean,
-): PlaceInBarsOnly {
+): PlaceInManual {
   const { elements } = list;
   const isAbove = isDrawnAboveMartyria(elements, index, previous);
   const before = elements[index];
@@ -217,16 +217,16 @@ function getPlaceInBarsOnly(
   const opensLine = (position: number) =>
     (isPassage && position >= elements.length) ||
     canOpenWithBar(elements, position);
-  const stay = (onMartyria: boolean): PlaceInBarsOnly => ({
+  const stay = (onMartyria: boolean): PlaceInManual => ({
     to: index,
     isAbove,
     onMartyria,
   });
-  const goBefore = (): PlaceInBarsOnly =>
+  const goBefore = (): PlaceInManual =>
     index === 0 && isPassage
       ? stay(false)
       : { to: index - 1, isAbove: true, onMartyria: true };
-  const goAfter = (): PlaceInBarsOnly => ({
+  const goAfter = (): PlaceInManual => ({
     to: index + 1,
     isAbove: false,
     onMartyria: false,

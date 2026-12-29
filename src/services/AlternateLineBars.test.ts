@@ -92,7 +92,7 @@ function document(preset: BarStylePreset, count: number) {
 }
 
 describe('bars on an alternate line', () => {
-  it('cycle through before, after and none in Bars Only', () => {
+  it('cycle through before, after and none in Manual', () => {
     const type = MeasureBar.MeasureBarDouble;
     const { line, slots, last, applyBars, undo } = document(None, 1);
     const press = () => applyBars(cycleBarType(line, last(), type));

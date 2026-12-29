@@ -196,7 +196,7 @@ export function resolveGlyphs(
 // right-aligned martyriae (see placesBarsAtMartyria), the martyria takes the
 // place of the last neume: the bar goes above it, or in its right slot.
 //
-// Where the user chooses the types of bars (Bars Only), a bar stays on the side
+// Where the user chooses the types of bars (Manual), a bar stays on the side
 // where it was placed: one after a martyria is drawn after it, and one before
 // it goes in the martyria's left slot if it was placed on the martyria (see
 // Bar.onMartyria), where a short one is drawn above. Otherwise it is drawn

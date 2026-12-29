@@ -40,8 +40,8 @@ export interface CopiedPassage extends BarList {
 
 /**
  * Copies of the edge bars that belong to a martyria in a copied passage (see
- * getMartyriaEdgeBars), or null if it brings none: they go only from Bars Only
- * to Bars Only, as the other styles decide what is drawn beside a martyria.
+ * getMartyriaEdgeBars), or null if it brings none: they go only from Manual
+ * to Manual, as the other styles decide what is drawn beside a martyria.
  * The edge bars of a neume combination go with it in the same way.
  * Each paste gets bars of its own, as the editor tells bars apart by identity.
  */
@@ -67,7 +67,7 @@ function fitCopiedBars(
   previous: CopiedStyle | null,
   next: BarDrawingStyle,
 ): Footnote[] {
-  const convertToBarsOnly =
+  const convertToManual =
     previous !== null && startsChoosingBarTypes(previous, next);
   const dropsOverrides =
     previous !== null && stopsChoosingBarTypes(previous, next);
@@ -79,7 +79,7 @@ function fitCopiedBars(
     subdivisionBarsAreAllowed(previous) &&
     !subdivisionBarsAreAllowed(next);
   if (
-    !convertToBarsOnly &&
+    !convertToManual &&
     !dropsOverrides &&
     !changesNumbers &&
     !dropsSubdivisions
@@ -104,7 +104,7 @@ function fitCopiedBars(
       takeStartBarAbove(passage);
     }
     const startBar = list.startBar;
-    const barChanges = convertToBarsOnly
+    const barChanges = convertToManual
       ? getCopiedBarChanges(list, previous, next, {
           isPassage: list === passage,
         })

@@ -49,12 +49,12 @@ import { getNumberedMeasureBars } from './NumberedMeasures';
  *
  * Only bars that were not there, between the same two elements, in the last
  * pass are moved, so a score keeps the bars it was saved with. Leaving
- * Bars Only settles every bar, as full-height ones can be directly before a
+ * Manual settles every bar, as full-height ones can be directly before a
  * neume with a split point there.
  *
  * Runs after every edit, so it looks only near the edits since the last pass
  * (see recordBarEdits), or at every bar when they are unknown or the
- * score left Bars Only.
+ * score left Manual.
  */
 export function getBarSettlements(score: Score): BarChange[] {
   const { staves, pageSetup } = toRaw(score);

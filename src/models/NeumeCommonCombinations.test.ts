@@ -101,17 +101,17 @@ describe('neume combination bars', () => {
     );
     expect(combination.startBar?.glyph).toBe(MeasureBar.MeasureBarDouble);
 
-    const barsOnly = new PageSetup();
+    const manual = new PageSetup();
     const { before, after } = getBroughtMartyriaBars(
       getNeumeCombinationEdgeBars(combination),
-      barsOnly,
-      barsOnly,
+      manual,
+      manual,
     )!;
     expect(after?.glyph).toBe(MeasureBar.MeasureBarRight);
     const staff = new Staff();
     staff.elements = [new NoteElement(), new NoteElement()];
     applyBarChanges(
-      getInsertionChanges(staff, 1, combination.elements, barsOnly, {
+      getInsertionChanges(staff, 1, combination.elements, manual, {
         barBefore: before,
       }),
     );

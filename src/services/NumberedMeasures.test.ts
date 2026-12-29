@@ -837,7 +837,7 @@ describe('changing the bar style', () => {
     expect(score.text()).toBe(text);
   });
 
-  it('draws no start bars in Bars Only, nor at the start of a section', () => {
+  it('draws no start bars in Manual, nor at the start of a section', () => {
     const score = document([n(), n({ number: Two }), ...isons(3)]);
     score.setStyle({ barStylePreset: BarStylePreset.None });
     expect(score.drawn()).toEqual([2]);

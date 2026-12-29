@@ -619,9 +619,9 @@ destination's, the copies get the bars of their numbered measures as stored
 bars and lose hidden beat numbers, as a bar style change does. Stored beat
 numbers that the source hides because its numbers are automatic are also left
 out, unless the destination's numbers are automatic too. When only the
-destination's style is Bars Only (`None`), the copied bars also keep the glyphs
+destination's style is Manual (`None`), the copied bars also keep the glyphs
 and places that the source's style draws. A bar after a martyria that starts the
-passage stays after it. When only the source's style is Bars Only, the copied
+passage stays after it. When only the source's style is Manual, the copied
 bars lose their saved glyphs, because the destination's style decides how bars
 look.
 

@@ -369,7 +369,7 @@ describe('saved glyphs when the style changes', () => {
     expect(bars()).toEqual(Array(3).fill(saved(MeasureBarShortDouble)));
   });
 
-  it('go when leaving Bars Only, in one undo step', () => {
+  it('go when leaving Manual, in one undo step', () => {
     const elements = notes(6);
     const glyphs = [MeasureBarRight, MeasureBarDouble, MeasureBarTheseos];
     glyphs.forEach((glyph, i) => (elements[2 * i].barAfter = saved(glyph)));
@@ -391,7 +391,7 @@ describe('saved glyphs when the style changes', () => {
     expect(workspace.score.staff.startBar).toEqual(saved(MeasureBarDouble));
   });
 
-  it('stay when the bar height changes in Bars Only', () => {
+  it('stay when the bar height changes in Manual', () => {
     const elements = notes(2);
     elements[0].barAfter = saved(MeasureBarShortDouble);
     const workspace = workspaceWith(elements, BarStylePreset.None);
@@ -431,7 +431,7 @@ describe('saved glyphs when the style changes', () => {
     layOut(workspace);
   }
 
-  it('keep doubles when Karas is switched to Bars Only and back', () => {
+  it('keep doubles when Karas is switched to Manual and back', () => {
     const elements = twoMeasures();
     elements[5].barAfter = subdivision();
     const workspace = workspaceWith(elements, BarStylePreset.None);
@@ -445,13 +445,13 @@ describe('saved glyphs when the style changes', () => {
 
     switchStyle(workspace, BarStylePreset.None);
     const double = saved(MeasureBarShortDouble);
-    const barsOnly = [
+    const manual = [
       double,
       saved(MeasureBarShortTheseos),
       double,
       saved(MeasureBarTop),
     ];
-    expect(bars()).toEqual(barsOnly);
+    expect(bars()).toEqual(manual);
     expect(elements[8].measureBarLeft).toBe(MeasureBarShortDouble);
     expect(workspace.score.pageSetup).toMatchObject({
       barHeight: BarHeight.Half,
@@ -463,7 +463,7 @@ describe('saved glyphs when the style changes', () => {
     expect(bars()).toEqual(karas);
     expect(workspace.score.pageSetup.barStylePreset).toBe(BarStylePreset.Karas);
     workspace.commandService.redo();
-    expect(bars()).toEqual(barsOnly);
+    expect(bars()).toEqual(manual);
 
     switchStyle(workspace, BarStylePreset.Karas);
     expect(bars()).toEqual(karas);
@@ -549,7 +549,7 @@ describe('saved glyphs when the style changes', () => {
     }
   });
 
-  it('keep bars above neumes and martyriae short in Bars Only', () => {
+  it('keep bars above neumes and martyriae short in Manual', () => {
     const inside = note(QuantitativeNeume.RunningElaphron);
     inside.barInside = edge();
     const martyria = new MartyriaElement();
@@ -577,14 +577,14 @@ describe('saved glyphs when the style changes', () => {
     switchStyle(workspace, BarStylePreset.SimonosPetras);
     expect(inside.barInside).toEqual(edge());
 
-    // In Bars Only the user can still choose a full bar there.
+    // In Manual the user can still choose a full bar there.
     switchStyle(workspace, BarStylePreset.None);
     inside.barInside = saved(MeasureBar.MeasureBarRight);
     layOut(workspace);
     expect(inside.measureBarLeft).toBe(MeasureBar.MeasureBarRightAbove);
   });
 
-  it('stay full and after the martyria from Simonos Petras to Bars Only', () => {
+  it('stay full and after the martyria from Simonos Petras to Manual', () => {
     const martyriae = [new MartyriaElement(), new MartyriaElement()];
     const elements = [...notes(2), martyriae[0], ...notes(2), martyriae[1]];
     elements[1].barAfter = edge();
@@ -621,7 +621,7 @@ describe('saved glyphs when the style changes', () => {
     expect(elements[2].barAfter).toBeNull();
   });
 
-  describe('beside a right-aligned martyria, to Bars Only', () => {
+  describe('beside a right-aligned martyria, to Manual', () => {
     const { Above, After } = BarMartyriaPlacement;
     const { End, Start, Both } = BarLineBreak;
     const { MeasureBarTopAbove } = MeasureBar;
@@ -637,7 +637,7 @@ describe('saved glyphs when the style changes', () => {
     }
 
     // Two neumes, the martyria and a neume, with a bar after one of them:
-    // what the old style draws, what Bars Only draws, and where it is stored.
+    // what the old style draws, what Manual draws, and where it is stored.
     function switched(
       stored: 'before' | 'after',
       {

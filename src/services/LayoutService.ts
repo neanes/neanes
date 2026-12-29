@@ -7916,7 +7916,7 @@ export class LayoutService {
    * Subdivisions count too. A final line with only the whole measure is fine.
    *
    * A break after a martyria stays free. Does nothing where the final measure
-   * is not known: in Bars Only, or where its beats cannot be counted.
+   * is not known: in Manual, or where its beats cannot be counted.
    *
    * @param items The paragraph's items, mutated in place.
    * @param diagnosticItems The parallel diagnostics mirror, or null when

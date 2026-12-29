@@ -212,7 +212,7 @@ describe('fitCopiedMeasures', () => {
     expect(footnote.staff.startBar).toEqual(subdivision);
   });
 
-  it('fits neumes stored before bar styles as from Bars Only', () => {
+  it('fits neumes stored before bar styles as from Manual', () => {
     const theseos = createBar(BarRole.Subdivision, {
       glyph: MeasureBar.MeasureBarTheseos,
     });
@@ -261,7 +261,7 @@ describe('fitCopiedMeasures', () => {
     );
   });
 
-  it('drops saved glyphs from Bars Only, but not from the source', () => {
+  it('drops saved glyphs from Manual, but not from the source', () => {
     const double = createBar(BarRole.MeasureEdge, {
       glyph: MeasureBar.MeasureBarDouble,
       offsetX: 1,
@@ -291,7 +291,7 @@ describe('fitCopiedMeasures', () => {
     expect(footnote.staff.elements[0].barAfter).toEqual(double);
   });
 
-  describe('into Bars Only', () => {
+  describe('into Manual', () => {
     const { None, Karas, SimonosPetras } = BarStylePreset;
     const { MeasureBarRight, MeasureBarTop } = MeasureBar;
     const edge = () => createBar(BarRole.MeasureEdge);
@@ -421,7 +421,7 @@ describe('fitCopiedMeasures', () => {
         for (const target of [Full, Half]) {
           for (const preset of [Karas, SimonosPetras, None]) {
             const elements = [note(), note()];
-            // In Bars Only a bar has a type of its own.
+            // In Manual a bar has a type of its own.
             elements[0].barAfter =
               preset === None ? typed(MeasureBarTop) : edge();
             fitCopiedMeasures(
@@ -439,7 +439,7 @@ describe('fitCopiedMeasures', () => {
       }
     });
 
-    it('leaves bars from Bars Only in place', () => {
+    it('leaves bars from Manual in place', () => {
       const elements = [note(), new MartyriaElement(), note()];
       elements[1].barAfter = typed(MeasureBarTop);
       fit(elements, None);

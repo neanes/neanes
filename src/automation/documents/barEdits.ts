@@ -28,7 +28,7 @@ import type {
 } from '@/services/MeasureNumbers';
 import { numbersAreAutomatic } from '@/services/MeasureNumbers';
 
-// A Glyph can be set only in Bars Only, as in the editor, and must be one for
+// A Glyph can be set only in Manual, as in the editor, and must be one for
 // the bar's role. The names are those of the fields, for the message.
 function checkGlyph(
   name: string,
@@ -50,7 +50,7 @@ function checkGlyph(
   }
 }
 
-// Bars Only has no default type: the glyph says how each bar looks.
+// Manual has no default type: the glyph says how each bar looks.
 function checkHasGlyph(
   name: string,
   bar: Bar | null,
@@ -78,7 +78,7 @@ function checkSubdivisionRole(
 ) {
   if (role === BarRole.Subdivision && !subdivisionBarsAreAllowed(style)) {
     throw new Error(
-      'INVALID_ELEMENT_EDIT: Subdivision bars require Bars Only or a style where every stretch between bars is a measure.',
+      'INVALID_ELEMENT_EDIT: Subdivision bars require the Manual style or one where every stretch between bars is a measure.',
     );
   }
 }
@@ -88,7 +88,7 @@ function checkSubdivisionRole(
  * the element's Bar values and removes them from `update`. A Role of null
  * removes the bar; a different role keeps the offsets and drops the glyph
  * override, which belongs to the old role (as in the editor). Other fields
- * need an existing bar or a Role in the same update. In Bars Only a new bar or
+ * need an existing bar or a Role in the same update. In Manual a new bar or
  * role needs a Glyph too. See checkGlyph for Glyph.
  */
 export function applyBarProperties(

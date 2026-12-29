@@ -1183,7 +1183,7 @@ function indexOfSelectedBar() {
   return selectedWorkspace.value.indexOfSelectedBar();
 }
 const canCopyElementLink = computed(() => selectedElement.value?.id != null);
-// Bars Only offers a button and shortcut for each type of bar.
+// Manual offers a button and shortcut for each type of bar.
 const canInsertBar = computed(
   () => !barTypesAreChosen(score.value.pageSetup.barStylePreset),
 );
@@ -7859,7 +7859,7 @@ function toggleBarBeforeSelection(role: BarRole) {
   applyBarEdit(toggleBarBefore(target.list, target.element, role));
 }
 
-// The bar types of the toolbar and the W shortcuts. Only Bars Only lets the
+// The bar types of the toolbar and the W shortcuts. Only Manual lets the
 // user choose them; in the other styles the style decides. The element stays
 // selected, so pressing again moves the bar (see cycleBarType).
 function setBarType(glyph: MeasureBar) {
@@ -8049,7 +8049,7 @@ function removalCommands(
 ): Command[] {
   // Deleting neumes never moves bars; a typed measure number moves to the
   // next neume (Simonos Petras). A cut takes the number with the neume, and
-  // in Bars Only the bars of a martyria with it.
+  // in Manual the bars of a martyria with it.
   // This reads the whole list, which is slow through proxies.
   const changes = getRemovalChanges(
     toRaw(list),

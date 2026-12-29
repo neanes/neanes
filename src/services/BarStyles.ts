@@ -46,7 +46,7 @@ export type BarStyleOptions = Omit<BarStyleSettings, 'barStylePreset'>;
 
 /**
  * The options each style sets. The style decides what a measure is; these
- * only decide how its bars and numbers are drawn. Bars Only keeps the height,
+ * only decide how its bars and numbers are drawn. Manual keeps the height,
  * which bars without a glyph override have, ignores the martyria placement, and
  * sets how measures are drawn without offering it. Simonos Petras and Karas
  * follow the conventions in neanes/neanes#151.
@@ -248,7 +248,7 @@ export function parseBarStyle(value: unknown): BarStyleSettings | null {
 
 /**
  * Reads the bar style that stored neumes come from. Neumes stored by versions
- * before bar styles have none: their bars were drawn as in Bars Only.
+ * before bar styles have none: their bars were drawn as in Manual.
  */
 export function parseSourceBarStyle(value: unknown): BarStyleSettings {
   return parseBarStyle(value) ?? getBarStyle(new PageSetup());
@@ -349,7 +349,7 @@ function createSamplePart(
   });
   notes[0].measureNumber = number;
   if (bar != null) {
-    // Only Bars Only uses the glyph.
+    // Only Manual uses the glyph.
     notes[notes.length - 1].barAfter = createBar(bar, {
       glyph: getPlainGlyph(bar, BarHeight.Half),
     });

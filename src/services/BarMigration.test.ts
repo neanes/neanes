@@ -77,7 +77,7 @@ function style(barHeight: BarHeight) {
   return pageSetup;
 }
 
-// A style that places bars beside martyriae itself, as Bars Only does not.
+// A style that places bars beside martyriae itself, as Manual does not.
 function slots(elements: ScoreElement[]) {
   return elements.map((element) =>
     element instanceof NoteElement || element instanceof MartyriaElement

@@ -77,7 +77,7 @@ function elementPageStartBar(
   return z.strictObject(elementPageShape).parse(page).startBar;
 }
 
-// The bars that the edits here add in Bars Only.
+// The bars that the edits here add in Manual.
 const { MeasureBarTop, MeasureBarShortTheseos } = MeasureBar;
 const single = (overrides: Partial<Bar> = {}) =>
   createBar(BarRole.MeasureEdge, { glyph: MeasureBarTop, ...overrides });
@@ -116,7 +116,7 @@ describe('MCP bar edits', () => {
     expect(notes()[0].barAfter).toBeNull();
   });
 
-  it('needs a glyph for each bar in Bars Only, which has no default', () => {
+  it('needs a glyph for each bar in Manual, which has no default', () => {
     const { edit, notes, update, workspace } = document(['Ison', 'Oligon']);
     const error = /a bar needs (barAfterG|g)lyph when barStylePreset is None/;
 
@@ -161,7 +161,7 @@ describe('MCP bar edits', () => {
     applyBarStylePreset(pageSetup, BarStylePreset.SimonosPetras);
 
     const error =
-      'Subdivision bars require Bars Only or a style where every stretch between bars is a measure.';
+      'Subdivision bars require the Manual style or one where every stretch between bars is a measure.';
     expect(() => update(0, { barAfterRole: 'Subdivision' })).toThrow(error);
     expect(() => update(0, { barInsideRole: 'Subdivision' })).toThrow(error);
     expect(() =>
@@ -279,7 +279,7 @@ describe('MCP bar edits', () => {
     );
   });
 
-  it('sets a glyph that fits the role in Bars Only', () => {
+  it('sets a glyph that fits the role in Manual', () => {
     const { discovery, update, workspace } = document([
       'RunningElaphron',
       'Ison',

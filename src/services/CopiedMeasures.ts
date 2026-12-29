@@ -1,10 +1,12 @@
 import { barTypesAreChosen, cloneBar } from '@/models/Bar';
+import type { NoteElement } from '@/models/Element';
 import type { Footnote } from '@/models/Footnote';
 import type { PageSetup } from '@/models/PageSetup';
 
 import type { BarList, MartyriaEdgeBars } from './BarEditing';
 import { applyBarChanges } from './BarEditing';
 import type { pickBarStyle } from './BarPass';
+import { applyBarSlots, pickStyleWithoutAutomaticNumbers } from './BarPass';
 import type { BarDrawingStyle } from './BarSlots';
 import {
   dropOverrides,
@@ -16,10 +18,10 @@ import {
 import { cloneFootnote } from './FootnoteService';
 import { subdivisionBarsAreAllowed } from './MeasureDerivation';
 import {
-  getNumberChangesForStyle,
+  getNumberChangesForPaste,
   getNumberValues,
   numbersStartMeasures,
-  styleChangesNumbers,
+  pasteChangesNumbers,
 } from './MeasureNumbers';
 import { fitPastedMeasures } from './NumberedMeasures';
 import { takeStartBarAbove } from './WholeMeasures';
@@ -70,7 +72,7 @@ function fitCopiedBars(
   const dropsOverrides =
     previous !== null && stopsChoosingBarTypes(previous, next);
   const changesNumbers =
-    previous !== null && styleChangesNumbers(previous, next);
+    previous !== null && pasteChangesNumbers(previous, next);
   // A passage from a style without subdivisions has none to drop.
   const dropsSubdivisions =
     previous !== null &&
@@ -93,7 +95,7 @@ function fitCopiedBars(
   const lists = bodies.map(({ staff }): BarList => staff);
   for (const list of passage === null ? lists : [passage, ...lists]) {
     const numberChanges = changesNumbers
-      ? getNumberChangesForStyle(list, previous, next)
+      ? getNumberChangesForPaste(list, previous, next)
       : [];
     // The bar above the first neume divides its beats, so the numbers are
     // counted with it. It stays where numbers start measures, as the number on
@@ -166,4 +168,24 @@ export function fitCopiedFootnote(
   next: BarDrawingStyle,
 ): Footnote {
   return fitCopiedBars(null, [footnote], previous, next)[0];
+}
+
+/**
+ * Copies of the neumes of a combination saved from the style `previous`, with
+ * the bars and numbers that pasting it into a score of the style `next` gives
+ * them. Automatic numbers are left out, as they are not part of a combination.
+ */
+export function getCombinationPreview(
+  elements: readonly NoteElement[],
+  previous: CopiedStyle | null,
+  next: BarDrawingStyle,
+): NoteElement[] {
+  const notes = elements.map((note) => note.clone());
+  fitCopiedMeasures({ elements: notes, startBar: null }, [], previous, next, {
+    destination: { elements: [], startBar: null },
+    index: 0,
+    beforeBar: false,
+  });
+  applyBarSlots(notes, pickStyleWithoutAutomaticNumbers(next));
+  return notes;
 }

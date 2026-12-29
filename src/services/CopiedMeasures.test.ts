@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  BarAutomaticNumbers,
   BarHeight,
   BarLineBreak,
   BarMartyriaPlacement,
@@ -15,14 +16,23 @@ import {
   NoteElement,
 } from '@/models/Element';
 import { Footnote } from '@/models/Footnote';
-import { MeasureBar, MeasureNumber, QuantitativeNeume } from '@/models/Neumes';
+import {
+  COUNTED_NUMBER,
+  MeasureBar,
+  MeasureNumber,
+  QuantitativeNeume,
+} from '@/models/Neumes';
 import { PageSetup } from '@/models/PageSetup';
 
 import type { BarList } from './BarEditing';
 import { applyBarChanges } from './BarEditing';
 import { getNumberBarsInList } from './BarSettlement';
 import { applyBarStylePreset, parseSourceBarStyle } from './BarStyles';
-import { fitCopiedFootnote, fitCopiedMeasures } from './CopiedMeasures';
+import {
+  fitCopiedFootnote,
+  fitCopiedMeasures,
+  getCombinationPreview,
+} from './CopiedMeasures';
 
 const { Three } = MeasureNumber;
 
@@ -124,6 +134,53 @@ describe('fitCopiedMeasures', () => {
     ]);
     expect(numbers(BarStylePreset.None)[5]).toBe(Three);
     expect(numbers(BarStylePreset.Karas)[5]).toBe(MeasureNumber.Two);
+  });
+
+  it('drops numbers that automatic ones hid where they would be drawn', () => {
+    const karas = style(BarStylePreset.Karas);
+    const automatic = Object.assign(style(BarStylePreset.Karas), {
+      barAutomaticNumbers: BarAutomaticNumbers.MoreThanFour,
+    });
+    const other = Object.assign(style(BarStylePreset.Karas), {
+      barAutomaticNumbers: BarAutomaticNumbers.OtherThanFour,
+    });
+    const pasted = (previous: PageSetup, next: PageSetup) => {
+      const counted = () => {
+        const note = new NoteElement();
+        note.measureNumber = COUNTED_NUMBER;
+        note.measureNumberOffsetX = 1;
+        return note;
+      };
+      const note = counted();
+      const line = new AlternateLineElement();
+      line.elements = [counted()];
+      note.alternateLines = [line];
+      const footnote = new Footnote();
+      footnote.staff.elements = [counted()];
+      const [body] = fitCopiedMeasures(
+        passageOf([note]),
+        [footnote],
+        previous,
+        next,
+        end,
+      );
+      return [note, line.elements[0], body.staff.elements[0]].map((element) => {
+        const { measureNumber, measureNumberOffsetX } = element as NoteElement;
+        return [measureNumber, measureNumberOffsetX];
+      });
+    };
+
+    expect(pasted(automatic, karas)).toEqual(Array(3).fill([null, null]));
+    for (const [previous, next] of [
+      [automatic, automatic],
+      [automatic, other],
+      [karas, automatic],
+      [karas, karas],
+    ]) {
+      expect(pasted(previous, next)).toEqual(
+        Array(3).fill([COUNTED_NUMBER, 1]),
+      );
+    }
   });
 
   it('drops the start of a measure whose end was not copied', () => {
@@ -388,6 +445,54 @@ describe('fitCopiedMeasures', () => {
       fit(elements, None);
       expect(barsOf(elements)).toEqual([null, typed(MeasureBarTop), null]);
     });
+  });
+});
+
+describe('getCombinationPreview', () => {
+  const { None, Karas, SimonosPetras } = BarStylePreset;
+  // A measure of three beats, numbered on its first neume, and a neume after it.
+  const combination = () => {
+    const elements = neumes(4);
+    elements.forEach((note) => {
+      note.barAfter = null;
+      note.measureNumber = null;
+    });
+    elements[0].measureNumber = COUNTED_NUMBER;
+    elements[2].barAfter = createBar(BarRole.MeasureEdge);
+    return elements;
+  };
+
+  it.each([None, Karas, SimonosPetras])(
+    'draws the number that pasting into %s gives',
+    (preset) => {
+      const elements = combination();
+      const preview = getCombinationPreview(
+        elements,
+        style(Karas),
+        style(preset),
+      );
+      expect(preview.map((note) => note.drawnMeasureNumber)).toEqual([
+        Three,
+        null,
+        null,
+        null,
+      ]);
+      expect(elements[0].measureNumber).toBe(COUNTED_NUMBER);
+    },
+  );
+
+  it('draws no numbers where they are automatic', () => {
+    const automatic = Object.assign(style(Karas), {
+      barAutomaticNumbers: BarAutomaticNumbers.OtherThanFour,
+    });
+    const preview = getCombinationPreview(
+      combination(),
+      style(Karas),
+      automatic,
+    );
+    expect(preview.every((note) => note.drawnMeasureNumber === null)).toBe(
+      true,
+    );
   });
 });
 

@@ -293,6 +293,33 @@ export function getNumberChangesForStyle(
   return getCountedMeasureNumbers(list, previous, next);
 }
 
+/**
+ * What a paste into a score of the style `next` does to the numbers of a copied
+ * list: as a style change does, except that numbers that automatic ones hid
+ * where they were copied go if they would be drawn. Turning automatic numbers
+ * off in a score shows them again instead.
+ */
+export function getNumberChangesForPaste(
+  list: BarList,
+  previous: DrawnNumberStyle,
+  next: DrawnNumberStyle,
+): PlacedNumberChange[] {
+  return numbersAreAutomatic(previous) && !numbersAreAutomatic(next)
+    ? getNumberRemovals(list)
+    : getNumberChangesForStyle(list, previous, next);
+}
+
+/** Whether a paste can change numbers (see getNumberChangesForPaste). */
+export function pasteChangesNumbers(
+  previous: DrawnNumberStyle,
+  next: DrawnNumberStyle,
+) {
+  return (
+    styleChangesNumbers(previous, next) ||
+    (numbersAreAutomatic(previous) && !numbersAreAutomatic(next))
+  );
+}
+
 // The notes that store a number, those in alternate lines too.
 function getNumberedNotes(list: BarList) {
   return withAlternateLines(list).flatMap(({ elements }) =>

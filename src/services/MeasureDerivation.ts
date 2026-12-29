@@ -8,7 +8,6 @@ import {
 } from '@/models/Bar';
 import type { NoteElement, ScoreElement } from '@/models/Element';
 import { ElementType } from '@/models/Element';
-import { COUNTED_NUMBER } from '@/models/Neumes';
 import type { PageSetup } from '@/models/PageSetup';
 import { isSectionMarker } from '@/utils/runningMarkers';
 
@@ -750,12 +749,9 @@ function deriveNumbered(
   const numbers: { index: number; beats: number }[] = [];
   for (let index = section.first; index < section.end; index++) {
     const element = elements[index];
-    if (
-      isNote(element) &&
-      element.measureNumber != null &&
-      element.measureNumber !== COUNTED_NUMBER
-    ) {
-      numbers.push({ index, beats: measureNumberBeats[element.measureNumber] });
+    const number = isNote(element) ? element.typedMeasureNumber : null;
+    if (number != null) {
+      numbers.push({ index, beats: measureNumberBeats[number] });
     }
   }
 

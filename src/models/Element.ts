@@ -7,11 +7,11 @@ import type {
   MeasureNumber,
   Neume,
   NoteIndicator,
+  StoredMeasureNumber,
   TimeNeume,
 } from '@/models/Neumes';
-import type { StoredMeasureNumber } from '@/models/Neumes';
-import { COUNTED_NUMBER } from '@/models/Neumes';
 import {
+  COUNTED_NUMBER,
   ModeSign,
   Note,
   QuantitativeNeume,
@@ -698,12 +698,16 @@ export class NoteElement extends FootnoteAnchorElement {
   public computedMeasureNumberReservedShift: number = 0;
   public computedMeasureNumberReservedRise: number = 0;
 
-  public get drawnMeasureNumber(): MeasureNumber | null {
-    if (this.computedMeasureNumber !== undefined) {
-      return this.computedMeasureNumber;
-    }
-    // Without a style there is nothing to count.
+  /** The number typed on the note, if any. A counted one has no value. */
+  public get typedMeasureNumber(): MeasureNumber | null {
     return this.measureNumber === COUNTED_NUMBER ? null : this.measureNumber;
+  }
+
+  public get drawnMeasureNumber(): MeasureNumber | null {
+    // Without a style there is nothing to count.
+    return this.computedMeasureNumber === undefined
+      ? this.typedMeasureNumber
+      : this.computedMeasureNumber;
   }
   public computedMeasureBarLeft: MeasureBar | null = null;
   public computedMeasureBarRight: MeasureBar | null = null;

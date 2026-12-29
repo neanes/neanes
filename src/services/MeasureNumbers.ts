@@ -5,7 +5,7 @@ import { COUNTED_NUMBER } from '@/models/Neumes';
 import type { PageSetup } from '@/models/PageSetup';
 
 import type { BarList } from './BarEditing';
-import { isMeasureEdge, isNote } from './BarEditing';
+import { isMeasureEdge, isNote, withAlternateLines } from './BarEditing';
 import type { Beats, ElementBeatCount } from './BeatCounting';
 import { beatsBetween, countBeats } from './BeatCounting';
 import type { BarStyle, Measure, MeasureDerivation } from './MeasureDerivation';
@@ -78,11 +78,6 @@ export function numbersAreAutomatic(
   );
 }
 
-/** The number typed on a note, if any. A counted one has no value. */
-export function getTypedNumber({ measureNumber }: NoteElement) {
-  return measureNumber === COUNTED_NUMBER ? null : measureNumber;
-}
-
 /** The number for a count of beats, if it is a whole 2 to 12. */
 export function getNumberForBeats(beats: Beats) {
   return beats == null ? null : (beatsToNumber.get(beats) ?? null);
@@ -115,8 +110,8 @@ function isNumberedAutomatically(
   }
 }
 
-/** Whether a note of the measure has a typed number. */
-function hasTypedNumber(elements: readonly ScoreElement[], measure: Measure) {
+/** Whether a note of the measure stores a number, typed or counted. */
+function hasStoredNumber(elements: readonly ScoreElement[], measure: Measure) {
   const { first, last } = getNumberRange(measure);
   for (let index = first; index <= last; index++) {
     const element = elements[index];
@@ -193,9 +188,8 @@ export function getDrawnMeasureNumbers(
     }
     for (let index = from; index < to; index++) {
       const element = elements[index];
-      const number = isNote(element) ? getTypedNumber(element) : null;
-      if (number != null) {
-        drawn.set(element as NoteElement, number);
+      if (isNote(element) && element.typedMeasureNumber != null) {
+        drawn.set(element, element.typedMeasureNumber);
       }
     }
     return drawn;
@@ -274,77 +268,58 @@ export function styleChangesNumbers(
 }
 
 /**
- * What a style change does to the numbers of a list: counted ones are kept
- * when counting stops (see getCountedMeasureNumbers), hidden ones that the
- * new style would draw go (see getHiddenNumberRemovals), and the others lose
- * their value when counting starts (see getNumbersToCount).
+ * What a style change does to the numbers of a list and its alternate lines:
+ *
+ * - Hidden numbers that the new style would draw go. Where numbers start
+ *   measures in the new style as well, its own option says whether they are
+ *   drawn.
+ * - When counting starts, the others lose their value. They would draw their
+ *   measure's count anyway, and a value from before would be wrong once the
+ *   bars change.
+ * - When counting stops, the numbers drawn are kept (see
+ *   getCountedMeasureNumbers).
  */
 export function getNumberChangesForStyle(
   list: BarList,
   previous: DrawnNumberStyle,
   next: BarStyle,
 ): PlacedNumberChange[] {
-  return [
-    ...getCountedMeasureNumbers(list, previous, next),
-    ...getHiddenNumberRemovals(list, previous, next),
-    ...getNumbersToCount(list, previous, next),
-  ];
+  if (showsHiddenNumbers(previous, next)) {
+    return getNumberRemovals(list);
+  }
+  if (startsCounting(previous, next)) {
+    return getNumbersToCount(list);
+  }
+  return getCountedMeasureNumbers(list, previous, next);
 }
 
-/**
- * The typed numbers that become counted when a style change starts counting
- * them. They would draw their measure's count anyway, and a value from before
- * would be wrong once the bars change. Covers the alternate lines too.
- */
-function getNumbersToCount(
-  { elements }: BarList,
-  previous: MeasureNumberStyle,
-  next: BarStyle,
-): PlacedNumberChange[] {
-  if (!startsCounting(previous, next) || numbersAreHidden(previous)) {
-    return [];
-  }
-  return elements.filter(isNote).flatMap((note) => [
-    ...(note.measureNumber == null || note.measureNumber === COUNTED_NUMBER
-      ? []
-      : [
-          {
-            note,
-            measureNumber: COUNTED_NUMBER,
-            offsetX: note.measureNumberOffsetX,
-            offsetY: note.measureNumberOffsetY,
-          } as const,
-        ]),
-    ...note.alternateLines.flatMap((line) =>
-      getNumbersToCount(line, previous, next),
-    ),
-  ]);
+// The notes that store a number, those in alternate lines too.
+function getNumberedNotes(list: BarList) {
+  return withAlternateLines(list).flatMap(({ elements }) =>
+    elements.filter(isNote).filter((note) => note.measureNumber != null),
+  );
 }
 
-/**
- * The numbers that a style change would draw although they were hidden (see
- * numbersAreHidden), which go. Covers the alternate lines of the notes too.
- * Where numbers start measures in the new style as well, its own option says
- * whether they are drawn.
- */
-function getHiddenNumberRemovals(
-  { elements }: BarList,
-  previous: MeasureNumberStyle,
-  next: BarStyle,
-): PlacedNumberChange[] {
-  if (!showsHiddenNumbers(previous, next)) {
-    return [];
-  }
-  return elements
-    .filter(isNote)
-    .flatMap((note) => [
-      ...(note.measureNumber == null
-        ? []
-        : [{ note, measureNumber: null, offsetX: null, offsetY: null }]),
-      ...note.alternateLines.flatMap((line) =>
-        getHiddenNumberRemovals(line, previous, next),
-      ),
-    ]);
+// Removes every stored number, with its offsets.
+function getNumberRemovals(list: BarList): PlacedNumberChange[] {
+  return getNumberedNotes(list).map((note) => ({
+    note,
+    measureNumber: null,
+    offsetX: null,
+    offsetY: null,
+  }));
+}
+
+// Makes every typed number counted, where it is.
+function getNumbersToCount(list: BarList): PlacedNumberChange[] {
+  return getNumberedNotes(list)
+    .filter((note) => note.typedMeasureNumber != null)
+    .map((note) => ({
+      note,
+      measureNumber: COUNTED_NUMBER,
+      offsetX: note.measureNumberOffsetX,
+      offsetY: note.measureNumberOffsetY,
+    }));
 }
 
 /**
@@ -358,25 +333,26 @@ function getHiddenNumberRemovals(
  *   keeps its offsets.
  * - Otherwise (Bars Only) every drawn number is written where it is drawn.
  *
- * Automatic numbers are not kept: nothing on the notes asks for them. Every
- * other stored number is removed with its offsets, which is all of them where
- * numbers are automatic: it draws nothing while counted, and would draw or
- * start a measure once typed. Covers the
- * alternate lines of the notes too. Derives each list that can draw a number
- * once, so call it only when counting stops; the change lays out the score
- * again anyway.
+ * Every other stored number is removed with its offsets: it draws nothing
+ * while counted, and would draw or start a measure once typed. Where numbers
+ * are automatic, that is all of them, and the automatic ones are not kept:
+ * nothing on the notes asks for them. Covers the alternate lines of the notes
+ * too. Derives each list that can draw a number once, so call it only when
+ * counting stops; the change lays out the score again anyway.
  */
 export function getCountedMeasureNumbers(
   list: BarList,
   previous: DrawnNumberStyle,
   next: BarStyle,
 ): PlacedNumberChange[] {
-  const result: PlacedNumberChange[] = [];
   if (!stopsCounting(previous, next)) {
-    return result;
+    return [];
   }
+  if (numbersAreAutomatic(previous)) {
+    return getNumberRemovals(list);
+  }
+  const result: PlacedNumberChange[] = [];
   const startsMeasures = numbersStartMeasures(next);
-  const automatic = numbersAreAutomatic(previous);
 
   const visit = (visited: BarList) => {
     const { elements } = visited;
@@ -391,13 +367,7 @@ export function getCountedMeasureNumbers(
       }
     }
 
-    if (typed && automatic) {
-      for (const element of elements) {
-        if (isNote(element) && element.measureNumber != null) {
-          write(element, null, null, null);
-        }
-      }
-    } else if (typed) {
+    if (typed) {
       // Beat counting identifies elements by index.
       elements.forEach((element, index) => (element.index = index));
       const counts = countBeats(elements);
@@ -462,7 +432,7 @@ function getDrawnTargets(
 }
 
 // Each counted measure's number, on its first note (see
-// getCountedMeasureNumbers), when one of its notes has a typed one.
+// getCountedMeasureNumbers), when one of its notes stores one.
 function getMeasureStartNumbers(
   elements: readonly ScoreElement[],
   derivation: MeasureDerivation,
@@ -474,7 +444,7 @@ function getMeasureStartNumbers(
       continue;
     }
     const first = findFirstNote(elements, measure);
-    if (first == null || !hasTypedNumber(elements, measure)) {
+    if (first == null || !hasStoredNumber(elements, measure)) {
       continue;
     }
     // The beats from where the number starts its measure. A measure that starts

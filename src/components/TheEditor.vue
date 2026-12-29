@@ -6221,6 +6221,23 @@ function onPasteScoreElementsEdit(includeLyrics: boolean) {
               );
             }
             break;
+          case ElementType.ImageBox:
+            if (
+              !shallowEquals(
+                (currentElement as ImageBoxElement).getClipboardProperties(),
+                (clipboardElement as ImageBoxElement).getClipboardProperties(),
+              )
+            ) {
+              commands.push(
+                imageBoxCommandFactory.create('update-properties', {
+                  target: currentElement as ImageBoxElement,
+                  newValues: (
+                    clipboardElement as ImageBoxElement
+                  ).getClipboardProperties(),
+                }),
+              );
+            }
+            break;
           case ElementType.RichTextBox:
             if (
               !shallowEquals(

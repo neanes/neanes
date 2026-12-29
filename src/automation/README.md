@@ -147,8 +147,13 @@ measure whose beats are drawn if they are a whole 2 to 12.
 
 In Karas, the page setup field `barAutomaticNumbers` (`Off`, `MoreThanFour` or
 `OtherThanFour`) also draws the count of unusual measures on their first note.
-These numbers are only drawn: notes do not report them as `measureNumber`. A
-`measureNumber` on any note of a measure replaces its automatic number.
+These numbers are only drawn: notes do not report them as `measureNumber`.
+While they are on, a stored `measureNumber` draws nothing and can only be
+cleared. Turning them off draws the stored ones again; changing to another bar
+style removes them.
+
+In Karas a `measureNumber` is stored as `Counted`, whatever number is given:
+the note draws the beats of its measure. The other styles reject `Counted`.
 
 Layout moves a drawn number left when it would touch its own neume or marks,
 except in Melkite RTL scores. Setting `measureNumberOffsetX` or

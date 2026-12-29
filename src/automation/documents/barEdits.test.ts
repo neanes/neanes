@@ -10,13 +10,14 @@ import {
 import { elementSearchShape } from '@/automation/contracts/elementSearchSchema';
 import type { Bar } from '@/models/Bar';
 import {
+  BarAutomaticNumbers,
   BarRole,
   BarStylePreset,
   createBar,
   measureNumberBeats,
 } from '@/models/Bar';
 import type { NoteElement } from '@/models/Element';
-import { MeasureBar, MeasureNumber } from '@/models/Neumes';
+import { COUNTED_NUMBER, MeasureBar, MeasureNumber } from '@/models/Neumes';
 import { Workspace } from '@/models/Workspace';
 import { applyBarStylePreset } from '@/services/BarStyles';
 
@@ -393,6 +394,25 @@ describe('MCP bar edits', () => {
     expect(
       notes().findIndex((note) => note.barAfter?.role === BarRole.MeasureEdge),
     ).toBe(measureNumberBeats[number] - 1);
+  });
+
+  it('stores a number as Counted where numbers are counted', () => {
+    const { workspace, notes, update } = document(['Ison', 'Ison']);
+    const { pageSetup } = workspace.score;
+    expect(() => update(0, { measureNumber: 'Counted' })).toThrow(
+      'needs the Karas style',
+    );
+
+    pageSetup.barStylePreset = BarStylePreset.Karas;
+    update(0, { measureNumber: 'Five' });
+    expect(notes()[0].measureNumber).toBe(COUNTED_NUMBER);
+
+    pageSetup.barAutomaticNumbers = BarAutomaticNumbers.OtherThanFour;
+    expect(() => update(1, { measureNumber: 'Counted' })).toThrow(
+      'Beat numbers are automatic',
+    );
+    update(0, { measureNumber: null });
+    expect(notes()[0].measureNumber).toBeNull();
   });
 
   it('marks a bar placed on the martyria after it', () => {

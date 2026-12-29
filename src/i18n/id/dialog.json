@@ -395,7 +395,7 @@
     "barSidesBoth": "Kedua sisi birama",
     "barPrintBeatNumbers": "Cetak angka ketukan",
     "barAutomaticNumbers": "Angka ketukan otomatis",
-    "barAutomaticNumbersDescription": "Angka ditempatkan pada neume pertama birama, kecuali Anda sudah menambahkan angka pada birama itu. Birama satu ketukan tidak pernah diberi angka.",
+    "barAutomaticNumbersDescription": "Jika aktif, Neanes menentukan letak angka: pada neume pertama birama-birama ini. Angka yang Anda tambahkan sendiri disembunyikan. Birama satu ketukan tidak pernah diberi angka.",
     "barAutomaticNumbersOff": "Nonaktif",
     "barAutomaticNumbersMoreThanFour": "Lebih dari 4 ketukan",
     "barAutomaticNumbersOtherThanFour": "Selain 4 ketukan",

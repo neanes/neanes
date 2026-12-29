@@ -13,12 +13,20 @@ import {
 } from '@/models/Bar';
 import type { ScoreElement } from '@/models/Element';
 import type { MeasureBar } from '@/models/Neumes';
+import { COUNTED_NUMBER } from '@/models/Neumes';
 import type { BarList } from '@/services/BarEditing';
 import { applyBarChanges, holdsBars, withRole } from '@/services/BarEditing';
 import { getRemovalChanges } from '@/services/elementRemoval';
 import type { BarStyle } from '@/services/MeasureDerivation';
-import { subdivisionBarsAreAllowed } from '@/services/MeasureDerivation';
-import type { MeasureNumberStyle } from '@/services/MeasureNumbers';
+import {
+  beatNumbersAreCounted,
+  subdivisionBarsAreAllowed,
+} from '@/services/MeasureDerivation';
+import type {
+  DrawnNumberStyle,
+  MeasureNumberStyle,
+} from '@/services/MeasureNumbers';
+import { numbersAreAutomatic } from '@/services/MeasureNumbers';
 
 // A Glyph can be set only in Bars Only, as in the editor, and must be one for
 // the bar's role. The names are those of the fields, for the message.
@@ -157,6 +165,32 @@ export function applyBarProperties(
     for (const field of keys) {
       delete update[slot + field];
     }
+  }
+}
+
+/**
+ * Makes a measureNumber in a property update fit the style, as the editor
+ * does: where numbers are counted it has no value of its own, and where they
+ * are automatic none can be added.
+ */
+export function settleMeasureNumber(
+  update: Record<string, unknown>,
+  style: DrawnNumberStyle,
+) {
+  if (update.measureNumber == null) {
+    return;
+  }
+  if (numbersAreAutomatic(style)) {
+    throw new Error(
+      'INVALID_ELEMENT_EDIT: Beat numbers are automatic; set barAutomaticNumbers to Off to add a measureNumber.',
+    );
+  }
+  if (beatNumbersAreCounted(style)) {
+    update.measureNumber = COUNTED_NUMBER;
+  } else if (update.measureNumber === COUNTED_NUMBER) {
+    throw new Error(
+      'INVALID_ELEMENT_EDIT: measureNumber Counted needs the Karas style; use a number from Two to Twelve.',
+    );
   }
 }
 

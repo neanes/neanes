@@ -83,7 +83,12 @@ import {
   type ElementEditBatch,
   elementEditPropertySchemas,
 } from '../contracts/elementEditSchema';
-import { applyBarProperties, removalBarEdits, setStartBar } from './barEdits';
+import {
+  applyBarProperties,
+  removalBarEdits,
+  setStartBar,
+  settleMeasureNumber,
+} from './barEdits';
 import type { ElementDiscovery } from './elementDiscovery';
 import {
   childCollections,
@@ -444,6 +449,7 @@ export function planElementEdits(
     }
     // Bar fields edit one Bar value per slot (barAfter, barInside).
     applyBarProperties(element, update, workspace.score.pageSetup);
+    settleMeasureNumber(update, workspace.score.pageSetup);
     // Apply setters in model-schema order, regardless of JSON key order.
     for (const key of Object.keys(schema.shape)) {
       if (Object.hasOwn(update, key)) {

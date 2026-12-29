@@ -32,7 +32,7 @@ import {
 import { getRemovalChanges } from './elementRemoval';
 import { CommandFactory } from './history/CommandService';
 import { getWarningAnchors } from './MeasureFeedback';
-import { getNextMeasureNumber } from './MeasureNumbers';
+import { getNextMeasureNumber, getTypedNumber } from './MeasureNumbers';
 import type { MeasureFix, NumberedMeasureEdit } from './NumberedMeasures';
 import {
   deleteNumberedBar,
@@ -184,9 +184,9 @@ function document(elements: ScoreElement[]) {
       barText(list.startBar) +
       raw()
         .map((element) => {
-          const { measureNumber, barInside } = element as NoteElement;
-          const number =
-            measureNumber == null ? '' : getBeatNumberText(measureNumber);
+          const { barInside } = element as NoteElement;
+          const typed = getTypedNumber(element as NoteElement);
+          const number = typed == null ? '' : getBeatNumberText(typed);
           const inside =
             element instanceof NoteElement ? barText(barInside) : '';
           const letter = element instanceof NoteElement ? 'x' : 'm';
@@ -784,10 +784,10 @@ describe('fitPastedMeasures', () => {
   };
   const textOf = (elements: NoteElement[]) =>
     elements
-      .map(
-        ({ measureNumber, barAfter }) =>
-          `${measureNumber === null ? '' : getBeatNumberText(measureNumber)}x${barText(barAfter)}`,
-      )
+      .map((note) => {
+        const typed = getTypedNumber(note);
+        return `${typed === null ? '' : getBeatNumberText(typed)}x${barText(note.barAfter)}`;
+      })
       .join(' ');
 
   it('keeps whole measures outside others', () => {

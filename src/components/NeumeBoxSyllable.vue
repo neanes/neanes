@@ -178,7 +178,7 @@ import {
 } from '@/services/BeatNumbers';
 import { fontService } from '@/services/FontService';
 import type { Measure } from '@/services/MeasureDerivation';
-import { numbersAreHidden } from '@/services/MeasureNumbers';
+import { getTypedNumber, numbersAreHidden } from '@/services/MeasureNumbers';
 import type { MeasureFix } from '@/services/NumberedMeasures';
 import { withZoom } from '@/utils/withZoom';
 
@@ -294,7 +294,7 @@ const hasMeasureNumber = computed(() => props.note.drawnMeasureNumber != null);
 // Where the style does not print numbers, the editor still shows them.
 const unprintedNumber = computed(() =>
   props.editing && numbersAreHidden(props.pageSetup)
-    ? props.note.measureNumber
+    ? getTypedNumber(props.note)
     : null,
 );
 const shownNumber = computed(

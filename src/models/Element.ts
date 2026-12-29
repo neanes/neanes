@@ -9,6 +9,8 @@ import type {
   NoteIndicator,
   TimeNeume,
 } from '@/models/Neumes';
+import type { StoredMeasureNumber } from '@/models/Neumes';
+import { COUNTED_NUMBER } from '@/models/Neumes';
 import {
   ModeSign,
   Note,
@@ -219,7 +221,7 @@ export abstract class FootnoteAnchorElement extends ScoreElement {
 export class NoteElement extends FootnoteAnchorElement {
   public readonly elementType: ElementType = ElementType.Note;
   public keepWithNext: boolean = false;
-  public measureNumber: MeasureNumber | null = null;
+  public measureNumber: StoredMeasureNumber | null = null;
   public tie: Tie | null = null;
   public noteIndicator: boolean = false;
   public ison: Ison | null = null;
@@ -696,10 +698,12 @@ export class NoteElement extends FootnoteAnchorElement {
   public computedMeasureNumberReservedShift: number = 0;
   public computedMeasureNumberReservedRise: number = 0;
 
-  public get drawnMeasureNumber() {
-    return this.computedMeasureNumber === undefined
-      ? this.measureNumber
-      : this.computedMeasureNumber;
+  public get drawnMeasureNumber(): MeasureNumber | null {
+    if (this.computedMeasureNumber !== undefined) {
+      return this.computedMeasureNumber;
+    }
+    // Without a style there is nothing to count.
+    return this.measureNumber === COUNTED_NUMBER ? null : this.measureNumber;
   }
   public computedMeasureBarLeft: MeasureBar | null = null;
   public computedMeasureBarRight: MeasureBar | null = null;

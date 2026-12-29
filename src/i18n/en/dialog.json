@@ -395,7 +395,7 @@
     "barSidesBoth": "Both sides of a measure",
     "barPrintBeatNumbers": "Print beat numbers",
     "barAutomaticNumbers": "Automatic beat numbers",
-    "barAutomaticNumbersDescription": "The number goes on the first neume of the measure, unless you added one to the measure yourself. Measures of one beat are never numbered.",
+    "barAutomaticNumbersDescription": "When on, Neanes chooses where numbers go: on the first neume of these measures. Numbers you added yourself are hidden. Measures of one beat are never numbered.",
     "barAutomaticNumbersOff": "Off",
     "barAutomaticNumbersMoreThanFour": "More than 4 beats",
     "barAutomaticNumbersOtherThanFour": "Other than 4 beats",

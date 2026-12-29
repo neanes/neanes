@@ -194,7 +194,7 @@ import {
   getLyricsTop,
   includeLyricsInLineHeight,
 } from './LyricsLayout';
-import { numbersAreHidden } from './MeasureNumbers';
+import { getTypedNumber, numbersAreHidden } from './MeasureNumbers';
 import type { MelismaSyllables } from './MelismaHelperGreek';
 import { MelismaHelperGreek } from './MelismaHelperGreek';
 import { buildContentPages } from './rendering/buildContentPages';
@@ -8822,7 +8822,7 @@ export class LayoutService {
 
     const drawn = note.drawnMeasureNumber;
     const number =
-      drawn ?? (numbersAreHidden(pageSetup) ? note.measureNumber : null);
+      drawn ?? (numbersAreHidden(pageSetup) ? getTypedNumber(note) : null);
     if (number == null) {
       return;
     }

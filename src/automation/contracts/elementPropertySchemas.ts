@@ -148,10 +148,10 @@ export const elementPropertySchemas = {
       ),
     acceptsLyrics: z.enum(AcceptsLyricsOption),
     measureNumber: z
-      .enum(Neumes.MeasureNumber)
+      .enum([...Object.values(Neumes.MeasureNumber), Neumes.COUNTED_NUMBER])
       .optional()
       .describe(
-        'Beat count. With page setup barStylePreset SimonosPetras it starts a measure of that many beats here, and Neanes adds its bars. Removing this note moves it to the next note. With Karas any value draws the counted beats of the measure the note starts in, replacing its automatic one. With the None preset it is drawn as typed.',
+        'Beat count. With page setup barStylePreset SimonosPetras it starts a measure of that many beats here, and Neanes adds its bars. Removing this note moves it to the next note. With Karas use Counted, which draws the beats of the measure the note starts in; any other value is stored as Counted. While barAutomaticNumbers is not Off, stored numbers are not drawn and only null can be set. With the None preset it is drawn as typed.',
       ),
     measureNumberOffsetX: z.number().optional(),
     measureNumberOffsetY: z.number().optional(),

@@ -1,3 +1,7 @@
+import {
+  createMartyriaElementFromSign,
+  createTempoElementFromSign,
+} from '@/ckeditor-plugins/musicsign/musicsigndata';
 import type {
   MartyriaElement,
   ModeKeyElement,
@@ -27,6 +31,7 @@ import {
   ScaleNote,
 } from '@/models/Scales';
 import { getLastEmbeddedModeKey } from '@/utils/richTextModeKeys';
+import { getMusicSigns } from '@/utils/richTextMusicSigns';
 
 import { LayoutService } from '../LayoutService';
 
@@ -171,6 +176,8 @@ export class AnalysisService {
           if (modeKey != null) {
             this.handleModeKey(modeKey, workspace);
           }
+
+          this.handleMusicSigns(richTextBox, workspace);
         }
       } else if (element.elementType === ElementType.Martyria) {
         this.handleMartyria(element as MartyriaElement, workspace);
@@ -1050,6 +1057,23 @@ export class AnalysisService {
       tempoNode.elementIndex = martyriaElement.index;
       tempoNode.bpm = martyriaElement.bpm || tempoToBpmMap.get(tempo)!;
       workspace.nodes.push(tempoNode);
+    }
+  }
+
+  private static handleMusicSigns(
+    richTextBox: Readonly<RichTextBoxElement>,
+    workspace: AnalysisWorkspace,
+  ) {
+    for (const { sign, resolved } of getMusicSigns(richTextBox)) {
+      if (sign.kind === 'tempo') {
+        const tempo = createTempoElementFromSign(sign);
+        tempo.index = richTextBox.index;
+        this.handleTempo(tempo, workspace);
+      } else {
+        const martyria = createMartyriaElementFromSign(sign, resolved);
+        martyria.index = richTextBox.index;
+        this.handleMartyria(martyria, workspace);
+      }
     }
   }
 

@@ -28,6 +28,7 @@ import type {
   ModeKeyNode,
   NoteAtomNode,
   RestNode,
+  TempoNode,
 } from '../audio/AnalysisService';
 import { AnalysisService, NodeType } from '../audio/AnalysisService';
 import type { MusicXmlStepType } from './MusicXmlModel';
@@ -433,6 +434,7 @@ export class MusicXmlExporter {
             : getLastEmbeddedModeKey(richTextElement);
 
           if (!richTextElement.modeChange && embeddedModeKey == null) {
+            this.handleMusicSigns(nodeGroup, currentMeasure, workspace);
             break;
           }
 
@@ -495,6 +497,15 @@ export class MusicXmlExporter {
               workspace,
             );
           }
+
+          // The key's own nodes end with its tempo.
+          this.handleMusicSigns(
+            nodeGroup.slice(
+              nodeGroup.findIndex((x) => x.nodeType === NodeType.TempoNode) + 1,
+            ),
+            currentMeasure,
+            workspace,
+          );
 
           break;
         }
@@ -1101,6 +1112,23 @@ export class MusicXmlExporter {
     }
 
     return 0;
+  }
+
+  /** The fthoras and tempos of the martyrias and tempos in a text box. */
+  handleMusicSigns(
+    nodes: readonly AnalysisNode[],
+    measure: MusicXmlMeasure,
+    workspace: MusicXmlExporterWorkspace,
+  ) {
+    for (const node of nodes) {
+      if (node.nodeType === NodeType.FthoraNode) {
+        this.handleFthora(node as FthoraNode, workspace);
+      } else if (node.nodeType === NodeType.TempoNode) {
+        const sound = new MusicXmlSound();
+        sound.tempo = (node as TempoNode).bpm;
+        measure.contents.push(sound);
+      }
+    }
   }
 
   handleFthora(node: FthoraNode, workspace: MusicXmlExporterWorkspace) {

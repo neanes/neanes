@@ -40,6 +40,7 @@
       :metadata="currentRichText.metadata"
       :footnote-body="footnoteBodyElements.has(currentRichText.box)"
       :footnote-markers="currentRichText.box.footnoteMarkers"
+      :resolved-music-signs="currentRichText.box.resolvedMusicSigns"
       :page-setup="workspace.score.pageSetup"
       :paragraph-styles="workspace.score.paragraphStyles"
       :initial-martyria-styles="workspace.score.initialMartyriaStyles"

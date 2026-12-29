@@ -134,6 +134,7 @@ export class TextBoxMeasurementCache {
               Object.keys(box.footnoteMarkers)
                 .sort()
                 .map((id) => [id, box.footnoteMarkers[id].width]),
+              box.resolvedMusicSigns,
             ]
           : null,
       ]);

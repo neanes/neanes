@@ -6,6 +6,7 @@ import {
   type RichTextBoxContentKey,
   type RichTextBoxElement,
 } from '@/models/Element';
+import { applyHtmlEdits, openingTagHtml } from '@/utils/htmlEdits';
 
 export const FOOTNOTE_CLASS = 'neanes-footnote';
 export const FOOTNOTE_ATTRIBUTE = 'data-footnote-id';
@@ -95,23 +96,7 @@ export function removeRichTextFootnotes(
     },
   });
   parser.end(html);
-  return applyEdits(html, removals);
-}
-
-// Replaces each [start, end) range of `html` with its text. Ranges are in
-// document order and do not overlap.
-export function applyEdits(
-  html: string,
-  edits: readonly { start: number; end: number; text?: string }[],
-) {
-  const parts: string[] = [];
-  let start = 0;
-  for (const edit of edits) {
-    parts.push(html.slice(start, edit.start), edit.text ?? '');
-    start = edit.end;
-  }
-  parts.push(html.slice(start));
-  return parts.join('');
+  return applyHtmlEdits(html, removals);
 }
 
 export function activeRichTextContentKeys(
@@ -157,22 +142,17 @@ export function rewriteRichTextFootnoteIds(
           replacements.push({
             start: parser.startIndex,
             end: parser.endIndex + 1,
-            text: `<span ${Object.entries({
+            text: openingTagHtml('span', {
               ...attributes,
               [FOOTNOTE_ATTRIBUTE]: id,
-            })
-              .map(
-                ([key, value]) =>
-                  `${key}="${value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}"`,
-              )
-              .join(' ')}>`,
+            }),
           });
         }
       }
     },
   });
   parser.end(html);
-  return applyEdits(html, replacements);
+  return applyHtmlEdits(html, replacements);
 }
 
 export function remapRichTextBoxFootnotes(
@@ -205,7 +185,7 @@ export function removeRichTextFootnoteFillers(html: string) {
     },
   });
   parser.end(html);
-  return applyEdits(html, removals);
+  return applyHtmlEdits(html, removals);
 }
 
 export function richTextFootnoteHtml(id: string) {

@@ -1,16 +1,26 @@
 import { Parser } from 'htmlparser2';
 
-import type { RichTextBoxElement } from '@/models/Element';
+import type {
+  RichTextBoxContentKey,
+  RichTextBoxElement,
+} from '@/models/Element';
 import { BUILT_IN_PARAGRAPH_STYLE_IDS } from '@/models/ParagraphStyle';
-import { applyEdits, richTextFootnoteIds } from '@/services/RichTextFootnotes';
+import { hasHiddenRichTextFootnotes } from '@/services/RichTextFootnotes';
 import { isAlignmentOverrideValue } from '@/utils/alignmentOverride';
-import { escapeHtmlAttribute } from '@/utils/escapeHtmlAttribute';
+import { applyHtmlEdits, openingTagHtml } from '@/utils/htmlEdits';
 import { richTextParagraphStyleClassName } from '@/utils/richTextParagraphStyleClasses';
 
 type MultipanelContent = Pick<
   RichTextBoxElement,
   'multipanel' | 'content' | 'contentLeft' | 'contentCenter' | 'contentRight'
 >;
+
+// The panels the text moves between when Multipanel changes to `multipanel`.
+export function getMultipanelMove(multipanel: boolean) {
+  return multipanel
+    ? ({ source: 'content', destination: 'contentCenter' } as const)
+    : ({ source: 'contentCenter', destination: 'content' } as const);
+}
 
 // Turning Multipanel on moves the text to the center panel, and turning it off
 // moves it back. The text is moved, not copied, since a footnote reference may
@@ -19,30 +29,33 @@ type MultipanelContent = Pick<
 export function getMultipanelChange(
   box: MultipanelContent,
 ): Partial<RichTextBoxElement> {
+  const { source, destination } = getMultipanelMove(box.multipanel);
   if (!box.multipanel) {
-    return { content: box.contentCenter, contentCenter: '' };
+    return { [destination]: box[source], [source]: '' };
   }
 
   const className = richTextParagraphStyleClassName(
     BUILT_IN_PARAGRAPH_STYLE_IDS.DefaultText,
   );
   return {
-    content: '',
+    [source]: '',
     contentLeft: box.contentLeft || `<p class="${className}"></p>`,
-    contentCenter: centerParagraphs(box.content),
+    [destination]: centerParagraphs(box[source]),
     contentRight:
       box.contentRight ||
       `<p class="${className}" style="text-align:right;"></p>`,
   };
 }
 
-// Turning Multipanel off would hide these references.
-export function hasSidePanelFootnotes(
-  box: Pick<RichTextBoxElement, 'contentLeft' | 'contentRight'>,
+// Whether turning Multipanel off would hide a panel that holds a reference.
+export function wouldHideFootnotesWithoutMultipanel(
+  element: Pick<
+    RichTextBoxElement,
+    'multipanel' | 'inline' | RichTextBoxContentKey
+  >,
 ) {
-  return [box.contentLeft, box.contentRight].some(
-    (html) => richTextFootnoteIds(html).length > 0,
-  );
+  const box = { ...element, multipanel: false };
+  return hasHiddenRichTextFootnotes({ ...box, ...getMultipanelChange(box) });
 }
 
 // Centers the top-level paragraphs that have no alignment of their own. Content
@@ -64,9 +77,7 @@ function centerParagraphs(html: string) {
         edits.push({
           start: parser.startIndex,
           end: parser.endIndex + 1,
-          text: `<p${Object.entries(centered)
-            .map(([key, value]) => ` ${key}="${escapeHtmlAttribute(value)}"`)
-            .join('')}>`,
+          text: openingTagHtml('p', centered),
         });
       }
       depth++;
@@ -76,5 +87,5 @@ function centerParagraphs(html: string) {
     },
   });
   parser.end(html);
-  return applyEdits(html, edits);
+  return applyHtmlEdits(html, edits);
 }

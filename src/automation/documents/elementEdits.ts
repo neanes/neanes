@@ -77,7 +77,10 @@ import {
   richTextFootnoteIds,
 } from '@/services/RichTextFootnotes';
 import { deepEquals } from '@/utils/deepEquals';
-import { getMultipanelChange } from '@/utils/richTextMultipanel';
+import {
+  getMultipanelChange,
+  getMultipanelMove,
+} from '@/utils/richTextMultipanel';
 
 import {
   type ElementDefinition,
@@ -441,9 +444,7 @@ export function planElementEdits(
       typeof update.multipanel === 'boolean' &&
       update.multipanel !== element.multipanel
     ) {
-      const [source, destination] = update.multipanel
-        ? (['content', 'contentCenter'] as const)
-        : (['contentCenter', 'content'] as const);
+      const { source, destination } = getMultipanelMove(update.multipanel);
       const box = { ...element, ...update };
       // Text already in the destination stays when there is nothing to move.
       if (!Object.hasOwn(update, destination) && box[source] !== '') {

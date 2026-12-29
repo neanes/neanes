@@ -5,7 +5,7 @@ import { richTextFootnoteHtml } from '@/services/RichTextFootnotes';
 
 import {
   getMultipanelChange,
-  hasSidePanelFootnotes,
+  wouldHideFootnotesWithoutMultipanel,
 } from './richTextMultipanel';
 
 function boxWith(values: Partial<RichTextBoxElement>) {
@@ -99,7 +99,7 @@ describe('getMultipanelChange', () => {
   });
 });
 
-describe('hasSidePanelFootnotes', () => {
+describe('wouldHideFootnotesWithoutMultipanel', () => {
   const html = `<p>A${richTextFootnoteHtml('00000000-0000-4000-8000-000000000001')}</p>`;
 
   it.each([
@@ -107,6 +107,10 @@ describe('hasSidePanelFootnotes', () => {
     ['contentCenter', false],
     ['contentRight', true],
   ])('checks a footnote in %s', (key, expected) => {
-    expect(hasSidePanelFootnotes(boxWith({ [key]: html }))).toBe(expected);
+    expect(
+      wouldHideFootnotesWithoutMultipanel(
+        boxWith({ multipanel: true, [key]: html }),
+      ),
+    ).toBe(expected);
   });
 });

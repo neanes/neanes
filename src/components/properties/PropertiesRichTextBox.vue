@@ -444,7 +444,7 @@ import {
 import { Scale, ScaleNote } from '@/models/Scales';
 import { elementFootnoteIds } from '@/services/FootnoteService';
 import { fraction1FormatOptions } from '@/utils/numberFormatOptions';
-import { hasSidePanelFootnotes } from '@/utils/richTextMultipanel';
+import { wouldHideFootnotesWithoutMultipanel } from '@/utils/richTextMultipanel';
 import { Unit } from '@/utils/Unit';
 
 import PropertiesRichTextStyle from './PropertiesRichTextStyle.vue';
@@ -548,7 +548,9 @@ const hasFootnotes = computed(
 );
 
 const multipanelLocked = computed(
-  () => props.element.multipanel && hasSidePanelFootnotes(props.element),
+  () =>
+    props.element.multipanel &&
+    wouldHideFootnotesWithoutMultipanel(props.element),
 );
 
 function updateElement(value: Partial<RichTextBoxElement>) {

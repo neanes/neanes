@@ -1,7 +1,4 @@
-import {
-  MODE_KEY_DATA_ATTRIBUTE,
-  replaceModeKeysInHtml,
-} from '@/ckeditor-plugins/insertmodekey/modekeydata';
+import { replaceModeKeysInHtml } from '@/ckeditor-plugins/insertmodekey/modekeydata';
 import type {
   DropCapElement,
   ImageBoxElement,
@@ -84,7 +81,6 @@ import { isRightHandPage } from '@/utils/PageNumbering';
 import {
   getRichTextLanguage,
   getRichTextLanguageAttributes,
-  hasMeaningfulRichTextHtmlContent,
 } from '@/utils/richTextLanguage';
 import {
   buildRichTextNeumeCss,
@@ -560,25 +556,26 @@ export class ByzHtmlExporter {
         align-items: first baseline;
         direction: ltr;
         display: grid;
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .${this.config.classRichTextBox}.${this.config.classTextBoxMultipanel}:has(> * :is(hr, table, img)) {
+        align-items: start;
       }
 
       .${this.config.classRichTextBox}.${this.config.classTextBoxMultipanel} > * {
-        grid-row: 1;
+        grid-area: 1 / 1;
         overflow-wrap: anywhere;
         position: static;
       }
 
       .${this.config.classRichTextBox} > .${this.config.classTextBoxMultipanelLeft} {
-        grid-column: 1;
+        justify-self: left;
         z-index: 1;
       }
 
-      .${this.config.classRichTextBox} > .${this.config.classTextBoxMultipanelCenter} {
-        grid-column: center;
-      }
-
       .${this.config.classRichTextBox} > .${this.config.classTextBoxMultipanelRight} {
-        grid-column: 3;
+        justify-self: right;
         z-index: 1;
       }
 
@@ -1426,7 +1423,6 @@ export class ByzHtmlExporter {
     if (element.multipanel) {
       className += ` ${this.config.classTextBoxMultipanel}`;
       style += `width: ${Unit.toPt(element.width)}pt;`;
-      style += getMultipanelGridStyle(element);
       const exportPanel = (panelClass: string, html: string) =>
         `<div class="${panelClass}"${languageAttributes}>${exportContent(html)}</div>`;
       content = [
@@ -2314,33 +2310,4 @@ export class ByzHtmlExporter {
     map.set('modeDeltaCapital', 'x-mode-delta-capital');
     return map;
   }
-}
-
-// The columns of an exported multipanel box, as in TextBoxRich.vue. An exported
-// page cannot measure the side text, so a box with side text leaves it a fixed
-// share instead.
-function getMultipanelGridStyle(element: RichTextBoxElement) {
-  const { contentLeft, contentCenter, contentRight } = element;
-  // A line, table or image takes its width from its panel.
-  if (
-    [contentLeft, contentCenter, contentRight].some((html) =>
-      /<(hr|table|img)\b/i.test(html),
-    )
-  ) {
-    return 'grid-template-columns: [center-start] 1fr 0 1fr [center-end];align-items: start;';
-  }
-  if (!isPanelFilled(contentCenter)) {
-    return 'grid-template-columns: fit-content(100%) [center-start] 1fr [center-end] fit-content(100%);column-gap: 0.5rem;';
-  }
-  return isPanelFilled(contentLeft) || isPanelFilled(contentRight)
-    ? 'grid-template-columns: minmax(0, 1fr) [center-start] fit-content(80%) [center-end] minmax(0, 1fr);column-gap: 0.5rem;'
-    : 'grid-template-columns: minmax(0, 1fr) [center-start] fit-content(100%) [center-end] minmax(0, 1fr);';
-}
-
-// An embedded mode key is stored without any text.
-function isPanelFilled(html: string) {
-  return (
-    hasMeaningfulRichTextHtmlContent(html) ||
-    html.includes(MODE_KEY_DATA_ATTRIBUTE)
-  );
 }

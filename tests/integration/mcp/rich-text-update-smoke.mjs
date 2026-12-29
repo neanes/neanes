@@ -33,16 +33,14 @@ async function clickAt(point, clickCount = 1) {
     });
   }
 }
-// Every character of the center must be clickable, and so must an empty side.
-async function checkPanelClicks(args, elementRef) {
+// The center spans the box, with a side panel to click at each edge.
+async function checkPanelPlacement(args, elementRef) {
   const long = 'Words that fill the center panel. '.repeat(12).trim();
   const row = `document.querySelector('.page .rich-text-box-multipanel-container')`;
   for (const [name, left, center, right] of [
-    ['empty sides', '', long, ''],
-    ['a one-letter side', 'I', long, ''],
-    ['a line in the center', '', `${long}</p><hr><p>`, ''],
-    ['short center text', '', 'Center', ''],
-    ['an empty center', 'I', '', '12'],
+    ['no text', '', '', ''],
+    ['long center text', 'I', long, ''],
+    ['long side text', long, 'Center', '12'],
   ]) {
     const { revision } = await call('get_document_properties', args);
     await call('edit_elements', {
@@ -61,47 +59,39 @@ async function checkPanelClicks(args, elementRef) {
         },
       ],
     });
-    const expectedEmpty = Object.entries({ left, center, right })
-      .filter(([, text]) => text === '')
-      .map(([side]) => `${side}-empty`);
     await eventually(async () =>
       assert.deepEqual(
         await evaluate(
-          `[...${row}.classList].filter(name => name.endsWith('-empty'))`,
+          `['left', 'center', 'right'].map(side => ${row}.querySelector(':scope > .' + side).ckeditorInstance.getData().replace(/<[^>]*>|&nbsp;/g, ''))`,
         ),
-        expectedEmpty,
+        [left, center, right],
         name,
       ),
     );
-    const { covered, points } = await evaluate(`(async () => {
+    const { box, panels } = await evaluate(`(async () => {
       const row = ${row};
       row.scrollIntoView({ block: 'center' });
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      const panels = Object.fromEntries(['left', 'center', 'right'].map(side => [side, row.querySelector(':scope > .' + side)]));
-      const hit = ({ x, y }) => document.elementFromPoint(x, y)?.closest('.rich-text-editor');
-      const middle = rect => ({ x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 });
-      const covered = [];
-      const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
-      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        const panel = node.parentElement.closest('.rich-text-editor');
-        for (let index = 0; index < node.data.length; index++) {
-          const range = document.createRange();
-          range.setStart(node, index);
-          range.setEnd(node, index + 1);
-          const rect = range.getBoundingClientRect();
-          if (rect.width > 0 && node.data[index].trim() && hit(middle(rect)) !== panel) covered.push(node.data[index] + index);
-        }
-      }
-      return { covered, points: Object.fromEntries(Object.entries(panels).map(([side, panel]) => {
-        const rect = panel.getBoundingClientRect();
-        return [side, { ...middle(rect), width: rect.width }];
-      })) };
+      const rect = node => {
+        const { left, right, top, height } = node.getBoundingClientRect();
+        return { left, right, y: top + height / 2 };
+      };
+      return {
+        box: rect(row),
+        panels: Object.fromEntries(['left', 'center', 'right'].map(side => [side, rect(row.querySelector(':scope > .' + side))])),
+      };
     })()`);
-    assert.deepEqual(covered, [], `${name}: no panel may cover text`);
+    const near = (actual, expected, message) =>
+      assert.ok(Math.abs(actual - expected) < 1, `${name}: ${message}`);
+    near(panels.left.left, box.left, 'the left panel starts at the edge');
+    near(panels.center.left, box.left, 'the center starts at the edge');
+    near(panels.center.right, box.right, 'the center ends at the edge');
+    near(panels.right.right, box.right, 'the right panel ends at the edge');
     await send('Page.bringToFront');
-    for (const [side, { width, ...point }] of Object.entries(points)) {
-      assert.ok(width > 0, `${name}/${side}: the panel needs a click target`);
-      await clickAt(point);
+    for (const side of ['left', 'right']) {
+      const { y } = panels[side];
+      const x = side === 'left' ? box.left + 5 : box.right - 5;
+      await clickAt({ x, y });
       await eventually(async () =>
         assert.equal(
           await evaluate(
@@ -360,7 +350,7 @@ try {
       });
     }
     if (name === 'multipanel') {
-      await checkPanelClicks(args, ref);
+      await checkPanelPlacement(args, ref);
     }
     if (name === 'scrollable') {
       const before = await content(field);

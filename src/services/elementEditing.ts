@@ -2,7 +2,12 @@ import { reactive } from 'vue';
 
 import type { MartyriaElement, NoteElement } from '@/models/Element';
 import { getDefaultChromaticFthoraNote } from '@/models/NeumeReplacements';
-import type { Fthora } from '@/models/Neumes';
+import {
+  type Fthora,
+  NeumeSelection,
+  type QuantitativeNeume,
+  type TempoSign,
+} from '@/models/Neumes';
 import type { BarChange, BarList } from '@/services/BarEditing';
 import { CompositeCommand } from '@/services/history/commands/CompositeCommand';
 import type { StateEdit } from '@/services/history/commands/StateEditCommand';
@@ -144,4 +149,75 @@ export function getMartyriaAlignmentChange(
   return current === alignRight
     ? { alignRight }
     : { alignRight, quantitativeNeume: null };
+}
+
+// Steps through the variations of a fthora, then to none.
+export function getNextFthora(
+  current: Fthora | null,
+  variations: Fthora[],
+): Fthora | null {
+  const currentIndex = current == null ? -1 : variations.indexOf(current);
+
+  return currentIndex === -1
+    ? variations[0]
+    : (variations[currentIndex + 1] ?? null);
+}
+
+// The fthora goes to the attached quantitative neume when that is the selected
+// inner neume, and otherwise to the martyria, which uses only the first
+// variation. Choosing the fthora already there removes it.
+export function getMartyriaFthoraToggle(
+  martyria: MartyriaElement,
+  variations: Fthora[],
+  innerNeume: NeumeSelection,
+): Partial<MartyriaElement> {
+  if (
+    innerNeume === NeumeSelection.Secondary &&
+    martyria.alignRight &&
+    martyria.quantitativeNeume != null
+  ) {
+    return getFthoraChange(
+      'quantitativeNeumeFthora',
+      getNextFthora(martyria.quantitativeNeumeFthora, variations),
+    );
+  }
+
+  const fthora = variations[0];
+  return getFthoraChange('fthora', martyria.fthora === fthora ? null : fthora);
+}
+
+export type MartyriaTempoPosition = 'tempoLeft' | 'tempo' | 'tempoRight';
+
+// A martyria has one tempo, so choosing one clears the other positions.
+// Choosing the sign already there removes it and keeps the BPM.
+export function getMartyriaTempoToggle(
+  martyria: MartyriaElement,
+  position: MartyriaTempoPosition,
+  sign: TempoSign,
+  getDefaultBpm: (sign: TempoSign) => number,
+): Partial<MartyriaElement> {
+  const removing = martyria[position] === sign;
+
+  return {
+    tempoLeft: null,
+    tempo: null,
+    tempoRight: null,
+    [position]: removing ? null : sign,
+    bpm: removing ? martyria.bpm : getDefaultBpm(sign),
+  };
+}
+
+// Choosing the attached neume already there removes it with its fthora.
+export function getMartyriaQuantitativeNeumeToggle(
+  martyria: MartyriaElement,
+  neume: QuantitativeNeume,
+): Partial<MartyriaElement> {
+  return martyria.quantitativeNeume === neume
+    ? {
+        quantitativeNeume: null,
+        quantitativeNeumeFthora: null,
+        quantitativeNeumeChromaticFthoraNote: null,
+        quantitativeNeumeFthoraCarry: null,
+      }
+    : { quantitativeNeume: neume };
 }

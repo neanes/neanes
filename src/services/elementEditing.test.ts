@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import { MartyriaElement, NoteElement } from '@/models/Element';
-import { Fthora, QuantitativeNeume } from '@/models/Neumes';
+import {
+  Fthora,
+  NeumeSelection,
+  QuantitativeNeume,
+  TempoSign,
+} from '@/models/Neumes';
 import { ScaleNote } from '@/models/Scales';
 import {
   CommandFactory,
@@ -13,6 +18,10 @@ import {
   createNoteUpdateCommand,
   getFthoraChange,
   getMartyriaAlignmentChange,
+  getMartyriaFthoraToggle,
+  getMartyriaQuantitativeNeumeToggle,
+  getMartyriaTempoToggle,
+  getNextFthora,
 } from './elementEditing';
 
 const families = [
@@ -184,4 +193,135 @@ describe('musical editing rules', () => {
       expect(martyria.quantitativeNeume).toBe(QuantitativeNeume.Oligon);
     },
   );
+});
+
+describe('fthora toggles', () => {
+  const variations = [Fthora.DiatonicPa_Top, Fthora.DiatonicPa_Bottom];
+
+  it('steps through the variations, then to none', () => {
+    expect(getNextFthora(null, variations)).toBe(variations[0]);
+    expect(getNextFthora(variations[0], variations)).toBe(variations[1]);
+    expect(getNextFthora(variations[1], variations)).toBeNull();
+    expect(getNextFthora(Fthora.Zygos_Top, variations)).toBe(variations[0]);
+  });
+
+  it('adds, replaces and removes the fthora of a martyria', () => {
+    const martyria = new MartyriaElement();
+    const chromatic = [
+      Fthora.HardChromaticPa_Top,
+      Fthora.HardChromaticPa_Bottom,
+    ];
+    const toggle = (fthoras: Fthora[]) =>
+      Object.assign(
+        martyria,
+        getMartyriaFthoraToggle(martyria, fthoras, NeumeSelection.Primary),
+      );
+
+    toggle(chromatic);
+    expect(martyria.fthora).toBe(Fthora.HardChromaticPa_Top);
+    expect(martyria.chromaticFthoraNote).toBe(ScaleNote.Pa);
+    toggle(variations);
+    expect(martyria.fthora).toBe(Fthora.DiatonicPa_Top);
+    expect(martyria.chromaticFthoraNote).toBeNull();
+    toggle(variations);
+    expect(martyria.fthora).toBeNull();
+  });
+
+  it('steps the fthora of the attached neume when that is selected', () => {
+    const martyria = new MartyriaElement();
+    martyria.alignRight = true;
+    martyria.quantitativeNeume = QuantitativeNeume.Oligon;
+    martyria.fthora = Fthora.Zygos_Top;
+    const steps = [0, 1, 2].map(() => {
+      Object.assign(
+        martyria,
+        getMartyriaFthoraToggle(martyria, variations, NeumeSelection.Secondary),
+      );
+      return martyria.quantitativeNeumeFthora;
+    });
+
+    expect(steps).toEqual([...variations, null]);
+    expect(martyria.fthora).toBe(Fthora.Zygos_Top);
+  });
+
+  it.each([
+    { alignRight: false, quantitativeNeume: QuantitativeNeume.Oligon },
+    { alignRight: true, quantitativeNeume: null },
+  ])('goes to the martyria without an attached neume: %o', (values) => {
+    const martyria = Object.assign(new MartyriaElement(), values);
+    expect(
+      getMartyriaFthoraToggle(martyria, variations, NeumeSelection.Secondary),
+    ).toEqual({ fthora: variations[0], chromaticFthoraNote: null });
+  });
+});
+
+describe('martyria tempo toggle', () => {
+  const positions = ['tempoLeft', 'tempo', 'tempoRight'] as const;
+  const getDefaultBpm = (sign: TempoSign) =>
+    sign === TempoSign.Quick ? 150 : 90;
+
+  it.each(positions)(
+    'moves the tempo to %s with its default BPM',
+    (position) => {
+      const martyria = new MartyriaElement();
+      for (const other of positions) {
+        martyria[other] = other === position ? null : TempoSign.Slow;
+      }
+      Object.assign(
+        martyria,
+        getMartyriaTempoToggle(
+          martyria,
+          position,
+          TempoSign.Quick,
+          getDefaultBpm,
+        ),
+      );
+
+      expect(positions.map((key) => martyria[key])).toEqual(
+        positions.map((key) => (key === position ? TempoSign.Quick : null)),
+      );
+      expect(martyria.bpm).toBe(150);
+    },
+  );
+
+  it.each(positions)(
+    'removes the same sign from %s, keeping the BPM',
+    (position) => {
+      const martyria = new MartyriaElement();
+      martyria[position] = TempoSign.Quick;
+      martyria.bpm = 132;
+
+      expect(
+        getMartyriaTempoToggle(
+          martyria,
+          position,
+          TempoSign.Quick,
+          getDefaultBpm,
+        ),
+      ).toEqual({ tempoLeft: null, tempo: null, tempoRight: null, bpm: 132 });
+    },
+  );
+});
+
+describe('martyria attached neume toggle', () => {
+  it('replaces the neume and keeps its fthora', () => {
+    const martyria = new MartyriaElement();
+    martyria.quantitativeNeume = QuantitativeNeume.Ison;
+    expect(
+      getMartyriaQuantitativeNeumeToggle(martyria, QuantitativeNeume.Oligon),
+    ).toEqual({ quantitativeNeume: QuantitativeNeume.Oligon });
+  });
+
+  it('removes the same neume with its fthora', () => {
+    const martyria = new MartyriaElement();
+    martyria.quantitativeNeume = QuantitativeNeume.Oligon;
+    expect(
+      getMartyriaQuantitativeNeumeToggle(martyria, QuantitativeNeume.Oligon),
+    ).toEqual({
+      quantitativeNeume: null,
+      quantitativeNeumeFthora: null,
+      quantitativeNeumeChromaticFthoraNote: null,
+      quantitativeNeumeFthoraCarry: null,
+    });
+  });
 });

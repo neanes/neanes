@@ -885,9 +885,13 @@ function observePanelLayout(editor: InlineEditor) {
   // renders, but cannot change the widths.
   const view = editor.editing.view;
   let contentChanged = false;
-  view.document.getRoot()!.on('change', () => {
-    contentChanged = true;
-  });
+  // A plain 'change' would also report the root's isFocused, which changes with
+  // every caret move.
+  for (const type of ['children', 'attributes', 'text'] as const) {
+    view.document.getRoot()!.on(`change:${type}`, () => {
+      contentChanged = true;
+    });
+  }
   view.on(
     'render',
     () => {

@@ -149,7 +149,7 @@ describe('where in a measure line breaks fall', () => {
       [1],
     ],
     ['not at bars after neumes', 'x H | x x |', BarStylePreset.Karas, []],
-    ['not in Bars Only', 'x H| x |', BarStylePreset.None, []],
+    ['not in Manual', 'x H| x |', BarStylePreset.None, []],
   ])('marks a neume that a measure starts inside: %s', (...args) => {
     const [, pattern, preset, expected] = args;
     const elements = read(pattern);
@@ -160,13 +160,13 @@ describe('where in a measure line breaks fall', () => {
     ).toEqual(expected);
   });
 
-  it('is in no measure in Bars Only', () => {
+  it('is in no measure in Manual', () => {
     expect(mark('x x x x | x x : x m t x |', BarStylePreset.None)).toBe(
       '//////////',
     );
   });
 
-  it('is cleared when the style becomes Bars Only', () => {
+  it('is cleared when the style becomes Manual', () => {
     const elements = read('x x x x |');
     applyBarSlots(elements, createStyle(BarStylePreset.Karas));
     const changed = new Set<ScoreElement>();

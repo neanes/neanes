@@ -193,13 +193,14 @@ import type {
   Fthora,
   Ison,
   MeasureBar,
-  MeasureNumber,
   Note,
+  StoredMeasureNumber,
   TempoSign,
   Tie,
 } from '@/models/Neumes';
 import {
   Accidental,
+  COUNTED_NUMBER,
   GorgonNeume,
   NeumeSelection,
   QuantitativeNeume,
@@ -290,6 +291,11 @@ import {
   createNumberedMeasureCommands,
   getFthoraChange,
   getMartyriaAlignmentChange,
+  getMartyriaFthoraToggle,
+  getMartyriaQuantitativeNeumeToggle,
+  getMartyriaTempoToggle,
+  getNextFthora,
+  type MartyriaTempoPosition,
 } from '@/services/elementEditing';
 import { getInsertionChanges } from '@/services/elementInsertion';
 import { getOverwriteChanges } from '@/services/elementOverwrite';
@@ -325,6 +331,7 @@ import {
 } from '@/services/MeasureDerivation';
 import {
   getNextMeasureNumber,
+  numbersAreAutomatic,
   numbersStartMeasures,
 } from '@/services/MeasureNumbers';
 import type {
@@ -1183,7 +1190,7 @@ function indexOfSelectedBar() {
   return selectedWorkspace.value.indexOfSelectedBar();
 }
 const canCopyElementLink = computed(() => selectedElement.value?.id != null);
-// Bars Only offers a button and shortcut for each type of bar.
+// Manual offers a button and shortcut for each type of bar.
 const canInsertBar = computed(
   () => !barTypesAreChosen(score.value.pageSetup.barStylePreset),
 );
@@ -4075,9 +4082,7 @@ function addTempo(neume: TempoSign) {
 
   const element = new TempoElement();
   element.neume = neume;
-  element.bpm =
-    editorPreferences.value.getDefaultTempo(neume) ??
-    TempoElement.getDefaultBpm(neume);
+  element.bpm = getDefaultBpm(neume);
 
   if (entryMode.value === EntryMode.Auto) {
     moveRight();
@@ -5311,6 +5316,7 @@ function onKeydownNeume(event: KeyboardEvent) {
         handled = true;
         throttled.setMartyriaTempo(
           martyriaElement,
+          'tempo',
           tempoMapping.neume as TempoSign,
         );
       }
@@ -7537,17 +7543,6 @@ function setSecondaryGorgon(element: NoteElement, neume: GorgonNeume) {
   }
 }
 
-function getNextFthora(
-  current: Fthora | null,
-  variations: Fthora[],
-): Fthora | null {
-  const currentIndex = current == null ? -1 : variations.indexOf(current);
-
-  return currentIndex === -1
-    ? variations[0]
-    : (variations[currentIndex + 1] ?? null);
-}
-
 function setFthoraNote(element: NoteElement, neumes: Fthora[]) {
   updateNoteFthora(element, getNextFthora(element.fthora, neumes));
 }
@@ -7569,49 +7564,21 @@ function setTertiaryFthora(element: NoteElement, neume: Fthora) {
 }
 
 function setFthoraMartyria(element: MartyriaElement, neumes: Fthora[]) {
-  if (
-    toolbarInnerNeume.value === NeumeSelection.Secondary &&
-    element.alignRight &&
-    element.quantitativeNeume != null
-  ) {
-    updateMartyriaQuantitativeNeumeFthora(
-      element,
-      getNextFthora(element.quantitativeNeumeFthora, neumes),
-    );
-    return;
-  }
-
-  const neume = neumes[0];
-
-  if (element.fthora === neume) {
-    updateMartyriaFthora(element, null);
-  } else {
-    updateMartyriaFthora(element, neume);
-  }
+  updateMartyria(
+    element,
+    getMartyriaFthoraToggle(element, neumes, toolbarInnerNeume.value),
+  );
 }
 
-function setMartyriaTempoLeft(element: MartyriaElement, neume: TempoSign) {
-  if (element.tempoLeft === neume) {
-    updateMartyriaTempoLeft(element, null);
-  } else {
-    updateMartyriaTempoLeft(element, neume);
-  }
-}
-
-function setMartyriaTempo(element: MartyriaElement, neume: TempoSign) {
-  if (element.tempo === neume) {
-    updateMartyriaTempo(element, null);
-  } else {
-    updateMartyriaTempo(element, neume);
-  }
-}
-
-function setMartyriaTempoRight(element: MartyriaElement, neume: TempoSign) {
-  if (element.tempoRight === neume) {
-    updateMartyriaTempoRight(element, null);
-  } else {
-    updateMartyriaTempoRight(element, neume);
-  }
+function setMartyriaTempo(
+  element: MartyriaElement,
+  position: MartyriaTempoPosition,
+  neume: TempoSign,
+) {
+  updateMartyria(
+    element,
+    getMartyriaTempoToggle(element, position, neume, getDefaultBpm),
+  );
 }
 
 function setModeKeyTempo(element: ModeKeyElement, neume: TempoSign) {
@@ -7626,17 +7593,13 @@ function setMartyriaQuantitativeNeume(
   element: MartyriaElement,
   neume: QuantitativeNeume,
 ) {
-  if (element.quantitativeNeume === neume) {
+  const newValues = getMartyriaQuantitativeNeumeToggle(element, neume);
+
+  if (newValues.quantitativeNeume == null) {
     toolbarInnerNeume.value = NeumeSelection.Primary;
-    updateMartyria(element, {
-      quantitativeNeume: null,
-      quantitativeNeumeFthora: null,
-      quantitativeNeumeChromaticFthoraNote: null,
-      quantitativeNeumeFthoraCarry: null,
-    });
-  } else {
-    updateMartyria(element, { quantitativeNeume: neume });
   }
+
+  updateMartyria(element, newValues);
 }
 
 function setAccidental(element: NoteElement, neume: Accidental) {
@@ -7701,8 +7664,22 @@ function getBarTarget(): { list: BarList; element: ScoreElement } | null {
 
 // Where numbers start measures, a number makes one (see toggleTypedNumber).
 // Otherwise it goes on the neume, and choosing it again removes it. Where beat
-// numbers are counted, any number draws the count, so any removes it.
-function setMeasureNumber(element: NoteElement, neume: MeasureNumber) {
+// numbers are counted, any number asks for the count, so any removes it; where
+// they are automatic, there is nothing to choose.
+function setMeasureNumber(element: NoteElement, neume: StoredMeasureNumber) {
+  const { pageSetup } = score.value;
+  if (numbersAreAutomatic(pageSetup)) {
+    return;
+  }
+  if (beatNumbersAreCounted(pageSetup)) {
+    updateNoteAndSave(element, {
+      measureNumber: element.measureNumber == null ? COUNTED_NUMBER : null,
+    });
+    return;
+  }
+  if (neume === COUNTED_NUMBER) {
+    return;
+  }
   if (barMarksMeasures.value) {
     const list = getSelectedAlternateLine() ?? activeStaff.value;
     applyMeasureEdit(
@@ -7715,10 +7692,9 @@ function setMeasureNumber(element: NoteElement, neume: MeasureNumber) {
     );
     return;
   }
-  const isChosen = beatNumbersAreCounted(score.value.pageSetup)
-    ? element.measureNumber != null
-    : element.measureNumber === neume;
-  updateNoteAndSave(element, { measureNumber: isChosen ? null : neume });
+  updateNoteAndSave(element, {
+    measureNumber: element.measureNumber === neume ? null : neume,
+  });
 }
 
 // Each bar action is one undo step.
@@ -7846,7 +7822,7 @@ function toggleBarBeforeSelection(role: BarRole) {
   applyBarEdit(toggleBarBefore(target.list, target.element, role));
 }
 
-// The bar types of the toolbar and the W shortcuts. Only Bars Only lets the
+// The bar types of the toolbar and the W shortcuts. Only Manual lets the
 // user choose them; in the other styles the style decides. The element stays
 // selected, so pressing again moves the bar (see cycleBarType).
 function setBarType(glyph: MeasureBar) {
@@ -8036,7 +8012,7 @@ function removalCommands(
 ): Command[] {
   // Deleting neumes never moves bars; a typed measure number moves to the
   // next neume (Simonos Petras). A cut takes the number with the neume, and
-  // in Bars Only the bars of a martyria with it.
+  // in Manual the bars of a martyria with it.
   // This reads the whole list, which is slow through proxies.
   const changes = getRemovalChanges(
     toRaw(list),
@@ -8614,14 +8590,15 @@ function updateModeKey(
   save();
 }
 
-function updateModeKeyTempo(element: ModeKeyElement, tempo: TempoSign | null) {
-  let bpm = element.bpm;
+function getDefaultBpm(tempo: TempoSign) {
+  return (
+    editorPreferences.value.getDefaultTempo(tempo) ??
+    TempoElement.getDefaultBpm(tempo)
+  );
+}
 
-  if (tempo != null) {
-    bpm =
-      editorPreferences.value.getDefaultTempo(tempo) ??
-      TempoElement.getDefaultBpm(tempo);
-  }
+function updateModeKeyTempo(element: ModeKeyElement, tempo: TempoSign | null) {
+  const bpm = tempo == null ? element.bpm : getDefaultBpm(tempo);
 
   updateModeKey(element, { tempo, bpm });
 }
@@ -8687,80 +8664,6 @@ function updateMartyria(
   );
 
   save();
-}
-
-function updateMartyriaFthora(element: MartyriaElement, fthora: Fthora | null) {
-  updateMartyria(element, getFthoraChange('fthora', fthora));
-}
-
-function updateMartyriaQuantitativeNeumeFthora(
-  element: MartyriaElement,
-  quantitativeNeumeFthora: Fthora | null,
-) {
-  updateMartyria(
-    element,
-    getFthoraChange('quantitativeNeumeFthora', quantitativeNeumeFthora),
-  );
-}
-
-function updateMartyriaTempoLeft(
-  element: MartyriaElement,
-  tempoLeft: TempoSign | null,
-) {
-  let bpm = element.bpm;
-
-  if (tempoLeft != null) {
-    bpm =
-      editorPreferences.value.getDefaultTempo(tempoLeft) ??
-      TempoElement.getDefaultBpm(tempoLeft);
-  }
-
-  updateMartyria(element, {
-    tempoLeft,
-    bpm,
-    tempo: null,
-    tempoRight: null,
-  });
-}
-
-function updateMartyriaTempo(
-  element: MartyriaElement,
-  tempo: TempoSign | null,
-) {
-  let bpm = element.bpm;
-
-  if (tempo != null) {
-    bpm =
-      editorPreferences.value.getDefaultTempo(tempo) ??
-      TempoElement.getDefaultBpm(tempo);
-  }
-
-  updateMartyria(element, {
-    tempo,
-    bpm,
-    tempoLeft: null,
-    tempoRight: null,
-  });
-}
-
-function updateMartyriaTempoRight(
-  element: MartyriaElement,
-  tempoRight: TempoSign | null,
-) {
-  let bpm = element.bpm;
-
-  if (tempoRight != null) {
-    bpm =
-      editorPreferences.value.getDefaultTempo(tempoRight) ??
-      TempoElement.getDefaultBpm(tempoRight);
-  }
-
-  updateMartyria(element, {
-    tempoRight,
-    bpm,
-    tempoLeft: null,
-    tempo: null,
-  });
 }
 
 function updateTempo(element: TempoElement, newValues: Partial<TempoElement>) {
@@ -12452,11 +12355,13 @@ function renderTabLabel(tab: Tab) {
           @update:inner-neume="toolbarInnerNeume = $event"
           @update:fthora="setFthoraMartyria(inspectorContext.element, $event)"
           @update:tempo-left="
-            setMartyriaTempoLeft(inspectorContext.element, $event)
+            setMartyriaTempo(inspectorContext.element, 'tempoLeft', $event)
           "
-          @update:tempo="setMartyriaTempo(inspectorContext.element, $event)"
+          @update:tempo="
+            setMartyriaTempo(inspectorContext.element, 'tempo', $event)
+          "
           @update:tempo-right="
-            setMartyriaTempoRight(inspectorContext.element, $event)
+            setMartyriaTempo(inspectorContext.element, 'tempoRight', $event)
           "
           @update:quantitative-neume="
             setMartyriaQuantitativeNeume(inspectorContext.element, $event)

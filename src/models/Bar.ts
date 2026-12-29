@@ -21,7 +21,7 @@ export enum BarRole {
 export interface Bar {
   role: BarRole;
   /**
-   * The type of the bar in Bars Only, where every bar has one and no setting
+   * The type of the bar in Manual, where every bar has one and no setting
    * of the score affects it. The other styles decide how bars look, and a
    * change to one of them sets it to null. Always an inline glyph, never an "Above" variant: the boundary's position
    * says whether it sits inside a neume.
@@ -41,7 +41,7 @@ export interface Bar {
   startOnly: boolean;
   /**
    * Whether the bar was placed on the martyria after it, not on the element
-   * before it. It decides where Bars Only draws a bar before a martyria. The
+   * before it. It decides where Manual draws a bar before a martyria. The
    * other styles keep and ignore it.
    */
   onMartyria: boolean;
@@ -104,7 +104,7 @@ export enum BarStylePreset {
 }
 
 /**
- * Whether the user chooses the glyph of each bar, as in Bars Only. In the
+ * Whether the user chooses the glyph of each bar, as in Manual. In the
  * other styles the style decides, and glyph overrides are ignored.
  */
 export function barTypesAreChosen(preset: BarStylePreset) {

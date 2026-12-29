@@ -194,7 +194,7 @@ describe('getCopiedMeasureBars', () => {
     expect(copiesBar(text, Karas, BarHeight.Half)).toBe(true);
     expect(copiesBar(text, Karas, BarHeight.Full)).toBe(true);
 
-    // In Bars Only, the height is that of the bar.
+    // In Manual, the height is that of the bar.
     const { list, start, end } = parse(text);
     const neume = list.elements[end + 1] as NoteElement;
     const style = { barStylePreset: None, barHeight: BarHeight.Full };
@@ -362,14 +362,14 @@ describe('pasting whole measures', () => {
 
   it('follows the style of the target score', () => {
     const karas = styleOf(Karas);
-    const barsOnly = styleOf(None);
+    const manual = styleOf(None);
     const simonos = styleOf(SimonosPetras);
-    const toBarsOnly = paste('x|[xx]|', 'x[x]xx', {
+    const toManual = paste('x|[xx]|', 'x[x]xx', {
       source: karas,
-      target: barsOnly,
+      target: manual,
     });
-    expect(toBarsOnly.text).toBe('xx|xx|xx');
-    expect(toBarsOnly.list.elements[1].barAfter!.glyph).toBe(
+    expect(toManual.text).toBe('xx|xx|xx');
+    expect(toManual.list.elements[1].barAfter!.glyph).toBe(
       MeasureBar.MeasureBarRight,
     );
     const options = { source: karas, target: simonos };
@@ -378,14 +378,14 @@ describe('pasting whole measures', () => {
     ).toBeNull();
   });
 
-  it('copies only the bars that are there in Bars Only, and replaces none', () => {
+  it('copies only the bars that are there in Manual, and replaces none', () => {
     const source = styleOf(None);
     expect(paste('x|[xx]|', 'x[x]xx', { source }).text).toBe('xx|xx|xx');
     expect(paste('[xx]|xx', 'x[x]xx', { source }).text).toBe('xxxx|xx');
     expect(paste('x|[xx]|', 'x[x]:xx', { source }).text).toBe('xx:xx|xx');
   });
 
-  it('keeps the type of the start bar only in Bars Only', () => {
+  it('keeps the type of the start bar only in Manual', () => {
     const { list, start, end } = parse('x|[xx]|');
     const glyph = MeasureBar.MeasureBarDouble;
     const double = createBar(BarRole.MeasureEdge, { glyph, onMartyria: true });
@@ -411,7 +411,7 @@ describe('pasting whole measures', () => {
     ['over neumes after a bar', 'x[x]|xxxx|', true, 'xx|Mxx|x|'],
     ['past the end', 'x[x]', true, 'xxM|xx|'],
   ])(
-    'draws the start bar after a martyria in Bars Only if needed: %s',
+    'draws the start bar after a martyria in Manual if needed: %s',
     (_, into, overwrite, expected) => {
       const source = Object.assign(styleOf(Karas), {
         barMartyriaPlacement: BarMartyriaPlacement.After,
@@ -535,7 +535,7 @@ describe('pasting whole measures', () => {
       startBar: createBar(BarRole.MeasureEdge),
       endBar: createBar(BarRole.MeasureEdge),
     });
-    // In Bars Only, only bars that the user sees are copied.
+    // In Manual, only bars that the user sees are copied.
     expect(
       getCopiedMeasureBars(list, start, end, styleOf(None)).startBar,
     ).toBeNull();

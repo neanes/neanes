@@ -184,9 +184,9 @@ function document(elements: ScoreElement[]) {
       barText(list.startBar) +
       raw()
         .map((element) => {
-          const { measureNumber, barInside } = element as NoteElement;
-          const number =
-            measureNumber == null ? '' : getBeatNumberText(measureNumber);
+          const { barInside, typedMeasureNumber: typed } =
+            element as NoteElement;
+          const number = typed == null ? '' : getBeatNumberText(typed);
           const inside =
             element instanceof NoteElement ? barText(barInside) : '';
           const letter = element instanceof NoteElement ? 'x' : 'm';
@@ -785,8 +785,8 @@ describe('fitPastedMeasures', () => {
   const textOf = (elements: NoteElement[]) =>
     elements
       .map(
-        ({ measureNumber, barAfter }) =>
-          `${measureNumber === null ? '' : getBeatNumberText(measureNumber)}x${barText(barAfter)}`,
+        ({ typedMeasureNumber: typed, barAfter }) =>
+          `${typed === null ? '' : getBeatNumberText(typed)}x${barText(barAfter)}`,
       )
       .join(' ');
 
@@ -837,7 +837,7 @@ describe('changing the bar style', () => {
     expect(score.text()).toBe(text);
   });
 
-  it('draws no start bars in Bars Only, nor at the start of a section', () => {
+  it('draws no start bars in Manual, nor at the start of a section', () => {
     const score = document([n(), n({ number: Two }), ...isons(3)]);
     score.setStyle({ barStylePreset: BarStylePreset.None });
     expect(score.drawn()).toEqual([2]);

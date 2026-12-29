@@ -177,6 +177,7 @@
     "sharp": "Sharp",
     "measureNumber": "Measure Number",
     "measureNumberCounted": "Measure Number, counted from the bars",
+    "measureNumberAutomatic": "Measure numbers are automatic. To place them yourself, turn off Automatic beat numbers in Page Setup.",
     "noteIndicator": "Note Indicator",
     "isonIndicator": "Ison Indicator",
     "acceptsLyrics": "Accepts Lyrics",

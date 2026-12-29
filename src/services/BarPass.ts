@@ -27,7 +27,7 @@ import {
   rederiveSections,
   spliceMeasures,
 } from './MeasureDerivation';
-import { numbersStartMeasures } from './MeasureNumbers';
+import { numbersAreAutomatic, numbersStartMeasures } from './MeasureNumbers';
 import type { BarAnalysis } from './NumberedMeasures';
 
 // The pass that runs before every layout: it derives the measures, the bars'
@@ -205,11 +205,16 @@ export function pickBarStyle(style: BarDrawingStyle) {
   ) as BarStyleValues;
 }
 
-/** pickBarStyle, with only typed numbers drawn (see barAutomaticNumbers). */
+/**
+ * pickBarStyle for a list that gets no automatic numbers. Where the score's
+ * numbers are automatic it has none at all, as stored ones draw nothing.
+ */
 export function pickStyleWithoutAutomaticNumbers(style: BarDrawingStyle) {
   return {
     ...pickBarStyle(style),
-    barAutomaticNumbers: BarAutomaticNumbers.Off,
+    barAutomaticNumbers: numbersAreAutomatic(style)
+      ? null
+      : BarAutomaticNumbers.Off,
   };
 }
 

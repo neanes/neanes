@@ -129,7 +129,7 @@ describe('resolveBarGlyphs', () => {
     ]);
   });
 
-  it('draws a glyph override only in Bars Only', () => {
+  it('draws a glyph override only in Manual', () => {
     const elements = score('x x | x x : x x | x x');
     elements[1].barAfter = createBar(BarRole.MeasureEdge, {
       glyph: MeasureBarRight,

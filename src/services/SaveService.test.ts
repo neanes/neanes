@@ -28,6 +28,7 @@ import {
 import { attestedStructures } from '@/models/InitialMartyriaStyle.testData';
 import { styleFromWording } from '@/models/InitialMartyriaStyle.testHelpers';
 import {
+  COUNTED_NUMBER,
   Fthora,
   Ison,
   MeasureNumber,
@@ -542,7 +543,7 @@ describe('SaveService font styles', () => {
   });
 
   it('keeps every beat number', () => {
-    const numbers = Object.values(MeasureNumber);
+    const numbers = [...Object.values(MeasureNumber), COUNTED_NUMBER];
     const score = new Score();
     score.staff.elements = numbers.map((number) => {
       const note = new NoteElement();

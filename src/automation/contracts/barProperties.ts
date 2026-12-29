@@ -50,7 +50,7 @@ function barShape(slot: BarSlot) {
       .enum(BarRole)
       .optional()
       .describe(
-        `Bar ${where}. Subdivision needs Bars Only or every stretch a measure. Null removes the bar.`,
+        `Bar ${where}. Subdivision needs the Manual style or every stretch a measure. Null removes the bar.`,
       ),
     [`${slot}Glyph`]: z
       .enum(inlineGlyphs)

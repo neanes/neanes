@@ -365,7 +365,7 @@ describe('copying staff ranges', () => {
     expect(destination.contentRevision).toBe(revision);
   });
 
-  it('copies the bars of a martyria between scores in Bars Only', () => {
+  it('copies the bars of a martyria between scores in Manual', () => {
     const copied = (sourceStyle: BarStylePreset, style: BarStylePreset) => {
       const source = workspace();
       const destination = workspace();

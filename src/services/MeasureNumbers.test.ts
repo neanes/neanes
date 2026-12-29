@@ -14,7 +14,9 @@ import {
   NoteElement,
   TextBoxElement,
 } from '@/models/Element';
+import type { StoredMeasureNumber } from '@/models/Neumes';
 import {
+  COUNTED_NUMBER,
   GorgonNeume,
   MeasureBar,
   MeasureNumber,
@@ -30,9 +32,10 @@ import {
   getDrawnMeasureNumbers,
   getMeasureNumberMovesForRemoval,
   getNextMeasureNumber,
+  getNumberChangesForStyle,
 } from './MeasureNumbers';
 
-function n(spec: { bar?: boolean; number?: MeasureNumber } = {}) {
+function n(spec: { bar?: boolean; number?: StoredMeasureNumber } = {}) {
   const note = new NoteElement();
   note.quantitativeNeume = QuantitativeNeume.Ison;
   note.barAfter = spec.bar ? createBar(BarRole.MeasureEdge) : null;
@@ -88,6 +91,7 @@ describe('getNextMeasureNumber', () => {
     const key = [Ten, Eleven, Twelve];
     expect(getNextMeasureNumber(null, key)).toBe(Ten);
     expect(getNextMeasureNumber(Four, key)).toBe(Ten);
+    expect(getNextMeasureNumber(COUNTED_NUMBER, key)).toBe(Ten);
     expect(getNextMeasureNumber(Ten, key)).toBe(Eleven);
     expect(getNextMeasureNumber(Eleven, key)).toBe(Twelve);
     // Choosing the current number removes it.
@@ -188,9 +192,39 @@ describe('getDrawnMeasureNumbers', () => {
   });
 });
 
+describe('a counted number', () => {
+  const counted = () => [
+    n(),
+    n({ number: COUNTED_NUMBER }),
+    n({ bar: true }),
+    n({ number: COUNTED_NUMBER, bar: true }),
+  ];
+
+  it('draws the beats of its measure where they are counted', () => {
+    expect(drawn(counted(), KARAS)).toEqual([
+      null,
+      MeasureNumber.Three,
+      null,
+      null,
+    ]);
+  });
+
+  it('draws nothing and starts no measure elsewhere', () => {
+    for (const style of [SIMONOS_PETRAS, NONE]) {
+      const elements = counted();
+      elements.forEach((note) => (note.barAfter = null));
+      expect(drawn(elements, style)).toEqual(Array(4).fill(null));
+      expect(
+        deriveMeasures({ elements, startBar: null }, style).measures,
+      ).toEqual([]);
+    }
+    expect(n({ number: COUNTED_NUMBER }).drawnMeasureNumber).toBeNull();
+  });
+});
+
 describe('automatic numbers', () => {
   const { MoreThanFour, OtherThanFour } = BarAutomaticNumbers;
-  const { Two, Three, Four, Five, Six, Seven, Nine, Twelve } = MeasureNumber;
+  const { Two, Three, Five, Six, Seven, Nine, Twelve } = MeasureNumber;
 
   function automatic(barAutomaticNumbers: BarAutomaticNumbers) {
     return { ...KARAS, barAutomaticNumbers };
@@ -259,21 +293,28 @@ describe('automatic numbers', () => {
     expect(drawn(elements, style)[4]).toBe(Five);
   });
 
-  it.each([0, 2, 4])('give way to a typed number on neume %i', (typed) => {
-    const elements = [...measure(5), ...measure(6)];
-    elements[typed].measureNumber = Two;
+  it.each([0, 2, 4])('replace a stored number on neume %i', (stored) => {
+    const elements = [...measure(5), ...measure(3), ...measure(4)];
+    for (const start of [0, 5, 8]) {
+      elements[start + Math.min(stored, 2)].measureNumber = COUNTED_NUMBER;
+    }
+    elements[stored].measureNumber = Two;
 
-    const expected = Array(11).fill(null);
-    expected[typed] = Five;
-    expected[5] = Six;
+    const expected = Array(12).fill(null);
+    expected[0] = Five;
     expect(drawn(elements, automatic(MoreThanFour))).toEqual(expected);
+    // Without automatic numbers they draw again.
+    expect(drawn(elements, KARAS)[stored]).toBe(Five);
   });
 
-  it('leave a typed number on a measure of 4 beats', () => {
-    const elements = measure(4);
-    elements[0].measureNumber = Two;
+  it('leave stored numbers without a mark for a missing count', () => {
+    const elements = [...measure(1), ...measure(3)];
+    elements[0].measureNumber = COUNTED_NUMBER;
 
-    expect(drawn(elements, automatic(MoreThanFour))[0]).toBe(Four);
+    applyBarSlots(elements, pageSetup(KARAS));
+    expect(elements[0].needsMeasureNumber).toBe(true);
+    applyBarSlots(elements, pageSetup(automatic(MoreThanFour)));
+    expect(elements.some((note) => note.needsMeasureNumber)).toBe(false);
   });
 
   it('go on the neume holding the bar that starts the measure', () => {
@@ -322,9 +363,13 @@ describe('automatic numbers', () => {
     }
   });
 
-  it('are not written onto neumes when counting stops', () => {
+  it('are not written onto neumes when counting stops, and stored ones go', () => {
     const elements = [...measure(5), ...measure(6), ...measure(7)];
-    elements[5].measureNumber = Two;
+    elements[5].measureNumber = COUNTED_NUMBER;
+    elements[5].measureNumberOffsetX = 3;
+    const alternate = new AlternateLineElement();
+    alternate.elements = [n({ number: COUNTED_NUMBER }), n({ bar: true })];
+    elements[6].alternateLines = [alternate];
 
     for (const next of [NONE, SIMONOS_PETRAS]) {
       const changes = getCountedMeasureNumbers(
@@ -333,8 +378,15 @@ describe('automatic numbers', () => {
         next,
       );
       expect(
-        changes.map(({ note, measureNumber }) => [note, measureNumber]),
-      ).toEqual([[elements[5], Six]]);
+        changes.map(({ note, measureNumber, offsetX }) => [
+          note,
+          measureNumber,
+          offsetX,
+        ]),
+      ).toEqual([
+        [elements[5], null, null],
+        [alternate.elements[0], null, null],
+      ]);
     }
   });
 
@@ -342,6 +394,7 @@ describe('automatic numbers', () => {
     const elements = measure(5);
     const alternate = new AlternateLineElement();
     alternate.elements = measure(3);
+    (alternate.elements[0] as NoteElement).measureNumber = COUNTED_NUMBER;
     elements[0].alternateLines = [alternate];
     const uncounted = measure(13);
     const all = [...elements, ...uncounted];
@@ -607,6 +660,47 @@ describe('getCountedMeasureNumbers', () => {
         NONE,
       ),
     ).toEqual([]);
+  });
+});
+
+describe('getNumberChangesForStyle', () => {
+  it('drops the values of typed numbers when counting starts', () => {
+    const alternate = new AlternateLineElement();
+    alternate.elements = [n({ number: MeasureNumber.Two })];
+    const elements = [
+      n({ number: MeasureNumber.Five }),
+      n({ number: COUNTED_NUMBER }),
+      n(),
+    ];
+    elements[0].measureNumberOffsetX = 3;
+    elements[2].alternateLines = [alternate];
+    const list = { elements, startBar: null };
+
+    for (const previous of [NONE, SIMONOS_PETRAS]) {
+      expect(getNumberChangesForStyle(list, previous, KARAS)).toEqual([
+        {
+          note: elements[0],
+          measureNumber: COUNTED_NUMBER,
+          offsetX: 3,
+          offsetY: null,
+        },
+        {
+          note: alternate.elements[0],
+          measureNumber: COUNTED_NUMBER,
+          offsetX: null,
+          offsetY: null,
+        },
+      ]);
+    }
+    // Numbers that were hidden go instead.
+    expect(
+      getNumberChangesForStyle(
+        list,
+        { ...SIMONOS_PETRAS, barPrintBeatNumbers: false },
+        KARAS,
+      ).map(({ measureNumber }) => measureNumber),
+    ).toEqual([null, null, null]);
+    expect(getNumberChangesForStyle(list, KARAS, KARAS)).toEqual([]);
   });
 });
 

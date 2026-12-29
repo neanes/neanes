@@ -1622,7 +1622,7 @@ if (values.incremental && !replay) {
       },
     })),
     {
-      name: 'right-martyria-bars-only',
+      name: 'right-martyria-manual',
       file: fixture,
       rightMartyriaBars: { barStylePreset: 'None' },
     },

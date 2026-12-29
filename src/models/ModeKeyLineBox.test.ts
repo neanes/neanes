@@ -11,15 +11,15 @@ const font = { ascent: 10, descent: 4 };
 
 describe('getModeKeyLineBox', () => {
   it.each([
-    { lineHeight: 1, top: -8, bottom: 2 },
-    { lineHeight: 1.5, top: -10.5, bottom: 4.5 },
-    { lineHeight: 2, top: -13, bottom: 7 },
+    { lineHeight: 1, top: -8, bottom: 2, halfLeading: -2 },
+    { lineHeight: 1.5, top: -10.5, bottom: 4.5, halfLeading: 0.5 },
+    { lineHeight: 2, top: -13, bottom: 7, halfLeading: 3 },
     // The font's own line height.
-    { lineHeight: null, top: -10, bottom: 4 },
+    { lineHeight: null, top: -10, bottom: 4, halfLeading: 0 },
   ])(
     'centers the font in a line height of $lineHeight',
-    ({ lineHeight, top, bottom }) => {
-      expect(getModeKeyLineBox(lineHeight, 10, font)).toEqual({ top, bottom });
+    ({ lineHeight, ...box }) => {
+      expect(getModeKeyLineBox(lineHeight, 10, font)).toEqual(box);
     },
   );
 
@@ -30,7 +30,11 @@ describe('getModeKeyLineBox', () => {
 
       expect(
         getModeKeyLineBox(lineHeight, 20, { ascent: 20, descent: 8 }),
-      ).toEqual({ top: box.top * 2, bottom: box.bottom * 2 });
+      ).toEqual({
+        top: box.top * 2,
+        bottom: box.bottom * 2,
+        halfLeading: box.halfLeading * 2,
+      });
     },
   );
 });

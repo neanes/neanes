@@ -148,10 +148,10 @@ export const elementPropertySchemas = {
       ),
     acceptsLyrics: z.enum(AcceptsLyricsOption),
     measureNumber: z
-      .enum(Neumes.MeasureNumber)
+      .enum([...Object.values(Neumes.MeasureNumber), Neumes.COUNTED_NUMBER])
       .optional()
       .describe(
-        'Beat count. With page setup barStylePreset SimonosPetras it starts a measure of that many beats here, and Neanes adds its bars. Removing this note moves it to the next note. With Karas any value draws the counted beats of the measure the note starts in, replacing its automatic one. With the None preset it is drawn as typed.',
+        'Beat count. With page setup barStylePreset SimonosPetras it starts a measure of that many beats here, and Neanes adds its bars. Removing this note moves it to the next note. With Karas use Counted, which draws the beats of the measure the note starts in; any other value is stored as Counted. While barAutomaticNumbers is not Off, stored numbers are not drawn and only null can be set. With the None preset it is drawn as typed.',
       ),
     measureNumberOffsetX: z.number().optional(),
     measureNumberOffsetY: z.number().optional(),
@@ -428,13 +428,14 @@ export const elementPropertySchemas = {
           scaleNote: z.enum(ScaleNote),
           initialMartyriaStyleId: z.string().nullable(),
           fontSize: z.number().nullable(),
+          lineHeight: lineHeightSchema,
           color: z.string().nullable(),
           strokeWidth: z.number().nullable(),
         }),
       )
       .optional()
       .describe(
-        'Embedded initial martyriae in active panel order. The zero-based index is within contentKey and is used by edit_rich_text_mode_key. A null style or typography value inherits.',
+        'Embedded initial martyriae in active panel order. The zero-based index is within contentKey and is used by edit_rich_text_mode_key. A null style or typography value inherits, except lineHeight, which inherits when omitted.',
       ),
     footnoteReferences: z
       .array(

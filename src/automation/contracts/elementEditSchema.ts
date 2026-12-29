@@ -437,7 +437,7 @@ const elementEditActionSchema = z.discriminatedUnion('action', [
     bar: startBarSchema
       .nullable()
       .describe(
-        'Bar before the first Note or Martyria; null removes it. Subdivision needs Bars Only or every stretch a measure.',
+        'Bar before the first Note or Martyria; null removes it. Subdivision needs the Manual style or every stretch a measure.',
       ),
   }),
   z.strictObject({

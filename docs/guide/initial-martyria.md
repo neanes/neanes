@@ -72,7 +72,9 @@ The **Line Height** of the paragraph style sets the height of an initial martyri
 
 The neumes above the starting note do not change the height, so some may extend beyond it. If one comes too close to the text or music around it, increase the **Line Height**, or set **Gap Above** or **Gap Below** for that initial martyria in Properties.
 
-Scores from earlier versions open with a line height of `2`, so some initial martyriæ may move slightly. An initial martyria inside a rich text box follows the line height of the text around it instead.
+An initial martyria inside a [rich text box](#insert-an-initial-martyria-in-rich-text) takes its height the same way. Its line is as tall as the initial martyria or the text beside it, whichever is taller. For tighter lines, reduce the **Line Height** of the initial martyria.
+
+Scores from earlier versions open with a line height of `2`, so some initial martyriæ, and the lines of text that contain them, may move slightly.
 
 ### Fonts and older scores
 

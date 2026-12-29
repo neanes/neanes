@@ -16,7 +16,7 @@ import {
  * in place (see getBarChangesForRemoval and, for marked measures,
  * getMarkedBarBeforeRun) and a typed number moves to the next neume (see
  * getMeasureNumberMovesForRemoval). With `isCut`, the bars of a martyria go
- * with it in Bars Only (see getMartyriaEdgeBars). Compute before removing.
+ * with it in Manual (see getMartyriaEdgeBars). Compute before removing.
  */
 export function getRemovalChanges(
   list: BarList,

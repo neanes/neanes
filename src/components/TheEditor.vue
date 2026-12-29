@@ -8422,24 +8422,17 @@ function updateRichTextBox(
   const pending = getPendingRichTextBoxUpdates(element);
   newValues = { ...pending, ...newValues };
 
-  // A footnote just pasted into a side panel can still be uncommitted. Commit
-  // it and keep the panels, since turning Multipanel off would hide it.
-  if (
-    newValues.multipanel === false &&
-    element.multipanel &&
-    hasSidePanelFootnotes({ ...element, ...newValues })
-  ) {
-    newValues = pending;
-  }
-
   if (
     newValues.multipanel !== undefined &&
     newValues.multipanel !== element.multipanel
   ) {
-    newValues = {
-      ...newValues,
-      ...getMultipanelChange({ ...element, ...newValues }),
-    };
+    const box = { ...element, ...newValues };
+    // A footnote just pasted into a side panel can still be uncommitted. Commit
+    // it and keep the panels, since turning Multipanel off would hide it.
+    newValues =
+      !box.multipanel && hasSidePanelFootnotes(box)
+        ? pending
+        : { ...newValues, ...getMultipanelChange(box) };
   }
 
   if (settleFootnoteReferences.value) {

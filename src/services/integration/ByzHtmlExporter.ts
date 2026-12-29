@@ -1419,7 +1419,7 @@ export class ByzHtmlExporter {
         this.exportModeKey(modeKey, indentation, { embedded: true }),
       );
     let content: string;
-    let languageAttributes = getRichTextLanguageAttributes(
+    const languageAttributes = getRichTextLanguageAttributes(
       getRichTextLanguage(element),
     );
 
@@ -1427,8 +1427,6 @@ export class ByzHtmlExporter {
       className += ` ${this.config.classTextBoxMultipanel}`;
       style += `width: ${Unit.toPt(element.width)}pt;`;
       style += getMultipanelGridStyle(element);
-      // The panels sit left to right in every language, so the language goes on
-      // each panel instead of the row.
       const exportPanel = (panelClass: string, html: string) =>
         `<div class="${panelClass}"${languageAttributes}>${exportContent(html)}</div>`;
       content = [
@@ -1445,7 +1443,6 @@ export class ByzHtmlExporter {
           element.contentRight,
         ),
       ].join('');
-      languageAttributes = '';
     } else if (element.inline) {
       className += ` ${this.config.classTextBoxInline}`;
       style += `width: ${Unit.toPt(element.width)}pt;`;
@@ -1468,8 +1465,11 @@ export class ByzHtmlExporter {
     }
 
     const styleAttribute = style === '' ? '' : ` style="${style}"`;
+    // The panels of a multipanel box sit left to right in every language, so the
+    // language goes on each panel instead of the row.
+    const boxLanguageAttributes = element.multipanel ? '' : languageAttributes;
 
-    return `<div class="${className}"${languageAttributes}${styleAttribute}>${content}</div\n${this.getIndentationString(indentation)}>`;
+    return `<div class="${className}"${boxLanguageAttributes}${styleAttribute}>${content}</div\n${this.getIndentationString(indentation)}>`;
   }
 
   /**

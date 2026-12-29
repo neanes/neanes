@@ -12,18 +12,14 @@ export interface StaticRichTextPanel {
   html: string;
 }
 
-// How the panels of a multipanel box share its width.
-export interface RichTextPanelLayout {
-  // The width of the wider side's text and its gap, or 0 with no side text.
-  sideWidth: number;
-  centerEmpty: boolean;
-}
-
 // The DOM a measurement editor rendered for one box, reused to print the box
 // without starting an editor for it.
 export interface StaticRichTextRendering {
   fontSize: string;
-  panelLayout: RichTextPanelLayout;
+  // How the panels of a multipanel box share its width: the width of the wider
+  // side's text and its gap, or 0 with no side text.
+  sideWidth: number;
+  centerEmpty: boolean;
   panels: Partial<Record<StaticRichTextPanelName, StaticRichTextPanel>> & {
     center: StaticRichTextPanel;
   };

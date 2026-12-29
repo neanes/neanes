@@ -13,7 +13,7 @@
         element.multipanel
           ? {
               'rich-text-box-multipanel-container': true,
-              'center-empty': panelLayout.centerEmpty,
+              'center-empty': centerEmpty,
             }
           : {
               'rich-text-measurement-single': true,
@@ -231,7 +231,6 @@ import {
 } from '@/models/ParagraphStyle';
 import { loadUnsizedImages } from '@/services/rendering/imageLoading';
 import {
-  type RichTextPanelLayout,
   staticRichTextKey,
   type StaticRichTextPanel,
   type StaticRichTextPanelName,
@@ -704,7 +703,8 @@ const textBoxBottomContainerStyle = computed(() => {
 const multipanelContainerStyle = computed(() => {
   const style: StyleValue = {
     width: `${layout.value.width}px`, // no zoom because we scale with the transform
-    '--side-width': `${panelLayout.value.sideWidth}px`,
+    '--panel-gap': `${PANEL_GAP}px`,
+    '--side-width': `${sideWidth.value}px`,
   };
 
   return style;
@@ -778,7 +778,8 @@ async function whenReady() {
 }
 
 async function measureTextBox() {
-  await whenReady();
+  await editorsReady.promise;
+  await nextTick();
   if (props.measurementEditors) {
     if (props.element.multipanel) {
       loadMeasurementContent(getEditorInstanceLeft()!, contentLeft.value);
@@ -848,15 +849,14 @@ function phoneHome() {
   }
 }
 
-// The space between the center and a side panel, as in the styles below.
+// The space between the center and a side panel.
 const PANEL_GAP = 8;
 
-// The room each side needs for its text, which decides how wide the center can
-// be. CSS cannot give both sides the width of the wider one.
-const panelLayout = ref<RichTextPanelLayout>({
-  sideWidth: 0,
-  centerEmpty: false,
-});
+// The width of the wider side's text and its gap, or 0 with no side text. It
+// decides how wide the center can be. CSS cannot give both sides the width of
+// the wider one.
+const sideWidth = ref(0);
+const centerEmpty = ref(false);
 
 function updatePanelLayout() {
   const row = container.value?.querySelector<HTMLElement>(
@@ -875,22 +875,29 @@ function updatePanelLayout() {
   );
   row.classList.remove('measuring');
   const widest = Math.max(left, right);
-  const next = {
-    // Round up, so rounding never wraps text that fits.
-    sideWidth: widest < 0.01 ? 0 : Math.ceil(widest - 0.01) + PANEL_GAP,
-    centerEmpty: center < 0.01,
-  };
-  if (
-    next.sideWidth !== panelLayout.value.sideWidth ||
-    next.centerEmpty !== panelLayout.value.centerEmpty
-  ) {
-    panelLayout.value = next;
-  }
+  // Round up, so rounding never wraps text that fits.
+  sideWidth.value = widest < 0.01 ? 0 : Math.ceil(widest - 0.01) + PANEL_GAP;
+  centerEmpty.value = center < 0.01;
 }
 
 function observePanelLayout(editor: InlineEditor) {
-  // Typing updates the layout before the next paint.
-  editor.editing.view.on('render', updatePanelLayout, { priority: 'lowest' });
+  // Typing updates the layout before the next paint. Moving the caret also
+  // renders, but cannot change the widths.
+  const view = editor.editing.view;
+  let contentChanged = false;
+  view.document.getRoot()!.on('change', () => {
+    contentChanged = true;
+  });
+  view.on(
+    'render',
+    () => {
+      if (contentChanged) {
+        contentChanged = false;
+        updatePanelLayout();
+      }
+    },
+    { priority: 'lowest' },
+  );
   // Fonts, paragraph styles and images can change the widths without a render.
   // Wait a frame, since an observer must not resize what it observes.
   observePanels(
@@ -919,7 +926,8 @@ const staticRendering =
 const multipanelSides: StaticRichTextPanelName[] = ['left', 'center', 'right'];
 if (staticRendering !== undefined) {
   ckContentFontSize.value = staticRendering.fontSize;
-  panelLayout.value = staticRendering.panelLayout;
+  sideWidth.value = staticRendering.sideWidth;
+  centerEmpty.value = staticRendering.centerEmpty;
   editorsReady.resolve();
 }
 
@@ -947,7 +955,8 @@ function capturePanel(editor: InlineEditor): StaticRichTextPanel {
 function captureRendering(): StaticRichTextRendering {
   return {
     fontSize: ckContentFontSize.value,
-    panelLayout: { ...panelLayout.value },
+    sideWidth: sideWidth.value,
+    centerEmpty: centerEmpty.value,
     panels: props.element.multipanel
       ? {
           left: capturePanel(getEditorInstanceLeft()!),
@@ -1371,15 +1380,14 @@ defineExpose({
 /* The center panel is as wide as its text and always in the middle of the box.
    It wraps where it would reach the wider side's text, but can always take half
    of the box, so that a long side wraps instead. An empty side leaves it the
-   whole width. The panels sit left
-   to right in every document, so the direction is fixed; each editor sets its
-   own. The row is scaled instead of its panels, which would otherwise be laid
-   out at the wrong size. */
+   whole width. The panels sit left to right in every document, so the direction
+   is fixed; each editor sets its own. The row is scaled instead of its panels,
+   which would otherwise be laid out at the wrong size. */
 .rich-text-box-multipanel-container {
   display: grid;
   grid-template-columns:
     minmax(0, 1fr) [center-start]
-    fit-content(max(50%, 100% - 2 * var(--side-width, 0px)))
+    fit-content(max(50%, 100% - 2 * var(--side-width)))
     [center-end] minmax(0, 1fr);
   align-items: first baseline;
   direction: ltr;
@@ -1407,7 +1415,7 @@ defineExpose({
 .rich-text-box-multipanel-container > .left {
   grid-column: 1;
   justify-self: left;
-  margin-right: 8px;
+  margin-right: var(--panel-gap);
   z-index: 1;
 }
 
@@ -1418,7 +1426,7 @@ defineExpose({
 .rich-text-box-multipanel-container > .right {
   grid-column: 3;
   justify-self: right;
-  margin-left: 8px;
+  margin-left: var(--panel-gap);
   z-index: 1;
 }
 

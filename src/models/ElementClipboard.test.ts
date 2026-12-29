@@ -138,6 +138,7 @@ describe('copied elements', () => {
   it('keep every saved property of a mode key but its measured height', () => {
     const modeKey = changeEveryProperty(new ModeKeyElement());
     modeKey.barAfter = null;
+    modeKey.content = [{ kind: 'text', text: 'added' }, { kind: 'modeName' }];
 
     expect(saveModeKey(modeKey.clone())).toEqual({
       ...saveModeKey(modeKey),

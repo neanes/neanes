@@ -91,7 +91,7 @@ Use this workflow to place a styled initial martyria beside text such as a hymn 
 3. Choose a mode and an initial martyria, then press **Update**.
 4. To customize it, select the inserted initial martyria while editing the box. In Properties, use **Style** to choose a document style, or **Change Initial Martyria** to choose a different starting pitch or set of signs.
 
-The inserted initial martyria sets the starting pitch and scale for the music after the box. If the box contains several, the last one sets the mode for the music that follows. Leave **Mode Change Override** off to use the inserted initial martyria's settings.
+The inserted initial martyria sets the starting pitch and scale for the music after the box. If the box contains several, the last one sets the mode for the music that follows. Leave **Mode Change Override** off to use the inserted initial martyria's settings. You can also [add a martyria or tempo sign](/guide/text-and-images.html#add-a-martyria-or-tempo-sign-to-a-heading) to the same box.
 
 ### Place it in the line of music
 
@@ -113,10 +113,8 @@ The **Language** choice can affect the order of the signs. Where available, **Tr
 If the supplied initial martyriæ and styles cannot express what you need, assemble your own from text and individual symbols.
 
 1. Choose `Insert > Rich Text Box` and enter the wording.
-2. Insert the signs using the rich-text toolbar's neume, martyria, and plagal controls. Select an inserted symbol to adjust its size, color, position, or spacing.
-3. Select the box and open `View > Properties`. Under **Mode Change Override**, enable the switch and set **Note** and **Scale** for the music that follows.
+2. Insert the signs with **Insert Symbol** in the rich-text toolbar. These symbols do not affect the music, unlike the ones from **Insert Martyria** and **Insert Tempo Sign**. Select an inserted symbol to adjust its size, color, position, or spacing.
+3. Select the box and open `View > Properties`. Under **Advanced**, turn on **Mode Change Override** and set **Note** and **Scale** for the music that follows.
 4. Set **Parallagē Note** if a fthora maps the starting pitch to another note of the chosen scale. For example, for a Ni fthora on Ga, choose Ga as **Note** and Ni as **Parallagē Note**.
-
-![Rich-text controls for inserting individual symbols](./images/guide-custom-mode-keys-toolbar-buttons.png)
 
 The [editable BYZX example](https://github.com/neanes/neanes/blob/master/examples/Custom%20Mode%20Key%20Demo.byzx) and its [PDF](https://github.com/neanes/neanes/blob/master/examples/Custom%20Mode%20Key%20Demo.pdf) show several custom settings.

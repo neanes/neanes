@@ -2,14 +2,14 @@
 
 Use text elements for headings and explanatory material, images for artwork or scanned material, and note attachments for annotations or alternate melodies. These elements are inserted from the `Insert` menu or the corresponding buttons in the main toolbar.
 
-| Element             | Best use                                                                | Formatting scope                          |
-| ------------------- | ----------------------------------------------------------------------- | ----------------------------------------- |
-| **Text Box**        | Short, simply formatted text                                            | The whole text box                        |
-| **Rich Text Box**   | Several paragraphs, links, lists, rules, images, or inserted neumes     | Individual paragraphs and text selections |
-| **Inline Text Box** | Text that sits in the musical flow and aligns with the neumes or lyrics | The whole text box                        |
-| **Image**           | Artwork, a logo, or a scanned passage from your computer                | Size, flow, and alignment                 |
-| **Annotation**      | Additional text attached to one note                                    | Rich text and position                    |
-| **Alternate Line**  | An alternate musical reading attached to one note                       | Neumes and position                       |
+| Element             | Best use                                                                  | Formatting scope                          |
+| ------------------- | ------------------------------------------------------------------------- | ----------------------------------------- |
+| **Text Box**        | Short, simply formatted text                                              | The whole text box                        |
+| **Rich Text Box**   | Several paragraphs, links, lists, rules, images, martyriæ, or tempo signs | Individual paragraphs and text selections |
+| **Inline Text Box** | Text that sits in the musical flow and aligns with the neumes or lyrics   | The whole text box                        |
+| **Image**           | Artwork, a logo, or a scanned passage from your computer                  | Size, flow, and alignment                 |
+| **Annotation**      | Additional text attached to one note                                      | Rich text and position                    |
+| **Alternate Line**  | An alternate musical reading attached to one note                         | Neumes and position                       |
 
 Neanes inserts text boxes and images after the selected element. To insert at the beginning or end of the score, first choose `Edit > Go to Start` or `Edit > Go to End`. For an annotation or alternate line, select the note to which it should be attached.
 
@@ -32,6 +32,32 @@ Use `Insert > Drop Cap Before` or `Insert > Drop Cap After` to add a drop cap, t
 For formatting that several text elements should share, see [Paragraph Styles](/guide/text-and-styles.html).
 
 To set the starting pitch and scale for music after a rich text box, see [Insert an initial martyria in rich text](/guide/initial-martyria.html#insert-an-initial-martyria-in-rich-text).
+
+## Add a martyria or tempo sign to a heading
+
+A rich text box can hold martyriæ and tempo signs beside its text, such as a verse heading that shows the note and tempo for the passage that follows. They set the pitch and tempo of the music after the box, like the ones in the score.
+
+1. Choose `Insert > Rich Text Box`, type the heading, and place the cursor where the sign should appear.
+2. In the rich-text toolbar, choose **Insert Martyria**, or choose a tempo from **Insert Tempo Sign**.
+3. To change a sign later, click it in the text. Press <kbd>Delete</kbd> to remove it.
+
+These buttons are available in rich text boxes in the body of the score, but not in headers, footers, footnotes, or annotations.
+
+To keep the heading centered with the signs at the right edge, turn on [**Multipanel**](#create-a-three-panel-text-box) and insert them in the right panel.
+
+### Change a martyria in the text
+
+A new martyria is automatic: it shows the note reached by the music before it and updates when that music changes. To choose the note yourself, select the martyria, turn off **Auto** in Properties, and set **Note** and **Scale**.
+
+While a martyria is selected, the bottom toolbar shows the martyria controls. Use them to add a fthora, a neume to its right, or a tempo sign to its left, above it, or to its right.
+
+### Adjust the size and line height
+
+Select a martyria or tempo sign and use **Style** in Properties:
+
+- **Size** starts at the neume size from `File > Page Setup`, so the sign looks as it does in the score.
+- **Match Text Size** makes the sign follow the size of the text around it.
+- **Line Height** sets how much height the sign takes in its line, as a multiple of the text size. If a fthora or a tempo sign above the martyria touches the line above, increase it.
 
 ## Arrange advanced text boxes
 

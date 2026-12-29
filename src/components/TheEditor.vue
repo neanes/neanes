@@ -60,6 +60,7 @@ import InitialMartyriaStylesDialog from '@/components/InitialMartyriaStylesDialo
 import LyricsPane from '@/components/LyricsPane.vue';
 import McpSetupDialog from '@/components/McpSetupDialog.vue';
 import ModeKeyDialog from '@/components/ModeKeyDialog.vue';
+import ModeKeyTextDialog from '@/components/ModeKeyTextDialog.vue';
 import NeumeComboSelector from '@/components/NeumeComboSelector.vue';
 import NeumeSelector from '@/components/NeumeSelector.vue';
 import PageSetupDialog from '@/components/PageSetupDialog.vue';
@@ -108,6 +109,7 @@ import {
   clearActiveEditor,
   focusLastActiveEditorForOwner,
   isActiveEditorForOwner,
+  resolveActiveOrLastEditorForOwner,
   useActiveEditorForOwner,
 } from '@/composables/useRichTextEditorRegistry';
 import { useRichTextFootnotes } from '@/composables/useRichTextFootnotes';
@@ -647,6 +649,13 @@ const modeKeyDialogTarget = shallowRef<ModeKeyDialogTarget | null>(null);
 const modeKeyDialogElement = computed(
   () => modeKeyDialogTarget.value?.element ?? null,
 );
+const modeKeyTextDialogIsOpen = ref(false);
+// The key the dialog was opened for, whatever is selected later.
+const modeKeyTextDialogElement = shallowRef<ModeKeyElement | null>(null);
+const modeKeyTextDialogHistory = shallowRef<HistoryState>({
+  canUndo: false,
+  canRedo: false,
+});
 const syllablePositioningDialogIsOpen = ref(false);
 const playbackSettingsDialogIsOpen = ref(false);
 const pageSetupDialogIsOpen = ref(false);
@@ -1780,6 +1789,7 @@ const activeDialog = computed(
   () =>
     [
       { name: 'mode_key', open: modeKeyDialogIsOpen.value },
+      { name: 'mode_key_text', open: modeKeyTextDialogIsOpen.value },
       { name: 'page_setup', open: pageSetupDialogIsOpen.value },
       { name: 'paragraph_styles', open: paragraphStylesDialogIsOpen.value },
       {
@@ -2756,7 +2766,7 @@ const {
   close: async (workspace) => {
     removeWorkspace(workspace);
     if (workspaces.value.length === 0) {
-      onFileMenuNewScore();
+      createNewScore();
     }
     return await discardRecoverySnapshot(workspace.id);
   },
@@ -3366,6 +3376,11 @@ function openModeKeyDialog() {
     element: selectedElement.value as ModeKeyElement,
   };
   modeKeyDialogIsOpen.value = true;
+}
+
+function openModeKeyTextDialog() {
+  modeKeyTextDialogElement.value = selectedElement.value as ModeKeyElement;
+  modeKeyTextDialogIsOpen.value = true;
 }
 
 function openRichTextModeKeyInsertDialog(editor: Editor, fontSize: number) {
@@ -4172,9 +4187,22 @@ function publishHistoryState(state: HistoryState) {
   }
   canUndo.value = state.canUndo;
   canRedo.value = state.canRedo;
+  publishMenuHistoryState();
+}
+
+/** The native menu acts on the text in the dialog while that is open. */
+function publishMenuHistoryState() {
+  const state = modeKeyTextDialogIsOpen.value
+    ? modeKeyTextDialogHistory.value
+    : { canUndo: canUndo.value, canRedo: canRedo.value };
   EventBus.$emit(IpcRendererChannels.SetCanUndo, state.canUndo);
   EventBus.$emit(IpcRendererChannels.SetCanRedo, state.canRedo);
 }
+
+watch(
+  [modeKeyTextDialogIsOpen, modeKeyTextDialogHistory],
+  publishMenuHistoryState,
+);
 
 async function openFootnoteFromContextMenu(reference: ScoreElement) {
   // Reka releases its focus scope in a timer during menu unmount. Wait for
@@ -7356,6 +7384,10 @@ async function closeWorkspaceImpl(workspace: Workspace) {
 }
 
 async function onCloseWorkspaces(args: CloseWorkspacesArgs) {
+  if (dialogOpen.value) {
+    return;
+  }
+
   const workspacesToClose: Workspace[] = workspaces.value.filter(
     (workspace) => {
       const index: number = tabs.value.findIndex((x) => x.key === workspace.id);
@@ -9867,7 +9899,15 @@ function recalculateTextBoxHeights() {
   });
 }
 
+// The native menu stays available while a dialog is open. A dialog may edit the
+// selection, so the score must not change behind it.
 function onFileMenuNewScore() {
+  if (!dialogOpen.value) {
+    createNewScore();
+  }
+}
+
+function createNewScore() {
   const workspace = new Workspace();
   workspace.tempFileName = getTempFilename();
   workspace.score = createDefaultScore();
@@ -10819,11 +10859,29 @@ function reselectBarAfterHistoryReplay(owner: ScoreElement | Staff | null) {
 }
 
 function onFileMenuUndo() {
-  replayHistory('undo');
+  undoOrRedo('undo');
 }
 
 function onFileMenuRedo() {
-  replayHistory('redo');
+  undoOrRedo('redo');
+}
+
+function undoOrRedo(action: 'undo' | 'redo') {
+  if (!dialogOpen.value) {
+    replayHistory(action);
+    return;
+  }
+
+  // The native menu stays available while a dialog is open, and then acts on
+  // what is typed in the dialog.
+  const editor = modeKeyTextDialogIsOpen.value
+    ? resolveActiveOrLastEditorForOwner(modeKeyTextDialogElement.value)
+    : null;
+  if (editor == null || document.activeElement instanceof HTMLInputElement) {
+    document.execCommand(action);
+  } else {
+    editor.execute(action);
+  }
 }
 
 function trailingCaretPageNumber() {
@@ -10935,6 +10993,7 @@ async function onFileMenuCopyAsHtml() {
     score.value.pageSetup,
     score.value.paragraphStyles,
     0,
+    score.value,
     true,
   );
 
@@ -11610,7 +11669,7 @@ function removeWorkspace(workspace: Workspace) {
       ] as Workspace;
     } else {
       // TODO support closing all workspaces
-      onFileMenuNewScore();
+      createNewScore();
     }
   }
 }
@@ -11876,6 +11935,11 @@ function openContextMenuChangeKey(element: ModeKeyElement) {
   // selected element), then open it as the Properties pane button does.
   selectedElement.value = element;
   openModeKeyDialog();
+}
+
+function openContextMenuEditText(element: ModeKeyElement) {
+  selectedElement.value = element;
+  openModeKeyTextDialog();
 }
 
 function closeContextMenuWorkspaces(disposition: CloseWorkspacesDisposition) {
@@ -12280,6 +12344,7 @@ function renderTabLabel(tab: Tab) {
                 @remove-footnote="removeFootnote"
                 @positioning="openContextMenuPositioning"
                 @change-key="openContextMenuChangeKey"
+                @edit-text="openContextMenuEditText"
                 @show-properties="setPaneVisibility('properties', true)"
               />
             </ContextMenu>
@@ -12374,6 +12439,7 @@ function renderTabLabel(tab: Tab) {
           @update="updateModeKey(inspectorContext.element, $event)"
           @update:tempo="setModeKeyTempo(inspectorContext.element, $event)"
           @open-mode-key-dialog="openModeKeyDialog"
+          @open-mode-key-text-dialog="openModeKeyTextDialog"
         />
       </template>
       <template v-else-if="inspectorContext.kind === 'lyrics'">
@@ -12548,6 +12614,18 @@ function renderTabLabel(tab: Tab) {
       @update:use-optional-diatonic-fthoras="
         updatePageSetupUseOptionalDiatonicFthoras($event)
       "
+    />
+    <ModeKeyTextDialog
+      v-if="modeKeyTextDialogIsOpen && modeKeyTextDialogElement != null"
+      v-model:open="modeKeyTextDialogIsOpen"
+      :element="modeKeyTextDialogElement"
+      :fonts="fonts"
+      :page-setup="score.pageSetup"
+      :paragraph-styles="score.paragraphStyles"
+      :initial-martyria-styles="score.initialMartyriaStyles"
+      :default-initial-martyria-style-id="score.defaultInitialMartyriaStyleId"
+      @update:history="modeKeyTextDialogHistory = $event"
+      @update="updateModeKey(modeKeyTextDialogElement, { content: $event })"
     />
     <SyllablePositioningDialog
       v-if="syllablePositioningDialogIsOpen"

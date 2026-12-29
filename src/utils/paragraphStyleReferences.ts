@@ -2,12 +2,14 @@ import type {
   AlternateLineElement,
   AnnotationElement,
   DropCapElement,
+  ModeKeyElement,
   NoteElement,
   RichTextBoxElement,
   ScoreElement,
   TextBoxElement,
 } from '@/models/Element';
 import { ElementType, RICH_TEXT_BOX_CONTENT_KEYS } from '@/models/Element';
+import type { ModeKeyTextItem } from '@/models/ModeKeyContent';
 import {
   BUILT_IN_PARAGRAPH_STYLE_IDS,
   getTextBoxParagraphStyleFallbackId,
@@ -32,6 +34,10 @@ export interface ParagraphStyleReferenceResolvers {
   ): string | null;
 }
 
+// Text in a mode key without a style of its own looks like the mode name, so
+// its fallback is no style id at all.
+const NO_STYLE_ID = '';
+
 interface Remap<T extends ScoreElement> {
   target: T;
   newValues: Partial<T>;
@@ -42,7 +48,8 @@ export type ParagraphStyleReferenceRemap =
   | Remap<RichTextBoxElement>
   | Remap<NoteElement>
   | Remap<AnnotationElement>
-  | Remap<DropCapElement>;
+  | Remap<DropCapElement>
+  | Remap<ModeKeyElement>;
 
 export function planParagraphStyleReferenceRemap(
   element: ScoreElement,
@@ -142,6 +149,33 @@ function collectRemaps(
 
       if (paragraphStyleId != null) {
         remaps.push({ target: dropCap, newValues: { paragraphStyleId } });
+      }
+      break;
+    }
+    case ElementType.ModeKey: {
+      const modeKey = element as ModeKeyElement;
+      let isChanged = false;
+      const content = modeKey.content?.map((item) => {
+        if (item.kind !== 'text' || item.paragraphStyleId == null) {
+          return item;
+        }
+        const styleId = resolvers.resolveStyleId(
+          item.paragraphStyleId,
+          NO_STYLE_ID,
+        );
+        if (styleId == null) {
+          return item;
+        }
+        isChanged = true;
+        const next: ModeKeyTextItem = { ...item, paragraphStyleId: styleId };
+        if (styleId === NO_STYLE_ID) {
+          delete next.paragraphStyleId;
+        }
+        return next;
+      });
+
+      if (isChanged) {
+        remaps.push({ target: modeKey, newValues: { content } });
       }
       break;
     }

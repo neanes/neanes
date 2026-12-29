@@ -8,6 +8,7 @@ import {
   PhScissors,
   PhSelectionAll,
   PhSlidersHorizontal,
+  PhTextT,
 } from '@phosphor-icons/vue';
 
 import {
@@ -62,6 +63,7 @@ const emit = defineEmits<{
   'remove-footnote': [element: FootnoteAnchorElement];
   positioning: [element: NoteElement];
   'change-key': [element: ModeKeyElement];
+  'edit-text': [element: ModeKeyElement];
   'show-properties': [];
 }>();
 </script>
@@ -225,6 +227,13 @@ const emit = defineEmits<{
             ns: 'toolbar',
           })
         }}
+      </ContextMenuItem>
+      <ContextMenuItem
+        v-if="contextMenuModeKey != null"
+        @select="emit('edit-text', contextMenuModeKey)"
+      >
+        <PhTextT />
+        {{ $t(($) => $.menu.edit.editText, { ns: 'menu' }) }}
       </ContextMenuItem>
       <ContextMenuItem @select="emit('show-properties')">
         <PhSlidersHorizontal />

@@ -1,6 +1,6 @@
 # Initial Martyriæ
 
-An initial martyria establishes the starting note and scale for the music that follows. Choose a supplied initial martyria for the mode and starting pitch you need, then use a style to decide how it is written. Use a rich text box when it needs to sit alongside a heading, within a line of music, or in a fully custom setting.
+An initial martyria establishes the starting note and scale for the music that follows. Choose a supplied initial martyria for the mode and starting pitch you need, then use a style to decide how it is written. You can [add short text](#add-text-to-an-initial-martyria) to it, such as a rubric or the name of a makam. Use a rich text box when it needs to sit alongside a longer heading, within a line of music, or in a fully custom setting.
 
 ## Choose an initial martyria
 
@@ -13,6 +13,23 @@ The bottom toolbar also lets you choose a style, adjust the size and alignment, 
 ### Show the ambitus
 
 Select a standalone initial martyria and enable **Show Ambitus** in Properties or in its right-click menu. The ambitus shows the lowest and highest notes from that initial martyria to the next mode change or the end of the score.
+
+## Add text to an initial martyria
+
+You can add your own text before, between, or after the parts of a standalone initial martyria, for example `Of the Forerunner. Fourth Mode. Δι` or `Second Mode. When he took thee. Πα`.
+
+![Four italic initial martyriæ with added text: a name in quotation marks, a word in upright parentheses, the title of a model melody, and a black rubric before the red mode name](./images/guide-initial-martyria-added-text.png)
+
+1. Right-click the initial martyria and choose **Edit Text…**, or select it and use the **Edit Text** button in the bottom toolbar.
+2. Click where the text should go and type. The shaded parts are the mode name, the mode sign if the wording shows one separately, and the starting note. They come from the mode and the style, so you cannot edit, move, or delete them here. The spaces and punctuation between them are ordinary text that you can change.
+3. To format some of the text, select it and use the controls above the line to set its paragraph style, font, style, size, or color. Text that you do not format looks like the mode name.
+4. Press **Update**.
+
+![The Edit Initial Martyria Text dialog, with the mode name and starting note shaded and the added text between them](./images/guide-initial-martyria-edit-text-dialog.png)
+
+The text stays when you choose a different initial martyria. To remove it, choose **Clear all text** in the same dialog and press **Update**. This also restores the original punctuation.
+
+The text stays on one line, and Neanes warns you when it does not fit, counting the ambitus and tempo on the same line. Use a [rich text box](#insert-an-initial-martyria-in-rich-text) instead for a longer rubric that needs several lines, for text that contains neumes, or to reword the mode name itself.
 
 ## Initial Martyria Styles
 

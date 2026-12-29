@@ -68,6 +68,12 @@
     "root": "Selectează mărturia inițială",
     "description": "Alege mărturia inițială."
   },
+  "initialMartyriaText": {
+    "title": "Editează textul mărturiei inițiale",
+    "description": "Scrieți înaintea, între sau după părțile umbrite. Acestea provin din glas și nu pot fi modificate aici.",
+    "tooWide": "Textul nu încape pe rând și va fi tăiat.",
+    "clearAllText": "Șterge tot textul"
+  },
   "initialMartyriaStyles": {
     "root": "Stiluri de mărturie inițială",
     "description": "Stilurile de mărturie inițială ale acestui document. Modificarea unui stil schimbă fiecare mărturie inițială care îl folosește.",

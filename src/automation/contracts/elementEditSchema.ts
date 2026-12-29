@@ -192,6 +192,11 @@ function editPropertySchema(type: ElementType) {
         'Parser token consumption: Yes consumes syllables/continuations; No skips the note; MelismaOnly continues the preceding syllable without consuming a new one; Default derives behavior from the quantitative neume and preceding tie.',
       );
     }
+    if (key === 'modeKeyLine') {
+      value = value.describe(
+        'Supply the whole line: each generated part exactly once, even one the wording does not print, with text between them that includes the spaces and punctuation, for example [{"kind":"modeName"},{"kind":"text","text":" "},{"kind":"modeSign"},{"kind":"text","text":" "},{"kind":"startingNote"},{"kind":"text","text":" (Hicaz)"}]. Put a space on both sides of an unprinted part; only one is drawn. Null removes all added text.',
+      );
+    }
     if (
       [
         'fthora',
@@ -235,7 +240,16 @@ export const elementEditPropertySchemas = Object.fromEntries(
 ) as Record<ElementType, z.ZodObject<Record<string, z.ZodType>>>;
 
 const propertyValues = z
-  .record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()]))
+  .record(
+    z.string(),
+    z.union([
+      z.string(),
+      z.number(),
+      z.boolean(),
+      z.null(),
+      z.array(z.unknown()),
+    ]),
+  )
   .default({})
   .describe(
     'Typed property values are fully validated for elementType at runtime. Query get_element_catalog with elementTypes/properties for permitted names and constraints. Direct lyrics are literal; omitted lyric flags remain unchanged.',

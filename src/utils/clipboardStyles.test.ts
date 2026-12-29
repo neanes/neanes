@@ -93,7 +93,20 @@ describe('clipboardStyles', () => {
     ]);
 
     const modeKey = createModeKey(initialMartyriaStyle.id);
+    modeKey.content = [
+      { kind: 'text', text: 'a', paragraphStyleId: paragraphStyle.id },
+      { kind: 'modeName' },
+      { kind: 'modeSign' },
+      { kind: 'startingNote' },
+      { kind: 'text', text: 'b', paragraphStyleId: 'unknown' },
+    ];
     rewriteClipboardElementStyleReferences(modeKey, result);
+    expect(modeKey.content[0]).toEqual({
+      kind: 'text',
+      text: 'a',
+      paragraphStyleId: importedParagraphStyle.id,
+    });
+    expect(modeKey.content[4]).toEqual({ kind: 'text', text: 'b' });
     expect(modeKey.initialMartyriaStyleId).toBe(
       importedInitialMartyriaStyle.id,
     );

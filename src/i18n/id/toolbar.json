@@ -164,7 +164,11 @@
     "showAmbitus": "Tampilkan Ambitus",
     "permanentEnharmonicZo": "Zo Enharmonik Permanen",
     "changeInitialMartyria": "Ubah Martyria Awal",
-    "useOptionalDiatonicFthoras": "Tampilkan Fthora Diatonik"
+    "useOptionalDiatonicFthoras": "Tampilkan Fthora Diatonik",
+    "modeName": "Nama modus",
+    "modeSign": "Tanda modus",
+    "startingNote": "Nada awal",
+    "editText": "Edit Teks"
   },
   "neume": {
     "neumeSelect": "Pilih Neuma",

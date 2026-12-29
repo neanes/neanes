@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { getModeKeyInkOverflow, getModeKeyLineBox } from './ModeKeyLineBox';
+import { TextBoxAlignment } from './Element';
+import {
+  getModeKeyInkOverflow,
+  getModeKeyLineBox,
+  isModeKeyTooWide,
+} from './ModeKeyLineBox';
 
 const font = { ascent: 10, descent: 4 };
 
@@ -26,6 +31,37 @@ describe('getModeKeyLineBox', () => {
       expect(
         getModeKeyLineBox(lineHeight, 20, { ascent: 20, descent: 8 }),
       ).toEqual({ top: box.top * 2, bottom: box.bottom * 2 });
+    },
+  );
+});
+
+describe('isModeKeyTooWide', () => {
+  it.each([
+    { alignment: TextBoxAlignment.Left, fits: 80 },
+    { alignment: TextBoxAlignment.Right, fits: 80 },
+    { alignment: TextBoxAlignment.Center, fits: 60 },
+  ])(
+    'leaves room for the accessories when aligned $alignment',
+    ({ alignment, fits }) => {
+      const isTooWide = (mainWidth: number) =>
+        isModeKeyTooWide(
+          { mainWidth, rightAccessoryWidth: 20 },
+          alignment,
+          100,
+        );
+
+      expect(isTooWide(fits)).toBe(false);
+      expect(isTooWide(fits + 1)).toBe(true);
+    },
+  );
+
+  it.each(Object.values(TextBoxAlignment))(
+    'uses the whole line without accessories when aligned %s',
+    (alignment) => {
+      const geometry = { mainWidth: 100, rightAccessoryWidth: 0 };
+
+      expect(isModeKeyTooWide(geometry, alignment, 100)).toBe(false);
+      expect(isModeKeyTooWide(geometry, alignment, 99)).toBe(true);
     },
   );
 });

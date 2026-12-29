@@ -28,6 +28,8 @@ import { modeKeyTemplates } from '@/models/ModeKeys';
 import { PageSetup } from '@/models/PageSetup';
 import { createDefaultParagraphStyles } from '@/models/ParagraphStyle';
 
+import { wordsOf } from './InitialMartyriaStyle.testHelpers';
+
 type RbnfFunction = (value: number) => string;
 type RbnfFunctions = Record<string, RbnfFunction>;
 type CldrLayout = {
@@ -95,7 +97,7 @@ function numeralsFor(
       pageSetup,
       glyphFontSize: 20,
     });
-    const run = resolution.runs.find(
+    const run = wordsOf(resolution.runs).find(
       (candidate) =>
         candidate.kind === 'text' && candidate.semantic === 'numeral',
     );

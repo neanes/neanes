@@ -6,10 +6,7 @@ import {
   DEFAULT_INITIAL_MARTYRIA_WORDING_NAME,
 } from '@/models/InitialMartyriaCommonWordings';
 import { createInitialMartyriaStyle } from '@/models/InitialMartyriaGrammar';
-import {
-  getInitialMartyriaSeparatorBefore,
-  getSupportedInitialMartyriaLettering,
-} from '@/models/InitialMartyriaResolver';
+import { getSupportedInitialMartyriaLettering } from '@/models/InitialMartyriaResolver';
 import {
   INITIAL_MARTYRIA_LETTERINGS,
   type ResolvedInitialMartyriaRun,
@@ -19,7 +16,11 @@ import { Fthora, ModeSign, type Neume } from '@/models/Neumes';
 import { Score } from '@/models/Score';
 import { SaveService } from '@/services/SaveService';
 
-import { resolve, styleFromWording } from './InitialMartyriaStyle.testHelpers';
+import {
+  resolve,
+  styleFromWording,
+  wordsOf,
+} from './InitialMartyriaStyle.testHelpers';
 
 (globalThis as { APP_VERSION?: string }).APP_VERSION = 'test';
 
@@ -121,22 +122,21 @@ describe('Classic initial martyria', () => {
           element.quantitativeNeumeRight2,
           element.gorgonAboveQuantitativeNeumeRight2,
         ].filter((neume) => neume != null);
-        expect(resolution.runs.flatMap(getRunNeumes)).toEqual(notation);
+        const words = wordsOf(resolution.runs);
+        expect(words.flatMap(getRunNeumes)).toEqual(notation);
         expect(
-          resolution.runs.every(
+          words.every(
             (run) =>
               (run.kind === 'glyph' ||
                 (run.kind === 'startingPitch' && run.noteText == null)) &&
               run.appearance.fontFamily === 'NeanesStathisSeries',
           ),
         ).toBe(true);
-        expect(
-          resolution.runs
-            .slice(1)
-            .map((_, index) =>
-              getInitialMartyriaSeparatorBefore(resolution, index + 1),
-            ),
-        ).toEqual(Array(resolution.runs.length - 1).fill('fixed'));
+        const kinds = resolution.runs.map((run) => run.kind);
+        expect(kinds.filter((_, index) => index % 2 === 1)).toEqual(
+          Array((kinds.length - 1) / 2).fill('gap'),
+        );
+        expect(words.every((run) => run.kind !== 'text')).toBe(true);
       }
     }
   });
@@ -186,10 +186,12 @@ describe('Classic initial martyria', () => {
       (loaded.staff.elements[0] as ModeKeyElement).initialMartyriaStyleId,
     ).toBe(custom.id);
     expect(
-      resolve(
-        loaded.initialMartyriaStyles[0],
-        loaded.staff.elements[0] as ModeKeyElement,
-      ).runs.every(
+      wordsOf(
+        resolve(
+          loaded.initialMartyriaStyles[0],
+          loaded.staff.elements[0] as ModeKeyElement,
+        ).runs,
+      ).every(
         (run) =>
           run.kind === 'glyph' ||
           (run.kind === 'startingPitch' && run.noteText == null),
@@ -207,12 +209,8 @@ describe('Classic initial martyria', () => {
       (run) => run.kind === 'glyph' && run.semantic === 'plagalAbbreviation',
     );
     expect(plagalIndex).toBeGreaterThan(0);
-    expect(getInitialMartyriaSeparatorBefore(resolution, plagalIndex)).toBe(
-      'fixed',
-    );
-    expect(getInitialMartyriaSeparatorBefore(resolution, plagalIndex + 1)).toBe(
-      'fixed',
-    );
+    expect(resolution.runs[plagalIndex - 1].kind).toBe('gap');
+    expect(resolution.runs[plagalIndex + 1].kind).toBe('gap');
   });
 
   it('pairs every common wording with lettering its structure supports', () => {

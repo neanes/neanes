@@ -164,7 +164,11 @@
     "showAmbitus": "Afișează ambitus",
     "permanentEnharmonicZo": "Zo enarmonic permanent",
     "changeInitialMartyria": "Schimbă mărturia inițială",
-    "useOptionalDiatonicFthoras": "Afișează ftoralele diatonice"
+    "useOptionalDiatonicFthoras": "Afișează ftoralele diatonice",
+    "modeName": "Numele glasului",
+    "modeSign": "Mărturia glasului",
+    "startingNote": "Nota de început",
+    "editText": "Editează textul"
   },
   "neume": {
     "neumeSelect": "Selectare neumă",

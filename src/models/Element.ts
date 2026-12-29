@@ -26,6 +26,7 @@ import { Unit } from '@/utils/Unit';
 import type { Bar } from './Bar';
 import { cloneBar } from './Bar';
 import type { InitialMartyriaLayout } from './InitialMartyriaLayout';
+import { cloneModeKeyContent, type ModeKeyContentItem } from './ModeKeyContent';
 import type { ModeKeyTemplate } from './ModeKeys';
 import {
   getFthoraReplacements,
@@ -1524,6 +1525,11 @@ export class ModeKeyElement extends ScoreElement {
   public bpm: number = 120;
   /** The element's own initial martyria style; null follows the score's. */
   public initialMartyriaStyleId: string | null = null;
+  /**
+   * The line with the text the user added around the generated parts; null
+   * prints the generated line.
+   */
+  public content: ModeKeyContentItem[] | null = null;
   public ignoreAttractions: boolean = false;
   public permanentEnharmonicZo: boolean = false;
   public ambitusLowNote: Note = Note.Pa;
@@ -1654,6 +1660,7 @@ export class ModeKeyElement extends ScoreElement {
       marginBottom: this.marginBottom,
       marginTop: this.marginTop,
       initialMartyriaStyleId: this.initialMartyriaStyleId,
+      content: cloneModeKeyContent(this.content),
       ignoreAttractions: this.ignoreAttractions,
       permanentEnharmonicZo: this.permanentEnharmonicZo,
       showAmbitus: this.showAmbitus,

@@ -6,6 +6,7 @@ import {
   LineBreakType,
   RICH_TEXT_BOX_CONTENT_KEYS,
 } from '@/models/Element';
+import { MODE_KEY_CHIP_KINDS } from '@/models/ModeKeyContent';
 import * as Neumes from '@/models/Neumes';
 import { TextBoxAlignment } from '@/models/ParagraphStyle';
 import { Scale, ScaleNote } from '@/models/Scales';
@@ -53,6 +54,35 @@ const annotationContent = z
   .string()
   .describe(
     'CKEditor HTML: <p class="neanes-paragraph-style-annotation">Sing softly</p>. Every p needs a paragraph-style class. See get_rich_text_format.',
+  );
+const modeKeyLineSchema = z
+  .array(
+    z.discriminatedUnion('kind', [
+      z.strictObject({ kind: z.enum(MODE_KEY_CHIP_KINDS) }),
+      z.strictObject({
+        kind: z.literal('text'),
+        text: z.string(),
+        paragraphStyleId: z
+          .string()
+          .min(1)
+          .optional()
+          .describe('Omitted for the paragraph style that sets the mode name.'),
+        fontFamily: z.string().min(1).optional(),
+        fontStyle: z.string().min(1).optional(),
+        fontSize: z.number().positive().optional().describe('CSS pixels.'),
+        color: z.string().min(1).optional(),
+      }),
+    ]),
+  )
+  .refine(
+    (items) =>
+      MODE_KEY_CHIP_KINDS.every(
+        (kind) => items.filter((item) => item.kind === kind).length === 1,
+      ),
+    'Include each of modeName, modeSign and startingNote exactly once.',
+  )
+  .describe(
+    'The line of a mode key with text added around its generated parts. Omitted when nothing is added.',
   );
 const plainTextContent = z
   .string()
@@ -536,6 +566,7 @@ export const elementPropertySchemas = {
       .describe(
         'ID from get_initial_martyria_styles. Omitted on read when following the score default. On edit, null or reset restores the default.',
       ),
+    modeKeyLine: modeKeyLineSchema.optional(),
     ignoreAttractions: z.boolean(),
     permanentEnharmonicZo: z.boolean(),
     showAmbitus: z.boolean(),

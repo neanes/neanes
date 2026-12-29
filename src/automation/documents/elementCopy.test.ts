@@ -47,20 +47,35 @@ describe('copying staff ranges', () => {
     source.score.initialMartyriaStyles.push(style);
     const key = new ModeKeyElement();
     key.initialMartyriaStyleId = style.id;
+    key.content = [
+      { kind: 'modeName' },
+      { kind: 'modeSign' },
+      { kind: 'startingNote' },
+      {
+        kind: 'text',
+        text: ' (Hicaz)',
+        paragraphStyleId: paragraph.id,
+        fontFamily: 'Arial',
+      },
+    ];
     source.score.staff.elements.unshift(key);
     const before = saved(source);
     const destinationStyles = destination.score.initialMartyriaStyles.slice();
-    applyElementEdits(
-      destination,
-      planElementCopy(source, destination, { start: 0, end: 1 }),
-    );
-    expect(destination.score.staff.elements[0]).toMatchObject({
-      initialMartyriaStyleId: style.id,
-    });
+    const plan = planElementCopy(source, destination, { start: 0, end: 1 });
+    expect(plan.fontFamilies).toContain('Arial');
+    applyElementEdits(destination, plan);
+    const copy = destination.score.staff.elements[0] as ModeKeyElement;
+    expect(copy.initialMartyriaStyleId).toBe(style.id);
     const importedParagraph = destination.score.paragraphStyles.find(
       (item) => item.displayName === paragraph.displayName,
     )!;
     const importedStyle = { ...style, paragraphStyleId: importedParagraph.id };
+    expect(copy.content?.at(-1)).toEqual({
+      kind: 'text',
+      text: ' (Hicaz)',
+      paragraphStyleId: importedParagraph.id,
+      fontFamily: 'Arial',
+    });
     expect(destination.score.initialMartyriaStyles).toContainEqual(
       importedStyle,
     );

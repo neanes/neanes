@@ -56,7 +56,16 @@ import {
   type ResolvedInitialMartyriaRun,
   type ResolvedInitialMartyriaStyle,
 } from './InitialMartyriaStyle';
+import {
+  getPrintedModeKeyContent,
+  MODE_KEY_CHIP_KINDS,
+  type ModeKeyChipKind,
+  type ModeKeyContentItem,
+  type ModeKeyTextItem,
+  orderModeKeyContent,
+} from './ModeKeyContent';
 import { getModeKeyTrailingGlyphGroups } from './ModeKeys';
+import { splitTextItemsByDirection } from './ModeKeyTextDirection';
 
 type InitialMartyriaComponent =
   | {
@@ -841,7 +850,7 @@ export function getInitialMartyriaContext(
   };
 }
 
-function toInitialMartyriaAppearance(
+export function toInitialMartyriaAppearance(
   resolved: ResolvedParagraphStyle,
 ): InitialMartyriaAppearance {
   return {
@@ -887,6 +896,10 @@ export function resolveInitialMartyriaStyleAppearances(
     mainAppearance,
     greekAppearance,
     primaryAppearance: usesGreekScript ? greekAppearance : mainAppearance,
+    primaryParagraphStyleId: usesGreekScript
+      ? style.greekParagraphStyleId
+      : style.paragraphStyleId,
+    paragraphStyles,
     lineHeight: (usesGreekScript ? greek : main).lineHeight,
   };
 }
@@ -1079,19 +1092,33 @@ export function getInitialMartyriaParagraphStyleUsage(
   return usage;
 }
 
+/** The direction in which the parts of an initial martyria follow each other. */
+export function getInitialMartyriaFlowDirection(
+  structure: InitialMartyriaStructure,
+  pageSetup: Pick<PageSetup, 'direction'>,
+) {
+  return getInitialMartyriaLexicon(structure).direction === 'rtl'
+    ? 'rtl'
+    : pageSetup.direction;
+}
+
 export function resolveInitialMartyriaStyle(options: {
   context: InitialMartyriaContext;
   resolvedStyle: ResolvedInitialMartyriaStyle;
   pageSetup: Pick<PageSetup, 'direction' | 'neumeDefaultFontFamily'>;
   /** The size music-font glyphs (mode sign, pitch marks) are drawn at. */
   glyphFontSize: number;
+  /** The mode key's own line, or null for the generated one. */
+  content?: readonly ModeKeyContentItem[] | null;
 }): InitialMartyriaStyleResolution {
   const { style, mainAppearance, greekAppearance, primaryAppearance } =
     options.resolvedStyle;
   const structure = style.structure;
   const lexicon = getInitialMartyriaLexicon(structure);
-  const flowDirection =
-    lexicon.direction === 'rtl' ? 'rtl' : options.pageSetup.direction;
+  const flowDirection = getInitialMartyriaFlowDirection(
+    structure,
+    options.pageSetup,
+  );
   const transliteratedNoteNames =
     structure.transliterateNoteNames && !lexicon.usesGreekScript
       ? lexicon.transliteratedNoteNames
@@ -1119,24 +1146,20 @@ export function resolveInitialMartyriaStyle(options: {
   const usesMusicFontLettering =
     style.lettering === INITIAL_MARTYRIA_LETTERINGS.MusicFont;
 
-  const runs: ResolvedInitialMartyriaRun[] = [];
-  for (const component of getInitialMartyriaComponents(
-    structure,
-    options.context.mode,
-    flowDirection,
-  )) {
+  const resolveComponent = (
+    component: InitialMartyriaComponent,
+  ): ResolvedInitialMartyriaRun => {
     if (component.kind === 'text' || component.kind === 'stackedCharacters') {
       if (usesMusicFontLettering) {
         // Music-font lettering is only kept for structures with a glyph for
         // every word they print (getSupportedInitialMartyriaLettering).
-        runs.push({
+        return {
           kind: 'glyph',
           semantic: component.semantic,
           appearance: glyphAppearance,
           direction: 'ltr',
           glyphs: [musicFontLetteringGlyphs[component.semantic]!],
-        });
-        continue;
+        };
       }
       const usesGreekFont = textUsesGreekParagraphStyle(
         lexicon,
@@ -1150,7 +1173,7 @@ export function resolveInitialMartyriaStyle(options: {
           : usesGreekFont
             ? greekAppearance
             : mainAppearance;
-      runs.push({
+      return {
         kind: 'text',
         semantic: component.semantic,
         appearance,
@@ -1164,20 +1187,18 @@ export function resolveInitialMartyriaStyle(options: {
                 topCharacter: component.top,
                 bottomCharacter: component.bottom,
               },
-      });
-      continue;
+      };
     }
     if (component.kind === 'modeSign') {
-      runs.push({
+      return {
         kind: 'glyph',
         semantic: 'modeSign',
         appearance: glyphAppearance,
         direction: usesMusicFontLettering ? 'ltr' : flowDirection,
         glyphs: [options.context.traditionalModeSign],
-      });
-      continue;
+      };
     }
-    runs.push({
+    return {
       kind: 'startingPitch',
       appearance: glyphAppearance,
       noteText: usesMusicFontLettering
@@ -1185,84 +1206,338 @@ export function resolveInitialMartyriaStyle(options: {
         : { ...noteNames, appearance: noteAppearance },
       direction: usesMusicFontLettering ? 'ltr' : noteNames.direction,
       cluster: options.context.pitchCluster,
-    });
+    };
+  };
+
+  const chips = getInitialMartyriaChips(
+    structure,
+    options.context.mode,
+    flowDirection,
+  );
+  const content =
+    options.content == null
+      ? getGeneratedContent(structure, chips)
+      : orderModeKeyContent(options.content, getModeKeyChipOrder(structure));
+  const printedContent = getPrintedModeKeyContent(
+    content,
+    getPrintedChips(chips, MODE_KEY_CHIP_KINDS),
+  );
+  const addedTextDefaults = {
+    kind: 'text',
+    semantic: 'addedText',
+    appearance: primaryAppearance,
+    direction: lexicon.direction,
+    languageTag: structure.languageId,
+  } as const;
+
+  const runs: ResolvedInitialMartyriaRun[] = [];
+  let stretch: ModeKeyTextItem[] = [];
+  const addStretch = () => {
+    for (const { item, direction } of splitTextItemsByDirection(
+      stretch,
+      lexicon.direction,
+    )) {
+      runs.push({
+        ...addedTextDefaults,
+        ...resolveAddedTextAppearance(item, options.resolvedStyle),
+        direction,
+        content: { layout: 'inline', text: item.text },
+      });
+    }
+    stretch = [];
+  };
+  for (const item of printedContent) {
+    if (item.kind === 'text') {
+      stretch.push(item);
+      continue;
+    }
+    addStretch();
+    for (const [componentIndex, component] of chips[item.kind].entries()) {
+      const run = resolveComponent(component);
+      if (componentIndex > 0) {
+        runs.push({
+          ...addedTextDefaults,
+          content: { layout: 'inline', text: ' ' },
+        });
+      }
+      runs.push(run);
+    }
   }
+  addStretch();
+
   return {
     structure,
     flowDirection,
-    runs,
+    runs: insertFixedGaps(runs, flowDirection),
   };
 }
 
-export type InitialMartyriaSeparator = 'none' | 'wordSpace' | 'fixed';
+/** The look of added text: a paragraph style's, or else the mode name's. */
+export function resolveAddedTextAppearance(
+  item: ModeKeyTextItem,
+  { primaryAppearance, paragraphStyles }: ResolvedInitialMartyriaStyle,
+): { appearance: InitialMartyriaAppearance; underline?: true } {
+  const ownStyle =
+    item.paragraphStyleId != null &&
+    paragraphStyles.some((style) => style.id === item.paragraphStyleId)
+      ? resolveParagraphStyle(paragraphStyles, item.paragraphStyleId)
+      : null;
+  const base =
+    ownStyle == null
+      ? primaryAppearance
+      : toInitialMartyriaAppearance(ownStyle);
+  return {
+    appearance: {
+      ...base,
+      fontFamily: item.fontFamily ?? base.fontFamily,
+      fontStyle: item.fontStyle ?? base.fontStyle,
+      fontSize: item.fontSize ?? base.fontSize,
+      color: item.color ?? base.color,
+    },
+    ...(ownStyle?.textDecoration === 'underline'
+      ? { underline: true }
+      : undefined),
+  };
+}
 
-export function getInitialMartyriaFixedSeparatorSize(
-  primaryTextFontSize: number,
+/** The parts an initial martyria prints, and the punctuation after its name. */
+type InitialMartyriaChips = Record<
+  ModeKeyChipKind,
+  InitialMartyriaComponent[]
+> & { terminalPunctuation: string };
+
+/**
+ * Sorts what one mode prints into its parts. A sign that stands for the
+ * number is part of the name; one beside a written name, or without a name,
+ * is a part of its own and takes its plagal abbreviation with it.
+ */
+function getInitialMartyriaChips(
+  structure: InitialMartyriaStructure,
+  mode: ModeKeyMode,
+  flowDirection?: 'ltr' | 'rtl',
+): InitialMartyriaChips {
+  const chips: InitialMartyriaChips = {
+    modeName: [],
+    modeSign: [],
+    startingNote: [],
+    terminalPunctuation: '',
+  };
+  const hasSeparateSign =
+    structure.modeIdentificationMethod ===
+      INITIAL_MARTYRIA_MODE_IDENTIFICATION_METHODS.TextAndModeSign ||
+    isInitialMartyriaModeSignAloneStructure(structure);
+  for (const component of getInitialMartyriaComponents(
+    structure,
+    mode,
+    flowDirection,
+  )) {
+    if (component.kind === 'startingNoteCluster') {
+      chips.startingNote.push(component);
+    } else if (
+      hasSeparateSign &&
+      (component.kind === 'modeSign' ||
+        component.semantic === 'plagalAbbreviation')
+    ) {
+      chips.modeSign.push(component);
+    } else {
+      chips.modeName.push(component);
+    }
+  }
+
+  // The punctuation that ends the name is text around it, not part of it.
+  const { terminalPunctuation } =
+    getInitialMartyriaRenderingConvention(structure);
+  const lastWord = chips.modeName.at(-1);
+  if (
+    isInitialMartyriaTextStructure(structure) &&
+    terminalPunctuation !== '' &&
+    lastWord?.kind === 'text'
+  ) {
+    lastWord.content = lastWord.content.slice(0, -terminalPunctuation.length);
+    chips.terminalPunctuation = terminalPunctuation;
+  }
+  return chips;
+}
+
+/** The order a wording prints its parts in. */
+export function getModeKeyChipOrder(
+  structure: InitialMartyriaStructure,
+): ModeKeyChipKind[] {
+  return getInitialMartyriaRenderingConvention(structure)
+    .modeSignGroupPlacement === 'after-starting-pitch'
+    ? ['modeName', 'startingNote', 'modeSign']
+    : ['modeName', 'modeSign', 'startingNote'];
+}
+
+/**
+ * The line of an initial martyria without added text. A part it does not print
+ * is spaced like the others, so that it fits in if the wording changes.
+ */
+function getGeneratedContent(
+  structure: InitialMartyriaStructure,
+  chips: InitialMartyriaChips,
+): ModeKeyContentItem[] {
+  const order = getModeKeyChipOrder(structure);
+  // The punctuation sets the name off from what is printed after it.
+  const punctuation =
+    getPrintedChips(chips, order).at(-1) === 'modeName'
+      ? ''
+      : chips.terminalPunctuation;
+  return order.flatMap((kind, index): ModeKeyContentItem[] =>
+    index === order.length - 1
+      ? [{ kind }]
+      : [
+          { kind },
+          {
+            kind: 'text',
+            text: kind === 'modeName' ? `${punctuation} ` : ' ',
+          },
+        ],
+  );
+}
+
+/** What the editor of a mode key's line starts from. */
+export function getModeKeyContentTemplate(
+  structure: InitialMartyriaStructure,
+  mode: ModeKeyMode,
 ) {
+  const chips = getInitialMartyriaChips(structure, mode);
+  const order = getModeKeyChipOrder(structure);
+  return {
+    generated: getGeneratedContent(structure, chips),
+    order,
+    printed: getPrintedChips(chips, order),
+  };
+}
+
+function getPrintedChips(
+  chips: InitialMartyriaChips,
+  order: readonly ModeKeyChipKind[],
+) {
+  return order.filter((kind) => chips[kind].length > 0);
+}
+
+/** A sign or neume, or lettering drawn like one, rather than running text. */
+function isMusicSymbolRun(run: ResolvedInitialMartyriaRun) {
+  return (
+    run.kind === 'glyph' ||
+    (run.kind === 'text' && run.semantic === 'plagalAbbreviation') ||
+    (run.kind === 'startingPitch' && run.noteText == null)
+  );
+}
+
+/** Replaces the space beside a music symbol by a gap of a fixed width. */
+function insertFixedGaps(
+  runs: readonly ResolvedInitialMartyriaRun[],
+  flowDirection: 'ltr' | 'rtl',
+) {
+  const result: ResolvedInitialMartyriaRun[] = [];
+  const isSymbolBefore = (run: ResolvedInitialMartyriaRun | undefined) =>
+    run != null &&
+    (isMusicSymbolRun(run) ||
+      // The neumes after the note come between it and what follows, unless
+      // they are set against the direction of the line.
+      (run.kind === 'startingPitch' &&
+        run.direction === flowDirection &&
+        run.cluster.trailingGlyphGroups.length > 0));
+  for (const [index, run] of runs.entries()) {
+    if (!isInlineTextRun(run) || run.semantic !== 'addedText') {
+      result.push(run);
+      continue;
+    }
+    let { text } = run.content;
+    const next = runs[index + 1];
+    if (isSymbolBefore(runs[index - 1]) && text.startsWith(' ')) {
+      text = text.slice(1);
+      result.push({ kind: 'gap' });
+    }
+    const endsInGap =
+      next != null && isMusicSymbolRun(next) && text.endsWith(' ');
+    if (endsInGap) {
+      text = text.slice(0, -1);
+    }
+    if (text !== '') {
+      result.push({ ...run, content: { layout: 'inline', text } });
+    }
+    if (endsInGap) {
+      result.push({ kind: 'gap' });
+    }
+  }
+  // Whatever follows an abbreviation at the end, such as the tempo, stays
+  // clear of it.
+  const last = result.at(-1);
+  if (
+    last != null &&
+    (last.kind === 'text' || last.kind === 'glyph') &&
+    last.semantic === 'plagalAbbreviation'
+  ) {
+    result.push({ kind: 'gap' });
+  }
+  return result;
+}
+
+export function getInitialMartyriaFixedGapWidth(primaryTextFontSize: number) {
   return 0.43 * primaryTextFontSize;
 }
 
-/** The plagal abbreviation, whether set as text or as a music-font glyph. */
-function isPlagalAbbreviationRun(run: ResolvedInitialMartyriaRun) {
-  return (
-    (run.kind === 'text' || run.kind === 'glyph') &&
-    run.semantic === 'plagalAbbreviation'
-  );
-}
-
-function isWordLikeRun(run: ResolvedInitialMartyriaRun) {
-  return (
-    run.kind === 'startingPitch' ||
-    (run.kind === 'text' && !isPlagalAbbreviationRun(run))
-  );
+/** Whether a run is text the browser can shape together with its neighbors. */
+export function isInlineTextRun(
+  run: ResolvedInitialMartyriaRun,
+): run is Extract<ResolvedInitialMartyriaRun, { kind: 'text' }> & {
+  content: { layout: 'inline'; text: string };
+} {
+  return run.kind === 'text' && run.content.layout === 'inline';
 }
 
 /**
- * The gap before runs[index]: a word space between two word-like runs, and
- * a fixed gap beside anything else.
+ * The runs in groups: a stretch of neighboring texts with one direction, which
+ * is drawn and measured as a whole so that kerning crosses the runs, or any
+ * other run by itself. A direction change cannot be shaped across.
  */
-export function getInitialMartyriaSeparatorBefore(
-  { runs }: Pick<InitialMartyriaStyleResolution, 'runs'>,
-  index: number,
-): InitialMartyriaSeparator {
-  if (index <= 0 || index >= runs.length) {
-    return 'none';
+export function groupInitialMartyriaRuns(
+  runs: readonly ResolvedInitialMartyriaRun[],
+) {
+  const groups: number[][] = [];
+  for (const [index, run] of runs.entries()) {
+    const previous = runs[index - 1];
+    if (
+      previous != null &&
+      isInlineTextRun(previous) &&
+      isInlineTextRun(run) &&
+      previous.direction === run.direction
+    ) {
+      groups.at(-1)!.push(index);
+    } else {
+      groups.push([index]);
+    }
   }
-  return isWordLikeRun(runs[index - 1]) && isWordLikeRun(runs[index])
-    ? 'wordSpace'
-    : 'fixed';
+  return groups;
 }
 
-export function getInitialMartyriaSeparatorAfter(
-  resolution: Pick<InitialMartyriaStyleResolution, 'runs'>,
-  index: number,
-): InitialMartyriaSeparator {
-  const { runs } = resolution;
-  if (index < 0 || index >= runs.length) {
-    return 'none';
-  }
-  if (index !== runs.length - 1) {
-    return getInitialMartyriaSeparatorBefore(resolution, index + 1);
-  }
-  return isPlagalAbbreviationRun(runs[index]) ? 'fixed' : 'none';
+/** Whether ink of a neighboring note may hang over a run. */
+function isRoomForOverhang(run: ResolvedInitialMartyriaRun | undefined) {
+  return (
+    run?.kind === 'gap' || (run?.kind === 'text' && !isMusicSymbolRun(run))
+  );
 }
 
 /**
- * Whether each note of the starting pitch at runs[index] has a gap on its
- * visual left. The runs follow the flow direction, but the notes and trailing
- * glyphs inside the pitch follow the direction of the note names.
+ * Whether each note of the starting pitch at runs[index] has a gap or text on
+ * its visual left. The runs follow the flow direction, but the notes and
+ * trailing glyphs inside the pitch follow the direction of the note names.
  */
 export function getInitialMartyriaNoteGapsOnLeft(
-  resolution: Pick<InitialMartyriaStyleResolution, 'flowDirection' | 'runs'>,
+  {
+    flowDirection,
+    runs,
+  }: Pick<InitialMartyriaStyleResolution, 'flowDirection' | 'runs'>,
   index: number,
   run: InitialMartyriaStartingNoteRun,
 ) {
   const { primary, secondary, trailingGlyphGroups } = run.cluster;
-  const outerSeparator =
-    resolution.flowDirection === 'ltr'
-      ? getInitialMartyriaSeparatorBefore(resolution, index)
-      : getInitialMartyriaSeparatorAfter(resolution, index);
-  const hasOuterGap = outerSeparator !== 'none';
+  const hasOuterGap = isRoomForOverhang(
+    runs[flowDirection === 'ltr' ? index - 1 : index + 1],
+  );
   if (run.direction === 'ltr') {
     return {
       primary: hasOuterGap,
@@ -1274,6 +1549,26 @@ export function getInitialMartyriaNoteGapsOnLeft(
     primary: secondary != null || hasGapAfterNotes,
     secondary: hasGapAfterNotes,
   };
+}
+
+/**
+ * Whether text follows the starting pitch at runs[index] on its right, so that
+ * its last note hangs over that text like any other letter. Only added text
+ * can: nothing generated follows the note from left to right.
+ */
+export function hasTextRightOfStartingNote(
+  {
+    flowDirection,
+    runs,
+  }: Pick<InitialMartyriaStyleResolution, 'flowDirection' | 'runs'>,
+  index: number,
+  run: InitialMartyriaStartingNoteRun,
+) {
+  return (
+    flowDirection === 'ltr' &&
+    run.cluster.trailingGlyphGroups.length === 0 &&
+    isRoomForOverhang(runs[index + 1])
+  );
 }
 
 function isModeKeyMode(value: number): value is ModeKeyMode {

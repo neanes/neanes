@@ -164,7 +164,11 @@
     "showAmbitus": "Εμφάνιση Έκτασης",
     "permanentEnharmonicZo": "Μόνιμο Εναρμόνιο Ζω",
     "changeInitialMartyria": "Αλλαγή Αρκτικής Μαρτυρίας",
-    "useOptionalDiatonicFthoras": "Εμφάνιση Διατονικών Φθορών"
+    "useOptionalDiatonicFthoras": "Εμφάνιση Διατονικών Φθορών",
+    "modeName": "Όνομα ήχου",
+    "modeSign": "Μαρτυρία ήχου",
+    "startingNote": "Αρχικός φθόγγος",
+    "editText": "Επεξεργασία κειμένου"
   },
   "neume": {
     "neumeSelect": "Επιλογή Σημείου",

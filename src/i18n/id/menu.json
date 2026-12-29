@@ -39,7 +39,8 @@
     "goToEnd": "Pergi ke akhir",
     "goToNextMeasureWarning": "Peringatan Birama Berikutnya",
     "copyElementLink": "Salin Tautan Elemen",
-    "preferences": "Preferensi"
+    "preferences": "Preferensi",
+    "editText": "Edit Teks…"
   },
   "insert": {
     "root": "Sisipkan",

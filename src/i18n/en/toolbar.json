@@ -164,7 +164,11 @@
     "showAmbitus": "Show Ambitus",
     "permanentEnharmonicZo": "Permanent Enharmonic Zo",
     "changeInitialMartyria": "Change Initial Martyria",
-    "useOptionalDiatonicFthoras": "Show Diatonic Fthoræ"
+    "useOptionalDiatonicFthoras": "Show Diatonic Fthoræ",
+    "modeName": "Mode name",
+    "modeSign": "Mode sign",
+    "startingNote": "Starting note",
+    "editText": "Edit Text"
   },
   "neume": {
     "neumeSelect": "Neume Select",

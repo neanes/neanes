@@ -105,6 +105,19 @@
         </span>
       </ToolbarButton>
     </AppTooltip>
+    <AppTooltip
+      :tooltip="
+        $t(($) => $.toolbar.initialMartyria.editText, { ns: 'toolbar' })
+      "
+    >
+      <ToolbarButton
+        variant="secondary"
+        class="chrome-button"
+        @click="$emit('open-mode-key-text-dialog')"
+      >
+        <PhTextT class="size-4" />
+      </ToolbarButton>
+    </AppTooltip>
   </Toolbar>
 </template>
 
@@ -114,6 +127,7 @@ import {
   PhTextAlignCenter,
   PhTextAlignLeft,
   PhTextAlignRight,
+  PhTextT,
 } from '@phosphor-icons/vue';
 import type { PropType } from 'vue';
 
@@ -196,7 +210,12 @@ const props = defineProps({
   },
 });
 
-const emit = defineEmits(['open-mode-key-dialog', 'update', 'update:tempo']);
+const emit = defineEmits([
+  'open-mode-key-dialog',
+  'open-mode-key-text-dialog',
+  'update',
+  'update:tempo',
+]);
 
 const { primaryAppearance } = useResolvedInitialMartyriaStyle({
   element: () => props.element,

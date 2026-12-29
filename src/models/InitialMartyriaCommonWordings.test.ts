@@ -109,7 +109,8 @@ describe('InitialMartyriaCommonWordings', () => {
     });
     expect(
       plagalRuns
-        .filter((run) => run.kind === 'text' && run.semantic !== 'numeral')
+        .filter((run) => run.kind === 'text')
+        .filter((run) => run.semantic !== 'numeral')
         .every((run) => run.appearance.fontVariantNumeric === 'normal'),
     ).toBe(true);
     const startingPitch = plagalRuns.find(

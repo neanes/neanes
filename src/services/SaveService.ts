@@ -52,6 +52,7 @@ import {
   type InitialMartyriaStyle,
 } from '@/models/InitialMartyriaStyle';
 import { LyricSetup } from '@/models/LyricSetup';
+import { normalizeModeKeyContent } from '@/models/ModeKeyContent';
 import { modeKeyTemplates } from '@/models/ModeKeys';
 import { toInlineMeasureBar } from '@/models/NeumeReplacements';
 import { MeasureBar, QuantitativeNeume } from '@/models/Neumes';
@@ -2171,6 +2172,7 @@ export class SaveService {
     element.ignoreAttractions = e.ignoreAttractions || undefined;
     element.showAmbitus = e.showAmbitus || undefined;
     element.initialMartyriaStyleId = e.initialMartyriaStyleId ?? undefined;
+    element.content = e.content ?? undefined;
     element.permanentEnharmonicZo = e.permanentEnharmonicZo || undefined;
   }
 
@@ -3499,6 +3501,7 @@ export class SaveService {
     element.ignoreAttractions = e.ignoreAttractions === true;
     element.showAmbitus = e.showAmbitus === true;
     element.permanentEnharmonicZo = e.permanentEnharmonicZo === true;
+    element.content = normalizeModeKeyContent(e.content);
 
     // For backwards compatibility, we check the current mode key templates
     // to fill out the fthora if it is missing.

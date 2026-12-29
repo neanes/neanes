@@ -1,3 +1,4 @@
+import type { ModeKeyContentItem } from '@/models/ModeKeyContent';
 import type {
   Accidental,
   Fthora,
@@ -320,6 +321,7 @@ export class ModeKeyElement extends ScoreElement {
   public marginBottom: number | undefined = undefined;
   public bpm: number = 120;
   public initialMartyriaStyleId: string | undefined = undefined;
+  public content: ModeKeyContentItem[] | undefined = undefined;
   public ignoreAttractions: boolean | undefined = undefined;
   public permanentEnharmonicZo: boolean | undefined = undefined;
   public ambitusLowNote: Note = Note.Pa;

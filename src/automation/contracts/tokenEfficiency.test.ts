@@ -58,8 +58,9 @@ describe('MCP token efficiency contracts', () => {
     // Includes the marker of a bar placed on the martyria after it.
     // Includes the glyph scaling page settings.
     // Includes the automatic beat numbers page setting.
-    expect(sizes.inventory).toBeLessThan(169900);
-    expect(sizes.inputs).toBeLessThan(57400);
+    // Includes array values, for the line of a mode key.
+    expect(sizes.inventory).toBeLessThan(170000);
+    expect(sizes.inputs).toBeLessThan(57500);
     expect(sizes.outputs).toBeLessThan(86500);
     expect(sizes.inputView).toBeLessThan(80100);
     expect(sizes.elementOutput).toBeLessThan(5250);

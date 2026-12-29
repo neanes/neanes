@@ -19,6 +19,14 @@ export interface FontVerticalMetrics {
   height: number;
 }
 
+/** One differently styled part of a line of text. */
+export interface TextSpan {
+  text: string;
+  languageTag: string;
+  fontSize: number;
+  css: Partial<CSSStyleDeclaration>;
+}
+
 // Share vertical metrics by font shorthand (including size) for the session.
 // initialize() in TheEditor.vue preloads bundled faces before loading documents.
 // System-font aliases are registered on demand, so this cache assumes the
@@ -78,6 +86,39 @@ export class TextMeasurementService {
 
     const metrics = context.measureText(text);
     return metrics.width;
+  }
+
+  /**
+   * The width of spans that are drawn as one line. The browser lays them out
+   * itself, because a canvas cannot shape across spans, and leaves out the
+   * kerning between a letter and a space that some fonts have.
+   */
+  public static getSpansWidth(
+    spans: readonly TextSpan[],
+    direction: 'ltr' | 'rtl',
+  ) {
+    const line = document.createElement('span');
+    Object.assign(line.style, {
+      all: 'initial',
+      position: 'fixed',
+      top: '0',
+      left: '0',
+      visibility: 'hidden',
+      pointerEvents: 'none',
+      whiteSpace: 'pre',
+      direction,
+    });
+    for (const { text, languageTag, fontSize, css } of spans) {
+      const span = document.createElement('span');
+      span.lang = languageTag;
+      Object.assign(span.style, css, { fontSize: `${fontSize}px` });
+      span.textContent = text;
+      line.append(span);
+    }
+    document.body.append(line);
+    const { width } = line.getBoundingClientRect();
+    line.remove();
+    return width;
   }
 
   public static getTextMetrics(

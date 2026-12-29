@@ -15,7 +15,26 @@ import {
   isRightAlignedMartyria,
   LineBreakType,
 } from '@/models/Element';
+import {
+  getModeKeyChipOrder,
+  resolveAddedTextAppearance,
+  resolveModeKeyInitialMartyriaStyle,
+} from '@/models/InitialMartyriaResolver';
+import type {
+  InitialMartyriaAppearance,
+  ResolvedInitialMartyriaStyle,
+} from '@/models/InitialMartyriaStyle';
+import {
+  getPrintedModeKeyContent,
+  type ModeKeyContentItem,
+  type ModeKeyTextItem,
+  orderModeKeyContent,
+} from '@/models/ModeKeyContent';
 import { getModeKeyTrailingGlyphGroups } from '@/models/ModeKeys';
+import {
+  splitTextItemsByDirection,
+  type TextDirection,
+} from '@/models/ModeKeyTextDirection';
 import {
   isBarOnFthora,
   isMeasureBarAboveVariant,
@@ -43,7 +62,10 @@ import {
   roundEm,
 } from '@/services/BeatNumbers';
 import { fontCatalog } from '@/services/FontCatalog';
+import { fontService } from '@/services/FontService';
+import { getInitialMartyriaNeumeBaselineCorrection } from '@/services/InitialMartyriaPitchMeasurementService';
 import { GORTHMIKON, PELASTIKON } from '@/utils/constants';
+import { escapeHtmlAttribute } from '@/utils/escapeHtmlAttribute';
 import { resolveFontCss, resolveFontStyle } from '@/utils/fontStyle';
 import {
   FONT_VARIANT_CSS_NAMES,
@@ -70,6 +92,38 @@ import { MelismaHelperGreek } from '../MelismaHelperGreek';
 import type { SbmuflGlyphName } from '../NeumeMappingService';
 import { NeumeMappingService } from '../NeumeMappingService';
 import { TextMeasurementService } from '../TextMeasurementService';
+
+type InitialMartyriaStyles = Pick<
+  Score,
+  'initialMartyriaStyles' | 'defaultInitialMartyriaStyleId'
+>;
+
+/** What the text added to a mode key takes its look from. */
+interface ModeKeyTextStyles {
+  pageSetup: PageSetup;
+  paragraphStyles: ParagraphStyle[];
+  martyriaStyles: InitialMartyriaStyles;
+}
+
+function getInlineTextCss(
+  style: Pick<
+    ResolvedParagraphStyle,
+    keyof InitialMartyriaAppearance | 'textDecoration'
+  >,
+) {
+  const font = resolveFontStyle(style.fontFamily, style.fontStyle);
+  return [
+    `font-family: ${getFontFamilyWithFallback(font.cssFontFamily)};`,
+    `font-size: ${Unit.toPt(style.fontSize)}pt;`,
+    `font-weight: ${font.cssFontWeight};`,
+    `font-style: ${font.cssFontStyle};`,
+    ...fontVariantCssDeclarations(style),
+    `color: ${style.color};`,
+    `-webkit-text-stroke-width: ${Unit.toPt(style.strokeWidth)}pt;`,
+    `-webkit-text-stroke-color: ${style.strokeColor};`,
+    `text-decoration: ${style.textDecoration ?? 'none'};`,
+  ];
+}
 
 interface NeumeOffset {
   x: number | null;
@@ -262,6 +316,7 @@ export class ByzHtmlExporter {
       score.pageSetup,
       score.paragraphStyles,
       4,
+      score,
     );
 
     return createByzHtmlDocument(style, body, score.pageSetup.melkiteRtl);
@@ -649,6 +704,7 @@ export class ByzHtmlExporter {
     pageSetup: PageSetup,
     paragraphStyles: ParagraphStyle[],
     indentation: number,
+    martyriaStyles: InitialMartyriaStyles,
     startInsidePage: boolean = false,
   ) {
     let result = '';
@@ -784,7 +840,9 @@ export class ByzHtmlExporter {
             insidePage = false;
           }
 
-          result += this.exportModeKey(element as ModeKeyElement, indentation);
+          result += this.exportModeKey(element as ModeKeyElement, indentation, {
+            textStyles: { pageSetup, paragraphStyles, martyriaStyles },
+          });
           break;
         case ElementType.ImageBox:
           if (insidePage && !(element as ImageBoxElement).inline) {
@@ -1328,7 +1386,7 @@ export class ByzHtmlExporter {
     let style = '';
     const exportContent = (content: string) =>
       replaceModeKeysInHtml(content, ({ element: modeKey }) =>
-        this.exportModeKey(modeKey, indentation, true),
+        this.exportModeKey(modeKey, indentation, { embedded: true }),
       );
     let content: string;
 
@@ -1365,8 +1423,111 @@ export class ByzHtmlExporter {
     return `<div class="${className}"${languageAttributes}${styleAttribute}>${content}</div\n${this.getIndentationString(indentation)}>`;
   }
 
+  /**
+   * The line of a mode key with added text. The mode name is always the Greek
+   * signature here, which has no separate mode sign.
+   */
+  private exportModeKeyLine(
+    element: ModeKeyElement,
+    content: readonly ModeKeyContentItem[],
+    { pageSetup, paragraphStyles, martyriaStyles }: ModeKeyTextStyles,
+    indentation: number,
+  ) {
+    const resolvedStyle = resolveModeKeyInitialMartyriaStyle({
+      element,
+      paragraphStyles,
+      initialMartyriaStyles: martyriaStyles.initialMartyriaStyles,
+      defaultInitialMartyriaStyleId:
+        martyriaStyles.defaultInitialMartyriaStyleId,
+    });
+    // The glyphs of the music font sit above the baseline of the text.
+    const raise = getInitialMartyriaNeumeBaselineCorrection({
+      initialMartyriaBaseline: fontService.getMetrics(
+        getLegacyNeumeFontFamily(pageSetup.neumeDefaultFontFamily),
+      ).initialMartyriaBaseline,
+      glyphFontSize: pageSetup.neumeDefaultFontSize,
+    });
+    const line = getPrintedModeKeyContent(
+      orderModeKeyContent(
+        content,
+        getModeKeyChipOrder(resolvedStyle.style.structure),
+      ),
+      ['modeName', 'startingNote'],
+    );
+    let inner = '';
+    let stretch: ModeKeyTextItem[] = [];
+    const addStretch = () => {
+      // The glyphs keep their own distance, so a space alone between them or
+      // at an end of the line adds nothing.
+      if (stretch.some((item) => item.text.trim() !== '')) {
+        inner += this.exportAddedText(
+          stretch,
+          resolvedStyle,
+          raise,
+          indentation,
+        );
+      }
+      stretch = [];
+    };
+    for (const item of line) {
+      if (item.kind === 'text') {
+        stretch.push(item);
+        continue;
+      }
+      addStretch();
+      inner +=
+        item.kind === 'modeName'
+          ? this.exportModeKeyName(element, indentation)
+          : this.exportModeKeyNotes(element, indentation);
+    }
+    addStretch();
+    return inner;
+  }
+
+  /**
+   * Neighboring texts of a mode key. Texts of one direction share an element,
+   * so that a change of formatting within a phrase does not reorder it.
+   */
+  private exportAddedText(
+    items: readonly ModeKeyTextItem[],
+    resolvedStyle: ResolvedInitialMartyriaStyle,
+    raise: number,
+    indentation: number,
+  ) {
+    const lineBreak = `\n${this.getIndentationString(indentation)}`;
+    let result = '';
+    let currentDirection: TextDirection | null = null;
+    for (const { item, direction } of splitTextItemsByDirection(items, 'ltr')) {
+      if (direction !== currentDirection) {
+        if (currentDirection != null) {
+          result += `</span${lineBreak}>`;
+        }
+        // The language of the text is not known, and it need not be Greek.
+        result += `<span lang="" dir="${direction}">`;
+        currentDirection = direction;
+      }
+      const { appearance, underline } = resolveAddedTextAppearance(
+        item,
+        resolvedStyle,
+      );
+      const css = [
+        'position: relative;',
+        `top: ${-Unit.toPt(raise)}pt;`,
+        'white-space: pre;',
+        ...getInlineTextCss({
+          ...appearance,
+          textDecoration: underline ? 'underline' : null,
+        }),
+      ]
+        .join(' ')
+        .replaceAll('"', "'");
+      result += `<span style="${css}">${escapeHtmlAttribute(item.text)}</span${lineBreak}>`;
+    }
+    return `${result}</span${lineBreak}>`;
+  }
+
   // BYZHTML's music fonts position marks on the original Greek glyphs.
-  private exportModeKeySignature(element: ModeKeyElement, indentation: number) {
+  private exportModeKeyName(element: ModeKeyElement, indentation: number) {
     let inner = this.exportNeume(ModeSign.Ekhos, indentation);
 
     if (element.isPlagal) {
@@ -1378,7 +1539,11 @@ export class ByzHtmlExporter {
     }
 
     inner += this.exportNeume(element.martyria, indentation);
-    inner += this.exportNeume(element.note, indentation);
+    return inner;
+  }
+
+  private exportModeKeyNotes(element: ModeKeyElement, indentation: number) {
+    let inner = this.exportNeume(element.note, indentation);
     inner += this.exportNeume(
       element.fthoraAboveNote,
       indentation,
@@ -1406,9 +1571,21 @@ export class ByzHtmlExporter {
   exportModeKey(
     element: ModeKeyElement,
     indentation: number,
-    embedded = false,
+    {
+      embedded = false,
+      textStyles,
+    }: { embedded?: boolean; textStyles?: ModeKeyTextStyles } = {},
   ) {
-    let inner = this.exportModeKeySignature(element, indentation + 2);
+    let inner =
+      element.content == null || textStyles == null
+        ? this.exportModeKeyName(element, indentation + 2) +
+          this.exportModeKeyNotes(element, indentation + 2)
+        : this.exportModeKeyLine(
+            element,
+            element.content,
+            textStyles,
+            indentation + 2,
+          );
 
     let rightContainer = false;
 
@@ -1556,20 +1733,11 @@ export class ByzHtmlExporter {
   private getBeatNumberTextCss(paragraphStyles: ParagraphStyle[]) {
     const { beatNumberStyle: style } =
       this.getResolvedDefaultStyles(paragraphStyles);
-    const font = resolveFontStyle(style.fontFamily, style.fontStyle);
 
     return [
       'display: inline-block;',
       'transform: translateX(-50%);',
-      `font-family: ${getFontFamilyWithFallback(font.cssFontFamily)};`,
-      `font-size: ${Unit.toPt(style.fontSize)}pt;`,
-      `font-weight: ${font.cssFontWeight};`,
-      `font-style: ${font.cssFontStyle};`,
-      ...fontVariantCssDeclarations(style),
-      `color: ${style.color};`,
-      `-webkit-text-stroke-width: ${Unit.toPt(style.strokeWidth)}pt;`,
-      `-webkit-text-stroke-color: ${style.strokeColor};`,
-      `text-decoration: ${style.textDecoration ?? 'none'};`,
+      ...getInlineTextCss(style),
     ]
       .join(' ')
       .replaceAll('"', "'");

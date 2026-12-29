@@ -39,7 +39,8 @@
     "goToEnd": "Перейти в конец",
     "goToNextMeasureWarning": "Следующее предупреждение о такте",
     "copyElementLink": "Копировать ссылку на элемент",
-    "preferences": "Настройки"
+    "preferences": "Настройки",
+    "editText": "Изменить текст…"
   },
   "insert": {
     "root": "Вставка",

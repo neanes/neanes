@@ -39,7 +39,8 @@
     "goToEnd": "Go to End",
     "goToNextMeasureWarning": "Next Measure Warning",
     "copyElementLink": "Copy Element Link",
-    "preferences": "Preferences"
+    "preferences": "Preferences",
+    "editText": "Edit Text…"
   },
   "insert": {
     "root": "Insert",

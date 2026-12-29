@@ -27,7 +27,6 @@ import {
   ListProperties,
   Paragraph,
   PasteFromOffice,
-  Plugin,
   RemoveFormatEditing,
   SelectAllEditing,
   ShiftEnter,
@@ -45,7 +44,6 @@ import {
   Typing,
   UnderlineEditing,
   UndoEditing,
-  WidgetTypeAround,
 } from 'ckeditor5';
 import elTranslations from 'ckeditor5/translations/el.js';
 import idTranslations from 'ckeditor5/translations/id.js';
@@ -53,6 +51,7 @@ import roTranslations from 'ckeditor5/translations/ro.js';
 import ruTranslations from 'ckeditor5/translations/ru.js';
 
 import AlignmentOverride from './ckeditor-plugins/alignmentoverride/alignmentoverride';
+import DisableWidgetTypeAround from './ckeditor-plugins/disablewidgettypearound/disablewidgettypearound';
 import FontStyle from './ckeditor-plugins/fontstyle/fontstyle';
 import { Footnotes } from './ckeditor-plugins/footnotes/footnotes';
 import {
@@ -66,24 +65,6 @@ import { FONT_VARIANT_CSS_NAMES } from './utils/fontVariants';
 import { RICH_TEXT_LANGUAGE_OPTIONS } from './utils/richTextLanguage';
 
 export default class InlineEditor extends DecoupledEditor {}
-
-// Widget is required by images, tables, and neumes, but CKEditor's type-around
-// UI adds block-widget insertion handles and keyboard behavior we do not want.
-class DisableWidgetTypeAround extends Plugin {
-  public static get pluginName() {
-    return 'DisableWidgetTypeAround' as const;
-  }
-
-  public static get requires() {
-    return [WidgetTypeAround] as const;
-  }
-
-  public init() {
-    this.editor.plugins
-      .get(WidgetTypeAround)
-      .forceDisabled('NeanesHeadlessRichText');
-  }
-}
 
 InlineEditor.builtinPlugins = [
   AutoImage,

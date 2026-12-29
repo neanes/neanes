@@ -4,11 +4,9 @@ import { ModeKeyElement } from '@/models/Element';
 import { createDefaultInitialMartyriaTypography } from '@/models/InitialMartyriaCommonWordings';
 import { createInitialMartyriaStyle } from '@/models/InitialMartyriaGrammar';
 import {
-  getInitialMartyriaFixedSeparatorSize,
+  getInitialMartyriaFixedGapWidth,
   getInitialMartyriaNoteGapsOnLeft,
   getInitialMartyriaParagraphStyleUsage,
-  getInitialMartyriaSeparatorAfter,
-  getInitialMartyriaSeparatorBefore,
   initialMartyriaStructureSupportsOrdinalForms,
   resolveInitialMartyriaStyleAppearances,
   resolveModeKeyInitialMartyriaStyle,
@@ -35,6 +33,7 @@ import {
   resolve,
   styleFor,
   styleFromWording,
+  wordsOf,
 } from './InitialMartyriaStyle.testHelpers';
 
 function createInitialMartyriaParagraphStyle(
@@ -49,8 +48,8 @@ function createInitialMartyriaParagraphStyle(
 }
 
 describe('InitialMartyriaResolver', () => {
-  it('sizes fixed separators from the primary text font size', () => {
-    expect(getInitialMartyriaFixedSeparatorSize(20)).toBe(8.6);
+  it('sizes fixed gaps from the primary text font size', () => {
+    expect(getInitialMartyriaFixedGapWidth(20)).toBe(8.6);
   });
 
   it.each([
@@ -68,12 +67,9 @@ describe('InitialMartyriaResolver', () => {
     );
 
     expect(signIndex).toBeGreaterThanOrEqual(0);
-    expect(getInitialMartyriaSeparatorBefore(resolution, signIndex)).toBe(
-      signIndex === 0 ? 'none' : 'fixed',
-    );
-    expect(getInitialMartyriaSeparatorAfter(resolution, signIndex)).toBe(
-      'fixed',
-    );
+    // A sign at the start of the line has nothing before it.
+    expect(resolution.runs[signIndex - 1]?.kind ?? 'gap').toBe('gap');
+    expect(resolution.runs[signIndex + 1].kind).toBe('gap');
   });
 
   describe('gaps on the left of the starting notes', () => {
@@ -479,7 +475,7 @@ describe('InitialMartyriaResolver', () => {
       strokeColor: '#654321',
     });
 
-    const runs = resolve(style, elementForTemplate(500), styles).runs;
+    const runs = wordsOf(resolve(style, elementForTemplate(500), styles).runs);
     expect(runs.length).toBeGreaterThan(0);
     for (const run of runs) {
       expect(run.kind).not.toBe('text');

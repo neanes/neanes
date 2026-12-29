@@ -39,7 +39,8 @@
     "goToEnd": "Salt la sfârșit",
     "goToNextMeasureWarning": "Următorul avertisment de măsură",
     "copyElementLink": "Copiază linkul elementului",
-    "preferences": "Preferințe"
+    "preferences": "Preferințe",
+    "editText": "Editează textul…"
   },
   "insert": {
     "root": "Inserare",

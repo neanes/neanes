@@ -1,6 +1,10 @@
 import { toRaw } from 'vue';
 
-import { ElementType, type ScoreElement } from '@/models/Element';
+import {
+  ElementType,
+  ModeKeyElement,
+  type ScoreElement,
+} from '@/models/Element';
 import type { Footnote } from '@/models/Footnote';
 import type { Score } from '@/models/Score';
 import type { Workspace } from '@/models/Workspace';
@@ -175,6 +179,13 @@ export function planElementCopy(
       if (key.endsWith('FontFamily') || key === 'fontFamily') {
         if (typeof value === 'string') {
           fonts.add(value);
+        }
+      }
+    }
+    if (element instanceof ModeKeyElement) {
+      for (const item of element.content ?? []) {
+        if (item.kind === 'text' && item.fontFamily !== undefined) {
+          fonts.add(item.fontFamily);
         }
       }
     }

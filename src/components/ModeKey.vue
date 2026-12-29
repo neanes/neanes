@@ -8,18 +8,30 @@
   >
     <span class="mode-key-main" :style="mainStyle">
       <span class="mode-key-signature" :dir="resolution.flowDirection">
-        <template v-for="(run, index) in resolution.runs" :key="index">
+        <template v-for="{ run, index, texts } in runGroups" :key="index">
           <span
-            v-if="runLayouts[index].separatorBefore.kind !== 'none'"
-            class="mode-key-separator"
-            :style="getSeparatorStyle(run, runLayouts[index].separatorBefore)"
+            v-if="run.kind === 'gap'"
+            class="mode-key-gap"
+            :style="{ width: withZoom(layout.gapWidth) }"
             aria-hidden="true"
-            >{{
-              runLayouts[index].separatorBefore.kind === 'wordSpace' ? ' ' : ''
-            }}</span
+          />
+          <!-- The browser shapes these texts as one line, so nothing but their
+               looks may set them apart. -->
+          <span
+            v-else-if="texts.length > 0"
+            class="mode-key-text"
+            :dir="texts[0].direction"
+            aria-hidden="true"
+            ><span
+              v-for="(text, textIndex) in texts"
+              :key="textIndex"
+              :lang="text.languageTag"
+              :style="getTextStyle(text)"
+              >{{ text.content.text }}</span
+            ></span
           >
           <span
-            v-if="run.kind === 'glyph'"
+            v-else-if="run.kind === 'glyph'"
             class="mode-key-run"
             :style="getRunStyle(run, runLayouts[index])"
             aria-hidden="true"
@@ -28,15 +40,6 @@
               <Neume :neume="neume" aria-hidden="true" />
             </template>
           </span>
-          <span
-            v-else-if="run.kind === 'text' && run.content.layout === 'inline'"
-            class="mode-key-run"
-            :lang="run.languageTag"
-            :dir="run.direction"
-            :style="getRunStyle(run, runLayouts[index])"
-            aria-hidden="true"
-            >{{ run.content.text }}</span
-          >
           <span
             v-else-if="run.kind === 'startingPitch'"
             class="mode-key-run starting-pitch"
@@ -105,12 +108,7 @@
                   run.cluster.secondary != null
                 "
                 class="pitch-cluster-separator"
-                :style="
-                  getFixedSeparatorStyle(
-                    run,
-                    runLayouts[index].pitch!.clusterSeparatorWidth,
-                  )
-                "
+                :style="getSpacerStyle(layout.gapWidth)"
                 aria-hidden="true"
               />
             </template>
@@ -123,10 +121,7 @@
               "
               class="pitch-note-to-trailing"
               :style="
-                getFixedSeparatorStyle(
-                  run,
-                  runLayouts[index].pitch!.noteToTrailingWidth,
-                )
+                getSpacerStyle(runLayouts[index].pitch!.noteToTrailingWidth)
               "
               aria-hidden="true"
             />
@@ -183,17 +178,6 @@
             </span>
           </template>
         </template>
-        <span
-          v-if="layout.trailingSeparator.kind !== 'none'"
-          class="mode-key-separator"
-          :style="
-            getFixedSeparatorStyle(
-              resolution.runs[resolution.runs.length - 1],
-              layout.trailingSeparator.width,
-            )
-          "
-          aria-hidden="true"
-        />
       </span>
       <Neume
         v-if="element.tempo != null && (!element.tempoAlignRight || embedded)"
@@ -245,10 +229,11 @@ import { computed, onMounted, ref } from 'vue';
 import Neume from '@/components/NeumeGlyph.vue';
 import { useResizeObserver } from '@/composables/useResizeObserver';
 import { type ModeKeyElement, TextBoxAlignment } from '@/models/Element';
-import type {
-  InitialMartyriaRunLayout,
-  InitialMartyriaSeparatorLayout,
-} from '@/models/InitialMartyriaLayout';
+import type { InitialMartyriaRunLayout } from '@/models/InitialMartyriaLayout';
+import {
+  groupInitialMartyriaRuns,
+  isInlineTextRun,
+} from '@/models/InitialMartyriaResolver';
 import type {
   InitialMartyriaAppearance,
   InitialMartyriaStartingNoteRun,
@@ -256,8 +241,11 @@ import type {
 } from '@/models/InitialMartyriaStyle';
 import type { PageSetup } from '@/models/PageSetup';
 import { DEFAULT_FONT_STYLE } from '@/utils/fontConstants';
-import { resolveFontStyle } from '@/utils/fontStyle';
-import { getFontFamilyWithFallback } from '@/utils/getFontFamilyWithFallback';
+import {
+  getFaceCss,
+  getFontVariantCss,
+  getTextShapingCss,
+} from '@/utils/initialMartyriaTextCss';
 import { withZoom } from '@/utils/withZoom';
 
 defineEmits(['select-single']);
@@ -284,31 +272,19 @@ type PitchRole = 'primary' | 'secondary';
 const layout = computed(() => props.element.computedInitialMartyriaLayout!);
 const resolution = computed(() => layout.value.resolution);
 const runLayouts = computed(() => layout.value.runs);
+// Each entry draws one run, or a stretch of texts that are shaped together.
+const runGroups = computed(() => {
+  const { runs } = resolution.value;
+  return groupInitialMartyriaRuns(runs).map((indices) => ({
+    index: indices[0],
+    run: runs[indices[0]],
+    texts: indices.map((index) => runs[index]).filter(isInlineTextRun),
+  }));
+});
 const baseTextAppearance = computed(() => layout.value.primaryAppearance);
 const rightContainer = ref<HTMLElement | null>(null);
 const rightAccessoryWidth = ref(0);
 const { observe: observeRightAccessory } = useResizeObserver();
-
-// Every run, accessory, and pitch style sets the same three face properties
-// from the resolved face.
-function faceCss(fontFamily: string, fontStyle: string) {
-  const font = resolveFontStyle(fontFamily, fontStyle);
-  return {
-    fontFamily: getFontFamilyWithFallback(font.cssFontFamily),
-    fontStyle: font.cssFontStyle,
-    fontWeight: font.cssFontWeight,
-  };
-}
-
-// The OpenType features a text appearance carries; glyph runs never set them.
-function fontVariantCss(appearance: InitialMartyriaAppearance) {
-  return {
-    fontVariantCaps: appearance.fontVariantCaps,
-    fontVariantNumeric: appearance.fontVariantNumeric,
-    fontVariantLigatures: appearance.fontVariantLigatures,
-    fontVariantAlternates: appearance.fontVariantAlternates,
-  };
-}
 
 const mainStyle = computed(() => {
   const verticalClipMargin = withZoom(
@@ -329,7 +305,7 @@ const mainStyle = computed(() => {
       ? 0
       : withZoom(props.element.computedFlowTop - props.element.computedTop),
     clipPath:
-      props.element.alignment === TextBoxAlignment.Right
+      props.embedded || props.element.alignment === TextBoxAlignment.Right
         ? undefined
         : `inset(${verticalClipMargin} ${rightAccessoryWidth.value}px ${verticalClipMargin} 0)`,
   } as CSSProperties;
@@ -397,7 +373,7 @@ const ambitusStyle = computed(
   () =>
     ({
       color: props.pageSetup.martyriaDefaultColor,
-      ...faceCss(props.element.computedFontFamily, DEFAULT_FONT_STYLE),
+      ...getFaceCss(props.element.computedFontFamily, DEFAULT_FONT_STYLE),
       fontSize: withZoom(layout.value.accessory.fontSize),
       webkitTextStrokeWidth: withZoom(
         props.pageSetup.martyriaDefaultStrokeWidth,
@@ -412,9 +388,8 @@ const ambitusContainerStyle = computed(() => {
 
   return {
     color: appearance.color,
-    ...faceCss(appearance.fontFamily, appearance.fontStyle),
+    ...getTextShapingCss(appearance),
     fontSize: withZoom(appearance.fontSize),
-    ...fontVariantCss(appearance),
     lineHeight: 'normal',
     webkitTextStrokeColor: appearance.strokeColor,
     webkitTextStrokeWidth: withZoom(appearance.strokeWidth),
@@ -427,7 +402,7 @@ const ambitusStyleLow = computed(
     ({
       ...ambitusStyle.value,
       marginLeft: withZoom(layout.value.ambitus!.lowMarginLeft),
-      marginRight: withZoom(10),
+      marginRight: withZoom(layout.value.ambitus!.dashMargin),
     }) as CSSProperties,
 );
 
@@ -435,13 +410,13 @@ const ambitusStyleHigh = computed(
   () =>
     ({
       ...ambitusStyle.value,
-      marginLeft: withZoom(10),
+      marginLeft: withZoom(layout.value.ambitus!.dashMargin),
       marginRight: withZoom(layout.value.ambitus!.highMarginRight),
     }) as CSSProperties,
 );
 
 function getRunStyle(
-  run: ResolvedInitialMartyriaRun,
+  run: Exclude<ResolvedInitialMartyriaRun, { kind: 'gap' }>,
   runLayout: InitialMartyriaRunLayout,
 ) {
   const appearance = run.appearance;
@@ -449,9 +424,9 @@ function getRunStyle(
   const isText = run.kind === 'text';
   return {
     color: isGlyph ? undefined : appearance.color,
-    ...faceCss(appearance.fontFamily, appearance.fontStyle),
+    ...getFaceCss(appearance.fontFamily, appearance.fontStyle),
     fontSize: withZoom(runLayout.fontSize),
-    ...(isText ? fontVariantCss(appearance) : undefined),
+    ...(isText ? getFontVariantCss(appearance) : undefined),
     webkitTextStrokeColor: isGlyph ? undefined : appearance.strokeColor,
     webkitTextStrokeWidth: isGlyph
       ? undefined
@@ -465,30 +440,20 @@ function getRunStyle(
   } as CSSProperties;
 }
 
-function getSeparatorStyle(
-  run: ResolvedInitialMartyriaRun,
-  separator: InitialMartyriaSeparatorLayout,
-) {
-  if (separator.kind === 'wordSpace') {
-    const wordSpaceFont = separator.wordSpaceFont!;
-    return {
-      ...faceCss(wordSpaceFont.fontFamily, wordSpaceFont.fontStyle),
-      fontSize: withZoom(wordSpaceFont.fontSize),
-      direction: run.direction,
-    } as CSSProperties;
-  }
-  return getFixedSeparatorStyle(run, separator.width);
+function getTextStyle(run: TextRun) {
+  const { appearance } = run;
+  return {
+    color: appearance.color,
+    ...getTextShapingCss(appearance),
+    fontSize: withZoom(appearance.fontSize),
+    textDecoration: run.underline ? 'underline' : undefined,
+    webkitTextStrokeColor: appearance.strokeColor,
+    webkitTextStrokeWidth: withZoom(appearance.strokeWidth),
+  } as CSSProperties;
 }
 
-function getFixedSeparatorStyle(
-  run: ResolvedInitialMartyriaRun,
-  width: number,
-) {
-  return {
-    display: 'inline-block',
-    width: withZoom(width),
-    direction: run.direction,
-  } as CSSProperties;
+function getSpacerStyle(width: number) {
+  return { display: 'inline-block', width: withZoom(width) } as CSSProperties;
 }
 
 function getStackedCharactersStyle(
@@ -555,9 +520,8 @@ function getPitchTextStyle(
     color: appearance.color,
     left: withZoom(geometry.text.left),
     position: 'relative',
-    ...faceCss(appearance.fontFamily, appearance.fontStyle),
+    ...getTextShapingCss(appearance),
     fontSize: withZoom(pitch.textFontSize),
-    ...fontVariantCss(appearance),
     webkitTextStrokeColor: appearance.strokeColor,
     webkitTextStrokeWidth: withZoom(appearance.strokeWidth),
     whiteSpace: 'nowrap',
@@ -584,7 +548,7 @@ function getPitchGlyphStyle(
 
   return {
     color: appearance.color,
-    ...faceCss(appearance.fontFamily, appearance.fontStyle),
+    ...getFaceCss(appearance.fontFamily, appearance.fontStyle),
     fontSize: withZoom(runLayout.fontSize),
     webkitTextStrokeColor: appearance.strokeColor,
     webkitTextStrokeWidth: withZoom(appearance.strokeWidth),
@@ -639,6 +603,12 @@ function getPitchTrailingGlueStyle(runLayout: InitialMartyriaRunLayout) {
   white-space: nowrap;
 }
 
+/* The box is as wide as the text advances. Signs and outlines reach past that,
+   and nothing beside an embedded key needs them cut off. */
+.mode-key-container.embedded > .mode-key-main {
+  overflow-x: visible;
+}
+
 .mode-key-baseline-strut {
   display: inline-block;
   width: 0;
@@ -651,6 +621,16 @@ function getPitchTrailingGlueStyle(runLayout: InitialMartyriaRunLayout) {
 
 .mode-key-signature {
   unicode-bidi: isolate;
+}
+
+.mode-key-gap {
+  display: inline-block;
+}
+
+/* Added spaces all count, wherever they stand. */
+.mode-key-text {
+  unicode-bidi: isolate;
+  white-space: pre;
 }
 
 /* The note name and its marks sit in flow on the line baseline, so they align

@@ -164,7 +164,11 @@
     "showAmbitus": "Показывать диапазон",
     "permanentEnharmonicZo": "Постоянный энгармонический Зо",
     "changeInitialMartyria": "Изменить начальную мартирию",
-    "useOptionalDiatonicFthoras": "Показывать диатонические фторы"
+    "useOptionalDiatonicFthoras": "Показывать диатонические фторы",
+    "modeName": "Название гласа",
+    "modeSign": "Знак гласа",
+    "startingNote": "Начальная нота",
+    "editText": "Изменить текст"
   },
   "neume": {
     "neumeSelect": "Выбор невмы",

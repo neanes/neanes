@@ -1,9 +1,35 @@
-import { shallowRef } from 'vue';
+import {
+  computed,
+  inject,
+  type InjectionKey,
+  provide,
+  type Ref,
+  shallowRef,
+} from 'vue';
 
 const RICH_TEXT_PORTAL_ROOT_ID = 'neanes-rich-text-portal-root';
 const richTextPortalRoot = shallowRef<HTMLElement>();
 
-export function useRichTextPortalRoot() {
+type PortalRoot = Readonly<Ref<HTMLElement | null | undefined>>;
+const providedPortalRoot: InjectionKey<PortalRoot> = Symbol(
+  'rich-text-portal-root',
+);
+
+/**
+ * Opens the popups of the calling component's children in `root` instead. The
+ * shared root is older than any dialog, so its popups would open behind one.
+ */
+export function provideRichTextPortalRoot(root: PortalRoot) {
+  provide(providedPortalRoot, root);
+}
+
+export function useRichTextPortalRoot(): Readonly<
+  Ref<HTMLElement | undefined>
+> {
+  const provided = inject(providedPortalRoot, null);
+  if (provided != null) {
+    return computed(() => provided.value ?? undefined);
+  }
   getOrCreateRichTextPortalRoot();
   return richTextPortalRoot;
 }

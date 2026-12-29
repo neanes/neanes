@@ -263,24 +263,20 @@ describe('martyria tempo toggle', () => {
   it.each(positions)(
     'moves the tempo to %s with its default BPM',
     (position) => {
-      const martyria = new MartyriaElement();
-      for (const other of positions) {
-        martyria[other] = other === position ? null : TempoSign.Slow;
-      }
-      Object.assign(
-        martyria,
+      expect(
         getMartyriaTempoToggle(
-          martyria,
+          new MartyriaElement(),
           position,
           TempoSign.Quick,
           getDefaultBpm,
         ),
-      );
-
-      expect(positions.map((key) => martyria[key])).toEqual(
-        positions.map((key) => (key === position ? TempoSign.Quick : null)),
-      );
-      expect(martyria.bpm).toBe(150);
+      ).toEqual({
+        tempoLeft: null,
+        tempo: null,
+        tempoRight: null,
+        [position]: TempoSign.Quick,
+        bpm: 150,
+      });
     },
   );
 

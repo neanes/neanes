@@ -215,8 +215,7 @@ export function getMartyriaQuantitativeNeumeToggle(
   return martyria.quantitativeNeume === neume
     ? {
         quantitativeNeume: null,
-        quantitativeNeumeFthora: null,
-        quantitativeNeumeChromaticFthoraNote: null,
+        ...getFthoraChange('quantitativeNeumeFthora', null),
         quantitativeNeumeFthoraCarry: null,
       }
     : { quantitativeNeume: neume };

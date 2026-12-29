@@ -3,10 +3,11 @@ import { Command } from 'ckeditor5';
 
 import type { ResolvedMartyriaSign } from '@/models/Element';
 
-import { MUSIC_SIGN_ATTRIBUTE, MUSIC_SIGN_ELEMENT } from './musicsign';
 import {
   changeMusicSign,
-  deserializeMusicSign,
+  getMusicSignFromModel,
+  MUSIC_SIGN_ATTRIBUTE,
+  MUSIC_SIGN_ELEMENT,
   type MusicSignChange,
   type MusicSignData,
   serializeMusicSign,
@@ -41,7 +42,7 @@ export class UpdateMusicSignCommand extends Command {
       element === null
         ? null
         : {
-            sign: this.getSign(element),
+            sign: getMusicSignFromModel(element),
             resolved: this.getResolved(element),
             path: element.getPath().join(),
           };
@@ -51,7 +52,7 @@ export class UpdateMusicSignCommand extends Command {
   override execute(change: MusicSignChange) {
     const element = this.findSelectedSign()!;
     const sign = changeMusicSign(
-      this.getSign(element),
+      getMusicSignFromModel(element),
       change,
       this.getResolved(element),
     );
@@ -62,12 +63,6 @@ export class UpdateMusicSignCommand extends Command {
         element,
       ),
     );
-  }
-
-  private getSign(element: ModelElement) {
-    return deserializeMusicSign(
-      String(element.getAttribute(MUSIC_SIGN_ATTRIBUTE)),
-    )!;
   }
 
   private findSelectedSign() {

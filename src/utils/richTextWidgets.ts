@@ -1,9 +1,24 @@
 import { Parser } from 'htmlparser2';
 
+import { applyHtmlEdits } from './htmlEdits';
+
 export interface LocatedWidget<T> {
   data: T;
   start: number;
   end: number;
+}
+
+/** A widget payload as an attribute value that needs no more escaping. */
+export function serializeWidgetPayload(payload: unknown) {
+  return encodeURIComponent(JSON.stringify(payload)).replaceAll("'", '%27');
+}
+
+export function widgetHtml(
+  className: string,
+  dataAttribute: string,
+  data: string,
+) {
+  return `<span class="${className}" ${dataAttribute}="${data}"></span>`;
 }
 
 /**
@@ -70,14 +85,13 @@ export function replaceWidgetsInHtml<T extends { start: number; end: number }>(
   widgets: readonly T[],
   replace: (widget: T, index: number) => string | null,
 ) {
-  let result = '';
-  let position = 0;
-  widgets.forEach((widget, index) => {
-    const replacement = replace(widget, index);
-    if (replacement !== null) {
-      result += html.slice(position, widget.start) + replacement;
-      position = widget.end;
-    }
-  });
-  return result + html.slice(position);
+  return applyHtmlEdits(
+    html,
+    widgets.flatMap((widget, index) => {
+      const text = replace(widget, index);
+      return text === null
+        ? []
+        : [{ start: widget.start, end: widget.end, text }];
+    }),
+  );
 }

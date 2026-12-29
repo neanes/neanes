@@ -434,7 +434,7 @@ export class MusicXmlExporter {
             : getLastEmbeddedModeKey(richTextElement);
 
           if (!richTextElement.modeChange && embeddedModeKey == null) {
-            this.handleMusicSigns(nodeGroup, currentMeasure, workspace);
+            this.applyFthorasAndTempos(nodeGroup, currentMeasure, workspace);
             break;
           }
 
@@ -468,13 +468,6 @@ export class MusicXmlExporter {
             currentMeasure.attributes ?? new MusicXmlAttributes();
           currentMeasure.attributes.key = key;
 
-          // Set the tempo
-          const sound = new MusicXmlSound();
-          sound.tempo = richTextElement.modeChange
-            ? richTextElement.modeChangeBpm
-            : embeddedModeKey!.bpm;
-          currentMeasure.contents.push(sound);
-
           // Reset workspace flags
           workspace.legetos = modeKeyNode.legetos;
           workspace.lastAlteration = 0;
@@ -485,27 +478,14 @@ export class MusicXmlExporter {
           workspace.pitch = new MusicXmlPitch('G', 4);
           workspace.physicalNote = ScaleNote.Thi;
 
-          if (embeddedModeKey?.fthora) {
-            const fthoraNode = nodeGroup.find(
-              (x) => x.nodeType === NodeType.FthoraNode,
-            ) as FthoraNode;
-
-            this.handleFthora(fthoraNode, workspace);
-          } else {
+          if (!embeddedModeKey?.fthora) {
             workspace.scale = this.getPlaybackScale(
               modeKeyNode.scale,
               workspace,
             );
           }
 
-          // The key's own nodes end with its tempo.
-          this.handleMusicSigns(
-            nodeGroup.slice(
-              nodeGroup.findIndex((x) => x.nodeType === NodeType.TempoNode) + 1,
-            ),
-            currentMeasure,
-            workspace,
-          );
+          this.applyFthorasAndTempos(nodeGroup, currentMeasure, workspace);
 
           break;
         }
@@ -1114,8 +1094,8 @@ export class MusicXmlExporter {
     return 0;
   }
 
-  /** The fthoras and tempos of the martyrias and tempos in a text box. */
-  handleMusicSigns(
+  /** The fthoras and tempos of a text box, from its mode key and its signs. */
+  applyFthorasAndTempos(
     nodes: readonly AnalysisNode[],
     measure: MusicXmlMeasure,
     workspace: MusicXmlExporterWorkspace,

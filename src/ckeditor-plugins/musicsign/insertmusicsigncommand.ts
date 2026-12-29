@@ -1,7 +1,11 @@
 import { Command } from 'ckeditor5';
 
-import { MUSIC_SIGN_ATTRIBUTE, MUSIC_SIGN_ELEMENT } from './musicsign';
-import { type MusicSignData, serializeMusicSign } from './musicsigndata';
+import {
+  MUSIC_SIGN_ATTRIBUTE,
+  MUSIC_SIGN_ELEMENT,
+  type MusicSignData,
+  serializeMusicSign,
+} from './musicsigndata';
 
 export const INSERT_MUSIC_SIGN_COMMAND = 'insertMusicSign';
 

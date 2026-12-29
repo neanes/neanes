@@ -150,10 +150,10 @@ const style = computed(() => {
   return {
     color: props.pageSetup.martyriaDefaultColor,
     fontFamily: props.pageSetup.neumeDefaultFontFamily,
-    fontSize: scaled(props.pageSetup.neumeDefaultFontSize),
-    webkitTextStrokeWidth: scaled(props.pageSetup.martyriaDefaultStrokeWidth),
+    fontSize: withZoom(props.pageSetup.neumeDefaultFontSize),
+    webkitTextStrokeWidth: withZoom(props.pageSetup.martyriaDefaultStrokeWidth),
     position: verticalOffset != 0 ? 'relative' : undefined,
-    top: verticalOffset != 0 ? scaled(verticalOffset) : undefined,
+    top: verticalOffset != 0 ? withZoom(verticalOffset) : undefined,
   } as StyleValue;
 });
 

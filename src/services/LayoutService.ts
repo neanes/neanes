@@ -10791,7 +10791,6 @@ export class LayoutService {
   ) {
     let currentNote = initialContext?.note ?? 0;
     let currentShift = initialContext?.shift ?? 0;
-    let currentNoteVirtual = currentNote + currentShift;
     let currentScale = initialContext?.scale ?? Scale.Diatonic;
     const contexts = new Map<ScoreElement, MusicalContext>();
 
@@ -10862,7 +10861,7 @@ export class LayoutService {
         recordFootnoteContext(note);
 
         currentNote += getNeumeValue(note.quantitativeNeume)!;
-        currentNoteVirtual = currentNote + currentShift;
+        const currentNoteVirtual = currentNote + currentShift;
 
         note.noteIndicatorNeume = noteIndicatorMap.get(
           ((currentNote % 7) + 7) % 7,
@@ -11009,7 +11008,7 @@ export class LayoutService {
             currentShift = 0;
 
             if (richTextBox.modeChangeVirtualNote) {
-              currentNoteVirtual = getScaleNoteValue(
+              const currentNoteVirtual = getScaleNoteValue(
                 richTextBox.modeChangeVirtualNote,
               );
 

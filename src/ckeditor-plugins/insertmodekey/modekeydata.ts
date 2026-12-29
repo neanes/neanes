@@ -4,6 +4,8 @@ import { ModeKeyElement, TextBoxAlignment } from '@/models/Element';
 import {
   locateWidgetsInHtml,
   replaceWidgetsInHtml,
+  serializeWidgetPayload,
+  widgetHtml,
 } from '@/utils/richTextWidgets';
 import { Unit } from '@/utils/Unit';
 
@@ -221,7 +223,7 @@ export function serializeModeKeyAttributes(
     attributes: sanitized,
   };
 
-  return encodeURIComponent(JSON.stringify(payload)).replaceAll("'", '%27');
+  return serializeWidgetPayload(payload);
 }
 
 export function getModeKeyFontSizeInPixels(value: unknown): number | null {
@@ -284,8 +286,11 @@ export function modeKeyHtml(element: ModeKeyElement) {
 }
 
 function modeKeyAttributesHtml(attributes: ModeKeyModelAttributes) {
-  const data = serializeModeKeyAttributes(attributes);
-  return `<span class="${MODE_KEY_CLASS}" ${MODE_KEY_DATA_ATTRIBUTE}="${data}"></span>`;
+  return widgetHtml(
+    MODE_KEY_CLASS,
+    MODE_KEY_DATA_ATTRIBUTE,
+    serializeModeKeyAttributes(attributes),
+  );
 }
 
 interface LocatedModeKey {

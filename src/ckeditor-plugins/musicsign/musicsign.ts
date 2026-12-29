@@ -15,8 +15,11 @@ import {
 } from './insertmusicsigncommand';
 import {
   deserializeMusicSign,
+  getMusicSignFromModel,
+  MUSIC_SIGN_ATTRIBUTE,
   MUSIC_SIGN_CLASS,
   MUSIC_SIGN_DATA_ATTRIBUTE,
+  MUSIC_SIGN_ELEMENT,
   serializeMusicSign,
 } from './musicsigndata';
 import {
@@ -24,8 +27,6 @@ import {
   UpdateMusicSignCommand,
 } from './updatemusicsigncommand';
 
-export const MUSIC_SIGN_ELEMENT = 'musicSign';
-export const MUSIC_SIGN_ATTRIBUTE = 'musicSignData';
 const MUSIC_SIGN_MOUNT_CLASS = 'neanes-ck-music-sign-mount';
 
 export type MusicSignConfig = {
@@ -86,7 +87,7 @@ export class MusicSign extends Plugin {
           { class: MUSIC_SIGN_CLASS },
           mount,
         );
-        const { kind } = this.getSign(modelElement);
+        const { kind } = getMusicSignFromModel(modelElement);
 
         return toWidget(widget, writer, {
           label: editor.config.get('musicSign')?.labels?.[kind] ?? '',
@@ -157,18 +158,12 @@ export class MusicSign extends Plugin {
     return index === undefined ? null : (this.resolved[index] ?? null);
   }
 
-  private getSign(modelElement: ModelElement) {
-    return deserializeMusicSign(
-      String(modelElement.getAttribute(MUSIC_SIGN_ATTRIBUTE)),
-    )!;
-  }
-
   private draw(modelElement: ModelElement) {
     const pageSetup = this.editor.config.get('musicSign')?.getPageSetup?.();
     return pageSetup === undefined
       ? null
       : h(RichTextMusicSign, {
-          sign: this.getSign(modelElement),
+          sign: getMusicSignFromModel(modelElement),
           resolved: this.getResolved(modelElement),
           pageSetup,
         });

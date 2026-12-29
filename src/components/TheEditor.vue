@@ -8592,10 +8592,7 @@ function updateModeKey(
 }
 
 function getDefaultBpm(tempo: TempoSign) {
-  return (
-    editorPreferences.value.getDefaultTempo(tempo) ??
-    TempoElement.getDefaultBpm(tempo)
-  );
+  return editorPreferences.value.getDefaultTempo(tempo);
 }
 
 function updateModeKeyTempo(element: ModeKeyElement, tempo: TempoSign | null) {

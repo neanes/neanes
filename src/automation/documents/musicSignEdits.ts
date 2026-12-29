@@ -3,14 +3,13 @@ import {
   readMusicSign,
 } from '@/ckeditor-plugins/musicsign/musicsigndata';
 import { TempoElement } from '@/models/Element';
-import type { Fthora, TempoSign } from '@/models/Neumes';
-import {
-  fthoraInterpretationKeys,
-  getFthoraChange,
-} from '@/services/elementEditing';
+import type { TempoSign } from '@/models/Neumes';
 import type { BoxMusicSign } from '@/utils/richTextMusicSigns';
 
-const FTHORA_KEYS = ['fthora', 'quantitativeNeumeFthora'] as const;
+import {
+  addDefaultFthoraInterpretations,
+  assertSingleMartyriaTempo,
+} from './martyriaEditRules';
 
 /**
  * The sign with validated API properties applied. Omitted BPM and fthora
@@ -33,17 +32,9 @@ export function editMusicSign(
   if (properties.lineHeight === null) {
     change.lineHeight = 'normal';
   }
-  for (const key of FTHORA_KEYS) {
-    if (
-      Object.hasOwn(change, key) &&
-      !Object.hasOwn(change, fthoraInterpretationKeys[key]) &&
-      change[key] !== (current[key] ?? null)
-    ) {
-      Object.assign(change, getFthoraChange(key, change[key] as Fthora | null));
-    }
-  }
+  addDefaultFthoraInterpretations(change, current);
 
-  const next = { ...current, ...change };
+  const next: Record<string, unknown> = { ...current, ...change };
   if (sign.kind === 'martyria') {
     next.auto ??= true;
     if (next.auto === true) {
@@ -61,19 +52,10 @@ export function editMusicSign(
     }
   }
 
-  const tempos = [
-    next.neume,
-    next.tempoLeft,
-    next.tempo,
-    next.tempoRight,
-  ].filter((tempo) => tempo != null) as TempoSign[];
-  if (tempos.length > 1) {
-    throw new Error(
-      'INVALID_NEUME_COMBINATION: Martyria tempo, tempoLeft, and tempoRight are mutually exclusive. Explicitly clear the other fields with null or reset.',
-    );
-  }
-  if (tempos.length === 1) {
-    next.bpm ??= TempoElement.getDefaultBpm(tempos[0]);
+  assertSingleMartyriaTempo(next);
+  const tempo = next.neume ?? next.tempoLeft ?? next.tempo ?? next.tempoRight;
+  if (tempo != null) {
+    next.bpm ??= TempoElement.getDefaultBpm(tempo as TempoSign);
   }
 
   const edited = readMusicSign(next);

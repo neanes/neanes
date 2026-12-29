@@ -1,3 +1,5 @@
+import type { ModelElement } from 'ckeditor5';
+
 import {
   MartyriaElement,
   type ResolvedMartyriaSign,
@@ -14,11 +16,15 @@ import { Scale, ScaleNote } from '@/models/Scales';
 import {
   locateWidgetsInHtml,
   replaceWidgetsInHtml,
+  serializeWidgetPayload,
+  widgetHtml,
 } from '@/utils/richTextWidgets';
 
 const MUSIC_SIGN_DATA_VERSION = 1;
 export const MUSIC_SIGN_CLASS = 'neanes-ck-music-sign';
 export const MUSIC_SIGN_DATA_ATTRIBUTE = 'data-neanes-music-sign';
+export const MUSIC_SIGN_ELEMENT = 'musicSign';
+export const MUSIC_SIGN_ATTRIBUTE = 'musicSignData';
 
 /** The line height of a sign without one of its own. */
 export const DEFAULT_MUSIC_SIGN_LINE_HEIGHT = 2;
@@ -172,9 +178,7 @@ export function changeMusicSign(
 }
 
 export function serializeMusicSign(sign: MusicSignData) {
-  return encodeURIComponent(
-    JSON.stringify({ version: MUSIC_SIGN_DATA_VERSION, sign }),
-  ).replaceAll("'", '%27');
+  return serializeWidgetPayload({ version: MUSIC_SIGN_DATA_VERSION, sign });
 }
 
 export function deserializeMusicSign(
@@ -190,8 +194,19 @@ export function deserializeMusicSign(
   }
 }
 
+/** The sign of an element in the editor, which only ever holds valid ones. */
+export function getMusicSignFromModel(element: ModelElement) {
+  return deserializeMusicSign(
+    String(element.getAttribute(MUSIC_SIGN_ATTRIBUTE)),
+  )!;
+}
+
 export function musicSignHtml(sign: MusicSignData) {
-  return `<span class="${MUSIC_SIGN_CLASS}" ${MUSIC_SIGN_DATA_ATTRIBUTE}="${serializeMusicSign(sign)}"></span>`;
+  return widgetHtml(
+    MUSIC_SIGN_CLASS,
+    MUSIC_SIGN_DATA_ATTRIBUTE,
+    serializeMusicSign(sign),
+  );
 }
 
 export function locateMusicSignsInHtml(html: string) {
@@ -251,10 +266,8 @@ export function createSelectedMartyria(
   sign: MartyriaSignData,
   resolved: ResolvedMartyriaSign | null,
 ) {
-  const { fthora, quantitativeNeumeFthora } =
-    createMartyriaElementFromSign(sign);
   return Object.assign(createMartyriaElementFromSign(sign, resolved), {
-    fthora,
-    quantitativeNeumeFthora,
+    fthora: sign.fthora ?? null,
+    quantitativeNeumeFthora: sign.quantitativeNeumeFthora ?? null,
   });
 }

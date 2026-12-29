@@ -1522,13 +1522,12 @@ export class ByzHtmlExporter {
       pageSetup.neumeDefaultFontFamily,
     );
     const toEm = (length: number) => length / pageSetup.neumeDefaultFontSize;
-    let martyria: MartyriaElement | null = null;
     let inner: string;
 
     if (sign.kind === 'tempo') {
       inner = this.exportTempo(createTempoElementFromSign(sign), indentation);
     } else {
-      martyria = LayoutService.createDrawnMusicSignMartyria(
+      const martyria = LayoutService.createDrawnMusicSignMartyria(
         sign,
         resolved,
         pageSetup,

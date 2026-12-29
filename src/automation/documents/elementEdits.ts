@@ -37,7 +37,7 @@ import {
   getTertiaryNeume,
   isMeasureBarAbove,
 } from '@/models/NeumeReplacements';
-import type { Fthora, QuantitativeNeume } from '@/models/Neumes';
+import type { QuantitativeNeume } from '@/models/Neumes';
 import { Staff } from '@/models/Staff';
 import type { Workspace } from '@/models/Workspace';
 import type { BarList } from '@/services/BarEditing';
@@ -52,11 +52,7 @@ import {
   createMartyriaUpdateCommand,
   createNoteUpdateCommand,
 } from '@/services/elementEditing';
-import {
-  fthoraInterpretationKeys,
-  getFthoraChange,
-  getMartyriaAlignmentChange,
-} from '@/services/elementEditing';
+import { getMartyriaAlignmentChange } from '@/services/elementEditing';
 import { getInsertionChanges } from '@/services/elementInsertion';
 import {
   createFootnote,
@@ -105,6 +101,10 @@ import {
   reachableElements,
 } from './elementDiscovery';
 import { richFootnoteReferences } from './elementProperties';
+import {
+  addDefaultFthoraInterpretations,
+  assertSingleMartyriaTempo,
+} from './martyriaEditRules';
 import { editMusicSign } from './musicSignEdits';
 
 const constructors = {
@@ -412,25 +412,14 @@ export function planElementEdits(
     }
     // This construction option is not a live or saved element property.
     delete update.useOptionalDiatonicFthoras;
-    // UI selection always chooses a default. A partial API update preserves
-    // custom interpretations when the fthora is unchanged, and explicit nulls.
-    for (const fthoraKey of Object.keys(
-      fthoraInterpretationKeys,
-    ) as (keyof typeof fthoraInterpretationKeys)[]) {
-      const noteKey = fthoraInterpretationKeys[fthoraKey];
-      if (
-        (element.elementType === ElementType.Note ||
-          element.elementType === ElementType.Martyria) &&
-        Object.hasOwn(update, fthoraKey) &&
-        !Object.hasOwn(update, noteKey) &&
-        (options.creating ||
-          update[fthoraKey] !== Reflect.get(element, fthoraKey))
-      ) {
-        Object.assign(
-          update,
-          getFthoraChange(fthoraKey, update[fthoraKey] as Fthora | null),
-        );
-      }
+    if (
+      element.elementType === ElementType.Note ||
+      element.elementType === ElementType.Martyria
+    ) {
+      addDefaultFthoraInterpretations(
+        update,
+        options.creating ? null : element,
+      );
     }
     // Unlike UI alignment actions, API patches may explicitly supply a neume.
     if (
@@ -957,16 +946,7 @@ export function planElementEdits(
         validate(note.annotations, [ElementType.Annotation], depth + 1);
         validate(note.alternateLines, [ElementType.AlternateLine], depth + 1);
       } else if (element.elementType === ElementType.Martyria) {
-        const martyria = element as MartyriaElement;
-        if (
-          [martyria.tempo, martyria.tempoLeft, martyria.tempoRight].filter(
-            (value) => value != null,
-          ).length > 1
-        ) {
-          throw new Error(
-            'INVALID_NEUME_COMBINATION: Martyria tempo, tempoLeft, and tempoRight are mutually exclusive. Explicitly clear the other fields with null or reset.',
-          );
-        }
+        assertSingleMartyriaTempo(element as MartyriaElement);
       } else if (element.elementType === ElementType.AlternateLine) {
         validate(
           (element as AlternateLineElement).elements,

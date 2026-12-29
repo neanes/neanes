@@ -104,7 +104,7 @@ watch(
 );
 
 function showResolvedMusicSigns(editor: InlineEditor) {
-  if (editor.plugins.has(MusicSign) && props.contentKey !== undefined) {
+  if (props.contentKey !== undefined) {
     editor.plugins
       .get(MusicSign)
       .setResolved(props.resolvedMusicSigns?.[props.contentKey] ?? []);

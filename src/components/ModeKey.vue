@@ -305,7 +305,7 @@ const mainStyle = computed(() => {
       ? 0
       : withZoom(props.element.computedFlowTop - props.element.computedTop),
     clipPath:
-      props.element.alignment === TextBoxAlignment.Right
+      props.embedded || props.element.alignment === TextBoxAlignment.Right
         ? undefined
         : `inset(${verticalClipMargin} ${rightAccessoryWidth.value}px ${verticalClipMargin} 0)`,
   } as CSSProperties;
@@ -603,10 +603,10 @@ function getPitchTrailingGlueStyle(runLayout: InitialMartyriaRunLayout) {
   white-space: nowrap;
 }
 
-/* The box has the measured width, which the browser rounds down by a fraction
-   of a pixel. That must not replace the last sign with an ellipsis. */
+/* The box is as wide as the text advances. Signs and outlines reach past that,
+   and nothing beside an embedded key needs them cut off. */
 .mode-key-container.embedded > .mode-key-main {
-  text-overflow: clip;
+  overflow-x: visible;
 }
 
 .mode-key-baseline-strut {

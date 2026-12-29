@@ -414,7 +414,10 @@ import {
   hasMeaningfulRichTextHtmlContent,
   setRichTextLanguage,
 } from '@/utils/richTextLanguage';
-import { getMultipanelChange } from '@/utils/richTextMultipanel';
+import {
+  getMultipanelChange,
+  hasSidePanelFootnotes,
+} from '@/utils/richTextMultipanel';
 import { richTextParagraphStyleClassName } from '@/utils/richTextParagraphStyleClasses';
 import { buildRichTextParagraphStyleCss } from '@/utils/richTextParagraphStyleCss';
 import {
@@ -8416,10 +8419,18 @@ function updateRichTextBox(
     return;
   }
 
-  newValues = {
-    ...getPendingRichTextBoxUpdates(element),
-    ...newValues,
-  };
+  const pending = getPendingRichTextBoxUpdates(element);
+  newValues = { ...pending, ...newValues };
+
+  // A footnote just pasted into a side panel can still be uncommitted. Commit
+  // it and keep the panels, since turning Multipanel off would hide it.
+  if (
+    newValues.multipanel === false &&
+    element.multipanel &&
+    hasSidePanelFootnotes({ ...element, ...newValues })
+  ) {
+    newValues = pending;
+  }
 
   if (
     newValues.multipanel !== undefined &&

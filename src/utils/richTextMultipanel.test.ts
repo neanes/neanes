@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import { RichTextBoxElement } from '@/models/Element';
+import { richTextFootnoteHtml } from '@/services/RichTextFootnotes';
 
-import { getMultipanelChange } from './richTextMultipanel';
+import {
+  getMultipanelChange,
+  hasSidePanelFootnotes,
+} from './richTextMultipanel';
 
 function boxWith(values: Partial<RichTextBoxElement>) {
   return Object.assign(new RichTextBoxElement(), values);
@@ -72,5 +76,17 @@ describe('getMultipanelChange', () => {
     expect(box.contentLeft).toBe('<p>Left</p>');
     expect(box.contentCenter).toBe(center);
     expect(box.contentRight).toBe('<p>Right</p>');
+  });
+});
+
+describe('hasSidePanelFootnotes', () => {
+  const html = `<p>A${richTextFootnoteHtml('00000000-0000-4000-8000-000000000001')}</p>`;
+
+  it.each([
+    ['contentLeft', true],
+    ['contentCenter', false],
+    ['contentRight', true],
+  ])('checks a footnote in %s', (key, expected) => {
+    expect(hasSidePanelFootnotes(boxWith({ [key]: html }))).toBe(expected);
   });
 });

@@ -43,7 +43,7 @@ Enable **Multipanel** on a non-inline **Text Box** or **Rich Text Box** to divid
 
 Multipanel text boxes occupy their own block. Turn off **Inline** first if **Multipanel** is not available.
 
-In a **Rich Text Box**, the text you already entered moves to the center panel. The first lines of the panels share a baseline, even when their fonts and sizes differ, and long text at the sides wraps when it reaches the center text. The center panel stays in the middle of the box, so its alignment only affects how its own lines sit relative to each other. A box with a horizontal line, table, or image in any panel aligns its panels at the top instead, and its center panel spans the whole box.
+In a **Rich Text Box**, the text you already entered moves to the center panel. The first lines of the panels share a baseline, even when their fonts and sizes differ, and the center text can use all the width that the sides leave free. The center panel always stays in the middle of the box, so its text wraps when it would reach the wider side's text. The center can always use at least half of the box, so very long text at the sides wraps instead. Because the center panel is only as wide as its text, its alignment only affects how its own lines sit relative to each other. A box with a horizontal line, table, or image in any panel aligns its panels at the top instead, and its center panel spans the whole box.
 
 Turning **Multipanel** off hides the side panels but keeps their text, which returns when you turn it on again. Remove any footnotes from the side panels first.
 

@@ -115,6 +115,22 @@ function driftScore(source: ScoreRenderSnapshot) {
       contentRight:
         '<p style="text-align:right;">Right panel</p><p style="text-align:right;">Two</p><p style="text-align:right;">Three</p>',
     }),
+    // The side text and the empty center decide the column widths, which a
+    // captured rendering must keep.
+    rich('', {
+      multipanel: true,
+      contentLeft: '<p></p>',
+      contentCenter: `<p style="text-align:center;">${lorem}</p>`,
+      contentRight: '<p style="text-align:right;">12</p>',
+    }),
+    rich('', {
+      multipanel: true,
+      languageCode: 'ar',
+      textDirection: 'rtl',
+      contentLeft: `<p>${lorem}</p>`,
+      contentCenter: '<p></p>',
+      contentRight: '<p style="text-align:right;">12</p>',
+    }),
     rich(
       Array.from(
         { length: 6 },

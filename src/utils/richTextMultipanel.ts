@@ -2,7 +2,7 @@ import { Parser } from 'htmlparser2';
 
 import type { RichTextBoxElement } from '@/models/Element';
 import { BUILT_IN_PARAGRAPH_STYLE_IDS } from '@/models/ParagraphStyle';
-import { applyEdits } from '@/services/RichTextFootnotes';
+import { applyEdits, richTextFootnoteIds } from '@/services/RichTextFootnotes';
 import { richTextParagraphStyleClassName } from '@/utils/richTextParagraphStyleClasses';
 
 type MultipanelContent = Pick<
@@ -32,6 +32,15 @@ export function getMultipanelChange(
       box.contentRight ||
       `<p class="${className}" style="text-align:right;"></p>`,
   };
+}
+
+// Turning Multipanel off would hide these references.
+export function hasSidePanelFootnotes(
+  box: Pick<RichTextBoxElement, 'contentLeft' | 'contentRight'>,
+) {
+  return [box.contentLeft, box.contentRight].some(
+    (html) => richTextFootnoteIds(html).length > 0,
+  );
 }
 
 // Centers the top-level paragraphs that have no alignment of their own.

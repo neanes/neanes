@@ -47,11 +47,16 @@
         </FieldLabel>
       </Field>
 
-      <Field v-if="!element.inline && !footnoteBody" orientation="horizontal">
+      <!-- Automation and saved files can set both flags. Inline is disabled
+           while Multipanel is on, so always let the user turn that off. -->
+      <Field
+        v-if="element.multipanel || (!element.inline && !footnoteBody)"
+        orientation="horizontal"
+      >
         <Switch
           id="properties-rich-text-box-multipanel"
           :model-value="element.multipanel"
-          :disabled="hasSidePanelFootnotes"
+          :disabled="multipanelLocked"
           @update:model-value="updateBooleanProperty('multipanel', $event)"
         />
         <FieldLabel for="properties-rich-text-box-multipanel">
@@ -438,8 +443,8 @@ import {
 } from '@/models/ParagraphStyle';
 import { Scale, ScaleNote } from '@/models/Scales';
 import { elementFootnoteIds } from '@/services/FootnoteService';
-import { richTextFootnoteIds } from '@/services/RichTextFootnotes';
 import { fraction1FormatOptions } from '@/utils/numberFormatOptions';
+import { hasSidePanelFootnotes } from '@/utils/richTextMultipanel';
 import { Unit } from '@/utils/Unit';
 
 import PropertiesRichTextStyle from './PropertiesRichTextStyle.vue';
@@ -542,13 +547,8 @@ const hasFootnotes = computed(
   () => elementFootnoteIds(props.element).length > 0,
 );
 
-// Turning Multipanel off would hide these references.
-const hasSidePanelFootnotes = computed(
-  () =>
-    props.element.multipanel &&
-    [props.element.contentLeft, props.element.contentRight].some(
-      (html) => richTextFootnoteIds(html).length > 0,
-    ),
+const multipanelLocked = computed(
+  () => props.element.multipanel && hasSidePanelFootnotes(props.element),
 );
 
 function updateElement(value: Partial<RichTextBoxElement>) {

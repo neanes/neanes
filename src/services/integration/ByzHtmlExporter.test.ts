@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   getModeKeyModelAttributes,
+  modeKeyHtml,
   replaceModeKeysInHtml,
   serializeModeKeyAttributes,
 } from '@/ckeditor-plugins/insertmodekey/modekeydata';
@@ -605,6 +606,52 @@ describe('ByzHtmlExporter', () => {
     expect(html).toContain(
       '<div class="byz--text-box-multipanel-right"><p>Right</p></div>',
     );
+  });
+
+  it('keeps the panels of a right-to-left rich text box in place', () => {
+    const element = new RichTextBoxElement();
+    element.multipanel = true;
+    element.languageCode = 'ar';
+    element.textDirection = 'rtl';
+    element.contentLeft = '<p>Left</p>';
+
+    const html = new ByzHtmlExporter().exportRichTextBox(
+      element,
+      new PageSetup(),
+      0,
+    );
+
+    expect(html).toMatch(/^<div class="[^"]*" style="/);
+    expect(html).toContain(
+      '<div class="byz--text-box-multipanel-left" lang="ar" dir="rtl"><p>Left</p></div>',
+    );
+  });
+
+  it.each([
+    ['side text', '<p>Left</p>', '<p>Center</p>', 'fit-content(80%)'],
+    ['no side text', '<p>&nbsp;</p>', '<p>Center</p>', 'fit-content(100%)'],
+    [
+      'no center text',
+      '<p>Left</p>',
+      '<p></p>',
+      'fit-content(100%) [center-start] 1fr',
+    ],
+    [
+      'only an embedded mode key at the side',
+      `<p>${modeKeyHtml(new ModeKeyElement())}</p>`,
+      '<p>Center</p>',
+      'fit-content(80%)',
+    ],
+    ['a line in the center', '<p>Left</p>', '<hr>', '1fr 0 1fr'],
+  ])('sizes multipanel columns with %s', (_name, left, center, columns) => {
+    const element = new RichTextBoxElement();
+    element.multipanel = true;
+    element.contentLeft = left;
+    element.contentCenter = center;
+
+    expect(
+      new ByzHtmlExporter().exportRichTextBox(element, new PageSetup(), 0),
+    ).toContain(columns);
   });
 
   it('keeps fixed-width inline rich text boxes inside the active neume paragraph', () => {

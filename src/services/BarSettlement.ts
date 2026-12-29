@@ -5,6 +5,7 @@ import type { Score } from '@/models/Score';
 
 import type { BarChange, BarList } from './BarEditing';
 import {
+  applyBarChanges,
   getBarAt,
   getDrawnPosition,
   getSettledPosition,
@@ -167,6 +168,20 @@ export function getNumberBarsInList(
   )
     ? getNumberedMeasureBars(list, deriveList(list, style))
     : [];
+}
+
+/**
+ * Changes the bars of a list that is in no score, and of its alternate lines,
+ * as an edit that adds it to a score of this style does (see
+ * getBarSettlements and getNumberBars).
+ */
+export function completeBars(list: BarList, style: BarDrawingStyle) {
+  for (const line of withAlternateLines(list)) {
+    applyBarChanges(getListSettlements(line, style));
+    if (numbersStartMeasures(style)) {
+      applyBarChanges(getNumberBarsInList(line, style));
+    }
+  }
 }
 
 /**

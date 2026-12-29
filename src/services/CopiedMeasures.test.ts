@@ -17,22 +17,33 @@ import {
 } from '@/models/Element';
 import { Footnote } from '@/models/Footnote';
 import {
+  hydrateNeumeCombination,
+  serializeNeumeCombinationNote,
+} from '@/models/NeumeCommonCombinations';
+import {
   COUNTED_NUMBER,
   MeasureBar,
   MeasureNumber,
   QuantitativeNeume,
 } from '@/models/Neumes';
 import { PageSetup } from '@/models/PageSetup';
+import { Score } from '@/models/Score';
 
 import type { BarList } from './BarEditing';
 import { applyBarChanges } from './BarEditing';
-import { getNumberBarsInList } from './BarSettlement';
+import { applyBarSlots } from './BarPass';
+import {
+  getBarSettlements,
+  getNumberBars,
+  getNumberBarsInList,
+} from './BarSettlement';
 import { applyBarStylePreset, parseSourceBarStyle } from './BarStyles';
 import {
   fitCopiedFootnote,
   fitCopiedMeasures,
   getCombinationPreview,
 } from './CopiedMeasures';
+import { getInsertionChanges } from './elementInsertion';
 
 const { Three } = MeasureNumber;
 
@@ -467,8 +478,7 @@ describe('getCombinationPreview', () => {
     (preset) => {
       const elements = combination();
       const preview = getCombinationPreview(
-        elements,
-        style(Karas),
+        { elements: elements, barStyle: style(Karas) },
         style(preset),
       );
       expect(preview.map((note) => note.drawnMeasureNumber)).toEqual([
@@ -481,13 +491,88 @@ describe('getCombinationPreview', () => {
     },
   );
 
+  it.each([None, Karas, SimonosPetras])(
+    'draws what a paste into an empty %s score does',
+    (preset) => {
+      const next = style(preset);
+      const drawn = (notes: readonly NoteElement[]) =>
+        notes.map((note) => [
+          note.drawnMeasureNumber,
+          note.drawnMeasureBarLeft,
+          note.computedMeasureBarRight,
+        ]);
+      // A full-height bar before a neume that can have one above it.
+      const split = () => {
+        const elements = neumes(5);
+        elements.forEach((note) => {
+          note.barAfter = null;
+          note.measureNumber = null;
+        });
+        elements[0].barAfter = createBar(BarRole.MeasureEdge, {
+          glyph: MeasureBar.MeasureBarRight,
+        });
+        elements[1].quantitativeNeume = QuantitativeNeume.RunningElaphron;
+        elements[1].measureNumber = Three;
+        return elements;
+      };
+
+      const score = new Score();
+      score.pageSetup = next;
+      const { staff } = score;
+      const pasted = split();
+      fitCopiedMeasures(passageOf(pasted), [], style(None), next, {
+        destination: staff,
+        index: 0,
+        beforeBar: false,
+      });
+      applyBarChanges(getInsertionChanges(staff, 0, pasted, next));
+      staff.elements = pasted;
+      applyBarChanges(getBarSettlements(score));
+      applyBarChanges(getNumberBars(score));
+      applyBarSlots(pasted, next);
+
+      const preview = drawn(
+        getCombinationPreview(
+          { elements: split(), barStyle: style(None) },
+          next,
+        ),
+      );
+      expect(preview).toEqual(drawn(pasted));
+      expect(preview[1][0]).toBe(preset === Karas ? MeasureNumber.Four : Three);
+      expect(preview[1][1]).toBe(
+        preset === None
+          ? MeasureBar.MeasureBarRight
+          : MeasureBar.MeasureBarTopAbove,
+      );
+    },
+  );
+
+  it.each([None, Karas, SimonosPetras])(
+    'draws the bar before an older combination as a paste into %s does',
+    (preset) => {
+      const payloads = [new NoteElement(), new NoteElement()].map(
+        serializeNeumeCombinationNote,
+      );
+      payloads[0].measureBarLeft = MeasureBar.MeasureBarRight;
+      const older = {
+        ...hydrateNeumeCombination(payloads),
+        barStyle: parseSourceBarStyle(undefined),
+      };
+
+      const preview = getCombinationPreview(older, style(preset));
+      // Only a score in Manual gets it.
+      expect(preview[0].drawnMeasureBarLeft).toBe(
+        preset === None ? MeasureBar.MeasureBarRight : null,
+      );
+    },
+  );
+
   it('draws no numbers where they are automatic', () => {
     const automatic = Object.assign(style(Karas), {
       barAutomaticNumbers: BarAutomaticNumbers.OtherThanFour,
     });
     const preview = getCombinationPreview(
-      combination(),
-      style(Karas),
+      { elements: combination(), barStyle: style(Karas) },
       automatic,
     );
     expect(preview.every((note) => note.drawnMeasureNumber === null)).toBe(

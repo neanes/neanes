@@ -174,11 +174,7 @@ const { lyricService } = useEditorServices();
 const displayCombos = computed(() => {
   const beatNumberFont = getBeatNumberFont(props.paragraphStyles);
   return allNeumeCombinations.value.map((combo) => {
-    const notes = getCombinationPreview(
-      combo.elements,
-      combo.barStyle ?? null,
-      props.pageSetup,
-    );
+    const notes = getCombinationPreview(combo, props.pageSetup);
     LayoutService.placeBeatNumbers(notes, props.pageSetup, beatNumberFont);
     return {
       ...combo,

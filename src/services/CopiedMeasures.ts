@@ -1,12 +1,15 @@
 import { barTypesAreChosen, cloneBar } from '@/models/Bar';
 import type { NoteElement } from '@/models/Element';
 import type { Footnote } from '@/models/Footnote';
+import type { NeumeCombination } from '@/models/NeumeCommonCombinations';
+import { getNeumeCombinationEdgeBars } from '@/models/NeumeCommonCombinations';
 import type { PageSetup } from '@/models/PageSetup';
 
 import type { BarList, MartyriaEdgeBars } from './BarEditing';
 import { applyBarChanges } from './BarEditing';
 import type { pickBarStyle } from './BarPass';
 import { applyBarSlots, pickStyleWithoutAutomaticNumbers } from './BarPass';
+import { completeBars } from './BarSettlement';
 import type { BarDrawingStyle } from './BarSlots';
 import {
   dropOverrides,
@@ -171,21 +174,33 @@ export function fitCopiedFootnote(
 }
 
 /**
- * Copies of the neumes of a combination saved from the style `previous`, with
- * the bars and numbers that pasting it into a score of the style `next` gives
- * them. Automatic numbers are left out, as they are not part of a combination.
+ * Copies of the neumes of a combination, with the bars and numbers that pasting
+ * it into an empty score of the style `next` gives them. Automatic numbers are
+ * left out, as they are not part of a combination.
  */
 export function getCombinationPreview(
-  elements: readonly NoteElement[],
-  previous: CopiedStyle | null,
+  combination: Pick<NeumeCombination, 'elements' | 'startBar' | 'barStyle'>,
   next: BarDrawingStyle,
 ): NoteElement[] {
-  const notes = elements.map((note) => note.clone());
+  const previous = combination.barStyle ?? null;
+  const notes = combination.elements.map((note) => note.clone());
   fitCopiedMeasures({ elements: notes, startBar: null }, [], previous, next, {
     destination: { elements: [], startBar: null },
     index: 0,
     beforeBar: false,
   });
-  applyBarSlots(notes, pickStyleWithoutAutomaticNumbers(next));
+  const edges = getBroughtMartyriaBars(
+    getNeumeCombinationEdgeBars(combination),
+    previous,
+    next,
+  );
+  const list: BarList = { elements: notes, startBar: edges?.before ?? null };
+  completeBars(list, next);
+  applyBarSlots(
+    notes,
+    pickStyleWithoutAutomaticNumbers(next),
+    undefined,
+    list.startBar,
+  );
   return notes;
 }

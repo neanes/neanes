@@ -58,7 +58,7 @@ function setOffsets(
   layOut(list, pageSetup);
 }
 
-describe('bars with offsets beside a martyria (Bars Only)', () => {
+describe('bars with offsets beside a martyria (Manual)', () => {
   it.each([MeasureBarRight, MeasureBarTop])(
     'draws the right bar of an older file on its neume (%s)',
     (glyph) => {

@@ -5,6 +5,7 @@ import type { Score } from '@/models/Score';
 
 import type { BarChange, BarList } from './BarEditing';
 import {
+  applyBarChanges,
   getBarAt,
   getDrawnPosition,
   getSettledPosition,
@@ -49,12 +50,12 @@ import { getNumberedMeasureBars } from './NumberedMeasures';
  *
  * Only bars that were not there, between the same two elements, in the last
  * pass are moved, so a score keeps the bars it was saved with. Leaving
- * Bars Only settles every bar, as full-height ones can be directly before a
+ * Manual settles every bar, as full-height ones can be directly before a
  * neume with a split point there.
  *
  * Runs after every edit, so it looks only near the edits since the last pass
  * (see recordBarEdits), or at every bar when they are unknown or the
- * score left Bars Only.
+ * score left Manual.
  */
 export function getBarSettlements(score: Score): BarChange[] {
   const { staves, pageSetup } = toRaw(score);
@@ -167,6 +168,20 @@ export function getNumberBarsInList(
   )
     ? getNumberedMeasureBars(list, deriveList(list, style))
     : [];
+}
+
+/**
+ * Changes the bars of a list that is in no score, and of its alternate lines,
+ * as an edit that adds it to a score of this style does (see
+ * getBarSettlements and getNumberBars).
+ */
+export function completeBars(list: BarList, style: BarDrawingStyle) {
+  for (const line of withAlternateLines(list)) {
+    applyBarChanges(getListSettlements(line, style));
+    if (numbersStartMeasures(style)) {
+      applyBarChanges(getNumberBarsInList(line, style));
+    }
+  }
 }
 
 /**

@@ -233,7 +233,7 @@ export function withoutEnd(bar: Bar | null): Bar | null {
 }
 
 /**
- * A bar changed to a type to choose in Bars Only, which its glyph names: single,
+ * A bar changed to a type to choose in Manual, which its glyph names: single,
  * double or theseos, at full or half height.
  */
 export function withType(bar: Bar, glyph: MeasureBar): Bar {
@@ -249,7 +249,7 @@ function isBarType(bar: Bar, glyph: MeasureBar) {
 /**
  * Whether a bar goes above a neume with a split point rather than directly
  * before it. The first note of such a neume is never a downbeat, so no measure
- * starts with it. In Bars Only, where the user chooses the types of bars and
+ * starts with it. In Manual, where the user chooses the types of bars and
  * there are no measures, only a half-height bar goes above.
  */
 export function goesAboveSplitPoints(
@@ -398,7 +398,7 @@ export function mergeBars(existing: Bar | null, incoming: Bar | null) {
 
 /**
  * Bar (Ctrl/Cmd+B) and Subdivision (Ctrl/Cmd+Shift+B) on a selected element,
- * where bars form measures (not in Bars Only).
+ * where bars form measures (not in Manual).
  *
  * - No bar: adds one with the given role after the element.
  * - A bar with the other role (after, or else inside): switches its role.
@@ -470,7 +470,7 @@ export function toggleBarBefore(
 }
 
 /**
- * The cycle for a bar type in Bars Only: before the element, after it, none.
+ * The cycle for a bar type in Manual: before the element, after it, none.
  *
  * - A bar after the element: removes it, or changes it to the type.
  * - Else a bar before it: moves it after, or changes it to the type.
@@ -618,7 +618,7 @@ export interface MartyriaEdgeBars {
 
 /**
  * The bars at the edges of the passage first..last that belong to a martyria
- * there, where the user places each bar (Bars Only): one before the first that
+ * there, where the user places each bar (Manual): one before the first that
  * was placed on it (see Bar.onMartyria), and one after the last that was not
  * placed on the next. They go with the martyria when it is cut or copied.
  */
@@ -641,7 +641,7 @@ export function getMartyriaEdgeBars(
 }
 
 /**
- * What stays before the run first..last when it is cut in Bars Only: as for
+ * What stays before the run first..last when it is cut in Manual: as for
  * getBarChangesForRemoval, but the bars of a martyria at its edges go with it.
  */
 export function getBarBeforeCutRun(

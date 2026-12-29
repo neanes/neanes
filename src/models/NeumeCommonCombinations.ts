@@ -10,7 +10,7 @@ import type {
   Fthora,
   Ison,
   MeasureBar,
-  MeasureNumber,
+  StoredMeasureNumber,
   Tie,
 } from './Neumes';
 import {
@@ -59,7 +59,7 @@ export interface NeumeCombinationNotePayload {
   barInside?: Bar | null;
   measureBarLeft?: MeasureBar | null;
   measureBarRight?: MeasureBar | null;
-  measureNumber: MeasureNumber | null;
+  measureNumber: StoredMeasureNumber | null;
   noteIndicator: boolean;
   ison: Ison | null;
   tie: Tie | null;

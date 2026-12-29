@@ -86,7 +86,7 @@ describe('applyBarStylePreset', () => {
     });
   });
 
-  it('keeps the height and martyria placement for Bars Only', () => {
+  it('keeps the height and martyria placement for Manual', () => {
     for (const preset of [BarStylePreset.SimonosPetras, BarStylePreset.Karas]) {
       const before = style(preset);
       const after = { ...before };
@@ -119,7 +119,7 @@ describe('barMartyriaIncludesRightAligned', () => {
     }
   });
 
-  it('is not an option of Bars Only', () => {
+  it('is not an option of Manual', () => {
     const form = style(None);
     form.barMartyriaIncludesRightAligned = true;
     expect(JSON.stringify(rememberBarStyleOptions({}, form))).not.toContain(
@@ -151,7 +151,7 @@ describe('selectBarStylePreset', () => {
   });
 
   it('restores all the options of the score, even those not offered', () => {
-    // An old score opens with Bars Only at the height of its bars.
+    // An old score opens with Manual at the height of its bars.
     const scoreStyle = {
       ...style(BarStylePreset.None),
       barHeight: BarHeight.Full,

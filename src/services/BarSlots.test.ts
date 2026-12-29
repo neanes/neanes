@@ -64,7 +64,7 @@ function style(barHeight: BarHeight) {
   return pageSetup;
 }
 
-// A style that places bars beside martyriae itself, as Bars Only does not.
+// A style that places bars beside martyriae itself, as Manual does not.
 function placingStyle(barMartyriaPlacement: BarMartyriaPlacement) {
   const pageSetup = style(BarHeight.Half);
   pageSetup.barStylePreset = BarStylePreset.SimonosPetras;
@@ -130,7 +130,7 @@ describe('applyBarSlots', () => {
   });
 
   it.each(Object.values(BarMartyriaPlacement))(
-    'draws bars on their own side of a martyria in Bars Only (%s)',
+    'draws bars on their own side of a martyria in Manual (%s)',
     (placement) => {
       const pageSetup = style(BarHeight.Half);
       pageSetup.barMartyriaPlacement = placement;
@@ -217,7 +217,7 @@ describe('applyBarSlots', () => {
       [null, null],
     ]);
 
-    // In Bars Only, the one before the martyria still goes after the neume.
+    // In Manual, the one before the martyria still goes after the neume.
     elements[0].barAfter = createBar(BarRole.MeasureEdge);
     elements[1].barAfter = null;
     applyBarSlots(elements, style(BarHeight.Half));
@@ -407,11 +407,11 @@ describe('applyBarSlots', () => {
       middle.barAfter = createBar(BarRole.MeasureEdge);
       last.barInside = createBar(BarRole.Subdivision);
       const optionOff = placingStyle(Above);
-      const barsOnly = style(BarHeight.Half);
+      const manual = style(BarHeight.Half);
 
       for (const lineBreak of Object.values(BarLineBreak)) {
         optionOff.barLineBreak = lineBreak;
-        barsOnly.barLineBreak = lineBreak;
+        manual.barLineBreak = lineBreak;
         for (const [pageSetup, expected] of [
           [optionOff, [first, 'measureBarRight', MeasureBarTop]],
           [
@@ -422,7 +422,7 @@ describe('applyBarSlots', () => {
             including(After, lineBreak),
             [middle, 'measureBarRight', MeasureBarTop],
           ],
-          [barsOnly, [middle, 'measureBarRight', MeasureBarTop]],
+          [manual, [middle, 'measureBarRight', MeasureBarTop]],
         ] as const) {
           applyBarSlots(elements, pageSetup);
           const [holder, side, glyph] = expected;
@@ -436,7 +436,7 @@ describe('applyBarSlots', () => {
     });
   });
 
-  describe('beside a martyria in Bars Only', () => {
+  describe('beside a martyria in Manual', () => {
     // The slots of a neume, a martyria and a neume.
     function draw(
       before: Bar | null,

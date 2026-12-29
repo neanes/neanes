@@ -56,7 +56,7 @@ export function getPlainGlyph(role: BarRole, height: BarHeight) {
 }
 
 /**
- * The glyph of the type a bar has in Bars Only. Every bar there has one, so the
+ * The glyph of the type a bar has in Manual. Every bar there has one, so the
  * short glyph is only for damaged data.
  */
 export function getBarTypeGlyph({ role, glyph }: Bar): MeasureBar {

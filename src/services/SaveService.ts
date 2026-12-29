@@ -2275,7 +2275,7 @@ export class SaveService {
     score.footnotes = (s.footnotes ?? []).map((saved) =>
       this.LoadFootnote_v1(saved, score.pageSetup, score.initialMartyriaStyles),
     );
-    // Test versions left out the types that Bars Only drew at the bar height.
+    // Test versions left out the types that Manual drew at the bar height.
     const { barStylePreset, barHeight } = score.pageSetup;
     if (barTypesAreChosen(barStylePreset)) {
       applyBarChanges(

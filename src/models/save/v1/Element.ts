@@ -5,7 +5,7 @@ import type {
   GorgonNeume,
   Ison,
   MeasureBar,
-  MeasureNumber,
+  StoredMeasureNumber,
   Tie,
   TimeNeume,
   VocalExpressionNeume,
@@ -87,7 +87,7 @@ export class NoteElement extends ScoreElement {
   // Deprecated
   // New name: measureBarRight
   public measureBar: MeasureBar | undefined = undefined;
-  public measureNumber: MeasureNumber | undefined = undefined;
+  public measureNumber: StoredMeasureNumber | undefined = undefined;
   public noteIndicator: boolean | undefined = undefined;
   public ison: Ison | undefined = undefined;
   public tie: Tie | undefined = undefined;

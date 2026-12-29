@@ -214,7 +214,11 @@
         <ToolbarButton
           variant="secondary"
           class="chrome-button"
-          @click="$emit('update:measureNumber', MeasureNumber.Two)"
+          :aria-disabled="measureNumbersAutomatic"
+          @click="
+            !measureNumbersAutomatic &&
+            $emit('update:measureNumber', COUNTED_NUMBER)
+          "
         >
           <NeumeIcon name="measure-number-2" />
         </ToolbarButton>
@@ -594,6 +598,7 @@ import {
 } from '@/models/NeumeReplacements';
 import {
   Accidental,
+  COUNTED_NUMBER,
   Fthora,
   GorgonNeume,
   Ison,
@@ -609,6 +614,7 @@ import {
 import type { PageSetup } from '@/models/PageSetup';
 import { ScaleNote } from '@/models/Scales';
 import { beatNumbersAreCounted } from '@/services/MeasureDerivation';
+import { numbersAreAutomatic } from '@/services/MeasureNumbers';
 import type { NeumeKeyboard } from '@/services/NeumeKeyboard';
 import { isOneOf } from '@/utils/isOneOf';
 
@@ -931,10 +937,14 @@ const isonDisabled = computed(() =>
   restNeumes.includes(props.element.quantitativeNeume),
 );
 
-// Where beat numbers are counted from the bars, any number asks for the count,
-// so the button is a toggle instead of a menu of numbers.
+// Where beat numbers are counted from the bars there is no value to choose, so
+// the button is a toggle instead of a menu of numbers.
 const measureNumbersCounted = computed(() =>
   beatNumbersAreCounted(props.pageSetup),
+);
+
+const measureNumbersAutomatic = computed(() =>
+  numbersAreAutomatic(props.pageSetup),
 );
 
 const spathiDisabled = computed(
@@ -1018,14 +1028,18 @@ const generalSharpTitle = computed(() =>
     : tooltip(Fthora.GeneralSharp_Top),
 );
 
-const measureNumberTooltip = computed<AppTooltipValue>(() => ({
-  label: measureNumbersCounted.value
-    ? t(($) => $.toolbar.neume.measureNumberCounted, { ns: 'toolbar' })
-    : t(($) => $.toolbar.neume.measureNumber, { ns: 'toolbar' }),
-  shortcut: props.neumeKeyboard.generateTooltipKeys(
-    props.neumeKeyboard.findMappingForMeasureNumber(MeasureNumber.Two)!,
-  ),
-}));
+const measureNumberTooltip = computed<AppTooltipValue>(() =>
+  measureNumbersAutomatic.value
+    ? t(($) => $.toolbar.neume.measureNumberAutomatic, { ns: 'toolbar' })
+    : {
+        label: measureNumbersCounted.value
+          ? t(($) => $.toolbar.neume.measureNumberCounted, { ns: 'toolbar' })
+          : t(($) => $.toolbar.neume.measureNumber, { ns: 'toolbar' }),
+        shortcut: props.neumeKeyboard.generateTooltipKeys(
+          props.neumeKeyboard.findMappingForMeasureNumber(MeasureNumber.Two)!,
+        ),
+      },
+);
 
 function translateNeumeDisplayName(neume: ToolbarNeumeTooltipNeume) {
   switch (neume) {

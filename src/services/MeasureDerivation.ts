@@ -353,7 +353,7 @@ function deriveSections(
 }
 
 /**
- * Where the measures of a style come from: nowhere (Bars Only), every stretch
+ * Where the measures of a style come from: nowhere (Manual), every stretch
  * between bars (Karas), or the stretches the user marks and typed numbers, with
  * two-beat measures assumed between them (Simonos Petras).
  */
@@ -378,7 +378,7 @@ export function beatNumbersAreCounted(style: BarStyle) {
   return getMeasureSource(style) === 'everyStretch';
 }
 
-/** Bars Only also allows manually placed theseos glyphs. */
+/** The Manual style also allows theseos glyphs placed by the user. */
 export function subdivisionBarsAreAllowed(style: BarStyle) {
   return (
     barTypesAreChosen(style.barStylePreset) || beatNumbersAreCounted(style)
@@ -749,8 +749,9 @@ function deriveNumbered(
   const numbers: { index: number; beats: number }[] = [];
   for (let index = section.first; index < section.end; index++) {
     const element = elements[index];
-    if (isNote(element) && element.measureNumber != null) {
-      numbers.push({ index, beats: measureNumberBeats[element.measureNumber] });
+    const number = isNote(element) ? element.typedMeasureNumber : null;
+    if (number != null) {
+      numbers.push({ index, beats: measureNumberBeats[number] });
     }
   }
 

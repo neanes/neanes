@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  BarAutomaticNumbers,
   BarHeight,
   BarLineBreak,
   BarMartyriaPlacement,
@@ -15,14 +16,34 @@ import {
   NoteElement,
 } from '@/models/Element';
 import { Footnote } from '@/models/Footnote';
-import { MeasureBar, MeasureNumber, QuantitativeNeume } from '@/models/Neumes';
+import {
+  hydrateNeumeCombination,
+  serializeNeumeCombinationNote,
+} from '@/models/NeumeCommonCombinations';
+import {
+  COUNTED_NUMBER,
+  MeasureBar,
+  MeasureNumber,
+  QuantitativeNeume,
+} from '@/models/Neumes';
 import { PageSetup } from '@/models/PageSetup';
+import { Score } from '@/models/Score';
 
 import type { BarList } from './BarEditing';
 import { applyBarChanges } from './BarEditing';
-import { getNumberBarsInList } from './BarSettlement';
+import { applyBarSlots } from './BarPass';
+import {
+  getBarSettlements,
+  getNumberBars,
+  getNumberBarsInList,
+} from './BarSettlement';
 import { applyBarStylePreset, parseSourceBarStyle } from './BarStyles';
-import { fitCopiedFootnote, fitCopiedMeasures } from './CopiedMeasures';
+import {
+  fitCopiedFootnote,
+  fitCopiedMeasures,
+  getCombinationPreview,
+} from './CopiedMeasures';
+import { getInsertionChanges } from './elementInsertion';
 
 const { Three } = MeasureNumber;
 
@@ -126,6 +147,53 @@ describe('fitCopiedMeasures', () => {
     expect(numbers(BarStylePreset.Karas)[5]).toBe(MeasureNumber.Two);
   });
 
+  it('drops numbers that automatic ones hid where they would be drawn', () => {
+    const karas = style(BarStylePreset.Karas);
+    const automatic = Object.assign(style(BarStylePreset.Karas), {
+      barAutomaticNumbers: BarAutomaticNumbers.MoreThanFour,
+    });
+    const other = Object.assign(style(BarStylePreset.Karas), {
+      barAutomaticNumbers: BarAutomaticNumbers.OtherThanFour,
+    });
+    const pasted = (previous: PageSetup, next: PageSetup) => {
+      const counted = () => {
+        const note = new NoteElement();
+        note.measureNumber = COUNTED_NUMBER;
+        note.measureNumberOffsetX = 1;
+        return note;
+      };
+      const note = counted();
+      const line = new AlternateLineElement();
+      line.elements = [counted()];
+      note.alternateLines = [line];
+      const footnote = new Footnote();
+      footnote.staff.elements = [counted()];
+      const [body] = fitCopiedMeasures(
+        passageOf([note]),
+        [footnote],
+        previous,
+        next,
+        end,
+      );
+      return [note, line.elements[0], body.staff.elements[0]].map((element) => {
+        const { measureNumber, measureNumberOffsetX } = element as NoteElement;
+        return [measureNumber, measureNumberOffsetX];
+      });
+    };
+
+    expect(pasted(automatic, karas)).toEqual(Array(3).fill([null, null]));
+    for (const [previous, next] of [
+      [automatic, automatic],
+      [automatic, other],
+      [karas, automatic],
+      [karas, karas],
+    ]) {
+      expect(pasted(previous, next)).toEqual(
+        Array(3).fill([COUNTED_NUMBER, 1]),
+      );
+    }
+  });
+
   it('drops the start of a measure whose end was not copied', () => {
     expect(paste(neumes(6).slice(0, 4), simonos, simonos)).toBe('x x 3x x');
   });
@@ -155,7 +223,7 @@ describe('fitCopiedMeasures', () => {
     expect(footnote.staff.startBar).toEqual(subdivision);
   });
 
-  it('fits neumes stored before bar styles as from Bars Only', () => {
+  it('fits neumes stored before bar styles as from Manual', () => {
     const theseos = createBar(BarRole.Subdivision, {
       glyph: MeasureBar.MeasureBarTheseos,
     });
@@ -204,7 +272,7 @@ describe('fitCopiedMeasures', () => {
     );
   });
 
-  it('drops saved glyphs from Bars Only, but not from the source', () => {
+  it('drops saved glyphs from Manual, but not from the source', () => {
     const double = createBar(BarRole.MeasureEdge, {
       glyph: MeasureBar.MeasureBarDouble,
       offsetX: 1,
@@ -234,7 +302,7 @@ describe('fitCopiedMeasures', () => {
     expect(footnote.staff.elements[0].barAfter).toEqual(double);
   });
 
-  describe('into Bars Only', () => {
+  describe('into Manual', () => {
     const { None, Karas, SimonosPetras } = BarStylePreset;
     const { MeasureBarRight, MeasureBarTop } = MeasureBar;
     const edge = () => createBar(BarRole.MeasureEdge);
@@ -364,7 +432,7 @@ describe('fitCopiedMeasures', () => {
         for (const target of [Full, Half]) {
           for (const preset of [Karas, SimonosPetras, None]) {
             const elements = [note(), note()];
-            // In Bars Only a bar has a type of its own.
+            // In Manual a bar has a type of its own.
             elements[0].barAfter =
               preset === None ? typed(MeasureBarTop) : edge();
             fitCopiedMeasures(
@@ -382,12 +450,134 @@ describe('fitCopiedMeasures', () => {
       }
     });
 
-    it('leaves bars from Bars Only in place', () => {
+    it('leaves bars from Manual in place', () => {
       const elements = [note(), new MartyriaElement(), note()];
       elements[1].barAfter = typed(MeasureBarTop);
       fit(elements, None);
       expect(barsOf(elements)).toEqual([null, typed(MeasureBarTop), null]);
     });
+  });
+});
+
+describe('getCombinationPreview', () => {
+  const { None, Karas, SimonosPetras } = BarStylePreset;
+  // A measure of three beats, numbered on its first neume, and a neume after it.
+  const combination = () => {
+    const elements = neumes(4);
+    elements.forEach((note) => {
+      note.barAfter = null;
+      note.measureNumber = null;
+    });
+    elements[0].measureNumber = COUNTED_NUMBER;
+    elements[2].barAfter = createBar(BarRole.MeasureEdge);
+    return elements;
+  };
+
+  it.each([None, Karas, SimonosPetras])(
+    'draws the number that pasting into %s gives',
+    (preset) => {
+      const elements = combination();
+      const preview = getCombinationPreview(
+        { elements: elements, barStyle: style(Karas) },
+        style(preset),
+      );
+      expect(preview.map((note) => note.drawnMeasureNumber)).toEqual([
+        Three,
+        null,
+        null,
+        null,
+      ]);
+      expect(elements[0].measureNumber).toBe(COUNTED_NUMBER);
+    },
+  );
+
+  it.each([None, Karas, SimonosPetras])(
+    'draws what a paste into an empty %s score does',
+    (preset) => {
+      const next = style(preset);
+      const drawn = (notes: readonly NoteElement[]) =>
+        notes.map((note) => [
+          note.drawnMeasureNumber,
+          note.drawnMeasureBarLeft,
+          note.computedMeasureBarRight,
+        ]);
+      // A full-height bar before a neume that can have one above it.
+      const split = () => {
+        const elements = neumes(5);
+        elements.forEach((note) => {
+          note.barAfter = null;
+          note.measureNumber = null;
+        });
+        elements[0].barAfter = createBar(BarRole.MeasureEdge, {
+          glyph: MeasureBar.MeasureBarRight,
+        });
+        elements[1].quantitativeNeume = QuantitativeNeume.RunningElaphron;
+        elements[1].measureNumber = Three;
+        return elements;
+      };
+
+      const score = new Score();
+      score.pageSetup = next;
+      const { staff } = score;
+      const pasted = split();
+      fitCopiedMeasures(passageOf(pasted), [], style(None), next, {
+        destination: staff,
+        index: 0,
+        beforeBar: false,
+      });
+      applyBarChanges(getInsertionChanges(staff, 0, pasted, next));
+      staff.elements = pasted;
+      applyBarChanges(getBarSettlements(score));
+      applyBarChanges(getNumberBars(score));
+      applyBarSlots(pasted, next);
+
+      const preview = drawn(
+        getCombinationPreview(
+          { elements: split(), barStyle: style(None) },
+          next,
+        ),
+      );
+      expect(preview).toEqual(drawn(pasted));
+      expect(preview[1][0]).toBe(preset === Karas ? MeasureNumber.Four : Three);
+      expect(preview[1][1]).toBe(
+        preset === None
+          ? MeasureBar.MeasureBarRight
+          : MeasureBar.MeasureBarTopAbove,
+      );
+    },
+  );
+
+  it.each([None, Karas, SimonosPetras])(
+    'draws the bar before an older combination as a paste into %s does',
+    (preset) => {
+      const payloads = [new NoteElement(), new NoteElement()].map(
+        serializeNeumeCombinationNote,
+      );
+      payloads[0].measureBarLeft = MeasureBar.MeasureBarRight;
+      const older = {
+        ...hydrateNeumeCombination(payloads),
+        barStyle: parseSourceBarStyle(undefined),
+      };
+
+      const preview = getCombinationPreview(older, style(preset));
+      // Only a score in Manual gets it.
+      expect(preview[0].drawnMeasureBarLeft).toBe(
+        preset === None ? MeasureBar.MeasureBarRight : null,
+      );
+    },
+  );
+
+  it('draws no numbers where they are automatic', () => {
+    const automatic = Object.assign(style(Karas), {
+      barAutomaticNumbers: BarAutomaticNumbers.OtherThanFour,
+    });
+    const preview = getCombinationPreview(
+      { elements: combination(), barStyle: style(Karas) },
+      automatic,
+    );
+    expect(preview.every((note) => note.drawnMeasureNumber === null)).toBe(
+      true,
+    );
   });
 });
 

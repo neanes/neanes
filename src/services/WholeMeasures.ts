@@ -21,7 +21,7 @@ import { after, isMeasureBreak } from './MeasureDerivation';
 import { numbersStartMeasures } from './MeasureNumbers';
 
 // Selections of whole measures, where every bar is one the user placed (Karas
-// and Bars Only). Simonos Petras has its own rules: see NumberedMeasures.
+// and Manual). Simonos Petras has its own rules: see NumberedMeasures.
 
 const inside = (index: number): BeatBoundary => ({ index, position: 'inside' });
 
@@ -148,7 +148,7 @@ export interface CopiedMeasureBars {
  *   neume. One before the last element is copied with the elements.
  * - The start bar can be before a martyria that is not copied, or above the first
  *   element (see takeStartBarAbove). At the start of a section, where no
- *   bar is needed, it is a new one, except in Bars Only, where the user places
+ *   bar is needed, it is a new one, except in Manual, where the user places
  *   each bar.
  */
 export function getCopiedMeasureBars(
@@ -188,7 +188,7 @@ function getCopiedStartBar(
   style: BarGlyphStyle,
 ): Bar | null {
   // The nearest one that the user sees. A hidden one is at the start of a
-  // section, or in Bars Only, and is no bar to copy.
+  // section, or in Manual, and is no bar to copy.
   const position = opening.find(
     (edge) => visibleBar(getBarAt(list, edge)) !== null,
   );
@@ -241,7 +241,7 @@ export function takeStartBarAbove({ elements, startBar }: BarList) {
  * getCopiedMeasureBars) after the element before them. Not if a measure starts
  * there already: at a bar, also before a martyria, or at the start of a section.
  * `getBar` gives the bars before `index` as the paste leaves them. One that the
- * user does not see (see visibleBar) does not count. In Bars Only a bar that
+ * user does not see (see visibleBar) does not count. In Manual a bar that
  * is there stays, whatever its type; elsewhere the start bar replaces a
  * subdivision. It then settles above the first neume if it goes there (see
  * getBarSettlements).

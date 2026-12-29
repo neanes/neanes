@@ -403,7 +403,7 @@ describe('getBarChangesForInsertion', () => {
 // Edits a laid-out workspace, so the bars it had before are known.
 const factory = new CommandFactory<ScoreElement>();
 
-describe('bars that a martyria takes along (Bars Only)', () => {
+describe('bars that a martyria takes along (Manual)', () => {
   const pageSetup = new PageSetup();
 
   // Elements first..last as the clipboard holds them. A cut removes them.
@@ -723,7 +723,7 @@ describe('settling bars after an edit', () => {
     expect(edit('M|', (elements) => [add(elements, 1, 'e')])).toBe('M|e');
   });
 
-  it('leaves the bars a score was saved with, until it leaves Bars Only', () => {
+  it('leaves the bars a score was saved with, until it leaves Manual', () => {
     expect(edit('x|ett|tx', (elements) => [add(elements, 6, 'x')])).toBe(
       'x|ett|txx',
     );
@@ -739,7 +739,7 @@ describe('settling bars after an edit', () => {
     expect(draw(staff)).toBe('x^ett|tx');
   });
 
-  it('does not use the bar height in Bars Only', () => {
+  it('does not use the bar height in Manual', () => {
     const { Full, Half } = BarHeight;
     for (const [glyph, drawn] of [
       [MeasureBar.MeasureBarTop, 'x^e'],

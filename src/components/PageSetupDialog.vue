@@ -2358,7 +2358,7 @@ const directionOptions = new Map<PageDirection, DialogSelector>([
 ]);
 
 const barStylePresetOptions = new Map<BarStylePreset, DialogSelector>([
-  [BarStylePreset.None, ($) => $.dialog.pageSetup.barStyleBarsOnly],
+  [BarStylePreset.None, ($) => $.dialog.pageSetup.barStyleManual],
   [
     BarStylePreset.SimonosPetras,
     ($) => $.dialog.pageSetup.barStyleSimonosPetras,
@@ -2367,7 +2367,7 @@ const barStylePresetOptions = new Map<BarStylePreset, DialogSelector>([
 ]);
 
 const barStylePresetDescriptions: Record<BarStylePreset, DialogSelector> = {
-  [BarStylePreset.None]: ($) => $.dialog.pageSetup.barStyleBarsOnlyDescription,
+  [BarStylePreset.None]: ($) => $.dialog.pageSetup.barStyleManualDescription,
   [BarStylePreset.SimonosPetras]: ($) =>
     $.dialog.pageSetup.barStyleSimonosPetrasDescription,
   [BarStylePreset.Karas]: ($) => $.dialog.pageSetup.barStyleKarasDescription,

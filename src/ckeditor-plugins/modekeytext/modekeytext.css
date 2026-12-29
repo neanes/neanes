@@ -10,3 +10,8 @@
 .neanes-ck-mode-key-text-direction {
   unicode-bidi: isolate;
 }
+
+.neanes-ck-mode-key-chip .mode-key-container {
+  display: inline-block;
+  vertical-align: baseline;
+}

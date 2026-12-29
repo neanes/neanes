@@ -167,11 +167,13 @@ import { useTranslation } from 'i18next-vue';
 import type { CSSProperties } from 'vue';
 import {
   computed,
+  h,
   nextTick,
   onBeforeUnmount,
   onMounted,
   reactive,
   ref,
+  render as renderVue,
   shallowRef,
   toRaw,
   useTemplateRef,
@@ -193,6 +195,7 @@ import ColorPicker from '@/components/ColorPicker.vue';
 import FontCombobox from '@/components/FontCombobox.vue';
 import FontStyleSelect from '@/components/FontStyleSelect.vue';
 import InputFontSize from '@/components/InputFontSize.vue';
+import ModeKey from '@/components/ModeKey.vue';
 import ParagraphStyleSelect from '@/components/ParagraphStyleSelect.vue';
 import ParagraphStyleClearButton from '@/components/properties/ParagraphStyleClearButton.vue';
 import { Button } from '@/components/ui/button';
@@ -231,14 +234,12 @@ import {
   getInitialMartyriaContext,
   getInitialMartyriaFlowDirection,
   getModeKeyContentTemplate,
-  resolveInitialMartyriaStyle,
   toInitialMartyriaAppearance,
 } from '@/models/InitialMartyriaResolver';
-import {
-  getInitialMartyriaNoteAppearance,
-  type InitialMartyriaAppearance,
-  type InitialMartyriaStyle,
-  type ResolvedInitialMartyriaRun,
+import type {
+  InitialMartyriaAppearance,
+  InitialMartyriaStyle,
+  ResolvedInitialMartyriaRun,
 } from '@/models/InitialMartyriaStyle';
 import {
   type ModeKeyChipKind,
@@ -254,13 +255,7 @@ import {
   type ParagraphStyle,
   resolveParagraphStyle,
 } from '@/models/ParagraphStyle';
-import { fontService } from '@/services/FontService';
 import type { HistoryState } from '@/services/history/CommandService';
-import {
-  getInitialMartyriaGlyphFontSize,
-  getInitialMartyriaNeumeBaselineCorrection,
-  glyphText,
-} from '@/services/InitialMartyriaPitchMeasurementService';
 import { LayoutService } from '@/services/LayoutService';
 import { toCssText } from '@/utils/cssText';
 import { deepEquals } from '@/utils/deepEquals';
@@ -407,14 +402,13 @@ function getAppearanceCss(appearance: InitialMartyriaAppearance) {
 
 const lineStyle = computed(() => getAppearanceCss(primaryAppearance.value));
 
-function getRunText(run: ResolvedInitialMartyriaRun) {
+/** The words of a run, which is empty for signs and neumes. */
+function getRunWords(run: ResolvedInitialMartyriaRun) {
   switch (run.kind) {
     case 'gap':
       return ' ';
     case 'glyph':
-      return run.glyphs
-        .map((neume) => glyphText(neume, run.appearance.fontFamily))
-        .join('');
+      return '';
     case 'text':
       return run.content.layout === 'inline'
         ? run.content.text
@@ -422,79 +416,34 @@ function getRunText(run: ResolvedInitialMartyriaRun) {
     case 'startingPitch':
       return [run.cluster.primary, run.cluster.secondary]
         .filter((note) => note != null)
-        .map(({ note }) =>
-          run.noteText == null
-            ? glyphText(note, run.appearance.fontFamily)
-            : run.noteText.names[note],
-        )
+        .map(({ note }) => run.noteText?.names[note] ?? '')
         .join(' ');
   }
 }
 
-function getRunAppearance(run: ResolvedInitialMartyriaRun) {
-  if (run.kind === 'gap') {
-    return primaryAppearance.value;
-  }
-  return run.kind === 'startingPitch'
-    ? getInitialMartyriaNoteAppearance(run)
-    : run.appearance;
-}
+const chipHosts = new Set<HTMLElement>();
 
-/** What a chip shows: the generated words, signs or notes without marks. */
-function getChipRuns(kind: ModeKeyChipKind) {
-  const neumeFontFamily = props.pageSetup.neumeDefaultFontFamily;
-  const glyphFontSize = getInitialMartyriaGlyphFontSize(
-    resolvedStyle.value,
-    neumeFontFamily,
-  );
-  const { runs } = resolveInitialMartyriaStyle({
-    context: getInitialMartyriaContext(props.element),
-    resolvedStyle: resolvedStyle.value,
-    pageSetup: props.pageSetup,
-    glyphFontSize,
-    content: [{ kind }],
-  });
-  // Lowers the glyphs of the music font to the baseline of the text.
-  const glyphOffset = getInitialMartyriaNeumeBaselineCorrection({
-    initialMartyriaBaseline:
-      fontService.getMetrics(neumeFontFamily).initialMartyriaBaseline,
-    glyphFontSize,
-  });
-  return runs.map((run) => {
-    const isWord =
-      run.kind === 'gap' ||
-      run.kind === 'text' ||
-      (run.kind === 'startingPitch' && run.noteText != null);
-    return {
-      text: getRunText(run),
-      isWord,
-      css: {
-        ...getAppearanceCss(getRunAppearance(run)),
-        position: 'relative',
-        top: isWord ? '0' : `${glyphOffset}px`,
-      } satisfies CSSProperties,
-    };
-  });
-}
-
+/** A chip is drawn as a mode key that has no other part. */
 function createEditorChip(kind: ModeKeyChipKind): ModeKeyTextChip {
-  const runs = getChipRuns(kind);
+  // A clone leaves out the tempo, which is not part of a chip.
+  const element = toRaw(props.element).clone();
+  element.content = [{ kind }];
+  const { layout, width } = LayoutService.layoutModeKey(
+    element,
+    props.pageSetup,
+    resolvedStyle.value,
+    true,
+  );
+  element.width = width;
   return {
     kind,
     label: t(($) => $.toolbar.initialMartyria[kind], { ns: 'toolbar' }),
-    text: runs
-      .filter((run) => run.isWord)
-      .map((run) => run.text)
-      .join('')
-      .trim(),
+    text: layout.resolution.runs.map(getRunWords).join('').trim(),
     render: (host) => {
-      host.replaceChildren(
-        ...runs.map((run) => {
-          const span = document.createElement('span');
-          Object.assign(span.style, run.css);
-          span.textContent = run.text;
-          return span;
-        }),
+      chipHosts.add(host);
+      renderVue(
+        h(ModeKey, { element, pageSetup: props.pageSetup, embedded: true }),
+        host,
       );
     },
   };
@@ -621,6 +570,9 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   isClosed = true;
+  for (const host of chipHosts) {
+    renderVue(null, host);
+  }
   if (editor.value != null) {
     unregisterEditor(editor.value);
     void editor.value.destroy();

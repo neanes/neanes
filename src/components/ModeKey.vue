@@ -603,6 +603,12 @@ function getPitchTrailingGlueStyle(runLayout: InitialMartyriaRunLayout) {
   white-space: nowrap;
 }
 
+/* The box has the measured width, which the browser rounds down by a fraction
+   of a pixel. That must not replace the last sign with an ellipsis. */
+.mode-key-container.embedded > .mode-key-main {
+  text-overflow: clip;
+}
+
 .mode-key-baseline-strut {
   display: inline-block;
   width: 0;

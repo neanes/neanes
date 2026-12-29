@@ -565,6 +565,8 @@ export class ByzHtmlExporter {
 
       .${this.config.classRichTextBox}.${this.config.classTextBoxMultipanel} > * {
         grid-area: 1 / 1;
+        /* As in the editor. A side panel with only a line has no width of its own. */
+        min-width: 2.5rem;
         overflow-wrap: anywhere;
         position: static;
       }

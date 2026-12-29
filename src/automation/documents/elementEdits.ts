@@ -5,6 +5,10 @@ import {
   modeKeyHtml,
 } from '@/ckeditor-plugins/insertmodekey/modekeydata';
 import {
+  locateMusicSignsInHtml,
+  musicSignHtml,
+} from '@/ckeditor-plugins/musicsign/musicsigndata';
+import {
   AcceptsLyricsOption,
   AlternateLineElement,
   AnnotationElement,
@@ -101,6 +105,7 @@ import {
   reachableElements,
 } from './elementDiscovery';
 import { richFootnoteReferences } from './elementProperties';
+import { editMusicSign } from './musicSignEdits';
 
 const constructors = {
   [ElementType.Note]: NoteElement,
@@ -577,18 +582,25 @@ export function planElementEdits(
       );
     }
   };
+  const resolveRichTextPanel = (
+    elementRef: string,
+    contentKey: RichTextBoxContentKey,
+  ) => {
+    const box = resolve(elementRef);
+    if (
+      !(box instanceof RichTextBoxElement) ||
+      !activeRichTextContentKeys(box).includes(contentKey)
+    ) {
+      throw new Error(
+        'INVALID_ELEMENT_EDIT: Select a rich text box and an active content panel.',
+      );
+    }
+    return box;
+  };
   for (const action of actions) {
     if (action.action === 'edit_rich_text_mode_key') {
-      const box = resolve(action.elementRef);
       const { change, contentKey } = action;
-      if (
-        !(box instanceof RichTextBoxElement) ||
-        !activeRichTextContentKeys(box).includes(contentKey)
-      ) {
-        throw new Error(
-          'INVALID_ELEMENT_EDIT: Select a rich text box and an active content panel.',
-        );
-      }
+      const box = resolveRichTextPanel(action.elementRef, contentKey);
       const html = box[contentKey];
       if (change.kind === 'insert') {
         const element = new ModeKeyElement();
@@ -622,6 +634,50 @@ export function planElementEdits(
         }
         const replacement =
           change.kind === 'update' ? modeKeyHtml(widget.element) : '';
+        box[contentKey] =
+          html.slice(0, widget.start) + replacement + html.slice(widget.end);
+      }
+    } else if (action.action === 'edit_rich_text_music_sign') {
+      const { change, contentKey } = action;
+      const box = resolveRichTextPanel(action.elementRef, contentKey);
+      const html = box[contentKey];
+      if (change.kind === 'insert') {
+        if (!staff.includes(box)) {
+          throw new Error(
+            'INVALID_ELEMENT_EDIT: Martyriae and tempos belong in main-score rich text boxes.',
+          );
+        }
+        box[contentKey] = insertRichTextInlineObject(
+          html,
+          change.htmlOffset,
+          musicSignHtml(
+            editMusicSign({ kind: change.signType }, change.properties),
+          ),
+        );
+      } else {
+        const widget = locateMusicSignsInHtml(html)[change.index];
+        if (widget === undefined) {
+          throw new Error(
+            'INVALID_ELEMENT_EDIT: Embedded music sign index does not exist.',
+          );
+        }
+        let replacement = '';
+        if (change.kind === 'update') {
+          if (widget.data.kind !== change.signType) {
+            throw new Error(
+              `INVALID_ELEMENT_EDIT: The sign at this index is a ${widget.data.kind}.`,
+            );
+          }
+          if (
+            Object.keys(change.properties).length === 0 &&
+            change.reset.length === 0
+          ) {
+            throw new Error('INVALID_ELEMENT_EDIT');
+          }
+          replacement = musicSignHtml(
+            editMusicSign(widget.data, change.properties, change.reset),
+          );
+        }
         box[contentKey] =
           html.slice(0, widget.start) + replacement + html.slice(widget.end);
       }

@@ -364,9 +364,60 @@ try {
       },
     ],
   });
-  assert.deepEqual((await readBox(true)).elements[0].properties, {
+  const withoutKey = await readBox(true);
+  assert.deepEqual(withoutKey.elements[0].properties, {
     contentBottom: heading,
   });
+  const readSigns = async () =>
+    (
+      await call(first, 'find_elements', {
+        ...privateArgs,
+        where: { field: 'embeddedMusicSigns', op: 'isNotNull' },
+        properties: ['embeddedMusicSigns'],
+      })
+    ).elements.map(({ properties }) => properties.embeddedMusicSigns);
+  const signChange = (change) => ({
+    action: 'edit_rich_text_music_sign',
+    elementRef: boxRef,
+    contentKey: 'contentBottom',
+    change,
+  });
+  const signed = await call(first, 'edit_elements', {
+    ...privateArgs,
+    expectedRevision: withoutKey.revision,
+    actions: [
+      signChange({
+        kind: 'insert',
+        signType: 'martyria',
+        htmlOffset: heading.indexOf('</p>'),
+        properties: { tempoRight: 'Quick', size: 24 },
+      }),
+    ],
+  });
+  const [[sign]] = await readSigns();
+  assert.equal(typeof sign.note, 'string');
+  assert.equal(typeof sign.rootSign, 'string');
+  assert.equal(sign.bpm, 168);
+  assert.equal(sign.size, 24);
+  const chosen = await call(first, 'edit_elements', {
+    ...privateArgs,
+    expectedRevision: signed.revision,
+    actions: [
+      signChange({
+        kind: 'update',
+        signType: 'martyria',
+        index: 0,
+        properties: { auto: false, note: 'Ga', scale: 'Diatonic' },
+      }),
+    ],
+  });
+  assert.equal((await readSigns())[0][0].note, 'Ga');
+  await call(first, 'edit_elements', {
+    ...privateArgs,
+    expectedRevision: chosen.revision,
+    actions: [signChange({ kind: 'remove', index: 0 })],
+  });
+  assert.deepEqual(await readSigns(), []);
 
   assert.equal((await call(first, 'list_documents')).length, 1);
   assert.deepEqual(await call(second, 'list_documents'), []);

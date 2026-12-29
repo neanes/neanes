@@ -437,6 +437,36 @@ export const elementPropertySchemas = {
       .describe(
         'Embedded initial martyriae in active panel order. The zero-based index is within contentKey and is used by edit_rich_text_mode_key. A null style or typography value inherits, except lineHeight, which inherits when omitted.',
       ),
+    // Plain strings keep the complete catalog within its budget.
+    embeddedMusicSigns: z
+      .array(
+        z.strictObject({
+          contentKey: z.enum(RICH_TEXT_BOX_CONTENT_KEYS),
+          index: z.number().int().nonnegative(),
+          signType: z.enum(['martyria', 'tempo']),
+          neume: z.string().optional(),
+          auto: z.boolean().optional(),
+          note: z.string().optional(),
+          scale: z.string().optional(),
+          rootSign: z.string().optional(),
+          rootSignOverride: z.string().optional(),
+          fthora: z.string().optional(),
+          chromaticFthoraNote: z.string().optional(),
+          quantitativeNeume: z.string().optional(),
+          quantitativeNeumeFthora: z.string().optional(),
+          quantitativeNeumeChromaticFthoraNote: z.string().optional(),
+          tempoLeft: z.string().optional(),
+          tempo: z.string().optional(),
+          tempoRight: z.string().optional(),
+          bpm: z.number().optional(),
+          size: z.union([z.number(), z.literal('text')]).optional(),
+          lineHeight: z.number().nullable().optional(),
+        }),
+      )
+      .optional()
+      .describe(
+        'Embedded martyriae and tempos in active panel order, with the values of Martyria and Tempo elements. They affect the music like score elements. The zero-based index is within contentKey and is used by edit_rich_text_music_sign. note, scale and rootSign are what the martyria shows, derived from preceding music when auto:true. Omitted size is the page setup neume size; "text" matches the surrounding text. Omitted lineHeight is 2; null is normal.',
+      ),
     footnoteReferences: z
       .array(
         z.strictObject({

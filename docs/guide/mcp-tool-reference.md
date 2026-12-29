@@ -84,6 +84,11 @@ For direct tool calls, request the `initial_martyria` topic from
 `get_rich_text_format` for instructions on reading and editing embedded
 initial martyriæ.
 
+The agent can also place a martyria or tempo inside a rich text box, such as a
+verse heading, and set its fthora, tempo, size, and line height. These affect
+the music that follows, like those in the score. For direct tool calls, request
+the `music_signs` topic.
+
 ## Copying details
 
 Copied passages include lyrics, annotations, alternate lines, text boxes, images, and explicit formatting. Missing custom paragraph styles are imported; styles with matching IDs or custom names use the destination's definitions. The destination keeps its page layout and built-in styles, so inherited formatting can look different. The insertion and imported styles can be undone together in the destination.

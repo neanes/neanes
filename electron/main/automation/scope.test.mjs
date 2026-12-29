@@ -102,7 +102,8 @@ describe('stdio scope publication', () => {
     // settings/style constraints remain in the single-document tools.
     // Includes initial martyria style schemas and the embedded key action.
     // Includes the automatic beat numbers page setting.
-    expect(JSON.stringify({ tools }).length).toBeLessThan(173600);
+    // Includes the action for martyriae and tempos in rich text.
+    expect(JSON.stringify({ tools }).length).toBeLessThan(175200);
     expect(
       JSON.stringify(
         tools.map(({ name, description, inputSchema }) => ({
@@ -111,6 +112,6 @@ describe('stdio scope publication', () => {
           inputSchema,
         })),
       ).length,
-    ).toBeLessThan(83500);
+    ).toBeLessThan(85000);
   });
 });

@@ -2,15 +2,25 @@ import { describe, expect, it } from 'vitest';
 import { reactive } from 'vue';
 
 import { elementEditBatchSchema } from '@/automation/contracts/elementEditSchema';
+import { extractMusicSignsFromHtml } from '@/ckeditor-plugins/musicsign/musicsigndata';
 import {
   AcceptsLyricsOption,
   ModeKeyElement,
   NoteElement,
   RichTextBoxElement,
+  TempoElement,
   TextBoxElement,
 } from '@/models/Element';
 import { modeKeyTemplates } from '@/models/ModeKeys';
-import { Fthora, QuantitativeNeume } from '@/models/Neumes';
+import { getDefaultChromaticFthoraNote } from '@/models/NeumeReplacements';
+import {
+  Fthora,
+  Note,
+  QuantitativeNeume,
+  RootSign,
+  TempoSign,
+} from '@/models/Neumes';
+import { Scale } from '@/models/Scales';
 import { Workspace } from '@/models/Workspace';
 import { SaveService } from '@/services/SaveService';
 
@@ -559,6 +569,166 @@ describe('validated element transactions', () => {
     expect(lineHeight()).toBeNull();
     update({}, ['lineHeight']);
     expect(lineHeight()).toBeUndefined();
+  });
+
+  describe('martyriae and tempos in rich text', () => {
+    function verse() {
+      const { workspace, discovery, edit } = document();
+      const box = new RichTextBoxElement();
+      box.content = '<p>Verse</p>';
+      workspace.score.staff.elements.unshift(box);
+      const change = (change: object, target = box) =>
+        edit([
+          {
+            action: 'edit_rich_text_music_sign',
+            elementRef: discovery.reference(target),
+            contentKey: 'content',
+            change,
+          },
+        ]);
+      const add = (signType: string, properties: object) =>
+        change({ kind: 'insert', signType, htmlOffset: 3, properties });
+      const update = (
+        signType: string,
+        properties: object,
+        reset: string[] = [],
+      ) => change({ kind: 'update', index: 0, signType, properties, reset });
+      const signs = () => readElementProperty(box, 'embeddedMusicSigns');
+      return { workspace, box, change, add, update, signs };
+    }
+    const place = { contentKey: 'content', index: 0 };
+
+    it('inserts, updates, resets, removes and undoes a tempo', () => {
+      const { workspace, box, change, add, update, signs } = verse();
+      add('tempo', { neume: 'Quick' });
+      const tempo = { ...place, signType: 'tempo', neume: 'Quick', bpm: 168 };
+      expect(signs()).toEqual([tempo]);
+      expect(box.content).toMatch(/^<p><span .*><\/span>Verse<\/p>$/);
+
+      update('tempo', { neume: 'Slow', size: 'text', lineHeight: null });
+      const changed = {
+        ...tempo,
+        neume: 'Slow',
+        size: 'text',
+        lineHeight: null,
+      };
+      expect(signs()).toEqual([changed]);
+      update('tempo', { size: 24 }, ['lineHeight', 'bpm']);
+      expect(signs()).toEqual([
+        {
+          ...tempo,
+          neume: 'Slow',
+          bpm: TempoElement.getDefaultBpm(TempoSign.Slow),
+          size: 24,
+        },
+      ]);
+
+      change({ kind: 'remove', index: 0 });
+      expect(box.content).toBe('<p>Verse</p>');
+      expect(signs()).toBeUndefined();
+      workspace.commandService.undo();
+      workspace.commandService.undo();
+      expect(signs()).toEqual([changed]);
+    });
+
+    it('chooses the note of a martyria and gives it back to the music', () => {
+      const { workspace, add, update, signs } = verse();
+      add('martyria', { fthora: 'HardChromaticPa_Top', tempoRight: 'Quick' });
+      const martyria = {
+        ...place,
+        signType: 'martyria',
+        auto: true,
+        fthora: 'HardChromaticPa_Top',
+        chromaticFthoraNote: getDefaultChromaticFthoraNote(
+          Fthora.HardChromaticPa_Top,
+        ),
+        tempoRight: 'Quick',
+        bpm: 168,
+      };
+      expect(signs()).toEqual([martyria]);
+
+      update('martyria', { auto: false, note: 'Ga', scale: 'Diatonic' });
+      const manual = {
+        ...martyria,
+        auto: false,
+        note: 'Ga',
+        scale: 'Diatonic',
+      };
+      expect(signs()).toEqual([manual]);
+
+      update('martyria', { auto: true, fthora: null, tempoRight: null });
+      expect(
+        extractMusicSignsFromHtml(
+          (workspace.score.staff.elements[0] as RichTextBoxElement).content,
+        ),
+      ).toEqual([{ kind: 'martyria', auto: true, bpm: 168 }]);
+    });
+
+    it('shows the note layout gives an automatic martyria', () => {
+      const { box, add, signs } = verse();
+      add('martyria', {});
+      box.resolvedMusicSigns = {
+        content: [
+          {
+            error: false,
+            note: Note.Ga,
+            scale: Scale.Diatonic,
+            rootSign: RootSign.Nana,
+            fthora: null,
+            quantitativeNeumeFthora: null,
+          },
+        ],
+      };
+      expect(signs()).toEqual([
+        {
+          ...place,
+          signType: 'martyria',
+          auto: true,
+          note: 'Ga',
+          scale: 'Diatonic',
+          rootSign: 'Nana',
+        },
+      ]);
+    });
+
+    it('rejects incomplete, conflicting and misplaced signs', () => {
+      const { workspace, box, change, add, update } = verse();
+      add('martyria', { tempoLeft: 'Slow' });
+      const { content } = box;
+      for (const attempt of [
+        () => add('tempo', {}),
+        () => add('tempo', { neume: 'Quick', fthora: null }),
+        () => add('tempo', { neume: 'Quick', size: 'large' }),
+        () => add('martyria', { note: 'Ga' }),
+        () => add('martyria', { auto: false }),
+        () => add('martyria', { alignRight: true }),
+        () => update('martyria', { tempoRight: 'Quick' }),
+        () => update('martyria', { auto: false }),
+        () => update('martyria', {}),
+        () => update('martyria', {}, ['unknown']),
+        () => update('martyria', { bpm: 90 }, ['bpm']),
+        () => update('tempo', { bpm: 90 }),
+        () => change({ kind: 'remove', index: 1 }),
+      ]) {
+        expect(attempt).toThrow();
+      }
+      expect(box.content).toBe(content);
+
+      const header = new RichTextBoxElement();
+      header.content = '<p>Header</p>';
+      workspace.score.headers.default.elements.splice(0, 1, header);
+      expect(() =>
+        change(
+          {
+            kind: 'insert',
+            signType: 'martyria',
+            htmlOffset: 3,
+            properties: {},
+          },
+          header,
+        ),
+      ).toThrow('main-score');
+    });
   });
 
   it('preserves explicit overrides, distinguishes normal line height from inheritance, and resets defaults', () => {

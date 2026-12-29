@@ -51,7 +51,12 @@ function editPropertySchema(type: ElementType) {
   )) {
     if (
       type === ElementType.RichTextBox &&
-      ['footnoteReferences', 'embeddedModeKeys', 'embeddedMode'].includes(key)
+      [
+        'footnoteReferences',
+        'embeddedModeKeys',
+        'embeddedMode',
+        'embeddedMusicSigns',
+      ].includes(key)
     ) {
       continue;
     }
@@ -342,12 +347,88 @@ const embeddedModeKeyChange = z
     );
   });
 
+const musicSignStyleShape = {
+  size: z
+    .union([z.number().positive(), z.literal('text')])
+    .nullable()
+    .optional(),
+  lineHeight: z.number().positive().nullable().optional(),
+};
+const musicSignSchemas = {
+  martyria: elementEditPropertySchemas[ElementType.Martyria]
+    .pick({
+      auto: true,
+      note: true,
+      scale: true,
+      rootSignOverride: true,
+      fthora: true,
+      chromaticFthoraNote: true,
+      quantitativeNeume: true,
+      quantitativeNeumeFthora: true,
+      quantitativeNeumeChromaticFthoraNote: true,
+      tempoLeft: true,
+      tempo: true,
+      tempoRight: true,
+      bpm: true,
+    })
+    .extend(musicSignStyleShape),
+  tempo: elementEditPropertySchemas[ElementType.Tempo]
+    .pick({ neume: true, bpm: true })
+    .extend(musicSignStyleShape),
+};
+const musicSignType = z.enum(['martyria', 'tempo']);
+const musicSignChange = z
+  .discriminatedUnion('kind', [
+    z.strictObject({
+      kind: z.literal('insert'),
+      signType: musicSignType,
+      htmlOffset: index.describe(
+        'UTF-16 offset in the exact stored HTML inside a paragraph.',
+      ),
+      properties: propertyValues,
+    }),
+    z.strictObject({
+      kind: z.literal('update'),
+      signType: musicSignType,
+      index,
+      properties: propertyValues,
+      reset: z.array(z.string()).default([]),
+    }),
+    z.strictObject({ kind: z.literal('remove'), index }),
+  ])
+  .superRefine((change, ctx) => {
+    if (change.kind === 'remove') {
+      return;
+    }
+    const schema = musicSignSchemas[change.signType];
+    for (const issue of schema.safeParse(change.properties).error?.issues ??
+      []) {
+      ctx.addIssue({ ...issue, path: ['properties', ...issue.path] });
+    }
+    if (
+      change.kind === 'update' &&
+      change.reset.some((key) => !Object.hasOwn(schema.shape, key))
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['reset'],
+        message: `Unknown property of an embedded ${change.signType}.`,
+      });
+    }
+  });
+
 const elementEditActionSchema = z.discriminatedUnion('action', [
   z.strictObject({
     action: z.literal('edit_rich_text_mode_key'),
     elementRef: editReferenceSchema,
     contentKey: z.enum(RICH_TEXT_BOX_CONTENT_KEYS),
     change: embeddedModeKeyChange,
+  }),
+  z.strictObject({
+    action: z.literal('edit_rich_text_music_sign'),
+    elementRef: editReferenceSchema,
+    contentKey: z.enum(RICH_TEXT_BOX_CONTENT_KEYS),
+    change: musicSignChange,
   }),
   z.strictObject({
     action: z.literal('update_footnote'),

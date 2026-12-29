@@ -6,9 +6,9 @@ import { ModeKeyElement } from '@/models/Element';
 import { MODE_KEY_ELEMENT } from './insertmodekeyediting';
 import {
   createModeKeyElementFromModel,
+  getModeKeyAttributeChanges,
   getModeKeyReplacementAttributes,
   MODE_KEY_MODEL_ATTRIBUTES,
-  type ModeKeyModelAttributes,
   toModeKeyEditorAttributes,
 } from './modekeydata';
 
@@ -22,7 +22,8 @@ export default class UpdateModeKeyAttributesCommand extends Command {
     this.set('element', null);
   }
 
-  override execute(element: ModeKeyElement | ModeKeyModelAttributes) {
+  /** Replaces every attribute with a mode key's, or changes the given ones. */
+  override execute(values: ModeKeyElement | Partial<ModeKeyElement>) {
     const selectedElement = this.findSelectedModeKey();
 
     if (selectedElement == null) {
@@ -30,9 +31,9 @@ export default class UpdateModeKeyAttributesCommand extends Command {
     }
 
     const attributes = toModeKeyEditorAttributes(
-      element instanceof ModeKeyElement
-        ? getModeKeyReplacementAttributes(element)
-        : element,
+      values instanceof ModeKeyElement
+        ? getModeKeyReplacementAttributes(values)
+        : getModeKeyAttributeChanges(values),
     );
 
     this.editor.model.change((writer) => {

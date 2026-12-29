@@ -959,7 +959,7 @@ async function onEditorReady(editor: InlineEditor) {
 
 function observeBlockHeight() {
   observeResize(
-    [...container.value!.querySelectorAll<HTMLElement>('.ck-content')],
+    getHeightElements(),
     debounce(100, () => {
       const resizedHeight = getHeight();
 
@@ -1165,10 +1165,20 @@ function getPendingUpdates() {
   return null;
 }
 
-function getHeight() {
-  const elements = [
-    ...(container.value?.querySelectorAll<HTMLElement>('.ck-content') ?? []),
+// Panels aligned on a baseline start at different heights, so a multipanel box
+// is as tall as the row that holds them.
+function getHeightElements() {
+  return [
+    ...(container.value?.querySelectorAll<HTMLElement>(
+      props.element.multipanel
+        ? '.rich-text-box-multipanel-container'
+        : '.ck-content',
+    ) ?? []),
   ];
+}
+
+function getHeight() {
+  const elements = getHeightElements();
 
   if (elements.length === 0) {
     return null;
@@ -1288,8 +1298,31 @@ defineExpose({
   display: inline;
 }
 
+/* The center panel spans the box, and the side panels sit on top of it at the
+   edges, so long text can overlap. The panels sit left to right in every
+   document, so the direction is fixed; each editor sets its own. The row is
+   scaled instead of its panels, which would otherwise be laid out at the wrong
+   size. */
 .rich-text-box-multipanel-container {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: first baseline;
+  direction: ltr;
+  transform-origin: 0 0;
+  transform: scale(var(--zoom, 1));
+}
+
+/* A line, table or image has no useful baseline. */
+.rich-text-box-multipanel-container:has(
+  > .rich-text-editor :is(hr, table, img)
+) {
+  align-items: start;
+}
+
+.rich-text-box-multipanel-container > .rich-text-editor {
+  grid-area: 1 / 1;
+  overflow-wrap: anywhere;
+  transform: none;
 }
 
 .rich-text-editor.multipanel {
@@ -1298,20 +1331,14 @@ defineExpose({
   min-width: 2.5rem;
 }
 
-.rich-text-editor.left {
-  position: absolute;
-  left: 0;
+.rich-text-box-multipanel-container > .left {
+  justify-self: left;
   z-index: 1;
 }
 
-.rich-text-editor.center {
-  flex: 1;
-}
-
-.rich-text-editor.right {
-  position: absolute;
-  right: 0;
-  transform-origin: top right;
+.rich-text-box-multipanel-container > .right {
+  justify-self: right;
+  z-index: 1;
 }
 
 /* Vue owns the wrapper classes. Keep the classes on CKEditor's editable

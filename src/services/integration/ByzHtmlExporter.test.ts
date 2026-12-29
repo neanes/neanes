@@ -607,6 +607,25 @@ describe('ByzHtmlExporter', () => {
     );
   });
 
+  it('keeps the panels of a right-to-left rich text box in place', () => {
+    const element = new RichTextBoxElement();
+    element.multipanel = true;
+    element.languageCode = 'ar';
+    element.textDirection = 'rtl';
+    element.contentLeft = '<p>Left</p>';
+
+    const html = new ByzHtmlExporter().exportRichTextBox(
+      element,
+      new PageSetup(),
+      0,
+    );
+
+    expect(html).toMatch(/^<div class="[^"]*" style="/);
+    expect(html).toContain(
+      '<div class="byz--text-box-multipanel-left" lang="ar" dir="rtl"><p>Left</p></div>',
+    );
+  });
+
   it('keeps fixed-width inline rich text boxes inside the active neume paragraph', () => {
     const exporter = new ByzHtmlExporter();
     const inline = new RichTextBoxElement();

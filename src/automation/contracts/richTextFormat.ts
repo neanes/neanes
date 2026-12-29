@@ -111,7 +111,7 @@ export function getRichTextFormat(
       'Use get_paragraph_styles with documentId and includeResolved:false for existing IDs (not display names). Common IDs: default-text for ordinary text, annotation for annotations, lyrics for inline text boxes, header/footer for templates; title/subtitle/chapter/section for headings.',
       `Minimal text: ${text}. Annotation: ${annotation}.`,
       `New lines use adjacent styled paragraphs: ${paragraph(BUILT_IN_PARAGRAPH_STYLE_IDS.DefaultText, 'First')}${paragraph(BUILT_IN_PARAGRAPH_STYLE_IDS.DefaultText, 'Second')}.`,
-      'RichTextBox: ordinary boxes use content; inline:true uses content above and contentBottom below the staff; multipanel:true uses contentLeft/contentCenter/contentRight instead. Set the matching layout flag. Annotation uses text in a note child collection named annotations.',
+      'RichTextBox: ordinary boxes use content; inline:true uses content above and contentBottom below the staff; multipanel:true uses contentLeft/contentCenter/contentRight instead. Set the matching layout flag. Updating multipanel moves the text between content and contentCenter unless the update supplies the destination. Annotation uses text in a note child collection named annotations.',
       call([
         {
           action: 'insert',

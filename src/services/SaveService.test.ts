@@ -2287,6 +2287,22 @@ describe('SaveService font styles', () => {
     );
   });
 
+  it('keeps the side panels of a rich text box while multipanel is off', () => {
+    const element = new RichTextBoxElement();
+    element.content = '<p>Center</p>';
+    element.contentRight = '<p>Right</p>';
+    const saved = new RichTextBoxElement_v1();
+    const loaded = new RichTextBoxElement();
+
+    SaveService.SaveRichTextBox(saved, element);
+    SaveService.LoadRichTextBox_v1(loaded, saved);
+
+    expect(loaded.multipanel).toBe(false);
+    expect(loaded.content).toBe('<p>Center</p>');
+    expect(loaded.contentLeft).toBe('');
+    expect(loaded.contentRight).toBe('<p>Right</p>');
+  });
+
   it('does not save an object-level paragraph style for rich text boxes', () => {
     const element = new RichTextBoxElement();
     const saved = new RichTextBoxElement_v1();

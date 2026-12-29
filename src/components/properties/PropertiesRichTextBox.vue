@@ -39,11 +39,28 @@
         <Switch
           id="properties-rich-text-box-inline"
           :model-value="element.inline"
-          :disabled="hasFootnotes"
+          :disabled="hasFootnotes || element.multipanel"
           @update:model-value="updateBooleanProperty('inline', $event)"
         />
         <FieldLabel for="properties-rich-text-box-inline">
           {{ $t(($) => $.toolbar.common.inline, { ns: 'toolbar' }) }}
+        </FieldLabel>
+      </Field>
+
+      <!-- Automation and saved files can set both flags. Inline is disabled
+           while Multipanel is on, so always let the user turn that off. -->
+      <Field
+        v-if="element.multipanel || (!element.inline && !footnoteBody)"
+        orientation="horizontal"
+      >
+        <Switch
+          id="properties-rich-text-box-multipanel"
+          :model-value="element.multipanel"
+          :disabled="multipanelLocked"
+          @update:model-value="updateBooleanProperty('multipanel', $event)"
+        />
+        <FieldLabel for="properties-rich-text-box-multipanel">
+          {{ $t(($) => $.toolbar.textbox.multipanel, { ns: 'toolbar' }) }}
         </FieldLabel>
       </Field>
 
@@ -368,7 +385,7 @@
     </PaneSection>
 
     <PaneSection
-      v-if="!isEmbeddedModeKeySelected && !footnoteBody"
+      v-if="!isEmbeddedModeKeySelected && !footnoteBody && !element.multipanel"
       value="scrollable"
       :title="$t(($) => $.toolbar.textbox.scrollable, { ns: 'toolbar' })"
     >
@@ -427,6 +444,7 @@ import {
 import { Scale, ScaleNote } from '@/models/Scales';
 import { elementFootnoteIds } from '@/services/FootnoteService';
 import { fraction1FormatOptions } from '@/utils/numberFormatOptions';
+import { wouldHideFootnotesWithoutMultipanel } from '@/utils/richTextMultipanel';
 import { Unit } from '@/utils/Unit';
 
 import PropertiesRichTextStyle from './PropertiesRichTextStyle.vue';
@@ -527,6 +545,12 @@ const resolvedParagraphStyle = computed(() =>
 
 const hasFootnotes = computed(
   () => elementFootnoteIds(props.element).length > 0,
+);
+
+const multipanelLocked = computed(
+  () =>
+    props.element.multipanel &&
+    wouldHideFootnotesWithoutMultipanel(props.element),
 );
 
 function updateElement(value: Partial<RichTextBoxElement>) {

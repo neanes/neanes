@@ -15,7 +15,6 @@ import {
   MartyriaElement,
   ModeKeyElement,
   NoteElement,
-  RICH_TEXT_BOX_CONTENT_KEYS,
   type RichTextBoxContentKey,
   RichTextBoxElement,
   type ScoreElement,
@@ -72,11 +71,16 @@ import {
 import { LyricService } from '@/services/LyricService';
 import {
   activeRichTextContentKeys,
+  hasHiddenRichTextFootnotes,
   insertRichTextFootnote,
   insertRichTextInlineObject,
   richTextFootnoteIds,
 } from '@/services/RichTextFootnotes';
 import { deepEquals } from '@/utils/deepEquals';
+import {
+  getMultipanelChange,
+  getMultipanelMove,
+} from '@/utils/richTextMultipanel';
 
 import {
   type ElementDefinition,
@@ -436,6 +440,25 @@ export function planElementEdits(
           update.alignRight as boolean,
         ),
       );
+    }
+    // Toggling Multipanel moves the text as in the UI, unless the patch supplies
+    // the panel it would move to. Insertions name their panels themselves.
+    if (
+      element instanceof RichTextBoxElement &&
+      !options.creating &&
+      typeof update.multipanel === 'boolean' &&
+      update.multipanel !== element.multipanel
+    ) {
+      const { source, destination } = getMultipanelMove(update.multipanel);
+      const box = { ...element, ...update };
+      // Text already in the destination stays when there is nothing to move.
+      if (!Object.hasOwn(update, destination) && box[source] !== '') {
+        Object.assign(update, {
+          ...getMultipanelChange(box),
+          ...update,
+          [source]: '',
+        });
+      }
     }
     if (element instanceof ImageBoxElement && typeof update.data === 'string') {
       element.data = update.data;
@@ -845,15 +868,11 @@ export function planElementEdits(
       ) {
         throw new Error('INVALID_ELEMENT_EDIT');
       }
-      if (element instanceof RichTextBoxElement) {
-        for (const key of RICH_TEXT_BOX_CONTENT_KEYS) {
-          if (
-            !activeRichTextContentKeys(element).includes(key) &&
-            richTextFootnoteIds(element[key]).length > 0
-          ) {
-            throw new Error('INVALID_ELEMENT_EDIT');
-          }
-        }
+      if (
+        element instanceof RichTextBoxElement &&
+        hasHiddenRichTextFootnotes(element)
+      ) {
+        throw new Error('INVALID_ELEMENT_EDIT');
       }
       if (element.elementType === ElementType.Note) {
         const note = element as NoteElement;

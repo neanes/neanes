@@ -552,6 +552,35 @@ export class ByzHtmlExporter {
         text-align: right;
       }
 
+      .${this.config.classRichTextBox}.${this.config.classTextBoxMultipanel} {
+        align-items: first baseline;
+        direction: ltr;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .${this.config.classRichTextBox}.${this.config.classTextBoxMultipanel}:has(> * :is(hr, table, img)) {
+        align-items: start;
+      }
+
+      .${this.config.classRichTextBox}.${this.config.classTextBoxMultipanel} > * {
+        grid-area: 1 / 1;
+        /* As in the editor. A side panel with only a line has no width of its own. */
+        min-width: 2.5rem;
+        overflow-wrap: anywhere;
+        position: static;
+      }
+
+      .${this.config.classRichTextBox} > .${this.config.classTextBoxMultipanelLeft} {
+        justify-self: left;
+        z-index: 1;
+      }
+
+      .${this.config.classRichTextBox} > .${this.config.classTextBoxMultipanelRight} {
+        justify-self: right;
+        z-index: 1;
+      }
+
       .${this.config.classTextBox}.${this.config.classTextBoxInline} {
         font-family: ${defaultInlineRichTextBoxFontFamily};
         font-size: ${Unit.toPt(lyricsStyle.fontSize)}pt;
@@ -1389,11 +1418,29 @@ export class ByzHtmlExporter {
         this.exportModeKey(modeKey, indentation, { embedded: true }),
       );
     let content: string;
+    const languageAttributes = getRichTextLanguageAttributes(
+      getRichTextLanguage(element),
+    );
 
     if (element.multipanel) {
       className += ` ${this.config.classTextBoxMultipanel}`;
       style += `width: ${Unit.toPt(element.width)}pt;`;
-      content = `<div class="${this.config.classTextBoxMultipanelLeft}">${exportContent(element.contentLeft)}</div><div class="${this.config.classTextBoxMultipanelCenter}">${exportContent(element.contentCenter)}</div><div class="${this.config.classTextBoxMultipanelRight}">${exportContent(element.contentRight)}</div>`;
+      const exportPanel = (panelClass: string, html: string) =>
+        `<div class="${panelClass}"${languageAttributes}>${exportContent(html)}</div>`;
+      content = [
+        exportPanel(
+          this.config.classTextBoxMultipanelLeft,
+          element.contentLeft,
+        ),
+        exportPanel(
+          this.config.classTextBoxMultipanelCenter,
+          element.contentCenter,
+        ),
+        exportPanel(
+          this.config.classTextBoxMultipanelRight,
+          element.contentRight,
+        ),
+      ].join('');
     } else if (element.inline) {
       className += ` ${this.config.classTextBoxInline}`;
       style += `width: ${Unit.toPt(element.width)}pt;`;
@@ -1415,12 +1462,12 @@ export class ByzHtmlExporter {
       content = exportContent(element.content);
     }
 
-    const languageAttributes = getRichTextLanguageAttributes(
-      getRichTextLanguage(element),
-    );
     const styleAttribute = style === '' ? '' : ` style="${style}"`;
+    // The panels of a multipanel box sit left to right in every language, so the
+    // language goes on each panel instead of the row.
+    const boxLanguageAttributes = element.multipanel ? '' : languageAttributes;
 
-    return `<div class="${className}"${languageAttributes}${styleAttribute}>${content}</div\n${this.getIndentationString(indentation)}>`;
+    return `<div class="${className}"${boxLanguageAttributes}${styleAttribute}>${content}</div\n${this.getIndentationString(indentation)}>`;
   }
 
   /**

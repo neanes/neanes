@@ -124,6 +124,20 @@ export function activeRichTextContentKeys(
       : (['content'] as const);
 }
 
+// Whether the box's layout hides a panel that holds a reference.
+export function hasHiddenRichTextFootnotes(
+  element: Pick<
+    RichTextBoxElement,
+    'multipanel' | 'inline' | RichTextBoxContentKey
+  >,
+) {
+  const active = activeRichTextContentKeys(element);
+  return RICH_TEXT_BOX_CONTENT_KEYS.some(
+    (key) =>
+      !active.includes(key) && richTextFootnoteIds(element[key]).length > 0,
+  );
+}
+
 export function richTextBoxFootnoteIds(element: RichTextBoxElement) {
   return activeRichTextContentKeys(element).flatMap((key) =>
     richTextFootnoteIds(element[key]),

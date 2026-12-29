@@ -354,6 +354,7 @@ import {
 } from '@/services/rendering/verifyLayout';
 import { assertVisualExportFits } from '@/services/rendering/visualExportValidation';
 import { needsFootnoteSettlement } from '@/services/rendering/workspaceLayoutSettlement';
+import { hasHiddenRichTextFootnotes } from '@/services/RichTextFootnotes';
 import { SaveService } from '@/services/SaveService';
 import { TextMeasurementService } from '@/services/TextMeasurementService';
 import type { CopiedMeasureBars } from '@/services/WholeMeasures';
@@ -414,10 +415,7 @@ import {
   hasMeaningfulRichTextHtmlContent,
   setRichTextLanguage,
 } from '@/utils/richTextLanguage';
-import {
-  getMultipanelChange,
-  hasSidePanelFootnotes,
-} from '@/utils/richTextMultipanel';
+import { getMultipanelChange } from '@/utils/richTextMultipanel';
 import { richTextParagraphStyleClassName } from '@/utils/richTextParagraphStyleClasses';
 import { buildRichTextParagraphStyleCss } from '@/utils/richTextParagraphStyleCss';
 import {
@@ -8426,13 +8424,19 @@ function updateRichTextBox(
     newValues.multipanel !== undefined &&
     newValues.multipanel !== element.multipanel
   ) {
-    const box = { ...element, ...newValues };
-    // A footnote just pasted into a side panel can still be uncommitted. Commit
-    // it and keep the panels, since turning Multipanel off would hide it.
-    newValues =
-      !box.multipanel && hasSidePanelFootnotes(box)
-        ? pending
-        : { ...newValues, ...getMultipanelChange(box) };
+    newValues = {
+      ...newValues,
+      ...getMultipanelChange({ ...element, ...newValues }),
+    };
+  }
+
+  // A footnote just pasted into a panel can still be uncommitted. Commit it and
+  // keep the layout when turning Inline or Multipanel off would hide it.
+  if (
+    (newValues.inline !== undefined || newValues.multipanel !== undefined) &&
+    hasHiddenRichTextFootnotes({ ...element, ...newValues })
+  ) {
+    newValues = pending;
   }
 
   if (settleFootnoteReferences.value) {

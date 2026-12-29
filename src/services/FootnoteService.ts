@@ -3,7 +3,6 @@ import { toRaw } from 'vue';
 
 import {
   FootnoteAnchorElement,
-  RICH_TEXT_BOX_CONTENT_KEYS,
   RichTextBoxElement,
   ScoreElement,
 } from '@/models/Element';
@@ -16,9 +15,8 @@ import { cloneModel } from '@/utils/cloneModel';
 import { richTextParagraphStyleClassName } from '@/utils/richTextParagraphStyleClasses';
 
 import {
-  activeRichTextContentKeys,
+  hasHiddenRichTextFootnotes,
   remapRichTextBoxFootnotes,
-  richTextFootnoteIds,
 } from './RichTextFootnotes';
 
 export { elementFootnoteIds, orderedFootnotes } from './FootnoteReferences';
@@ -211,13 +209,7 @@ export function planRichTextFootnoteUpdate(
     throw new Error('INVALID_FOOTNOTE_REFERENCE');
   }
   // Changing panel layout must not hide a stored reference.
-  if (
-    RICH_TEXT_BOX_CONTENT_KEYS.some(
-      (key) =>
-        !activeRichTextContentKeys(next).includes(key) &&
-        richTextFootnoteIds(next[key]).length > 0,
-    )
-  ) {
+  if (hasHiddenRichTextFootnotes(next)) {
     throw new Error('INVALID_FOOTNOTE_REFERENCE');
   }
   for (const body of [...score.footnotes, ...inserted]) {

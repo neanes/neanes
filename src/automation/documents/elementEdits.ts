@@ -15,7 +15,6 @@ import {
   MartyriaElement,
   ModeKeyElement,
   NoteElement,
-  RICH_TEXT_BOX_CONTENT_KEYS,
   type RichTextBoxContentKey,
   RichTextBoxElement,
   type ScoreElement,
@@ -72,6 +71,7 @@ import {
 import { LyricService } from '@/services/LyricService';
 import {
   activeRichTextContentKeys,
+  hasHiddenRichTextFootnotes,
   insertRichTextFootnote,
   insertRichTextInlineObject,
   richTextFootnoteIds,
@@ -861,15 +861,11 @@ export function planElementEdits(
       ) {
         throw new Error('INVALID_ELEMENT_EDIT');
       }
-      if (element instanceof RichTextBoxElement) {
-        for (const key of RICH_TEXT_BOX_CONTENT_KEYS) {
-          if (
-            !activeRichTextContentKeys(element).includes(key) &&
-            richTextFootnoteIds(element[key]).length > 0
-          ) {
-            throw new Error('INVALID_ELEMENT_EDIT');
-          }
-        }
+      if (
+        element instanceof RichTextBoxElement &&
+        hasHiddenRichTextFootnotes(element)
+      ) {
+        throw new Error('INVALID_ELEMENT_EDIT');
       }
       if (element.elementType === ElementType.Note) {
         const note = element as NoteElement;

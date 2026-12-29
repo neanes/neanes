@@ -12,6 +12,7 @@ import {
   prepareFootnotePaste,
 } from './FootnoteService';
 import {
+  hasHiddenRichTextFootnotes,
   insertRichTextFootnote,
   removeRichTextFootnotes,
   richTextBoxFootnoteIds,
@@ -216,6 +217,26 @@ describe('rich textbox footnotes', () => {
         'INVALID_ELEMENT_EDIT',
       );
     }
+  });
+});
+
+describe('hasHiddenRichTextFootnotes', () => {
+  const html = `<p>A${richTextFootnoteHtml(new Footnote().id)}</p>`;
+
+  it.each([
+    ['contentBottom', { inline: true }, false],
+    ['contentBottom', {}, true],
+    ['content', { inline: true }, false],
+    ['content', {}, false],
+    ['content', { multipanel: true }, true],
+    ['contentLeft', { multipanel: true }, false],
+    ['contentLeft', {}, true],
+    ['contentRight', { inline: true }, true],
+  ])('checks a footnote in %s with %o', (key, layout, expected) => {
+    const box = Object.assign(new RichTextBoxElement(), layout, {
+      [key]: html,
+    });
+    expect(hasHiddenRichTextFootnotes(box)).toBe(expected);
   });
 });
 

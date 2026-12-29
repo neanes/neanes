@@ -5,6 +5,7 @@ import { ModeKeyElement } from '@/models/Element';
 import {
   deserializeModeKeyAttributes,
   extractModeKeyElementsFromHtml,
+  getModeKeyAttributeChanges,
   getModeKeyModelAttributes,
   getModeKeyReplacementAttributes,
   locateModeKeysInHtml,
@@ -19,6 +20,7 @@ describe('embedded mode key data', () => {
     const element = new ModeKeyElement();
     element.templateId = 42;
     element.fontSize = 18;
+    element.lineHeight = 1.5;
     element.color = '#123456';
     element.strokeWidth = 0.5;
     element.bpm = 96;
@@ -37,6 +39,42 @@ describe('embedded mode key data', () => {
 
     expect(extracted).toHaveLength(1);
     expect(getModeKeyModelAttributes(extracted[0])).toEqual(attributes);
+  });
+
+  it.each([1.5, null, undefined])(
+    'keeps a line height of %s apart from the others',
+    (lineHeight) => {
+      const element = new ModeKeyElement();
+      element.lineHeight = lineHeight;
+
+      const [loaded] = extractModeKeyElementsFromHtml(modeKeyHtml(element));
+
+      expect(loaded.lineHeight).toBe(lineHeight);
+    },
+  );
+
+  it('inherits the line height when the saved one is not valid', () => {
+    for (const lineHeight of [0, -1, '2', null]) {
+      const [loaded] = extractModeKeyElementsFromHtml(
+        `<span class="neanes-ck-mode-key" data-neanes-mode-key="${serializeModeKeyAttributes({ lineHeight })}"></span>`,
+      );
+
+      expect(loaded.lineHeight).toBeUndefined();
+    }
+  });
+
+  it('changes only the given properties', () => {
+    expect(getModeKeyAttributeChanges({ color: '#123456', bpm: 90 })).toEqual({
+      fontColor: '#123456',
+      bpm: 90,
+    });
+    // Blank is a value, while clearing removes the attribute.
+    expect(getModeKeyAttributeChanges({ lineHeight: null })).toEqual({
+      lineHeight: 'normal',
+    });
+    expect(getModeKeyAttributeChanges({ lineHeight: undefined })).toEqual({
+      lineHeight: undefined,
+    });
   });
 
   it('ignores malformed and unsupported payloads', () => {

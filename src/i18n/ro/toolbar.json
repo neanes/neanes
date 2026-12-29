@@ -177,6 +177,7 @@
     "sharp": "Diez",
     "measureNumber": "Număr măsură",
     "measureNumberCounted": "Număr măsură, calculat din bare",
+    "measureNumberAutomatic": "Numerele de măsură sunt automate. Pentru a le plasa dumneavoastră, dezactivați „Numere de timpi automate” în Configurare pagină.",
     "noteIndicator": "Indicator notă",
     "isonIndicator": "Indicator ison",
     "acceptsLyrics": "Acceptă versuri",

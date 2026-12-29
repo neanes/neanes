@@ -210,7 +210,7 @@ rerun an individual score by its printed name.
 
 ## Bar parity against master
 
-Bars Only keeps what master does with bars, except for approved differences.
+Manual keeps what master does with bars, except for approved differences.
 `bar-parity.mjs` runs master's own code and this checkout's on the same input
 and compares the bars drawn: which glyph, on which line, between, above, before
 or after which elements, and the x position. It has four parts:

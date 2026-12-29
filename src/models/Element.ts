@@ -7,9 +7,11 @@ import type {
   MeasureNumber,
   Neume,
   NoteIndicator,
+  StoredMeasureNumber,
   TimeNeume,
 } from '@/models/Neumes';
 import {
+  COUNTED_NUMBER,
   ModeSign,
   Note,
   QuantitativeNeume,
@@ -219,7 +221,7 @@ export abstract class FootnoteAnchorElement extends ScoreElement {
 export class NoteElement extends FootnoteAnchorElement {
   public readonly elementType: ElementType = ElementType.Note;
   public keepWithNext: boolean = false;
-  public measureNumber: MeasureNumber | null = null;
+  public measureNumber: StoredMeasureNumber | null = null;
   public tie: Tie | null = null;
   public noteIndicator: boolean = false;
   public ison: Ison | null = null;
@@ -696,9 +698,15 @@ export class NoteElement extends FootnoteAnchorElement {
   public computedMeasureNumberReservedShift: number = 0;
   public computedMeasureNumberReservedRise: number = 0;
 
-  public get drawnMeasureNumber() {
+  /** The number typed on the note, if any. A counted one has no value. */
+  public get typedMeasureNumber(): MeasureNumber | null {
+    return this.measureNumber === COUNTED_NUMBER ? null : this.measureNumber;
+  }
+
+  public get drawnMeasureNumber(): MeasureNumber | null {
+    // Without a style there is nothing to count.
     return this.computedMeasureNumber === undefined
-      ? this.measureNumber
+      ? this.typedMeasureNumber
       : this.computedMeasureNumber;
   }
   public computedMeasureBarLeft: MeasureBar | null = null;

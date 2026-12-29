@@ -2,7 +2,7 @@ import { TextBoxAlignment } from './Element';
 import type { InitialMartyriaLayout } from './InitialMartyriaLayout';
 
 /**
- * The top and bottom of a standalone mode key relative to its text baseline.
+ * The top and bottom of a mode key relative to its text baseline.
  * As in a text box, the font's ascent and descent are centered in the line
  * height. The signs of the mode key are left out, so every mode key with the
  * same typography has the same height and baseline, and signs may stick out.
@@ -17,7 +17,13 @@ export function getModeKeyLineBox(
     lineHeight == null ? font.ascent + font.descent : lineHeight * fontSize;
   const baseline = (height + font.ascent - font.descent) / 2;
 
-  return { top: -baseline, bottom: height - baseline };
+  return {
+    top: -baseline,
+    bottom: height - baseline,
+    // The part of the line height below the font's descent. It is negative
+    // when the line height is less than the font's own.
+    halfLeading: height - baseline - font.descent,
+  };
 }
 
 /**

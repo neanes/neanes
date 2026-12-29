@@ -262,6 +262,19 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  /**
+   * The line height below the font's descent, and the ink outside the line
+   * height. A rich text box can leave out the first and make room for the
+   * second (see embeddedMargins).
+   */
+  halfLeading: {
+    type: Number,
+    default: 0,
+  },
+  inkOverflow: {
+    type: Object as PropType<{ top: number; bottom: number }>,
+    default: () => ({ top: 0, bottom: 0 }),
+  },
 });
 
 type TextRun = Extract<ResolvedInitialMartyriaRun, { kind: 'text' }>;
@@ -286,6 +299,11 @@ const rightContainer = ref<HTMLElement | null>(null);
 const rightAccessoryWidth = ref(0);
 const { observe: observeRightAccessory } = useResizeObserver();
 
+// From the top of the mode key to the top of its line box, which is taller.
+const flowOffset = computed(
+  () => props.element.computedFlowTop - props.element.computedTop,
+);
+
 const mainStyle = computed(() => {
   const verticalClipMargin = withZoom(
     -Math.max(
@@ -301,9 +319,7 @@ const mainStyle = computed(() => {
     // is independent of its text baseline. In CKEditor's inline formatting
     // context, the browser already aligns this line box's alphabetic baseline
     // with adjacent text, so applying the score-box offset would lift it twice.
-    top: props.embedded
-      ? 0
-      : withZoom(props.element.computedFlowTop - props.element.computedTop),
+    top: props.embedded ? 0 : withZoom(flowOffset.value),
     clipPath:
       props.embedded || props.element.alignment === TextBoxAlignment.Right
         ? undefined
@@ -312,11 +328,7 @@ const mainStyle = computed(() => {
 });
 
 const rightContainerStyle = computed(() => ({
-  top: withZoom(
-    props.element.computedFlowTop -
-      props.element.computedTop -
-      props.element.height,
-  ),
+  top: withZoom(flowOffset.value - props.element.height),
 }));
 
 // Keep the CSS line box anchored by the explicit baseline strut rather than
@@ -340,6 +352,17 @@ onMounted(() => {
   updateRightAccessoryWidth();
 });
 
+// In rich text the browser aligns the baselines. The margins move the box around
+// the baseline, so that the line makes room for the line height and not for the
+// glyphs. The variables are 0 or 1, and TextBoxRich sets them.
+const embeddedMargins = computed(() => {
+  const { top, bottom } = props.inkOverflow;
+  return {
+    marginTop: `calc(${withZoom(flowOffset.value)} + var(--mode-key-ink-above, 0) * ${withZoom(top)})`,
+    marginBottom: `calc(${withZoom(-flowOffset.value)} + var(--mode-key-ink-below, 0) * ${withZoom(bottom)} - var(--mode-key-trim-below, 0) * ${withZoom(props.halfLeading)})`,
+  };
+});
+
 const style = computed(() => {
   return {
     // Rich text editors zoom their complete editing surface with a transform.
@@ -352,6 +375,7 @@ const style = computed(() => {
     textAlign: props.element.alignment,
     width: withZoom(props.element.width),
     height: withZoom(props.element.height),
+    ...(props.embedded && embeddedMargins.value),
     webkitTextStrokeWidth: withZoom(props.element.computedStrokeWidth),
   } as StyleValue;
 });

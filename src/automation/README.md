@@ -73,20 +73,20 @@ and copied.
 Bars are boundaries, not glyph slots: `barAfter` on any staff element (a bar
 after it) and `barInside` on a neume with a split point such as Running
 Elaphron. MCP exposes each as flat fields: `barAfterRole` (`MeasureEdge` or
-`Subdivision`; null removes the bar), `barAfterGlyph` (the bar's type in Bars
-Only, the one style where it can be set, with `barStylePreset` `None`; there every
+`Subdivision`; null removes the bar), `barAfterGlyph` (the bar's type in Manual,
+the one style where it can be set, with `barStylePreset` `None`; there every
 bar needs one, so set it with a new bar or role; it must fit the role: a theseos
 for a `Subdivision`, any other for a `MeasureEdge`),
 `barAfterOffsetX` and `barAfterOffsetY`, and the
 same with `barInside`. The other fields need a bar; changing the role drops the
-saved glyph. A page setup change from Bars Only to another style removes every
+saved glyph. A page setup change from Manual to another style removes every
 saved glyph in the same undo step, because that style decides how bars look.
-Changing to Bars Only saves the glyph the old style drew on every bar, and moves
+Changing to Manual saves the glyph the old style drew on every bar, and moves
 bars to the side of an inline martyria where the old style
-drew them (see `getBarTypeChanges` in `src/services/BarStyleChanges.ts`). Bars
-Only does not use `barHeight`. Copying
+drew them (see `getBarTypeChanges` in `src/services/BarStyleChanges.ts`). Manual
+does not use `barHeight`. Copying
 elements between scores changes the copies the same way as a style change,
-except that a bar after a martyria that starts the passage stays after it. Bars Only ignores `barMartyriaPlacement` and
+except that a bar after a martyria that starts the passage stays after it. Manual ignores `barMartyriaPlacement` and
 `barMartyriaIncludesRightAligned`: a bar after a martyria is drawn after it. A
 bar before a martyria is drawn after the element before it, unless it was placed
 on the martyria (`barAfterOnMartyria`, or `onMartyria` on the start bar). Then it
@@ -96,15 +96,15 @@ after the neume before it. The other
 styles keep that field but ignore it. There, `barMartyriaPlacement` applies to
 right-aligned martyriae only if `barMartyriaIncludesRightAligned` is true;
 otherwise a bar beside one is drawn after the last neume before it. Copying
-elements between scores in Bars Only also copies a bar placed on a martyria that
-starts the range. Copying whole measures in Karas or Bars Only copies the bars at
+elements between scores in Manual also copies a bar placed on a martyria that
+starts the range. Copying whole measures in Karas or Manual copies the bars at
 both ends, also when one is outside the range (after a martyria or above the next
 neume, say); the opening one is added only if no measure starts there already. In every
 style, a bar that would go above a right-aligned martyria with a `tempo` above it
 is drawn after the martyria.
 
 `Subdivision` is valid for `barAfterRole`, `barInsideRole`, and `set_start_bar`
-only in Bars Only (`barStylePreset: None`) or Karas (`barStylePreset: Karas`),
+only in Manual (`barStylePreset: None`) or Karas (`barStylePreset: Karas`),
 where every stretch between bars is a measure. Other
 styles discard subdivisions on paste and page setup changes.
 
@@ -129,7 +129,7 @@ changing a neume to one without a split point moves the bar inside it to
 before it (replacing one also keeps that bar, unless the replacement gives a
 `barInsideRole`, null included), a bar directly before a neume with a split point goes
 inside it (except one after a martyria or at the end of a marked measure, and in
-Bars Only only at half height), a bar that could not be drawn
+Manual only at half height), a bar that could not be drawn
 where it is goes just before the next neume or martyria (see
 `getBarSettlements` in `src/services/BarSettlement.ts`), and in the Simonos Petras
 style a removed note's `measureNumber` moves to the next note. A `barInside` on
@@ -147,8 +147,13 @@ measure whose beats are drawn if they are a whole 2 to 12.
 
 In Karas, the page setup field `barAutomaticNumbers` (`Off`, `MoreThanFour` or
 `OtherThanFour`) also draws the count of unusual measures on their first note.
-These numbers are only drawn: notes do not report them as `measureNumber`. A
-`measureNumber` on any note of a measure replaces its automatic number.
+These numbers are only drawn: notes do not report them as `measureNumber`.
+While they are on, a stored `measureNumber` draws nothing and can only be
+cleared. Turning them off draws the stored ones again; changing to another bar
+style removes them.
+
+In Karas a `measureNumber` is stored as `Counted`, whatever number is given:
+the note draws the beats of its measure. The other styles reject `Counted`.
 
 Layout moves a drawn number left when it would touch its own neume or marks,
 except in Melkite RTL scores. Setting `measureNumberOffsetX` or

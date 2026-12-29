@@ -426,6 +426,8 @@ export enum MeasureNumber {
   Twelve = 'Twelve',
 }
 
+export type StoredMeasureNumber = MeasureNumber | 'Counted';
+
 export enum NoteIndicator {
   Ni = 'NoteIndicator.Ni',
   Pa = 'NoteIndicator.Pa',

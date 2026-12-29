@@ -1,4 +1,4 @@
-// Compare the bars that master and this checkout draw in Bars Only, from the
+// Compare the bars that master and this checkout draw in Manual, from the
 // same input. See tests/README.md.
 import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';

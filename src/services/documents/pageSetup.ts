@@ -53,7 +53,7 @@ export function readHeaderFooterSettings(setup: PageSetup) {
  * Commands that go before a page setup change, in its undo step, to keep
  * bars and beat numbers consistent with the new bar style: counted numbers are
  * kept when counting stops, hidden ones go when the new style would draw them,
- * bars keep their look in Bars Only and lose their saved glyphs when leaving it
+ * bars keep their look in Manual and lose their saved glyphs when leaving it
  * (see getBarTypeChanges). Styles without subdivisions drop them.
  */
 export function createBarStyleChangeCommands(

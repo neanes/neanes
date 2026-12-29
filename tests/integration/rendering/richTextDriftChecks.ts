@@ -39,20 +39,22 @@ const neumes = {
 };
 
 // The saved form of an embedded mode key (see serializeModeKeyAttributes).
-const modeKey = `<span class="neanes-ck-mode-key" data-neanes-mode-key="${encodeURIComponent(
-  JSON.stringify({
-    version: 1,
-    attributes: {
-      templateId: 600,
-      mode: 6,
-      scale: 'HardChromatic',
-      scaleNote: 'Pa',
-      martyria: 'ModeSign.SoftChromatic6',
-      note: 'ModeSign.Pa',
-      fthoraAboveNote: 'HardChromaticPa_Top',
-    },
-  }),
-)}"></span>`;
+const modeKeyHtml = (attributes: object = {}) =>
+  `<span class="neanes-ck-mode-key" data-neanes-mode-key="${encodeURIComponent(
+    JSON.stringify({
+      version: 1,
+      attributes: {
+        templateId: 600,
+        mode: 6,
+        scale: 'HardChromatic',
+        scaleNote: 'Pa',
+        martyria: 'ModeSign.SoftChromatic6',
+        note: 'ModeSign.Pa',
+        fthoraAboveNote: 'HardChromaticPa_Top',
+        ...attributes,
+      },
+    }),
+  )}"></span>`;
 
 // The saved form of a martyria or tempo (see serializeMusicSign).
 const musicSign = (sign: Record<string, unknown>) =>
@@ -102,7 +104,8 @@ function driftScore(source: ScoreRenderSnapshot) {
         '<figure class="table"><table><tbody><tr><td>Cell A1</td><td>Cell B1 with more text than fits on one line of a narrow column</td></tr><tr><td style="text-align:right;">A2 right</td><td><strong>B2 bold</strong></td></tr></tbody></table></figure>' +
         '<hr>' +
         `<p>Neumes inline: ${neumes.single} single, ${neumes.ison} ison, ${neumes.plagal} plagal, and a martyria at the end${neumes.martyria}</p>` +
-        `<p>An embedded mode key: ${modeKey}</p>`,
+        `<p>An embedded mode key: ${modeKeyHtml()}</p>` +
+        `<p>Tight, blank and tall ones: ${modeKeyHtml({ lineHeight: 1 })} ${modeKeyHtml({ lineHeight: 'normal' })}<br>${modeKeyHtml({ lineHeight: 3 })}</p>`,
     ),
     rich(
       `<p>Signs: ${martyria({ tempoLeft: 'Quick' })} left, ${martyria({ tempo: 'QuickAbove' })} above, ${martyria({ tempoRight: 'Quick' })} right, ${martyria({ fthora: 'SoftChromaticPa_Top' })} fthora, ${martyria({ quantitativeNeume: 'Oligon', quantitativeNeumeFthora: 'DiatonicKe_Top' })} neume.</p>` +
@@ -158,6 +161,12 @@ function driftScore(source: ScoreRenderSnapshot) {
         (_, i) => `<p>Scrollable line ${i + 1}. ${lorem}</p>`,
       ).join(''),
       { scrollable: true },
+    ),
+    rich(
+      `<p>Scrollable with signs above: ${modeKeyHtml({ lineHeight: 1 })}</p>`,
+      {
+        scrollable: true,
+      },
     ),
     ...Array.from({ length: 3 }, (_, i) =>
       rich(

@@ -423,6 +423,16 @@ export enum MeasureNumber {
   Twelve = 'Twelve',
 }
 
+/**
+ * A number the user puts on a neume without choosing its value: it draws the
+ * beats of its measure, where beat numbers are counted (see
+ * beatNumbersAreCounted).
+ */
+export const COUNTED_NUMBER = 'Counted' as const;
+
+/** What a neume stores: a number of beats, or that they are counted. */
+export type StoredMeasureNumber = MeasureNumber | typeof COUNTED_NUMBER;
+
 export enum NoteIndicator {
   Ni = 'NoteIndicator.Ni',
   Pa = 'NoteIndicator.Pa',

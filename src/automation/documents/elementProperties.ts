@@ -59,6 +59,7 @@ export function readElementProperty(
             scaleNote: modeKey.scaleNote,
             initialMartyriaStyleId: modeKey.initialMartyriaStyleId,
             fontSize: modeKey.fontSize,
+            lineHeight: modeKey.lineHeight,
             color: modeKey.color,
             strokeWidth: modeKey.strokeWidth,
           }),

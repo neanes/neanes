@@ -825,13 +825,7 @@ const { selected: selectedMusicSign } = useSelectedMusicSign(
 );
 
 function updateModeKeyAttributes(values: Partial<ModeKeyElement>) {
-  const attributes = Object.fromEntries(
-    Object.entries(values).map(([key, value]) => [
-      key === 'color' ? 'fontColor' : key,
-      value,
-    ]),
-  );
-  execForOwner(props.element, UPDATE_MODE_KEY_ATTRIBUTES_COMMAND, attributes);
+  execForOwner(props.element, UPDATE_MODE_KEY_ATTRIBUTES_COMMAND, values);
 }
 
 function openModeKeySelector() {

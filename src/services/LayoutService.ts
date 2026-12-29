@@ -2697,7 +2697,6 @@ export class LayoutService {
             modeKeyElement,
             pageSetup,
             resolvedInitialMartyriaStyle,
-            false,
             getModeKeyFontMetrics,
             getModeKeySpansWidth,
           );
@@ -4346,15 +4345,12 @@ export class LayoutService {
   /**
    * Writes the typography and geometry a mode key renders with onto the
    * element, and returns the geometry for callers that also need its width.
-   * Standalone keys take the height of their line height; embedded keys
-   * retain their native font/ink allocation for the surrounding inline
-   * formatting context.
+   * Its height is its line height, both in the score and in rich text.
    */
   public static layoutModeKey(
     element: ModeKeyElement,
     pageSetup: PageSetup,
     resolvedStyle: ResolvedInitialMartyriaStyle,
-    embedded = false,
     getFontMetrics = (font: string) =>
       TextMeasurementService.getFontVerticalMetrics(font),
     getSpansWidth: typeof TextMeasurementService.getSpansWidth = (
@@ -4369,24 +4365,20 @@ export class LayoutService {
     element.computedColor = primaryAppearance.color;
     element.computedStrokeWidth = primaryAppearance.strokeWidth;
 
-    const geometry = this.getInitialMartyriaGeometry(
-      element,
-      pageSetup,
-      resolvedStyle,
-      getFontMetrics,
-      getSpansWidth,
-    );
-
-    if (!embedded) {
-      Object.assign(
-        geometry,
-        getModeKeyLineBox(
-          resolvedStyle.lineHeight,
-          primaryAppearance.fontSize,
-          getFontMetrics(resolveFontCss(primaryAppearance)),
-        ),
-      );
-    }
+    const geometry = {
+      ...this.getInitialMartyriaGeometry(
+        element,
+        pageSetup,
+        resolvedStyle,
+        getFontMetrics,
+        getSpansWidth,
+      ),
+      ...getModeKeyLineBox(
+        resolvedStyle.lineHeight,
+        primaryAppearance.fontSize,
+        getFontMetrics(resolveFontCss(primaryAppearance)),
+      ),
+    };
 
     element.computedNeumeFontSize = geometry.neumeFontSize;
     element.computedTop = geometry.top;
@@ -4429,15 +4421,10 @@ export class LayoutService {
       neumeBaselineCorrection,
     });
     const baseFont = resolveFontCss(baseTextAppearance);
-    const baseFontMetrics = getFontMetrics(baseFont);
-    let top = -baseFontMetrics.ascent;
-    let bottom = baseFontMetrics.descent;
     const inkBounds = { top: 0, bottom: 0 };
     const includeInk = (inkTop: number, inkBottom: number) => {
       inkBounds.top = Math.min(inkBounds.top, inkTop);
       inkBounds.bottom = Math.max(inkBounds.bottom, inkBottom);
-      top = Math.min(top, inkTop);
-      bottom = Math.max(bottom, inkBottom);
     };
     const flowFont = resolveFontCss({
       fontFamily: neumeFontFamily,
@@ -4797,9 +4784,7 @@ export class LayoutService {
     };
 
     return {
-      bottom,
       flowTop,
-      top,
       width,
       mainWidth,
       rightAccessoryWidth,
@@ -7925,7 +7910,7 @@ export class LayoutService {
    * Subdivisions count too. A final line with only the whole measure is fine.
    *
    * A break after a martyria stays free. Does nothing where the final measure
-   * is not known: in Bars Only, or where its beats cannot be counted.
+   * is not known: in Manual, or where its beats cannot be counted.
    *
    * @param items The paragraph's items, mutated in place.
    * @param diagnosticItems The parallel diagnostics mirror, or null when
@@ -8831,7 +8816,7 @@ export class LayoutService {
 
     const drawn = note.drawnMeasureNumber;
     const number =
-      drawn ?? (numbersAreHidden(pageSetup) ? note.measureNumber : null);
+      drawn ?? (numbersAreHidden(pageSetup) ? note.typedMeasureNumber : null);
     if (number == null) {
       return;
     }

@@ -30,7 +30,7 @@ export interface NoteBars {
 
 /**
  * Whether the bar after element `index` is drawn on that neume instead of on
- * the inline martyria after it, because the user moved it (Bars Only): a
+ * the inline martyria after it, because the user moved it (Manual): a
  * martyria draws its bars without offsets. A bar placed on the martyria (see
  * Bar.onMartyria) stays there.
  */

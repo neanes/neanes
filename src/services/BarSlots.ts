@@ -34,7 +34,7 @@ import {
   lowerBound,
 } from './MeasureDerivation';
 import type { DrawnNumberStyle } from './MeasureNumbers';
-import { getDrawnMeasureNumbers } from './MeasureNumbers';
+import { getDrawnMeasureNumbers, numbersAreAutomatic } from './MeasureNumbers';
 
 // Bars are stored between elements (Bar), but layout, rendering and export draw
 // them as part of a neume or martyria, from its slots (measureBarLeft /
@@ -196,7 +196,7 @@ export function resolveGlyphs(
 // right-aligned martyriae (see placesBarsAtMartyria), the martyria takes the
 // place of the last neume: the bar goes above it, or in its right slot.
 //
-// Where the user chooses the types of bars (Bars Only), a bar stays on the side
+// Where the user chooses the types of bars (Manual), a bar stays on the side
 // where it was placed: one after a martyria is drawn after it, and one before
 // it goes in the martyria's left slot if it was placed on the martyria (see
 // Bar.onMartyria), where a short one is drawn above. Otherwise it is drawn
@@ -455,7 +455,8 @@ export function placeSlots(
       .filter((measure) => measure.needsNumber)
       .map((measure) => findFirstNote(elements, measure)),
   );
-  const numbersCounted = beatNumbersAreCounted(style);
+  const numbersRequested =
+    beatNumbersAreCounted(style) && !numbersAreAutomatic(style);
 
   for (let index = from; index < to; index++) {
     const element = elements[index];
@@ -491,7 +492,7 @@ export function placeSlots(
       note.computedMeasureNumber = drawnNumbers.get(note) ?? null;
       note.needsMeasureNumber =
         uncounted.has(index) ||
-        (numbersCounted &&
+        (numbersRequested &&
           note.measureNumber != null &&
           note.computedMeasureNumber == null);
       note.measureBarLeftOffsetX = slot.leftBar?.offsetX ?? null;

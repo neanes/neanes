@@ -428,13 +428,14 @@ export const elementPropertySchemas = {
           scaleNote: z.enum(ScaleNote),
           initialMartyriaStyleId: z.string().nullable(),
           fontSize: z.number().nullable(),
+          lineHeight: lineHeightSchema,
           color: z.string().nullable(),
           strokeWidth: z.number().nullable(),
         }),
       )
       .optional()
       .describe(
-        'Embedded initial martyriae in active panel order. The zero-based index is within contentKey and is used by edit_rich_text_mode_key. A null style or typography value inherits.',
+        'Embedded initial martyriae in active panel order. The zero-based index is within contentKey and is used by edit_rich_text_mode_key. A null style or typography value inherits, except lineHeight, which inherits when omitted.',
       ),
     footnoteReferences: z
       .array(

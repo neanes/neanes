@@ -6,6 +6,7 @@ import {
   AcceptsLyricsOption,
   ModeKeyElement,
   NoteElement,
+  RichTextBoxElement,
   TextBoxElement,
 } from '@/models/Element';
 import { modeKeyTemplates } from '@/models/ModeKeys';
@@ -406,6 +407,43 @@ describe('validated element transactions', () => {
       expect(() => change({ modeKeyLine: invalid })).toThrow();
     }
     expect(modeKey.content).toBeNull();
+  });
+
+  it('edits the line height of an embedded mode key', () => {
+    const { workspace, discovery, edit } = document();
+    const box = new RichTextBoxElement();
+    box.content = '<p>Heading</p>';
+    workspace.score.staff.elements.unshift(box);
+    const change = (change: object) =>
+      edit([
+        {
+          action: 'edit_rich_text_mode_key',
+          elementRef: discovery.reference(box),
+          contentKey: 'content',
+          change,
+        },
+      ]);
+    const lineHeight = () => {
+      const [key] = readElementProperty(box, 'embeddedModeKeys') as {
+        lineHeight?: number | null;
+      }[];
+      return key.lineHeight;
+    };
+
+    change({
+      kind: 'insert',
+      htmlOffset: 3,
+      properties: { templateId: 100, useOptionalDiatonicFthoras: false },
+    });
+    expect(lineHeight()).toBeUndefined();
+    const update = (properties: object, reset: string[] = []) =>
+      change({ kind: 'update', index: 0, properties, reset });
+    update({ lineHeight: 1.5 });
+    expect(lineHeight()).toBe(1.5);
+    update({ lineHeight: null });
+    expect(lineHeight()).toBeNull();
+    update({}, ['lineHeight']);
+    expect(lineHeight()).toBeUndefined();
   });
 
   it('preserves explicit overrides, distinguishes normal line height from inheritance, and resets defaults', () => {

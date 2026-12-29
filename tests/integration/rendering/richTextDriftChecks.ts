@@ -125,6 +125,12 @@ function driftScore(source: ScoreRenderSnapshot) {
       ).join(''),
       { scrollable: true },
     ),
+    rich(
+      `<p>Scrollable with signs above: ${modeKeyHtml({ lineHeight: 1 })}</p>`,
+      {
+        scrollable: true,
+      },
+    ),
     ...Array.from({ length: 3 }, (_, i) =>
       rich(
         Array.from(

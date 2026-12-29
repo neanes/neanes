@@ -6,6 +6,7 @@ import {
   AcceptsLyricsOption,
   ModeKeyElement,
   NoteElement,
+  type RichTextBoxElement,
   TextBoxElement,
 } from '@/models/Element';
 import { modeKeyTemplates } from '@/models/ModeKeys';
@@ -331,6 +332,111 @@ describe('validated element transactions', () => {
     expect(Reflect.get(element, 'quantitativeNeume')).toBe('Ison');
     workspace.commandService.redo();
     expect(Reflect.get(element, 'quantitativeNeume')).toBeNull();
+  });
+
+  describe('toggling Multipanel on a rich text box', () => {
+    const center = '<p style="text-align:center;">Verse</p>';
+    function richBox(properties: object) {
+      const { workspace, discovery, edit } = document();
+      edit([insert([{ elementType: 'RichTextBox', properties }])]);
+      const box = workspace.score.staff.elements[0] as RichTextBoxElement;
+      const change = (values: object, reset: string[] = []) =>
+        edit([
+          {
+            action: 'update',
+            elementType: 'RichTextBox',
+            elementRef: discovery.reference(box),
+            properties: values,
+            reset,
+          },
+        ]);
+      return { workspace, discovery, edit, box, change };
+    }
+
+    it('moves the text to the center and back in one undo step', () => {
+      const { workspace, box, change } = richBox({ content: '<p>Verse</p>' });
+      change({ multipanel: true, contentLeft: '<p>Left</p>' });
+      expect(box).toMatchObject({
+        multipanel: true,
+        content: '',
+        contentLeft: '<p>Left</p>',
+        contentCenter: center,
+      });
+      expect(box.contentRight).toContain('text-align:right;');
+
+      workspace.commandService.undo();
+      expect(box).toMatchObject({
+        multipanel: false,
+        content: '<p>Verse</p>',
+        contentLeft: '',
+        contentCenter: '',
+        contentRight: '',
+      });
+
+      workspace.commandService.redo();
+      change({}, ['multipanel']);
+      expect(box).toMatchObject({
+        multipanel: false,
+        content: center,
+        contentLeft: '<p>Left</p>',
+        contentCenter: '',
+      });
+    });
+
+    it('moves text supplied for the panel that is being hidden', () => {
+      const { box, change } = richBox({ content: '<p>Old</p>' });
+      change({ multipanel: true, content: '<p>Verse</p>' });
+      expect(box).toMatchObject({ content: '', contentCenter: center });
+    });
+
+    it('keeps a supplied destination', () => {
+      const { box, change } = richBox({ content: '<p>Verse</p>' });
+      change({ multipanel: true, contentCenter: '<p>New</p>' });
+      expect(box).toMatchObject({
+        content: '<p>Verse</p>',
+        contentCenter: '<p>New</p>',
+      });
+    });
+
+    it('keeps text set in the destination when there is nothing to move', () => {
+      const { box, change } = richBox({ contentCenter: '<p>Staged</p>' });
+      change({ multipanel: true });
+      expect(box.contentCenter).toBe('<p>Staged</p>');
+    });
+
+    it('leaves the text alone when the layout does not change', () => {
+      const { box, change } = richBox({
+        multipanel: true,
+        contentCenter: '<p>Center</p>',
+      });
+      change({ multipanel: true });
+      expect(box).toMatchObject({
+        content: '',
+        contentCenter: '<p>Center</p>',
+      });
+    });
+
+    it('keeps the footnotes of the moved text', () => {
+      const { workspace, discovery, edit, box, change } = richBox({
+        content: '<p>Verse</p>',
+      });
+      edit([
+        {
+          action: 'insert_footnote',
+          elementRef: discovery.reference(box),
+          contentKey: 'content',
+          htmlOffset: '<p>Verse'.length,
+        },
+      ]);
+      const [footnote] = workspace.score.footnotes;
+      change({ multipanel: true });
+      expect(box.contentCenter).toContain(footnote.id);
+      change({ multipanel: false });
+      expect(box.content).toContain(footnote.id);
+      expect(workspace.score.footnotes.map(({ id }) => id)).toEqual([
+        footnote.id,
+      ]);
+    });
   });
 
   it('sets, clears, and resets the line height of a mode key', () => {

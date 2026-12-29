@@ -100,7 +100,7 @@ export function removeRichTextFootnotes(
 
 // Replaces each [start, end) range of `html` with its text. Ranges are in
 // document order and do not overlap.
-function applyEdits(
+export function applyEdits(
   html: string,
   edits: readonly { start: number; end: number; text?: string }[],
 ) {

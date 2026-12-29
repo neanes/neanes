@@ -189,6 +189,10 @@ The same transaction removes the body; undo restores both. Unknown or duplicate
 references and references outside main-score rich textboxes are rejected.
 Panel reference order is left/center/right for multipanel boxes and top/bottom
 for inline boxes, in document order. Plain textbox references are unsupported.
+Updating a rich textbox's `multipanel` moves its text, including references,
+between `content` and `contentCenter`, as in the UI. Side panels keep their text
+while it is off, but may not then hold references. If the update supplies the
+destination field, nothing is moved. Insertions use the fields as given.
 Each reference owns a separate body; nested and shared references are unsupported.
 Read RichTextBox `footnoteReferences` with `properties: ["footnoteReferences"]`
 to get `{footnoteId, contentKey}` entries in active panel/source order without

@@ -39,11 +39,23 @@
         <Switch
           id="properties-rich-text-box-inline"
           :model-value="element.inline"
-          :disabled="hasFootnotes"
+          :disabled="hasFootnotes || element.multipanel"
           @update:model-value="updateBooleanProperty('inline', $event)"
         />
         <FieldLabel for="properties-rich-text-box-inline">
           {{ $t(($) => $.toolbar.common.inline, { ns: 'toolbar' }) }}
+        </FieldLabel>
+      </Field>
+
+      <Field v-if="!element.inline && !footnoteBody" orientation="horizontal">
+        <Switch
+          id="properties-rich-text-box-multipanel"
+          :model-value="element.multipanel"
+          :disabled="hasSidePanelFootnotes"
+          @update:model-value="updateBooleanProperty('multipanel', $event)"
+        />
+        <FieldLabel for="properties-rich-text-box-multipanel">
+          {{ $t(($) => $.toolbar.textbox.multipanel, { ns: 'toolbar' }) }}
         </FieldLabel>
       </Field>
 
@@ -368,7 +380,7 @@
     </PaneSection>
 
     <PaneSection
-      v-if="!isEmbeddedModeKeySelected && !footnoteBody"
+      v-if="!isEmbeddedModeKeySelected && !footnoteBody && !element.multipanel"
       value="scrollable"
       :title="$t(($) => $.toolbar.textbox.scrollable, { ns: 'toolbar' })"
     >
@@ -426,6 +438,7 @@ import {
 } from '@/models/ParagraphStyle';
 import { Scale, ScaleNote } from '@/models/Scales';
 import { elementFootnoteIds } from '@/services/FootnoteService';
+import { richTextFootnoteIds } from '@/services/RichTextFootnotes';
 import { fraction1FormatOptions } from '@/utils/numberFormatOptions';
 import { Unit } from '@/utils/Unit';
 
@@ -527,6 +540,15 @@ const resolvedParagraphStyle = computed(() =>
 
 const hasFootnotes = computed(
   () => elementFootnoteIds(props.element).length > 0,
+);
+
+// Turning Multipanel off would hide these references.
+const hasSidePanelFootnotes = computed(
+  () =>
+    props.element.multipanel &&
+    [props.element.contentLeft, props.element.contentRight].some(
+      (html) => richTextFootnoteIds(html).length > 0,
+    ),
 );
 
 function updateElement(value: Partial<RichTextBoxElement>) {

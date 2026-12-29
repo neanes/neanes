@@ -39,9 +39,13 @@ Select a text box and open `View > Properties`. **Multipanel** and **Fill Width*
 
 ### Create a three-panel text box
 
-Enable **Multipanel** on a non-inline **Text Box** to divide it into left, center, and right panels. Click each panel to enter its text. This is useful for a single line whose outer labels and centered text must keep their positions, such as a heading or a custom header or footer.
+Enable **Multipanel** on a non-inline **Text Box** or **Rich Text Box** to divide it into left, center, and right panels. Click each panel to enter its text. This is useful for a single line whose outer labels and centered text must keep their positions, such as a heading or a custom header or footer.
 
 Multipanel text boxes occupy their own block. Turn off **Inline** first if **Multipanel** is not available.
+
+In a **Rich Text Box**, the text you already entered moves to the center panel. The first lines of the panels share a baseline, even when their fonts and sizes differ, and long text at the sides wraps when it reaches the center text. The center panel stays in the middle of the box, so its alignment only affects how its own lines sit relative to each other. A box with a horizontal line, table, or image in any panel aligns its panels at the top instead, and its center panel spans the whole box.
+
+Turning **Multipanel** off hides the side panels but keeps their text, which returns when you turn it on again. Remove any footnotes from the side panels first.
 
 ### Fill the rest of a musical line
 

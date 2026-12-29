@@ -959,7 +959,7 @@ async function onEditorReady(editor: InlineEditor) {
 
 function observeBlockHeight() {
   observeResize(
-    [...container.value!.querySelectorAll<HTMLElement>('.ck-content')],
+    getHeightElements(),
     debounce(100, () => {
       const resizedHeight = getHeight();
 
@@ -1165,10 +1165,20 @@ function getPendingUpdates() {
   return null;
 }
 
-function getHeight() {
-  const elements = [
-    ...(container.value?.querySelectorAll<HTMLElement>('.ck-content') ?? []),
+// Panels aligned on a baseline start at different heights, so a multipanel box
+// is as tall as the row that holds them.
+function getHeightElements() {
+  return [
+    ...(container.value?.querySelectorAll<HTMLElement>(
+      props.element.multipanel
+        ? '.rich-text-box-multipanel-container'
+        : '.ck-content',
+    ) ?? []),
   ];
+}
+
+function getHeight() {
+  const elements = getHeightElements();
 
   if (elements.length === 0) {
     return null;
@@ -1288,8 +1298,28 @@ defineExpose({
   display: inline;
 }
 
+/* The center panel is as wide as its text and always in the middle of the box.
+   Each side panel can grow up to it, then wraps, and never moves it. The center
+   wraps at 80% of the box, which leaves room at the sides. The panels sit left
+   to right in every document, so the direction is fixed; each editor sets its
+   own. The row is scaled instead of its panels, which would otherwise be laid
+   out at the wrong size. */
 .rich-text-box-multipanel-container {
-  display: flex;
+  display: grid;
+  grid-template-columns:
+    minmax(0, 1fr) [center-start] fit-content(80%)
+    [center-end] minmax(0, 1fr);
+  column-gap: 0.5rem;
+  align-items: first baseline;
+  direction: ltr;
+  transform-origin: 0 0;
+  transform: scale(var(--zoom, 1));
+}
+
+.rich-text-box-multipanel-container > .rich-text-editor {
+  grid-row: 1;
+  overflow-wrap: anywhere;
+  transform: none;
 }
 
 .rich-text-editor.multipanel {
@@ -1298,20 +1328,41 @@ defineExpose({
   min-width: 2.5rem;
 }
 
-.rich-text-editor.left {
-  position: absolute;
-  left: 0;
+.rich-text-box-multipanel-container > .left {
+  grid-column: 1;
+  justify-self: left;
   z-index: 1;
 }
 
-.rich-text-editor.center {
-  flex: 1;
+.rich-text-box-multipanel-container > .center {
+  grid-column: center;
 }
 
-.rich-text-editor.right {
-  position: absolute;
-  right: 0;
-  transform-origin: top right;
+.rich-text-box-multipanel-container > .right {
+  grid-column: 3;
+  justify-self: right;
+  z-index: 1;
+}
+
+/* The rules below use :where() so that the last one that matches wins. */
+
+/* With no center text, the sides can grow until they meet. */
+.rich-text-box-multipanel-container:where(
+  :has(> .center > p:only-child > br[data-cke-filler]:only-child)
+) {
+  grid-template-columns:
+    fit-content(100%) [center-start] minmax(2.5rem, 1fr)
+    [center-end] fit-content(100%);
+}
+
+/* A line, table or image takes its width from its panel and has no useful
+   baseline. */
+.rich-text-box-multipanel-container:where(
+  :has(> .rich-text-editor :is(hr, table, img))
+) {
+  grid-template-columns: [center-start] 1fr 0 1fr [center-end];
+  column-gap: 0;
+  align-items: start;
 }
 
 /* Vue owns the wrapper classes. Keep the classes on CKEditor's editable

@@ -414,6 +414,7 @@ import {
   hasMeaningfulRichTextHtmlContent,
   setRichTextLanguage,
 } from '@/utils/richTextLanguage';
+import { getMultipanelChange } from '@/utils/richTextMultipanel';
 import { richTextParagraphStyleClassName } from '@/utils/richTextParagraphStyleClasses';
 import { buildRichTextParagraphStyleCss } from '@/utils/richTextParagraphStyleCss';
 import {
@@ -8419,6 +8420,16 @@ function updateRichTextBox(
     ...getPendingRichTextBoxUpdates(element),
     ...newValues,
   };
+
+  if (
+    newValues.multipanel !== undefined &&
+    newValues.multipanel !== element.multipanel
+  ) {
+    newValues = {
+      ...newValues,
+      ...getMultipanelChange({ ...element, ...newValues }),
+    };
+  }
 
   if (settleFootnoteReferences.value) {
     delete newValues.height;

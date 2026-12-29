@@ -2098,10 +2098,12 @@ export class SaveService {
   ) {
     element.content = e.content;
 
+    // The side panels keep their text while Multipanel is off.
+    element.contentLeft = e.contentLeft;
+    element.contentRight = e.contentRight;
+
     if (e.multipanel) {
-      element.contentLeft = e.contentLeft;
       element.contentCenter = e.contentCenter;
-      element.contentRight = e.contentRight;
       element.multipanel = true;
     }
 
@@ -3375,13 +3377,12 @@ export class SaveService {
     element.marginTop = e.marginTop ?? 0;
     element.marginBottom = e.marginBottom ?? 0;
 
+    element.contentLeft = removeRichTextFootnoteFillers(e.contentLeft ?? '');
+    element.contentRight = removeRichTextFootnoteFillers(e.contentRight ?? '');
+
     if (e.multipanel) {
-      element.contentLeft = removeRichTextFootnoteFillers(e.contentLeft ?? '');
       element.contentCenter = removeRichTextFootnoteFillers(
         e.contentCenter ?? '',
-      );
-      element.contentRight = removeRichTextFootnoteFillers(
-        e.contentRight ?? '',
       );
     }
 

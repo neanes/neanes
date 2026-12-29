@@ -552,6 +552,18 @@ export class ByzHtmlExporter {
         text-align: right;
       }
 
+      .${this.config.classRichTextBox}.${this.config.classTextBoxMultipanel} {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) fit-content(80%) minmax(0, 1fr);
+        column-gap: 0.5rem;
+        align-items: first baseline;
+      }
+
+      .${this.config.classRichTextBox}.${this.config.classTextBoxMultipanel} > * {
+        overflow-wrap: anywhere;
+        position: static;
+      }
+
       .${this.config.classTextBox}.${this.config.classTextBoxInline} {
         font-family: ${defaultInlineRichTextBoxFontFamily};
         font-size: ${Unit.toPt(lyricsStyle.fontSize)}pt;

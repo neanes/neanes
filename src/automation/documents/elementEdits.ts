@@ -77,6 +77,7 @@ import {
   richTextFootnoteIds,
 } from '@/services/RichTextFootnotes';
 import { deepEquals } from '@/utils/deepEquals';
+import { getMultipanelChange } from '@/utils/richTextMultipanel';
 
 import {
   type ElementDefinition,
@@ -431,6 +432,27 @@ export function planElementEdits(
           update.alignRight as boolean,
         ),
       );
+    }
+    // Toggling Multipanel moves the text as in the UI, unless the patch supplies
+    // the panel it would move to. Insertions name their panels themselves.
+    if (
+      element instanceof RichTextBoxElement &&
+      !options.creating &&
+      typeof update.multipanel === 'boolean' &&
+      update.multipanel !== element.multipanel
+    ) {
+      const [source, destination] = update.multipanel
+        ? (['content', 'contentCenter'] as const)
+        : (['contentCenter', 'content'] as const);
+      const box = { ...element, ...update };
+      // Text already in the destination stays when there is nothing to move.
+      if (!Object.hasOwn(update, destination) && box[source] !== '') {
+        Object.assign(update, {
+          ...getMultipanelChange(box),
+          ...update,
+          [source]: '',
+        });
+      }
     }
     if (element instanceof ImageBoxElement && typeof update.data === 'string') {
       element.data = update.data;

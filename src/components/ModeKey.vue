@@ -301,9 +301,7 @@ const mainStyle = computed(() => {
     // is independent of its text baseline. In CKEditor's inline formatting
     // context, the browser already aligns this line box's alphabetic baseline
     // with adjacent text, so applying the score-box offset would lift it twice.
-    top: props.embedded
-      ? 0
-      : withZoom(props.element.computedFlowTop - props.element.computedTop),
+    top: props.embedded ? 0 : withZoom(flowOffset.value),
     clipPath:
       props.embedded || props.element.alignment === TextBoxAlignment.Right
         ? undefined
@@ -340,6 +338,11 @@ onMounted(() => {
   updateRightAccessoryWidth();
 });
 
+// From the top of the mode key to the top of its line box, which is taller.
+const flowOffset = computed(
+  () => props.element.computedFlowTop - props.element.computedTop,
+);
+
 const style = computed(() => {
   return {
     // Rich text editors zoom their complete editing surface with a transform.
@@ -352,6 +355,11 @@ const style = computed(() => {
     textAlign: props.element.alignment,
     width: withZoom(props.element.width),
     height: withZoom(props.element.height),
+    // In rich text the browser aligns the baselines. The margins move the box
+    // around the baseline, so that the line makes room for the line height and
+    // not for the glyphs.
+    marginTop: props.embedded ? withZoom(flowOffset.value) : undefined,
+    marginBottom: props.embedded ? withZoom(-flowOffset.value) : undefined,
     webkitTextStrokeWidth: withZoom(props.element.computedStrokeWidth),
   } as StyleValue;
 });

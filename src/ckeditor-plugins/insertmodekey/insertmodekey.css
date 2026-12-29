@@ -1,8 +1,15 @@
 .neanes-ck-mode-key {
   display: inline-block;
-  line-height: normal;
+  /* The mode key inside sets the height, not the font of the text around it. */
+  line-height: 0;
   margin-inline: 0.15em;
   vertical-align: baseline;
+}
+
+/* What is drawn can reach over the lines above and below. Only the box of the
+   mode key takes clicks, so that it does not cover them. */
+.neanes-ck-mode-key-mount {
+  pointer-events: none;
 }
 
 .neanes-ck-mode-key-mount,

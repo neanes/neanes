@@ -661,6 +661,7 @@ import type { Editor } from 'ckeditor5';
 import type { AcceptableValue } from 'reka-ui';
 import { computed, ref } from 'vue';
 
+import { getModeKeyAttributeChanges } from '@/ckeditor-plugins/insertmodekey/modekeydata';
 import { UPDATE_MODE_KEY_ATTRIBUTES_COMMAND } from '@/ckeditor-plugins/insertmodekey/updatemodekeyattributescommand';
 import type { InsertNeumeType } from '@/ckeditor-plugins/insertneume/insertneumeediting';
 import { UPDATE_NEUME_ATTRIBUTES_COMMAND } from '@/ckeditor-plugins/insertneume/updateneumeattributescommand';
@@ -811,13 +812,11 @@ const selectedModeKey = computed(() => {
 });
 
 function updateModeKeyAttributes(values: Partial<ModeKeyElement>) {
-  const attributes = Object.fromEntries(
-    Object.entries(values).map(([key, value]) => [
-      key === 'color' ? 'fontColor' : key,
-      value,
-    ]),
+  execForOwner(
+    props.element,
+    UPDATE_MODE_KEY_ATTRIBUTES_COMMAND,
+    getModeKeyAttributeChanges(values),
   );
-  execForOwner(props.element, UPDATE_MODE_KEY_ATTRIBUTES_COMMAND, attributes);
 }
 
 function openModeKeySelector() {

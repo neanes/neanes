@@ -30,6 +30,7 @@ export const MODE_KEY_MODEL_ATTRIBUTES = [
   'quantitativeNeumeAboveNote',
   'quantitativeNeumeAboveNote2',
   'fontSize',
+  'lineHeight',
   'fontColor',
   'strokeWidth',
   'bpm',
@@ -37,6 +38,9 @@ export const MODE_KEY_MODEL_ATTRIBUTES = [
   'ignoreAttractions',
   'permanentEnharmonicZo',
 ] as const;
+
+// Null clears an attribute, so the font's own line height needs a value.
+const NORMAL_LINE_HEIGHT = 'normal';
 
 export type ModeKeyModelAttribute = (typeof MODE_KEY_MODEL_ATTRIBUTES)[number];
 export type ModeKeyModelAttributes = Partial<
@@ -74,6 +78,7 @@ export function getModeKeyModelAttributes(
     quantitativeNeumeAboveNote: element.quantitativeNeumeAboveNote,
     quantitativeNeumeAboveNote2: element.quantitativeNeumeAboveNote2,
     fontSize: element.fontSize,
+    lineHeight: getLineHeightAttribute(element.lineHeight),
     fontColor: element.color,
     strokeWidth: element.strokeWidth,
     bpm: element.bpm,
@@ -81,6 +86,25 @@ export function getModeKeyModelAttributes(
     ignoreAttractions: element.ignoreAttractions,
     permanentEnharmonicZo: element.permanentEnharmonicZo,
   });
+}
+
+function getLineHeightAttribute(lineHeight: ModeKeyElement['lineHeight']) {
+  return lineHeight === null ? NORMAL_LINE_HEIGHT : lineHeight;
+}
+
+/** The model update for a change of some of a mode key's properties. */
+export function getModeKeyAttributeChanges(
+  values: Partial<ModeKeyElement>,
+): ModeKeyModelAttributes {
+  const { color, lineHeight, ...attributes } = values;
+
+  return {
+    ...attributes,
+    ...('color' in values && { fontColor: color }),
+    ...('lineHeight' in values && {
+      lineHeight: getLineHeightAttribute(lineHeight),
+    }),
+  };
 }
 
 /**
@@ -158,6 +182,12 @@ export function createModeKeyElementFromAttributes(
 
       if (fontSize != null) {
         element.fontSize = fontSize;
+      }
+    } else if (key === 'lineHeight') {
+      if (value === NORMAL_LINE_HEIGHT) {
+        element.lineHeight = null;
+      } else if (typeof value === 'number' && value > 0) {
+        element.lineHeight = value;
       }
     } else if (key === 'fontColor') {
       element.color = typeof value === 'string' ? value : null;

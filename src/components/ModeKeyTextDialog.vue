@@ -432,7 +432,6 @@ function createEditorChip(kind: ModeKeyChipKind): ModeKeyTextChip {
     element,
     props.pageSetup,
     resolvedStyle.value,
-    true,
   );
   element.width = width;
   return {

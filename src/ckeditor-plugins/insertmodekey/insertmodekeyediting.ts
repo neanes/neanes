@@ -5,6 +5,7 @@ import { h, render as renderVue } from 'vue';
 import ModeKey from '@/components/ModeKey.vue';
 import { resolveModeKeyInitialMartyriaStyle } from '@/models/InitialMartyriaResolver';
 import type { InitialMartyriaStyle } from '@/models/InitialMartyriaStyle';
+import { getModeKeyInkOverflow } from '@/models/ModeKeyLineBox';
 import type { PageSetup } from '@/models/PageSetup';
 import type { ParagraphStyle } from '@/models/ParagraphStyle';
 import { LayoutService } from '@/services/LayoutService';
@@ -249,7 +250,6 @@ export default class InsertModeKeyEditing extends Plugin {
       element,
       pageSetup,
       resolvedStyle,
-      true,
     );
     element.width = geometry.width;
 
@@ -258,6 +258,8 @@ export default class InsertModeKeyEditing extends Plugin {
         element,
         pageSetup,
         embedded: true,
+        halfLeading: geometry.halfLeading,
+        inkOverflow: getModeKeyInkOverflow(geometry),
       }),
       host,
     );

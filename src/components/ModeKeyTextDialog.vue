@@ -432,7 +432,6 @@ function createEditorChip(kind: ModeKeyChipKind): ModeKeyTextChip {
     element,
     props.pageSetup,
     resolvedStyle.value,
-    true,
   );
   element.width = width;
   return {
@@ -472,10 +471,8 @@ function onContentChanged() {
   const { generated, printed } = template.value;
   hasAddedText.value = !modeKeyContentPrintsSame(content, generated, printed);
   const copy = toRaw(props.element).clone();
-  // A clone leaves out the tempo and the ambitus notes, which take up room too.
+  // A clone leaves out the ambitus notes, which take up room too.
   const {
-    tempo,
-    tempoAlignRight,
     ambitusLowNote,
     ambitusLowRootSign,
     ambitusHighNote,
@@ -483,8 +480,6 @@ function onContentChanged() {
   } = props.element;
   Object.assign(copy, {
     content,
-    tempo,
-    tempoAlignRight,
     ambitusLowNote,
     ambitusLowRootSign,
     ambitusHighNote,

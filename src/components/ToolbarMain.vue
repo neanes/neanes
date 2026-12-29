@@ -691,7 +691,7 @@ const emit = defineEmits([
 ]);
 
 const { t } = useTranslation();
-// Bars Only has a button for each bar type; the other styles choose the type,
+// Manual has a button for each bar type; the other styles choose the type,
 // so they have Bar and Subdivision.
 const barTypesOffered = computed(() => barTypesAreChosen(props.barStylePreset));
 

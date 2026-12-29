@@ -193,13 +193,14 @@ import type {
   Fthora,
   Ison,
   MeasureBar,
-  MeasureNumber,
   Note,
+  StoredMeasureNumber,
   TempoSign,
   Tie,
 } from '@/models/Neumes';
 import {
   Accidental,
+  COUNTED_NUMBER,
   GorgonNeume,
   NeumeSelection,
   QuantitativeNeume,
@@ -330,6 +331,7 @@ import {
 } from '@/services/MeasureDerivation';
 import {
   getNextMeasureNumber,
+  numbersAreAutomatic,
   numbersStartMeasures,
 } from '@/services/MeasureNumbers';
 import type {
@@ -1186,7 +1188,7 @@ function indexOfSelectedBar() {
   return selectedWorkspace.value.indexOfSelectedBar();
 }
 const canCopyElementLink = computed(() => selectedElement.value?.id != null);
-// Bars Only offers a button and shortcut for each type of bar.
+// Manual offers a button and shortcut for each type of bar.
 const canInsertBar = computed(
   () => !barTypesAreChosen(score.value.pageSetup.barStylePreset),
 );
@@ -6225,6 +6227,23 @@ function onPasteScoreElementsEdit(includeLyrics: boolean) {
               );
             }
             break;
+          case ElementType.ImageBox:
+            if (
+              !shallowEquals(
+                (currentElement as ImageBoxElement).getClipboardProperties(),
+                (clipboardElement as ImageBoxElement).getClipboardProperties(),
+              )
+            ) {
+              commands.push(
+                imageBoxCommandFactory.create('update-properties', {
+                  target: currentElement as ImageBoxElement,
+                  newValues: (
+                    clipboardElement as ImageBoxElement
+                  ).getClipboardProperties(),
+                }),
+              );
+            }
+            break;
           case ElementType.RichTextBox:
             if (
               !shallowEquals(
@@ -7643,8 +7662,22 @@ function getBarTarget(): { list: BarList; element: ScoreElement } | null {
 
 // Where numbers start measures, a number makes one (see toggleTypedNumber).
 // Otherwise it goes on the neume, and choosing it again removes it. Where beat
-// numbers are counted, any number draws the count, so any removes it.
-function setMeasureNumber(element: NoteElement, neume: MeasureNumber) {
+// numbers are counted, any number asks for the count, so any removes it; where
+// they are automatic, there is nothing to choose.
+function setMeasureNumber(element: NoteElement, neume: StoredMeasureNumber) {
+  const { pageSetup } = score.value;
+  if (numbersAreAutomatic(pageSetup)) {
+    return;
+  }
+  if (beatNumbersAreCounted(pageSetup)) {
+    updateNoteAndSave(element, {
+      measureNumber: element.measureNumber == null ? COUNTED_NUMBER : null,
+    });
+    return;
+  }
+  if (neume === COUNTED_NUMBER) {
+    return;
+  }
   if (barMarksMeasures.value) {
     const list = getSelectedAlternateLine() ?? activeStaff.value;
     applyMeasureEdit(
@@ -7657,10 +7690,9 @@ function setMeasureNumber(element: NoteElement, neume: MeasureNumber) {
     );
     return;
   }
-  const isChosen = beatNumbersAreCounted(score.value.pageSetup)
-    ? element.measureNumber != null
-    : element.measureNumber === neume;
-  updateNoteAndSave(element, { measureNumber: isChosen ? null : neume });
+  updateNoteAndSave(element, {
+    measureNumber: element.measureNumber === neume ? null : neume,
+  });
 }
 
 // Each bar action is one undo step.
@@ -7788,7 +7820,7 @@ function toggleBarBeforeSelection(role: BarRole) {
   applyBarEdit(toggleBarBefore(target.list, target.element, role));
 }
 
-// The bar types of the toolbar and the W shortcuts. Only Bars Only lets the
+// The bar types of the toolbar and the W shortcuts. Only Manual lets the
 // user choose them; in the other styles the style decides. The element stays
 // selected, so pressing again moves the bar (see cycleBarType).
 function setBarType(glyph: MeasureBar) {
@@ -7978,7 +8010,7 @@ function removalCommands(
 ): Command[] {
   // Deleting neumes never moves bars; a typed measure number moves to the
   // next neume (Simonos Petras). A cut takes the number with the neume, and
-  // in Bars Only the bars of a martyria with it.
+  // in Manual the bars of a martyria with it.
   // This reads the whole list, which is slow through proxies.
   const changes = getRemovalChanges(
     toRaw(list),

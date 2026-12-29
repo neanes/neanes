@@ -294,7 +294,7 @@ const hasMeasureNumber = computed(() => props.note.drawnMeasureNumber != null);
 // Where the style does not print numbers, the editor still shows them.
 const unprintedNumber = computed(() =>
   props.editing && numbersAreHidden(props.pageSetup)
-    ? props.note.measureNumber
+    ? props.note.typedMeasureNumber
     : null,
 );
 const shownNumber = computed(

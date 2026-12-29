@@ -61,7 +61,7 @@
     </div>
   </Field>
 
-  <Field v-if="!embedded" orientation="horizontal">
+  <Field orientation="horizontal">
     <FieldLabel :for="`${idPrefix}-line-height`">{{
       $t(($) => $.dialog.pageSetup.lineHeight, { ns: 'dialog' })
     }}</FieldLabel>
@@ -150,8 +150,8 @@ const props = defineProps<{
   /** Prefixes the ids of the controls, which must be unique on the page. */
   idPrefix: string;
   /**
-   * The mode key is embedded in rich text: it has no line height of its own,
-   * and popups are portaled so that they do not take focus from the editor.
+   * The mode key is embedded in rich text, so popups are portaled so that they
+   * do not take focus from the editor.
    */
   embedded?: boolean;
 }>();

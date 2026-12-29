@@ -13,6 +13,7 @@
 
     <vue-draggable-resizable
       v-else
+      :key="resizerKey"
       :lock-aspect-ratio="element.lockAspectRatio"
       :w="imageWidthZoomed"
       :h="imageHeightZoomed"
@@ -60,6 +61,17 @@ const imageHeight = ref(props.element.imageHeight);
 
 const imageWidthZoomed = computed(() => imageWidth.value * props.zoom);
 const imageHeightZoomed = computed(() => imageHeight.value * props.zoom);
+
+// The resizer keeps the ratio it was mounted with, so remount it when a locked
+// ratio changes, as when another image is pasted over this one. An unlocked
+// ratio changes with every resize, and remounting would hide the handles. The
+// key is rounded because a locked resize can change the ratio by a rounding
+// error.
+const resizerKey = computed(() =>
+  props.element.lockAspectRatio
+    ? props.element.aspectRatio.toFixed(6)
+    : 'unlocked',
+);
 
 const containerStyle = computed(() => {
   const style = {

@@ -389,6 +389,16 @@ describe('validated element transactions', () => {
       expect(box).toMatchObject({ content: '', contentCenter: center });
     });
 
+    it('centers paragraphs that CKEditor has not normalized', () => {
+      const { box, change } = richBox({
+        content: `<p style='margin-left:40px'>A</p><p align="right">B</p>`,
+      });
+      change({ multipanel: true });
+      expect(box.contentCenter).toBe(
+        '<p style="text-align:center;margin-left:40px">A</p><p align="right">B</p>',
+      );
+    });
+
     it('keeps a supplied destination', () => {
       const { box, change } = richBox({ content: '<p>Verse</p>' });
       change({ multipanel: true, contentCenter: '<p>New</p>' });

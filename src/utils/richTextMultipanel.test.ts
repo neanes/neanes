@@ -20,7 +20,7 @@ describe('getMultipanelChange', () => {
 
     expect(change.content).toBe('');
     expect(change.contentCenter).toBe(
-      '<p style="text-align:center;" class="a">Verse</p>',
+      '<p class="a" style="text-align:center;">Verse</p>',
     );
     expect(change.contentLeft).toBe(
       '<p class="neanes-paragraph-style-default-text"></p>',
@@ -50,6 +50,26 @@ describe('getMultipanelChange', () => {
       'leaves table cells alone',
       '<table><tbody><tr><td><p>A</p></td></tr></tbody></table><p>B</p>',
       '<table><tbody><tr><td><p>A</p></td></tr></tbody></table><p style="text-align:center;">B</p>',
+    ],
+    [
+      'accepts single quotes',
+      `<p style='margin-left:40px;font-family:"A B"'>A</p>`,
+      '<p style="text-align:center;margin-left:40px;font-family:&quot;A B&quot;">A</p>',
+    ],
+    [
+      'accepts uppercase tags',
+      '<P CLASS="a">A</P>',
+      '<p class="a" style="text-align:center;">A</P>',
+    ],
+    [
+      'keeps an align attribute',
+      '<p align="right">A</p>',
+      '<p align="right">A</p>',
+    ],
+    [
+      'ignores other attributes that end in style',
+      '<p data-style="a">A</p>',
+      '<p data-style="a" style="text-align:center;">A</p>',
     ],
     ['accepts empty content', '', ''],
   ])('%s in the center', (_name, content, expected) => {

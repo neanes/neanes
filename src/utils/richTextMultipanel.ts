@@ -3,6 +3,8 @@ import { Parser } from 'htmlparser2';
 import type { RichTextBoxElement } from '@/models/Element';
 import { BUILT_IN_PARAGRAPH_STYLE_IDS } from '@/models/ParagraphStyle';
 import { applyEdits, richTextFootnoteIds } from '@/services/RichTextFootnotes';
+import { isAlignmentOverrideValue } from '@/utils/alignmentOverride';
+import { escapeHtmlAttribute } from '@/utils/escapeHtmlAttribute';
 import { richTextParagraphStyleClassName } from '@/utils/richTextParagraphStyleClasses';
 
 type MultipanelContent = Pick<
@@ -43,24 +45,28 @@ export function hasSidePanelFootnotes(
   );
 }
 
-// Centers the top-level paragraphs that have no alignment of their own.
+// Centers the top-level paragraphs that have no alignment of their own. Content
+// from automation has not been through CKEditor, so its tags can be written in
+// any valid way.
 function centerParagraphs(html: string) {
   const edits: { start: number; end: number; text: string }[] = [];
   let depth = 0;
   const parser = new Parser({
     onopentag(name, attributes) {
       const style = attributes.style ?? '';
-      if (depth === 0 && name === 'p' && !/(^|;)\s*text-align:/.test(style)) {
-        const start = parser.startIndex;
-        const end = parser.endIndex + 1;
-        const tag = html.slice(start, end);
+      if (
+        depth === 0 &&
+        name === 'p' &&
+        !/(^|;)\s*text-align\s*:/i.test(style) &&
+        !isAlignmentOverrideValue(attributes.align)
+      ) {
+        const centered = { ...attributes, style: `text-align:center;${style}` };
         edits.push({
-          start,
-          end,
-          text:
-            attributes.style === undefined
-              ? tag.replace(/^<p/, '<p style="text-align:center;"')
-              : tag.replace(/style="/, 'style="text-align:center;'),
+          start: parser.startIndex,
+          end: parser.endIndex + 1,
+          text: `<p${Object.entries(centered)
+            .map(([key, value]) => ` ${key}="${escapeHtmlAttribute(value)}"`)
+            .join('')}>`,
         });
       }
       depth++;

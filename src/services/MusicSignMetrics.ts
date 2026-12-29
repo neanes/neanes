@@ -4,7 +4,7 @@ import { fontService } from '@/services/FontService';
 import { resolveInitialMartyriaAccessoryLayout } from '@/services/InitialMartyriaPitchMeasurementService';
 import { NeumeMappingService } from '@/services/NeumeMappingService';
 
-/** Room above and below the text baseline, in em of the music font. */
+/** How far signs reach above and below a baseline, in em of the music font. */
 export interface MusicSignRoom {
   above: number;
   below: number;
@@ -71,7 +71,10 @@ export function getMusicSignBaselineOffset(fontFamily: string) {
   }).baselineOffset;
 }
 
-/** The room a sign takes in its line. `martyria` is null for a tempo. */
+/**
+ * The room a sign needs where nothing may stick out of its line. `martyria` is
+ * null for a tempo.
+ */
 export function getMusicSignRoom(
   fontFamily: string,
   martyria: MartyriaElement | null,

@@ -20,8 +20,24 @@ const MUSIC_SIGN_DATA_VERSION = 1;
 export const MUSIC_SIGN_CLASS = 'neanes-ck-music-sign';
 export const MUSIC_SIGN_DATA_ATTRIBUTE = 'data-neanes-music-sign';
 
+/** The line height of a sign without one of its own. */
+export const DEFAULT_MUSIC_SIGN_LINE_HEIGHT = 2;
+
+interface SignStyleData {
+  /**
+   * A multiple of the size of the text around the sign, or the line height of
+   * that text's font.
+   */
+  lineHeight?: number | 'normal';
+  /**
+   * The size of its neumes, or `text` to match the text around it. Without one,
+   * it is the neume size of the score.
+   */
+  size?: number | 'text';
+}
+
 /** A tempo sign in rich text, as saved. */
-export interface TempoSignData {
+export interface TempoSignData extends SignStyleData {
   kind: 'tempo';
   neume: TempoSign;
   bpm?: number;
@@ -31,7 +47,7 @@ export interface TempoSignData {
  * A martyria in rich text, as saved: only what the user chose. The note an
  * automatic martyria shows is worked out by layout (ResolvedMartyriaSign).
  */
-export interface MartyriaSignData {
+export interface MartyriaSignData extends SignStyleData {
   kind: 'martyria';
   auto: boolean;
   note?: Note;
@@ -58,13 +74,21 @@ const oneOf = (values: object) => {
   const allowed = new Set<unknown>(Object.values(values));
   return (value: unknown) => allowed.has(value);
 };
-const isBpm = (value: unknown) =>
+const isPositive = (value: unknown) =>
   typeof value === 'number' && Number.isFinite(value) && value > 0;
+
+const STYLE_FIELDS = {
+  lineHeight: (value: unknown) => value === 'normal' || isPositive(value),
+  size: (value: unknown) => value === 'text' || isPositive(value),
+} satisfies Record<keyof SignStyleData, unknown>;
 
 const TEMPO_FIELDS = {
   neume: oneOf(TempoSign),
-  bpm: isBpm,
-} satisfies Record<keyof Omit<TempoSignData, 'kind'>, unknown>;
+  bpm: isPositive,
+} satisfies Record<
+  Exclude<keyof TempoSignData, 'kind' | keyof SignStyleData>,
+  unknown
+>;
 
 const MARTYRIA_FIELDS = {
   auto: (value: unknown) => typeof value === 'boolean',
@@ -79,8 +103,11 @@ const MARTYRIA_FIELDS = {
   tempoLeft: oneOf(TempoSign),
   tempo: oneOf(TempoSign),
   tempoRight: oneOf(TempoSign),
-  bpm: isBpm,
-} satisfies Record<keyof Omit<MartyriaSignData, 'kind'>, unknown>;
+  bpm: isPositive,
+} satisfies Record<
+  Exclude<keyof MartyriaSignData, 'kind' | keyof SignStyleData>,
+  unknown
+>;
 
 function readFields(
   source: Record<string, unknown>,
@@ -95,18 +122,23 @@ function readFields(
 
 // Rich text can be pasted from anywhere, so unknown fields and values are
 // dropped, and a sign without its required ones is not a sign.
-function readMusicSign(source: Record<string, unknown>): MusicSignData | null {
+export function readMusicSign(
+  source: Record<string, unknown>,
+): MusicSignData | null {
   if (source.kind === 'tempo') {
-    const fields = readFields(source, TEMPO_FIELDS) as Partial<TempoSignData>;
+    const fields: Partial<TempoSignData> = readFields(source, {
+      ...TEMPO_FIELDS,
+      ...STYLE_FIELDS,
+    });
     return fields.neume === undefined
       ? null
       : { ...fields, kind: 'tempo', neume: fields.neume };
   }
   if (source.kind === 'martyria') {
-    const fields = readFields(
-      source,
-      MARTYRIA_FIELDS,
-    ) as Partial<MartyriaSignData>;
+    const fields: Partial<MartyriaSignData> = readFields(source, {
+      ...MARTYRIA_FIELDS,
+      ...STYLE_FIELDS,
+    });
     const { auto, note, scale } = fields;
     return auto === undefined ||
       (!auto && (note === undefined || scale === undefined))
@@ -162,7 +194,7 @@ export function musicSignHtml(sign: MusicSignData) {
   return `<span class="${MUSIC_SIGN_CLASS}" ${MUSIC_SIGN_DATA_ATTRIBUTE}="${serializeMusicSign(sign)}"></span>`;
 }
 
-function locateMusicSignsInHtml(html: string) {
+export function locateMusicSignsInHtml(html: string) {
   return locateWidgetsInHtml(html, {
     className: MUSIC_SIGN_CLASS,
     dataAttribute: MUSIC_SIGN_DATA_ATTRIBUTE,

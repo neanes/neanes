@@ -1,8 +1,11 @@
 <template>
-  <span class="rich-text-music-sign" dir="ltr" :style="style">
-    <span class="room" :style="roomStyle" aria-hidden="true" />
-    <NeumeGlyph v-if="sign.kind === 'tempo'" :neume="sign.neume" />
-    <NeumeBoxMartyria v-else embedded :neume="martyria!" :page-setup />
+  <span class="rich-text-music-sign" dir="ltr" :style="lineStyle">
+    <span class="line" aria-hidden="true" />
+    <span class="glyphs" :style="glyphStyle">
+      <span class="ink-room" :style="inkRoomStyle" aria-hidden="true" />
+      <NeumeGlyph v-if="sign.kind === 'tempo'" :neume="sign.neume" />
+      <NeumeBoxMartyria v-else embedded :neume="martyria!" :page-setup />
+    </span>
   </span>
 </template>
 
@@ -10,7 +13,10 @@
 import type { CSSProperties } from 'vue';
 import { computed } from 'vue';
 
-import type { MusicSignData } from '@/ckeditor-plugins/musicsign/musicsigndata';
+import {
+  DEFAULT_MUSIC_SIGN_LINE_HEIGHT,
+  type MusicSignData,
+} from '@/ckeditor-plugins/musicsign/musicsigndata';
 import NeumeBoxMartyria from '@/components/NeumeBoxMartyria.vue';
 import NeumeGlyph from '@/components/NeumeGlyph.vue';
 import type { ResolvedMartyriaSign } from '@/models/Element';
@@ -38,9 +44,21 @@ const martyria = computed(() =>
       ),
 );
 
-const style = computed((): CSSProperties => {
+const lineStyle = computed(() => {
+  const { lineHeight = DEFAULT_MUSIC_SIGN_LINE_HEIGHT } = props.sign;
+  return {
+    '--line-height': lineHeight,
+    // The part of the line height below the font's descent, where 1lh is the
+    // font's own line height.
+    '--half-leading':
+      lineHeight === 'normal' ? '0px' : `max(0px, (${lineHeight}em - 1lh) / 2)`,
+  };
+});
+
+const glyphStyle = computed((): CSSProperties => {
   const { pageSetup } = props;
   const fontFamily = pageSetup.neumeDefaultFontFamily;
+  const { size = pageSetup.neumeDefaultFontSize } = props.sign;
   const { capitalHeight } = fontService.getMetrics(fontFamily);
   return {
     color:
@@ -48,8 +66,11 @@ const style = computed((): CSSProperties => {
         ? pageSetup.tempoDefaultColor
         : pageSetup.martyriaDefaultColor,
     fontFamily,
-    // The size whose capitals are as tall as those of the text around it.
-    fontSize: `${1 / capitalHeight}cap`,
+    fontSize:
+      size === 'text'
+        ? // The size whose capitals are as tall as those of the text around it.
+          `${1 / capitalHeight}cap`
+        : `${size}px`,
     top: `${getMusicSignBaselineOffset(fontFamily)}em`,
     WebkitTextStrokeWidth: `${
       (props.sign.kind === 'tempo'
@@ -59,33 +80,46 @@ const style = computed((): CSSProperties => {
   };
 });
 
-const roomStyle = computed((): CSSProperties => {
+// The variables are 0 or 1, and TextBoxRich sets them.
+const inkRoomStyle = computed((): CSSProperties => {
   const { above, below } = getMusicSignRoom(
     props.pageSetup.neumeDefaultFontFamily,
     martyria.value,
   );
   return {
-    height: `${above + below}em`,
-    verticalAlign: `${-below}em`,
+    height: `calc(var(--sign-ink-above, 0) * ${above}em + var(--sign-ink-below, 0) * ${below}em)`,
+    verticalAlign: `calc(var(--sign-ink-below, 0) * ${-below}em)`,
   };
 });
 </script>
 
 <style scoped>
-/* Only the room gives the sign its height, so the font's own line height, which
-   is far taller than its signs, does not spread the lines of text. */
+/* In the font of the text around it, so that the line height is centered on that
+   text. */
 .rich-text-music-sign {
+  display: inline-block;
+  line-height: normal;
+  margin-bottom: calc(var(--sign-trim-below, 0) * -1 * var(--half-leading));
+  text-indent: 0;
+  white-space: nowrap;
+}
+
+.line {
+  line-height: var(--line-height);
+}
+
+/* The glyphs take no height themselves. The line height of their font is far
+   taller than they are. */
+.glyphs {
   display: inline-block;
   position: relative;
   font-style: normal;
   font-weight: normal;
   letter-spacing: normal;
   line-height: 0;
-  text-indent: 0;
-  white-space: nowrap;
 }
 
-.room {
+.ink-room {
   display: inline-block;
   width: 0;
 }

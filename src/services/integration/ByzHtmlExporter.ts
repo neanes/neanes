@@ -1,6 +1,7 @@
 import { replaceModeKeysInHtml } from '@/ckeditor-plugins/insertmodekey/modekeydata';
 import {
   createTempoElementFromSign,
+  DEFAULT_MUSIC_SIGN_LINE_HEIGHT,
   type MusicSignData,
   replaceMusicSignsInHtml,
 } from '@/ckeditor-plugins/musicsign/musicsigndata';
@@ -97,10 +98,7 @@ import { Unit } from '@/utils/Unit';
 
 import { LayoutService } from '../LayoutService';
 import { MelismaHelperGreek } from '../MelismaHelperGreek';
-import {
-  getMusicSignBaselineOffset,
-  getMusicSignRoom,
-} from '../MusicSignMetrics';
+import { getMusicSignBaselineOffset } from '../MusicSignMetrics';
 import type { SbmuflGlyphName } from '../NeumeMappingService';
 import { NeumeMappingService } from '../NeumeMappingService';
 import { TextMeasurementService } from '../TextMeasurementService';
@@ -185,7 +183,7 @@ interface ByzHtmlExporterConfig {
   classModeKeyAmbitusHigh: string;
   classModeKeyAmbitusLow: string;
   classMusicSign: string;
-  classMusicSignRoom: string;
+  classMusicSignGlyphs: string;
   classLineBreak: string;
 
   tagLyric: string;
@@ -290,7 +288,7 @@ export class ByzHtmlExporter {
     classModeKeyAmbitusLow: 'byz--mode-key-ambitus-low',
     classModeKeyAmbitusHigh: 'byz--mode-key-ambitus-high',
     classMusicSign: 'byz--music-sign',
-    classMusicSignRoom: 'byz--music-sign-room',
+    classMusicSignGlyphs: 'byz--music-sign-glyphs',
     classLineBreak: 'byz--line-break',
 
     tagLyric: 'x-ly',
@@ -1508,7 +1506,7 @@ export class ByzHtmlExporter {
 
   /**
    * A martyria or tempo in rich text, drawn as RichTextMusicSign does. Lengths
-   * are in em of the glyphs, whose size follows the text around the sign.
+   * are in em of the glyphs.
    */
   private exportMusicSign(
     sign: MusicSignData,
@@ -1551,12 +1549,23 @@ export class ByzHtmlExporter {
       inner = `<${this.config.tagMartyria}>${glyphs}</${this.config.tagMartyria}${lineBreak}>`;
     }
 
-    const { above, below } = getMusicSignRoom(fontFamily, martyria);
-    const inGlyphSize = (em: number) =>
-      `calc(${roundEm(em)} * var(--byz-neume-font-size))`;
-    const roomStyle = `height: ${inGlyphSize(above + below)}; vertical-align: ${inGlyphSize(-below)};`;
+    const { lineHeight, size } = sign;
+    let style = '';
+    if (lineHeight !== undefined) {
+      style += `--byz-music-sign-line-height: ${lineHeight};`;
+    }
+    if (size !== undefined) {
+      const { capitalHeight } = fontService.getMetrics(fontFamily);
+      const css =
+        size === 'text'
+          ? // The size whose capitals are as tall as those of the text around it.
+            `${roundEm(1 / capitalHeight)}cap`
+          : `${Unit.toPt(size)}pt`;
+      style += `--byz-music-sign-size: ${css};`;
+    }
+    const styleAttribute = style === '' ? '' : ` style="${style}"`;
 
-    return `<span class="${this.config.classMusicSign}" dir="ltr"><span class="${this.config.classMusicSignRoom}" style="${roomStyle}"></span>${inner}</span${lineBreak}>`;
+    return `<span class="${this.config.classMusicSign}" dir="ltr"${styleAttribute}><span class="${this.config.classMusicSignGlyphs}">${inner}</span></span${lineBreak}>`;
   }
 
   private getMusicSignCss(pageSetup: PageSetup) {
@@ -1564,7 +1573,6 @@ export class ByzHtmlExporter {
     const fontFamily = getLegacyNeumeFontFamily(
       pageSetup.neumeDefaultFontFamily,
     );
-    const { capitalHeight } = fontService.getMetrics(fontFamily);
 
     // byzhtml sets the neume size on each glyph and again inside it, so a size
     // relative to the text would apply twice. The registered property turns it
@@ -1576,25 +1584,37 @@ export class ByzHtmlExporter {
       }
 
       .${this.config.classMusicSign} {
-        --byz-music-sign-size: ${roundEm(1 / capitalHeight)}cap;
+        --byz-music-sign-size: ${Unit.toPt(pageSetup.neumeDefaultFontSize)}pt;
         --byz-neume-font-size: var(--byz-music-sign-size);
+        --byz-music-sign-line-height: ${DEFAULT_MUSIC_SIGN_LINE_HEIGHT};
         display: inline-block;
-        position: relative;
-        top: calc(${roundEm(getMusicSignBaselineOffset(fontFamily))} * var(--byz-neume-font-size));
+        line-height: normal;
         margin-inline: 0.15em;
         color: ${pageSetup.neumeDefaultColor};
         font-style: normal;
         font-weight: normal;
         letter-spacing: normal;
-        line-height: 0;
         text-indent: 0;
         white-space: nowrap;
         -webkit-text-stroke-width: 0;
       }
 
-      .${this.config.classMusicSignRoom} {
+      .${this.config.classMusicSign}::before {
+        content: '';
+        line-height: var(--byz-music-sign-line-height);
+      }
+
+      /* An inline box is placed by its bottom edge, so the part of the line height
+         below the text (1lh is the font's own) must not push the text up. */
+      .${this.config.classTextBoxInline} > * > :last-child .${this.config.classMusicSign} {
+        margin-bottom: calc(-1 * max(0px, (var(--byz-music-sign-line-height) * 1em - 1lh) / 2));
+      }
+
+      .${this.config.classMusicSignGlyphs} {
         display: inline-block;
-        width: 0;
+        position: relative;
+        top: calc(${roundEm(getMusicSignBaselineOffset(fontFamily))} * var(--byz-neume-font-size));
+        line-height: 0;
       }`;
   }
 

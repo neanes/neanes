@@ -1423,11 +1423,11 @@ defineExpose({
 }
 
 /* A scrollable box cuts off what is above its first line, and scrolls to what is
-   below its last. Make room there for the signs of an initial martyria. The
-   element CKEditor adds while a widget is selected is not a line. */
+   below its last. Make room there for the signs of an initial martyria, a
+   martyria or a tempo. The element CKEditor adds while a widget is selected is not a line. */
 .rich-text-editor.scrollable > :deep(:first-child),
 .rich-text-measurement-scrollable > .center > :deep(:first-child) {
-  --mode-key-ink-above: 1;
+  --sign-ink-above: 1;
 }
 
 .rich-text-editor.scrollable
@@ -1435,14 +1435,14 @@ defineExpose({
 .rich-text-measurement-scrollable
   > .center
   > :deep(:nth-last-child(1 of :not(.ck-fake-selection-container))) {
-  --mode-key-ink-below: 1;
+  --sign-ink-below: 1;
 }
 
-/* An inline box is placed by its bottom edge, so the line height of an initial
-   martyria must not push the last baseline up from the lyrics or the neumes. */
+/* An inline box is placed by its bottom edge, so the line height of a sign
+   must not push the last baseline up from the lyrics or the neumes. */
 .rich-text-editor:is(.inline-top, .inline-bottom)
   > :deep(:nth-last-child(1 of :not(.ck-fake-selection-container))) {
-  --mode-key-trim-below: 1;
+  --sign-trim-below: 1;
 }
 
 .rich-text-editor.inline-top {

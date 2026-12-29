@@ -28,7 +28,11 @@ describe('music sign data', () => {
   it.each<MusicSignData>([
     { kind: 'tempo', neume: TempoSign.Quick },
     { kind: 'tempo', neume: TempoSign.Slow, bpm: 72 },
+    { kind: 'tempo', neume: TempoSign.Slow, lineHeight: 'normal' },
+    { kind: 'tempo', neume: TempoSign.Slow, size: 'text' },
     { kind: 'martyria', auto: true },
+    { kind: 'martyria', auto: true, size: 24 },
+    { kind: 'martyria', auto: true, lineHeight: 2.6 },
     {
       kind: 'martyria',
       auto: false,
@@ -76,6 +80,8 @@ describe('music sign data', () => {
         auto: true,
         fthora: 'nonsense',
         bpm: -3,
+        lineHeight: 0,
+        size: 'large',
         constructor: 'x',
         tempo: TempoSign.QuickAbove,
       },
@@ -173,6 +179,14 @@ describe('music sign data', () => {
           resolved,
         ),
       ).toEqual({ kind: 'martyria', auto: true });
+    });
+
+    it('tells an empty line height from the default one', () => {
+      const sign = { kind: 'tempo', neume: TempoSign.Quick } as const;
+      const empty = changeMusicSign(sign, { lineHeight: 'normal' }, null);
+
+      expect(empty).toEqual({ ...sign, lineHeight: 'normal' });
+      expect(changeMusicSign(empty, { lineHeight: null }, null)).toEqual(sign);
     });
 
     it('offers an invalid fthora for editing', () => {

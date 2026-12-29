@@ -4183,7 +4183,8 @@ export class LayoutService {
     return pageSetup.neumeDefaultFontCss;
   }
 
-  private static getInlineSpacing(pageSetup: PageSetup) {
+  /** The usual space between neighboring signs in the score. */
+  public static getInlineSpacing(pageSetup: PageSetup) {
     return (
       pageSetup.neumeDefaultFontSize *
         fontService.getStandardGlue(pageSetup.neumeDefaultFontFamily).width +
@@ -8917,6 +8918,16 @@ export class LayoutService {
     element.error ||= resolved === null;
     this.setMartyriaSpacing(element, pageSetup);
     return element;
+  }
+
+  /**
+   * The space on each side of a sign in rich text, in em of the sign. Two signs
+   * side by side are as far apart as a martyria and its own tempo.
+   */
+  public static getMusicSignMargin(pageSetup: PageSetup) {
+    return (
+      this.getInlineSpacing(pageSetup) / pageSetup.neumeDefaultFontSize / 2
+    );
   }
 
   /** The space between a martyria and the tempos and neume beside it. */

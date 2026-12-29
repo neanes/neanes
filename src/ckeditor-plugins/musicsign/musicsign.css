@@ -2,7 +2,6 @@
   display: inline-block;
   /* The sign inside sets the height, not the font of the text around it. */
   line-height: 0;
-  margin-inline: 0.15em;
   vertical-align: baseline;
 }
 

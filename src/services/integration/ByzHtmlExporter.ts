@@ -1590,7 +1590,6 @@ export class ByzHtmlExporter {
         --byz-music-sign-line-height: ${DEFAULT_MUSIC_SIGN_LINE_HEIGHT};
         display: inline-block;
         line-height: normal;
-        margin-inline: 0.15em;
         color: ${pageSetup.neumeDefaultColor};
         font-style: normal;
         font-weight: normal;
@@ -1613,6 +1612,7 @@ export class ByzHtmlExporter {
 
       .${this.config.classMusicSignGlyphs} {
         display: inline-block;
+        margin-inline: calc(${roundEm(LayoutService.getMusicSignMargin(pageSetup))} * var(--byz-neume-font-size));
         position: relative;
         top: calc(${roundEm(getMusicSignBaselineOffset(fontFamily))} * var(--byz-neume-font-size));
         line-height: 0;

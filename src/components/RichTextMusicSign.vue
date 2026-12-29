@@ -71,6 +71,7 @@ const glyphStyle = computed((): CSSProperties => {
         ? // The size whose capitals are as tall as those of the text around it.
           `${1 / capitalHeight}cap`
         : `${size}px`,
+    marginInline: `${LayoutService.getMusicSignMargin(pageSetup)}em`,
     top: `${getMusicSignBaselineOffset(fontFamily)}em`,
     WebkitTextStrokeWidth: `${
       (props.sign.kind === 'tempo'

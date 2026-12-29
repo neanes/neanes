@@ -262,6 +262,19 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  /**
+   * The line height below the font's descent, and the ink outside the line
+   * height. A rich text box can leave out the first and make room for the
+   * second (see embeddedMargins).
+   */
+  halfLeading: {
+    type: Number,
+    default: 0,
+  },
+  inkOverflow: {
+    type: Object as PropType<{ top: number; bottom: number }>,
+    default: () => ({ top: 0, bottom: 0 }),
+  },
 });
 
 type TextRun = Extract<ResolvedInitialMartyriaRun, { kind: 'text' }>;
@@ -339,6 +352,17 @@ onMounted(() => {
   updateRightAccessoryWidth();
 });
 
+// In rich text the browser aligns the baselines. The margins move the box around
+// the baseline, so that the line makes room for the line height and not for the
+// glyphs. The variables are 0 or 1, and TextBoxRich sets them.
+const embeddedMargins = computed(() => {
+  const { top, bottom } = props.inkOverflow;
+  return {
+    marginTop: `calc(${withZoom(flowOffset.value)} + var(--mode-key-ink-above, 0) * ${withZoom(top)})`,
+    marginBottom: `calc(${withZoom(-flowOffset.value)} + var(--mode-key-ink-below, 0) * ${withZoom(bottom)} - var(--mode-key-trim-below, 0) * ${withZoom(props.halfLeading)})`,
+  };
+});
+
 const style = computed(() => {
   return {
     // Rich text editors zoom their complete editing surface with a transform.
@@ -351,11 +375,7 @@ const style = computed(() => {
     textAlign: props.element.alignment,
     width: withZoom(props.element.width),
     height: withZoom(props.element.height),
-    // In rich text the browser aligns the baselines. The margins move the box
-    // around the baseline, so that the line makes room for the line height and
-    // not for the glyphs.
-    marginTop: props.embedded ? withZoom(flowOffset.value) : undefined,
-    marginBottom: props.embedded ? withZoom(-flowOffset.value) : undefined,
+    ...(props.embedded && embeddedMargins.value),
     webkitTextStrokeWidth: withZoom(props.element.computedStrokeWidth),
   } as StyleValue;
 });

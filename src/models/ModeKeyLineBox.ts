@@ -17,7 +17,13 @@ export function getModeKeyLineBox(
     lineHeight == null ? font.ascent + font.descent : lineHeight * fontSize;
   const baseline = (height + font.ascent - font.descent) / 2;
 
-  return { top: -baseline, bottom: height - baseline };
+  return {
+    top: -baseline,
+    bottom: height - baseline,
+    // The part of the line height below the font's descent. It is negative
+    // when the line height is less than the font's own.
+    halfLeading: height - baseline - font.descent,
+  };
 }
 
 /**

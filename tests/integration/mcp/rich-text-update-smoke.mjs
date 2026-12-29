@@ -33,6 +33,88 @@ async function clickAt(point, clickCount = 1) {
     });
   }
 }
+// Every character of the center must be clickable, and so must an empty side.
+async function checkPanelClicks(args, elementRef) {
+  const long = 'Words that fill the center panel. '.repeat(12).trim();
+  const row = `document.querySelector('.page .rich-text-box-multipanel-container')`;
+  for (const [name, left, center, right] of [
+    ['empty sides', '', long, ''],
+    ['a one-letter side', 'I', long, ''],
+    ['a line in the center', '', `${long}</p><hr><p>`, ''],
+    ['short center text', '', 'Center', ''],
+    ['an empty center', 'I', '', '12'],
+  ]) {
+    const { revision } = await call('get_document_properties', args);
+    await call('edit_elements', {
+      ...args,
+      expectedRevision: revision,
+      actions: [
+        {
+          action: 'update',
+          elementRef,
+          elementType: 'RichTextBox',
+          properties: {
+            contentLeft: paragraph(left),
+            contentCenter: paragraph(center),
+            contentRight: paragraph(right),
+          },
+        },
+      ],
+    });
+    const expectedEmpty = Object.entries({ left, center, right })
+      .filter(([, text]) => text === '')
+      .map(([side]) => `${side}-empty`);
+    await eventually(async () =>
+      assert.deepEqual(
+        await evaluate(
+          `[...${row}.classList].filter(name => name.endsWith('-empty'))`,
+        ),
+        expectedEmpty,
+        name,
+      ),
+    );
+    const { covered, points } = await evaluate(`(async () => {
+      const row = ${row};
+      row.scrollIntoView({ block: 'center' });
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const panels = Object.fromEntries(['left', 'center', 'right'].map(side => [side, row.querySelector(':scope > .' + side)]));
+      const hit = ({ x, y }) => document.elementFromPoint(x, y)?.closest('.rich-text-editor');
+      const middle = rect => ({ x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 });
+      const covered = [];
+      const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const panel = node.parentElement.closest('.rich-text-editor');
+        for (let index = 0; index < node.data.length; index++) {
+          const range = document.createRange();
+          range.setStart(node, index);
+          range.setEnd(node, index + 1);
+          const rect = range.getBoundingClientRect();
+          if (rect.width > 0 && node.data[index].trim() && hit(middle(rect)) !== panel) covered.push(node.data[index] + index);
+        }
+      }
+      return { covered, points: Object.fromEntries(Object.entries(panels).map(([side, panel]) => {
+        const rect = panel.getBoundingClientRect();
+        return [side, { ...middle(rect), width: rect.width }];
+      })) };
+    })()`);
+    assert.deepEqual(covered, [], `${name}: no panel may cover text`);
+    await send('Page.bringToFront');
+    for (const [side, { width, ...point }] of Object.entries(points)) {
+      assert.ok(width > 0, `${name}/${side}: the panel needs a click target`);
+      await clickAt(point);
+      await eventually(async () =>
+        assert.equal(
+          await evaluate(
+            `${row}.querySelector(':scope > .${side}').contains(document.activeElement)`,
+          ),
+          true,
+          `${name}/${side}: a click must focus the panel`,
+        ),
+      );
+    }
+    await evaluate('document.activeElement.blur()');
+  }
+}
 async function typeInReadyEditor(selector, expectedContent, text) {
   const editable = `document.querySelector(${JSON.stringify(selector)})`;
   await eventually(async () => {
@@ -276,6 +358,9 @@ try {
         assert.equal(state.revision, beforeTyping.revision);
         assert.equal(await historyLength(), beforeHistory);
       });
+    }
+    if (name === 'multipanel') {
+      await checkPanelClicks(args, ref);
     }
     if (name === 'scrollable') {
       const before = await content(field);

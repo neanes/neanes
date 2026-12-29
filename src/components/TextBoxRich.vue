@@ -11,10 +11,7 @@
       v-if="element.multipanel || measurementEditors"
       :class="
         element.multipanel
-          ? {
-              'rich-text-box-multipanel-container': true,
-              'center-empty': centerEmpty,
-            }
+          ? ['rich-text-box-multipanel-container', emptyPanels]
           : {
               'rich-text-measurement-single': true,
               'rich-text-measurement-scrollable':
@@ -856,7 +853,8 @@ const PANEL_GAP = 8;
 // decides how wide the center can be. CSS cannot give both sides the width of
 // the wider one.
 const sideWidth = ref(0);
-const centerEmpty = ref(false);
+// A class such as 'left-empty' for each panel without content.
+const emptyPanels = ref('');
 
 function updatePanelLayout() {
   const row = container.value?.querySelector<HTMLElement>(
@@ -868,16 +866,20 @@ function updatePanelLayout() {
   // Read the widths without wrapping. Nothing is painted in between.
   row.classList.add('measuring');
   const zoom = Number(getComputedStyle(row).getPropertyValue('--zoom')) || 1;
-  const [left, center, right] = ['left', 'center', 'right'].map(
+  const widths = multipanelSides.map(
     (side) =>
       row.querySelector(`:scope > .${side}`)!.getBoundingClientRect().width /
       zoom,
   );
   row.classList.remove('measuring');
+  const [left, , right] = widths;
   const widest = Math.max(left, right);
   // Round up, so rounding never wraps text that fits.
   sideWidth.value = widest < 0.01 ? 0 : Math.ceil(widest - 0.01) + PANEL_GAP;
-  centerEmpty.value = center < 0.01;
+  emptyPanels.value = multipanelSides
+    .filter((_side, index) => widths[index] < 0.01)
+    .map((side) => `${side}-empty`)
+    .join(' ');
 }
 
 function observePanelLayout(editor: InlineEditor) {
@@ -931,7 +933,7 @@ const multipanelSides: StaticRichTextPanelName[] = ['left', 'center', 'right'];
 if (staticRendering !== undefined) {
   ckContentFontSize.value = staticRendering.fontSize;
   sideWidth.value = staticRendering.sideWidth;
-  centerEmpty.value = staticRendering.centerEmpty;
+  emptyPanels.value = staticRendering.emptyPanels;
   editorsReady.resolve();
 }
 
@@ -960,7 +962,7 @@ function captureRendering(): StaticRichTextRendering {
   return {
     fontSize: ckContentFontSize.value,
     sideWidth: sideWidth.value,
-    centerEmpty: centerEmpty.value,
+    emptyPanels: emptyPanels.value,
     panels: props.element.multipanel
       ? {
           left: capturePanel(getEditorInstanceLeft()!),
@@ -1405,11 +1407,6 @@ defineExpose({
   transform: none;
 }
 
-.rich-text-box-multipanel-container.measuring > .rich-text-editor {
-  min-width: 0;
-  width: max-content;
-}
-
 .rich-text-editor.multipanel {
   outline: 1px dotted black;
   box-sizing: border-box;
@@ -1434,6 +1431,34 @@ defineExpose({
   z-index: 1;
 }
 
+/* A side with little text must not cover the center's text. */
+.rich-text-box-multipanel-container > :is(.left, .right) {
+  min-width: min(2.5rem, 100% - var(--panel-gap));
+}
+
+/* An empty side stays wide enough to click. It hangs outside the box where the
+   center leaves no room for it. */
+.rich-text-box-multipanel-container.left-empty > .left {
+  margin-left: min(0px, var(--side-room, 100%) - 2.5rem - var(--panel-gap));
+  min-width: 2.5rem;
+}
+
+.rich-text-box-multipanel-container.right-empty > .right {
+  margin-right: min(0px, var(--side-room, 100%) - 2.5rem - var(--panel-gap));
+  min-width: 2.5rem;
+}
+
+/* The sides are as wide as their content here, so 100% has no meaning. */
+.rich-text-box-multipanel-container.center-empty > :is(.left, .right) {
+  min-width: 2.5rem;
+}
+
+/* This comes after every min-width above. */
+.rich-text-box-multipanel-container.measuring > .rich-text-editor {
+  min-width: 0;
+  width: max-content;
+}
+
 /* The rules below use :where() so that the last one that matches wins. */
 
 /* With no center text, the sides can grow until they meet. */
@@ -1444,12 +1469,13 @@ defineExpose({
 }
 
 /* A line, table or image takes its width from its panel and has no useful
-   baseline. */
+   baseline. The center spans the box, which leaves the sides no room. */
 .rich-text-box-multipanel-container:where(
   :has(> .rich-text-editor :is(hr, table, img))
 ) {
   grid-template-columns: [center-start] 1fr 0 1fr [center-end];
   align-items: start;
+  --side-room: 0px;
 }
 
 /* Vue owns the wrapper classes. Keep the classes on CKEditor's editable

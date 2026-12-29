@@ -17,9 +17,10 @@ export interface StaticRichTextPanel {
 export interface StaticRichTextRendering {
   fontSize: string;
   // How the panels of a multipanel box share its width: the width of the wider
-  // side's text and its gap, or 0 with no side text.
+  // side's text and its gap, or 0 with no side text, and a class for each panel
+  // without content.
   sideWidth: number;
-  centerEmpty: boolean;
+  emptyPanels: string;
   panels: Partial<Record<StaticRichTextPanelName, StaticRichTextPanel>> & {
     center: StaticRichTextPanel;
   };

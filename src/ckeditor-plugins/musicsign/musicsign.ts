@@ -19,6 +19,10 @@ import {
   MUSIC_SIGN_DATA_ATTRIBUTE,
   serializeMusicSign,
 } from './musicsigndata';
+import {
+  UPDATE_MUSIC_SIGN_COMMAND,
+  UpdateMusicSignCommand,
+} from './updatemusicsigncommand';
 
 export const MUSIC_SIGN_ELEMENT = 'musicSign';
 export const MUSIC_SIGN_ATTRIBUTE = 'musicSignData';
@@ -35,6 +39,10 @@ export class MusicSign extends Plugin {
     this.draw(element),
   );
   private resolved: readonly (ResolvedMartyriaSign | null)[] = [];
+  private readonly updateCommand = new UpdateMusicSignCommand(
+    this.editor,
+    (element) => this.getResolved(element),
+  );
   // Each sign's place in the text, which is how layout names it.
   private indexes = new Map<ModelElement, number>();
 
@@ -110,6 +118,7 @@ export class MusicSign extends Plugin {
       INSERT_MUSIC_SIGN_COMMAND,
       new InsertMusicSignCommand(editor),
     );
+    editor.commands.add(UPDATE_MUSIC_SIGN_COMMAND, this.updateCommand);
 
     editor.model.document.on('change:data', () => {
       this.refresh();
@@ -135,11 +144,17 @@ export class MusicSign extends Plugin {
         .map((element, index) => [element, index]),
     );
     this.mounted.refresh();
+    this.updateCommand.refresh();
   }
 
   override destroy() {
     this.mounted.destroy();
     return super.destroy();
+  }
+
+  private getResolved(modelElement: ModelElement) {
+    const index = this.indexes.get(modelElement);
+    return index === undefined ? null : (this.resolved[index] ?? null);
   }
 
   private getSign(modelElement: ModelElement) {
@@ -150,12 +165,11 @@ export class MusicSign extends Plugin {
 
   private draw(modelElement: ModelElement) {
     const pageSetup = this.editor.config.get('musicSign')?.getPageSetup?.();
-    const index = this.indexes.get(modelElement);
     return pageSetup === undefined
       ? null
       : h(RichTextMusicSign, {
           sign: this.getSign(modelElement),
-          resolved: index === undefined ? null : this.resolved[index],
+          resolved: this.getResolved(modelElement),
           pageSetup,
         });
   }

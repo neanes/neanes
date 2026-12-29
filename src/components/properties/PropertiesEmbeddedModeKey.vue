@@ -44,48 +44,13 @@
       <FieldLabel for="properties-embedded-mode-key-tempo">{{
         $t(($) => $.toolbar.common.tempoSign, { ns: 'toolbar' })
       }}</FieldLabel>
-      <Select
-        :model-value="element.tempo ?? NO_TEMPO_VALUE"
-        @update:model-value="onTempoChanged"
+      <TempoSignSelect
+        id="properties-embedded-mode-key-tempo"
+        nullable
+        :model-value="element.tempo"
+        @update:model-value="update({ tempo: $event })"
         @update:open="emit('update:tempo-selector-open', $event)"
-      >
-        <SelectTrigger
-          id="properties-embedded-mode-key-tempo"
-          class="w-full"
-          @mousedown.prevent
-        >
-          <SelectValue>
-            <span class="flex items-center gap-2">
-              <NeumeIcon
-                v-if="selectedTempoOption != null"
-                :name="selectedTempoOption.icon"
-                size="1.25rem"
-              />
-              <span>{{ selectedTempoLabel }}</span>
-            </span>
-          </SelectValue>
-        </SelectTrigger>
-        <RichTextSelectContent @close-auto-focus.prevent>
-          <SelectItem :value="NO_TEMPO_VALUE">
-            {{ $t(($) => $.toolbar.common.none, { ns: 'toolbar' }) }}
-          </SelectItem>
-          <SelectItem
-            v-for="option in tempoOptions"
-            :key="option.value"
-            :value="option.value"
-            :text-value="
-              $t(getTempoSignLabelSelector(option.value), {
-                ns: 'model',
-              })
-            "
-          >
-            <NeumeIcon :name="option.icon" size="1.25rem" />
-            <span>
-              {{ $t(getTempoSignLabelSelector(option.value), { ns: 'model' }) }}
-            </span>
-          </SelectItem>
-        </RichTextSelectContent>
-      </Select>
+      />
     </Field>
 
     <Field orientation="horizontal">
@@ -118,33 +83,21 @@
 </template>
 
 <script setup lang="ts">
-import { useTranslation } from 'i18next-vue';
-import type { AcceptableValue } from 'reka-ui';
 import type { PropType } from 'vue';
-import { computed } from 'vue';
 
 import InputBpm from '@/components/InputBpm.vue';
-import NeumeIcon from '@/components/NeumeIcon.vue';
 import PaneSection from '@/components/pane/PaneSection.vue';
 import InitialMartyriaStyleFields from '@/components/properties/InitialMartyriaStyleFields.vue';
-import RichTextSelectContent from '@/components/RichTextSelectContent.vue';
+import TempoSignSelect from '@/components/properties/TempoSignSelect.vue';
 import { Button } from '@/components/ui/button';
 import { Field, FieldLabel } from '@/components/ui/field';
-import {
-  Select,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import type { ModeKeyElement } from '@/models/Element';
 import type { InitialMartyriaStyle } from '@/models/InitialMartyriaStyle';
-import { getTempoSignLabelSelector } from '@/models/NeumeI18nMappings';
-import { TempoSign } from '@/models/Neumes';
 import type { PageSetup } from '@/models/PageSetup';
 import type { ParagraphStyle } from '@/models/ParagraphStyle';
 
-const props = defineProps({
+defineProps({
   element: {
     type: Object as PropType<ModeKeyElement>,
     required: true,
@@ -177,45 +130,7 @@ const emit = defineEmits<{
   'update:tempo-selector-open': [value: boolean];
 }>();
 
-const tempoOptions = [
-  { value: TempoSign.VeryQuick, icon: 'agogi-poli-gorgi' },
-  { value: TempoSign.Quicker, icon: 'agogi-gorgoteri' },
-  { value: TempoSign.Quick, icon: 'agogi-gorgi' },
-  { value: TempoSign.Medium, icon: 'agogi-mesi' },
-  { value: TempoSign.Moderate, icon: 'agogi-metria' },
-  { value: TempoSign.Slow, icon: 'agogi-argi' },
-  { value: TempoSign.Slower, icon: 'agogi-argoteri' },
-  { value: TempoSign.VerySlow, icon: 'agogi-poli-argi' },
-];
-const NO_TEMPO_VALUE = '__none__';
-const { t } = useTranslation();
-
-const selectedTempoOption = computed(
-  () =>
-    tempoOptions.find((option) => option.value === props.element.tempo) ?? null,
-);
-const selectedTempoLabel = computed(() =>
-  selectedTempoOption.value == null
-    ? t(($) => $.toolbar.common.none, { ns: 'toolbar' })
-    : t(getTempoSignLabelSelector(selectedTempoOption.value.value), {
-        ns: 'model',
-      }),
-);
-
 function update(values: Partial<ModeKeyElement>) {
   emit('update', values);
-}
-
-function onTempoChanged(value: AcceptableValue) {
-  if (value === NO_TEMPO_VALUE) {
-    update({ tempo: null });
-    return;
-  }
-
-  const tempo = tempoOptions.find((option) => option.value === value)?.value;
-
-  if (tempo != null) {
-    update({ tempo });
-  }
 }
 </script>

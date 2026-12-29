@@ -10,7 +10,9 @@ import {
 import { Scale, ScaleNote } from '@/models/Scales';
 
 import {
+  changeMusicSign,
   createMartyriaElementFromSign,
+  createSelectedMartyria,
   createTempoElementFromSign,
   deserializeMusicSign,
   extractMusicSignsFromHtml,
@@ -112,5 +114,75 @@ describe('music sign data', () => {
     );
     expect(martyria.fthora).toBeNull();
     expect(martyria.alignRight).toBe(true);
+  });
+
+  describe('changes', () => {
+    const resolved = {
+      error: false,
+      note: Note.Ke,
+      scale: Scale.SoftChromatic,
+      rootSign: RootSign.Alpha,
+      fthora: null,
+      quantitativeNeumeFthora: null,
+    };
+
+    it('keeps the note and scale shown when Auto is turned off', () => {
+      const automatic = { kind: 'martyria', auto: true } as const;
+      const chosen = changeMusicSign(automatic, { auto: false }, resolved);
+
+      expect(chosen).toEqual({
+        kind: 'martyria',
+        auto: false,
+        note: Note.Ke,
+        scale: Scale.SoftChromatic,
+      });
+      expect(changeMusicSign(chosen, { auto: true }, resolved)).toEqual(
+        automatic,
+      );
+    });
+
+    it('changes the note of a chosen martyria and nothing else', () => {
+      expect(
+        changeMusicSign(
+          {
+            kind: 'martyria',
+            auto: false,
+            note: Note.Pa,
+            scale: Scale.Diatonic,
+            bpm: 90,
+          },
+          { note: Note.Ga },
+          resolved,
+        ),
+      ).toEqual({
+        kind: 'martyria',
+        auto: false,
+        note: Note.Ga,
+        scale: Scale.Diatonic,
+        bpm: 90,
+      });
+    });
+
+    it('clears fields and leaves out those a sign does not have', () => {
+      const fields = { fthora: null, quantitativeNeumeFthoraCarry: null };
+
+      expect(
+        changeMusicSign(
+          { kind: 'martyria', auto: true, fthora: Fthora.DiatonicPa_Top },
+          fields,
+          resolved,
+        ),
+      ).toEqual({ kind: 'martyria', auto: true });
+    });
+
+    it('offers an invalid fthora for editing', () => {
+      const martyria = createSelectedMartyria(
+        { kind: 'martyria', auto: true, fthora: Fthora.Zygos_Top },
+        resolved,
+      );
+
+      expect(martyria.note).toBe(Note.Ke);
+      expect(martyria.fthora).toBe(Fthora.Zygos_Top);
+    });
   });
 });

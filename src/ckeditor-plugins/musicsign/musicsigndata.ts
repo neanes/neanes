@@ -47,6 +47,10 @@ export interface MartyriaSignData {
 
 export type MusicSignData = TempoSignData | MartyriaSignData;
 
+type FieldChange<T> = { [K in keyof Omit<T, 'kind'>]?: T[K] | null };
+export type MusicSignChange = FieldChange<TempoSignData> &
+  FieldChange<MartyriaSignData>;
+
 const oneOf = (values: object) => {
   const allowed = new Set<unknown>(Object.values(values));
   return (value: unknown) => allowed.has(value);
@@ -109,6 +113,29 @@ function readMusicSign(source: Record<string, unknown>): MusicSignData | null {
   return null;
 }
 
+/**
+ * The sign with some fields changed, where null clears one. Turning Auto off
+ * keeps the note and scale the martyria shows; turning it on lets go of them.
+ */
+export function changeMusicSign(
+  sign: MusicSignData,
+  change: MusicSignChange,
+  resolved: ResolvedMartyriaSign | null,
+): MusicSignData {
+  const next: Record<string, unknown> = { ...sign, ...change };
+  if (sign.kind === 'martyria') {
+    if (next.auto === true) {
+      next.note = null;
+      next.scale = null;
+    } else if (sign.auto) {
+      const { note, scale } = createMartyriaElementFromSign(sign, resolved);
+      next.note = note;
+      next.scale = scale;
+    }
+  }
+  return readMusicSign(next)!;
+}
+
 export function serializeMusicSign(sign: MusicSignData) {
   return encodeURIComponent(
     JSON.stringify({ version: MUSIC_SIGN_DATA_VERSION, sign }),
@@ -163,4 +190,20 @@ export function createMartyriaElementFromSign(
     { alignRight: true },
     resolved,
   );
+}
+
+/**
+ * The martyria its toolbar and properties work on: the note and scale it shows,
+ * with the fthoras the user chose even where they are not valid.
+ */
+export function createSelectedMartyria(
+  sign: MartyriaSignData,
+  resolved: ResolvedMartyriaSign | null,
+) {
+  const { fthora, quantitativeNeumeFthora } =
+    createMartyriaElementFromSign(sign);
+  return Object.assign(createMartyriaElementFromSign(sign, resolved), {
+    fthora,
+    quantitativeNeumeFthora,
+  });
 }

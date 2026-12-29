@@ -22,7 +22,10 @@ export class InsertMusicSignCommand extends Command {
         ...Object.fromEntries(model.document.selection.getAttributes()),
         [MUSIC_SIGN_ATTRIBUTE]: serializeMusicSign(sign),
       });
-      model.insertObject(element, null, null, { setSelection: 'after' });
+      // A new martyria is selected, which opens its toolbar.
+      model.insertObject(element, null, null, {
+        setSelection: sign.kind === 'martyria' ? 'on' : 'after',
+      });
     });
     editing.view.focus();
   }

@@ -144,47 +144,11 @@ import { useResolvedInitialMartyriaStyle } from '@/composables/useResolvedInitia
 import type { ModeKeyElement } from '@/models/Element';
 import { TextBoxAlignment } from '@/models/Element';
 import type { InitialMartyriaStyle } from '@/models/InitialMartyriaStyle';
-import { TempoSign } from '@/models/Neumes';
 import type { PageSetup } from '@/models/PageSetup';
 import type { ParagraphStyle } from '@/models/ParagraphStyle';
 
-import type { ButtonWithMenuOption } from './ButtonWithMenu.types';
 import ButtonWithMenu from './ButtonWithMenu.vue';
-
-const tempoMenuOptions: ButtonWithMenuOption[] = [
-  {
-    neume: TempoSign.VeryQuick,
-    icon: 'agogi-poli-gorgi',
-  },
-  {
-    neume: TempoSign.Quicker,
-    icon: 'agogi-gorgoteri',
-  },
-  {
-    neume: TempoSign.Quick,
-    icon: 'agogi-gorgi',
-  },
-  {
-    neume: TempoSign.Medium,
-    icon: 'agogi-mesi',
-  },
-  {
-    neume: TempoSign.Moderate,
-    icon: 'agogi-metria',
-  },
-  {
-    neume: TempoSign.Slow,
-    icon: 'agogi-argi',
-  },
-  {
-    neume: TempoSign.Slower,
-    icon: 'agogi-argoteri',
-  },
-  {
-    neume: TempoSign.VerySlow,
-    icon: 'agogi-poli-argi',
-  },
-];
+import { tempoMenuOptions } from './tempoMenuOptions';
 
 const props = defineProps({
   element: {

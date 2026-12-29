@@ -4,11 +4,18 @@
     @update:open-sections="$emit('update:open-sections', $event)"
   >
     <template #legend>
-      {{
-        isEmbeddedModeKeySelected
-          ? $t(($) => $.menu.insert.initialMartyria, { ns: 'menu' })
-          : $t(($) => $.menu.insert.richTextBox, { ns: 'menu' })
-      }}
+      <template v-if="isEmbeddedModeKeySelected">{{
+        $t(($) => $.menu.insert.initialMartyria, { ns: 'menu' })
+      }}</template>
+      <template v-else-if="selectedMusicSign?.sign.kind === 'martyria'">{{
+        $t(($) => $.toolbar.main.martyria, { ns: 'toolbar' })
+      }}</template>
+      <template v-else-if="selectedMusicSign !== null">{{
+        $t(($) => $.toolbar.common.tempoSign, { ns: 'toolbar' })
+      }}</template>
+      <template v-else>{{
+        $t(($) => $.menu.insert.richTextBox, { ns: 'menu' })
+      }}</template>
     </template>
 
     <PropertiesRichTextStyle
@@ -31,7 +38,7 @@
     />
 
     <PaneSection
-      v-if="!isEmbeddedModeKeySelected"
+      v-if="!isObjectSelected"
       value="positioning"
       :title="$t(($) => $.toolbar.neume.positioning, { ns: 'toolbar' })"
     >
@@ -175,9 +182,91 @@
     </PaneSection>
 
     <PaneSection
-      v-if="!isEmbeddedModeKeySelected"
-      value="mode-change"
-      :title="$t(($) => $.toolbar.textbox.modeChange, { ns: 'toolbar' })"
+      v-if="!isObjectSelected && source === 'score'"
+      value="running-marker"
+      :title="$t(($) => $.toolbar.textbox.runningMarker, { ns: 'toolbar' })"
+    >
+      <Field>
+        <FieldLabel for="properties-rich-text-box-running-marker-role">{{
+          $t(($) => $.toolbar.textbox.runningMarkerRole, {
+            ns: 'toolbar',
+          })
+        }}</FieldLabel>
+        <Select
+          :model-value="element.runningMarkerRole ?? RUNNING_MARKER_NONE_VALUE"
+          @update:model-value="onRunningMarkerRoleChanged"
+        >
+          <SelectTrigger id="properties-rich-text-box-running-marker-role">
+            <SelectValue />
+          </SelectTrigger>
+          <RichTextSelectContent>
+            <SelectGroup>
+              <SelectItem :value="RUNNING_MARKER_NONE_VALUE">
+                {{ $t(($) => $.toolbar.common.none, { ns: 'toolbar' }) }}
+              </SelectItem>
+              <SelectItem value="chapter">
+                {{
+                  $t(($) => $.toolbar.textbox.runningMarkerChapter, {
+                    ns: 'toolbar',
+                  })
+                }}
+              </SelectItem>
+              <SelectItem value="section">
+                {{
+                  $t(($) => $.toolbar.textbox.runningMarkerSection, {
+                    ns: 'toolbar',
+                  })
+                }}
+              </SelectItem>
+            </SelectGroup>
+          </RichTextSelectContent>
+        </Select>
+      </Field>
+
+      <Field>
+        <FieldLabel for="properties-rich-text-box-running-marker-text">{{
+          $t(($) => $.toolbar.textbox.runningMarkerText, {
+            ns: 'toolbar',
+          })
+        }}</FieldLabel>
+        <Input
+          id="properties-rich-text-box-running-marker-text"
+          :model-value="element.runningMarkerText ?? ''"
+          :placeholder="
+            $t(($) => $.toolbar.textbox.runningMarkerTextPlaceholder, {
+              ns: 'toolbar',
+            })
+          "
+          @update:model-value="onRunningMarkerTextChanged"
+        />
+      </Field>
+    </PaneSection>
+
+    <PaneSection
+      v-if="!isObjectSelected && !footnoteBody && !element.multipanel"
+      value="scrollable"
+      :title="$t(($) => $.toolbar.textbox.scrollable, { ns: 'toolbar' })"
+    >
+      <Field orientation="horizontal">
+        <Switch
+          id="properties-rich-text-box-scrollable"
+          :model-value="element.scrollable"
+          @update:model-value="updateBooleanProperty('scrollable', $event)"
+        />
+        <FieldLabel for="properties-rich-text-box-scrollable">{{
+          $t(($) => $.toolbar.textbox.scrollable, { ns: 'toolbar' })
+        }}</FieldLabel>
+      </Field>
+    </PaneSection>
+
+    <PaneSection
+      v-if="!isObjectSelected"
+      :value="modeChangeInUse ? 'mode-change' : 'advanced'"
+      :title="
+        modeChangeInUse
+          ? $t(($) => $.toolbar.textbox.modeChange, { ns: 'toolbar' })
+          : $t(($) => $.toolbar.textbox.advanced, { ns: 'toolbar' })
+      "
     >
       <Field orientation="horizontal">
         <Switch
@@ -322,84 +411,6 @@
         </Field>
       </template>
     </PaneSection>
-
-    <PaneSection
-      v-if="!isEmbeddedModeKeySelected && source === 'score'"
-      value="running-marker"
-      :title="$t(($) => $.toolbar.textbox.runningMarker, { ns: 'toolbar' })"
-    >
-      <Field>
-        <FieldLabel for="properties-rich-text-box-running-marker-role">{{
-          $t(($) => $.toolbar.textbox.runningMarkerRole, {
-            ns: 'toolbar',
-          })
-        }}</FieldLabel>
-        <Select
-          :model-value="element.runningMarkerRole ?? RUNNING_MARKER_NONE_VALUE"
-          @update:model-value="onRunningMarkerRoleChanged"
-        >
-          <SelectTrigger id="properties-rich-text-box-running-marker-role">
-            <SelectValue />
-          </SelectTrigger>
-          <RichTextSelectContent>
-            <SelectGroup>
-              <SelectItem :value="RUNNING_MARKER_NONE_VALUE">
-                {{ $t(($) => $.toolbar.common.none, { ns: 'toolbar' }) }}
-              </SelectItem>
-              <SelectItem value="chapter">
-                {{
-                  $t(($) => $.toolbar.textbox.runningMarkerChapter, {
-                    ns: 'toolbar',
-                  })
-                }}
-              </SelectItem>
-              <SelectItem value="section">
-                {{
-                  $t(($) => $.toolbar.textbox.runningMarkerSection, {
-                    ns: 'toolbar',
-                  })
-                }}
-              </SelectItem>
-            </SelectGroup>
-          </RichTextSelectContent>
-        </Select>
-      </Field>
-
-      <Field>
-        <FieldLabel for="properties-rich-text-box-running-marker-text">{{
-          $t(($) => $.toolbar.textbox.runningMarkerText, {
-            ns: 'toolbar',
-          })
-        }}</FieldLabel>
-        <Input
-          id="properties-rich-text-box-running-marker-text"
-          :model-value="element.runningMarkerText ?? ''"
-          :placeholder="
-            $t(($) => $.toolbar.textbox.runningMarkerTextPlaceholder, {
-              ns: 'toolbar',
-            })
-          "
-          @update:model-value="onRunningMarkerTextChanged"
-        />
-      </Field>
-    </PaneSection>
-
-    <PaneSection
-      v-if="!isEmbeddedModeKeySelected && !footnoteBody && !element.multipanel"
-      value="scrollable"
-      :title="$t(($) => $.toolbar.textbox.scrollable, { ns: 'toolbar' })"
-    >
-      <Field orientation="horizontal">
-        <Switch
-          id="properties-rich-text-box-scrollable"
-          :model-value="element.scrollable"
-          @update:model-value="updateBooleanProperty('scrollable', $event)"
-        />
-        <FieldLabel for="properties-rich-text-box-scrollable">{{
-          $t(($) => $.toolbar.textbox.scrollable, { ns: 'toolbar' })
-        }}</FieldLabel>
-      </Field>
-    </PaneSection>
   </PaneAccordion>
 </template>
 
@@ -429,6 +440,7 @@ import {
   useActiveEditorForOwner,
   useEditorCommandObservableState,
 } from '@/composables/useRichTextEditorRegistry';
+import { useSelectedMusicSign } from '@/composables/useSelectedMusicSign';
 import type { ModeKeyElement, RichTextBoxElement } from '@/models/Element';
 import type { InitialMartyriaStyle } from '@/models/InitialMartyriaStyle';
 import {
@@ -529,6 +541,18 @@ const isEmbeddedModeKeySelected = computed(
     embeddedModeKeyState.isEnabled &&
     embeddedModeKeyState.properties.element != null,
 );
+
+const { selected: selectedMusicSign } = useSelectedMusicSign(
+  () => props.element,
+);
+const isObjectSelected = computed(
+  () => isEmbeddedModeKeySelected.value || selectedMusicSign.value !== null,
+);
+
+// Martyrias and tempos in the text take the place of the override, so it is
+// kept out of the way unless the box already uses it. Decided once per box, so
+// the section stays put while its switch is used.
+const modeChangeInUse = props.element.modeChange;
 
 function onOpenModeKeyDialog(editor: Editor, element: ModeKeyElement) {
   emit('open-mode-key-dialog', editor, element);

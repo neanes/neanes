@@ -60,3 +60,24 @@ export function locateWidgetsInHtml<T>(
   parser.end(html);
   return widgets;
 }
+
+/**
+ * Replaces each located widget with the markup `replace` returns, or leaves it
+ * as it is when `replace` returns null.
+ */
+export function replaceWidgetsInHtml<T extends { start: number; end: number }>(
+  html: string,
+  widgets: readonly T[],
+  replace: (widget: T, index: number) => string | null,
+) {
+  let result = '';
+  let position = 0;
+  widgets.forEach((widget, index) => {
+    const replacement = replace(widget, index);
+    if (replacement !== null) {
+      result += html.slice(position, widget.start) + replacement;
+      position = widget.end;
+    }
+  });
+  return result + html.slice(position);
+}

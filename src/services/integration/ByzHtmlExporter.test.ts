@@ -6,6 +6,10 @@ import {
   serializeModeKeyAttributes,
 } from '@/ckeditor-plugins/insertmodekey/modekeydata';
 import {
+  type MusicSignData,
+  musicSignHtml,
+} from '@/ckeditor-plugins/musicsign/musicsigndata';
+import {
   MartyriaElement,
   ModeKeyElement,
   NoteElement,
@@ -22,6 +26,7 @@ import {
   MeasureBar,
   MeasureNumber,
   ModeSign,
+  Note,
   QuantitativeNeume,
   TempoSign,
   TimeNeume,
@@ -32,8 +37,10 @@ import {
   createDefaultParagraphStyles,
   ParagraphStyle,
 } from '@/models/ParagraphStyle';
+import { Scale } from '@/models/Scales';
 import { Score } from '@/models/Score';
 import { fontCatalog } from '@/services/FontCatalog';
+import { LayoutService } from '@/services/LayoutService';
 import { setRichTextLanguage } from '@/utils/richTextLanguage';
 import { Unit } from '@/utils/Unit';
 
@@ -365,6 +372,79 @@ describe('ByzHtmlExporter', () => {
     );
     expect(html.match(/<x-mode-word-echos/gu)).toHaveLength(3);
     expect(html).not.toContain('data-neanes-mode-key=');
+  });
+
+  function exportSigns(
+    signs: MusicSignData[],
+    change: (box: RichTextBoxElement) => void = () => {},
+  ) {
+    const box = new RichTextBoxElement();
+    box.content = `<p>Verse ${signs.map(musicSignHtml).join(' ')} end</p>`;
+    change(box);
+    const pageSetup = new PageSetup();
+    LayoutService.calculateMartyriae([box], pageSetup);
+    return new ByzHtmlExporter().exportRichTextBox(box, pageSetup, 0);
+  }
+  const getTags = (html: string) => html.match(/<x-[a-z0-9-]+/gu);
+
+  it('exports the martyrias and tempos in rich text with the BYZHTML tags', () => {
+    const html = exportSigns([
+      { kind: 'martyria', auto: true },
+      { kind: 'tempo', neume: TempoSign.Quick },
+      {
+        kind: 'martyria',
+        auto: false,
+        note: Note.Ke,
+        scale: Scale.Diatonic,
+        fthora: Fthora.DiatonicKe_Top,
+        tempo: TempoSign.QuickAbove,
+      },
+    ]);
+
+    expect(getTags(html)).toEqual([
+      '<x-m',
+      '<x-m-pa',
+      '<x-m-alpha',
+      '<x-t6',
+      '<x-m',
+      '<x-m-ke',
+      '<x-m-alpha-aa',
+      '<x-f-d-ke',
+      '<x-t6-m',
+    ]);
+    expect(html).toMatch(/^<div[^>]*><p>Verse <span class="byz--music-sign"/);
+    expect(html).toContain('end</p>');
+    expect(html).not.toContain('byz--m-align-right');
+    expect(html).not.toContain('data-neanes-music-sign=');
+  });
+
+  it('exports what each panel shows', () => {
+    const auto = musicSignHtml({ kind: 'martyria', auto: true });
+    const html = exportSigns([], (box) => {
+      box.multipanel = true;
+      box.contentLeft = `<p>${auto} ${embeddedModeKeyHtml()}</p>`;
+      box.contentCenter = `<p>${musicSignHtml({ kind: 'martyria', auto: false, note: Note.Ke, scale: Scale.Diatonic })}</p>`;
+      box.contentRight = `<p>${auto}</p>`;
+    });
+
+    const [left, center, right] = html
+      .split('byz--text-box-multipanel-')
+      .slice(1);
+    expect(getTags(left)).toContain('<x-m-pa');
+    expect(getTags(left)).toContain('<x-mode-word-echos');
+    expect(getTags(center)).toContain('<x-m-ke');
+    expect(getTags(right)).toContain('<x-m-ke');
+  });
+
+  it('exports a question mark where a martyria has no note', () => {
+    const box = new RichTextBoxElement();
+    box.content = musicSignHtml({ kind: 'martyria', auto: true });
+    const html = new ByzHtmlExporter().exportRichTextBox(
+      box,
+      new PageSetup(),
+      0,
+    );
+    expect(html).toMatch(/<x-m>\?<\/x-m/);
   });
 
   it('exports standalone and embedded mode keys with the original Greek BYZHTML tags', () => {

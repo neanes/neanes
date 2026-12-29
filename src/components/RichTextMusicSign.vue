@@ -10,10 +10,7 @@
 import type { CSSProperties } from 'vue';
 import { computed } from 'vue';
 
-import {
-  createMartyriaElementFromSign,
-  type MusicSignData,
-} from '@/ckeditor-plugins/musicsign/musicsigndata';
+import type { MusicSignData } from '@/ckeditor-plugins/musicsign/musicsigndata';
 import NeumeBoxMartyria from '@/components/NeumeBoxMartyria.vue';
 import NeumeGlyph from '@/components/NeumeGlyph.vue';
 import type { ResolvedMartyriaSign } from '@/models/Element';
@@ -31,16 +28,15 @@ const props = defineProps<{
   pageSetup: PageSetup;
 }>();
 
-const martyria = computed(() => {
-  if (props.sign.kind === 'tempo') {
-    return null;
-  }
-  const element = createMartyriaElementFromSign(props.sign, props.resolved);
-  // Outside the music, such as in a header, there is no note to show.
-  element.error ||= props.resolved === null;
-  LayoutService.getMartyriaWidth(element, props.pageSetup);
-  return element;
-});
+const martyria = computed(() =>
+  props.sign.kind === 'tempo'
+    ? null
+    : LayoutService.createDrawnMusicSignMartyria(
+        props.sign,
+        props.resolved,
+        props.pageSetup,
+      ),
+);
 
 const style = computed((): CSSProperties => {
   const { pageSetup } = props;

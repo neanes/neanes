@@ -1,7 +1,10 @@
 import type { ModelElement } from 'ckeditor5';
 
 import { ModeKeyElement, TextBoxAlignment } from '@/models/Element';
-import { locateWidgetsInHtml } from '@/utils/richTextWidgets';
+import {
+  locateWidgetsInHtml,
+  replaceWidgetsInHtml,
+} from '@/utils/richTextWidgets';
 import { Unit } from '@/utils/Unit';
 
 const MODE_KEY_DATA_VERSION = 1;
@@ -284,15 +287,7 @@ export function replaceModeKeysInHtml(
   html: string,
   replace: (widget: LocatedModeKey) => string | null,
 ) {
-  let result = html;
-  for (const widget of locateModeKeysInHtml(html).reverse()) {
-    const replacement = replace(widget);
-    if (replacement !== null) {
-      result =
-        result.slice(0, widget.start) + replacement + result.slice(widget.end);
-    }
-  }
-  return result;
+  return replaceWidgetsInHtml(html, locateModeKeysInHtml(html), replace);
 }
 
 export function rewriteModeKeyAttributesInHtml(

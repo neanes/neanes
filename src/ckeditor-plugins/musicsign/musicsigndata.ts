@@ -11,7 +11,10 @@ import {
   TempoSign,
 } from '@/models/Neumes';
 import { Scale, ScaleNote } from '@/models/Scales';
-import { locateWidgetsInHtml } from '@/utils/richTextWidgets';
+import {
+  locateWidgetsInHtml,
+  replaceWidgetsInHtml,
+} from '@/utils/richTextWidgets';
 
 const MUSIC_SIGN_DATA_VERSION = 1;
 export const MUSIC_SIGN_CLASS = 'neanes-ck-music-sign';
@@ -159,12 +162,28 @@ export function musicSignHtml(sign: MusicSignData) {
   return `<span class="${MUSIC_SIGN_CLASS}" ${MUSIC_SIGN_DATA_ATTRIBUTE}="${serializeMusicSign(sign)}"></span>`;
 }
 
-export function extractMusicSignsFromHtml(html: string): MusicSignData[] {
+function locateMusicSignsInHtml(html: string) {
   return locateWidgetsInHtml(html, {
     className: MUSIC_SIGN_CLASS,
     dataAttribute: MUSIC_SIGN_DATA_ATTRIBUTE,
     deserialize: deserializeMusicSign,
-  }).map(({ data }) => data);
+  });
+}
+
+export function extractMusicSignsFromHtml(html: string): MusicSignData[] {
+  return locateMusicSignsInHtml(html).map(({ data }) => data);
+}
+
+/** `index` is the sign's place among the signs of the HTML. */
+export function replaceMusicSignsInHtml(
+  html: string,
+  replace: (sign: MusicSignData, index: number) => string,
+) {
+  return replaceWidgetsInHtml(
+    html,
+    locateMusicSignsInHtml(html),
+    ({ data }, index) => replace(data, index),
+  );
 }
 
 export function createTempoElementFromSign({ neume, bpm }: TempoSignData) {

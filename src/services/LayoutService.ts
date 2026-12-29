@@ -14,7 +14,10 @@ import {
   PARAGRAPH_START,
 } from 'tex-linebreak';
 
-import { createMartyriaElementFromSign } from '@/ckeditor-plugins/musicsign/musicsigndata';
+import {
+  createMartyriaElementFromSign,
+  type MartyriaSignData,
+} from '@/ckeditor-plugins/musicsign/musicsigndata';
 import type {
   DropCapElement,
   ImageBoxElement,
@@ -8918,12 +8921,24 @@ export class LayoutService {
     note.computedMeasureNumberRise = rise;
   }
 
-  public static getMartyriaWidth(
+  /** The martyria to draw for a sign in rich text, with its spacing. */
+  public static createDrawnMusicSignMartyria(
+    sign: MartyriaSignData,
+    resolved: ResolvedMartyriaSign | null,
+    pageSetup: PageSetup,
+  ) {
+    const element = createMartyriaElementFromSign(sign, resolved);
+    // Outside the music, such as in a header, there is no note to show.
+    element.error ||= resolved === null;
+    this.setMartyriaSpacing(element, pageSetup);
+    return element;
+  }
+
+  /** The space between a martyria and the tempos and neume beside it. */
+  private static setMartyriaSpacing(
     martyriaElement: MartyriaElement,
     pageSetup: PageSetup,
   ) {
-    martyriaElement.computedMeasureBarLeftAtLineStart = false;
-    martyriaElement.computedMeasureBarLeftAtLineEnd = false;
     // Match the visual spacing that the same martyria and quantitative neume
     // would receive as adjacent score elements.
     martyriaElement.quantitativeNeumeSpacing =
@@ -8941,6 +8956,15 @@ export class LayoutService {
     martyriaElement.computedTempoLeftOffsetX = martyriaElement.tempoLeft
       ? -this.getMartyriaTempoLeftSpacingDeficit(martyriaElement, pageSetup)
       : 0;
+  }
+
+  public static getMartyriaWidth(
+    martyriaElement: MartyriaElement,
+    pageSetup: PageSetup,
+  ) {
+    martyriaElement.computedMeasureBarLeftAtLineStart = false;
+    martyriaElement.computedMeasureBarLeftAtLineEnd = false;
+    this.setMartyriaSpacing(martyriaElement, pageSetup);
 
     martyriaElement.neumeWidth = this.getNeumeWidthFromCache(
       !martyriaElement.error ? martyriaElement.note : Note.Pa,

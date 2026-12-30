@@ -239,6 +239,21 @@ describe('music signs in rich text', () => {
     expect(lyrics({ kind: 'tempo', neume: TempoSign.Quick })).toBe('one two');
   });
 
+  // The height of a sign is not saved, so a change here moves the text and music
+  // of existing scores. HTML export uses the legacy fonts.
+  it.each([
+    ['Neanes', 0.877, 0.576],
+    ['NeanesRTL', 0.877, 0.576],
+    ['NeanesStathisSeries', 0.813, 0.547],
+    ['NeanesLegacy', 0.877, 0.576],
+    ['NeanesRTLLegacy', 0.877, 0.576],
+    ['NeanesStathisSeriesLegacy', 0.813, 0.547],
+  ])('keeps the height of a plain sign in %s', (font, above, below) => {
+    const room = getMusicSignRoom(font, null);
+    expect(room.above).toBeCloseTo(above, 3);
+    expect(room.below).toBeCloseTo(below, 3);
+  });
+
   it.each(['Neanes', 'NeanesStathisSeries', 'NeanesRTL'])(
     'takes the same room for every note in %s',
     (font) => {

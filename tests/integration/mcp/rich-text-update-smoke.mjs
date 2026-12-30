@@ -68,9 +68,11 @@ async function checkPanelPlacement(args, elementRef) {
         name,
       ),
     );
-    const { box, panels } = await evaluate(`(async () => {
+    // A small window cannot show both edges of the box, so scroll to one.
+    const measure = (inline) =>
+      evaluate(`(async () => {
       const row = ${row};
-      row.scrollIntoView({ block: 'center' });
+      row.scrollIntoView({ block: 'center', inline: '${inline}' });
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       const rect = node => {
         const { left, right, top, height } = node.getBoundingClientRect();
@@ -81,6 +83,7 @@ async function checkPanelPlacement(args, elementRef) {
         panels: Object.fromEntries(['left', 'center', 'right'].map(side => [side, rect(row.querySelector(':scope > .' + side))])),
       };
     })()`);
+    const { box, panels } = await measure('start');
     const near = (actual, expected, message) =>
       assert.ok(Math.abs(actual - expected) < 1, `${name}: ${message}`);
     near(panels.left.left, box.left, 'the left panel starts at the edge');
@@ -89,8 +92,19 @@ async function checkPanelPlacement(args, elementRef) {
     near(panels.right.right, box.right, 'the right panel ends at the edge');
     await send('Page.bringToFront');
     for (const side of ['left', 'right']) {
+      const { box, panels } = await measure(side === 'left' ? 'start' : 'end');
       const { y } = panels[side];
       const x = side === 'left' ? box.left + 5 : box.right - 5;
+      // A macOS overlay scrollbar covers the edge until it fades.
+      await eventually(async () =>
+        assert.equal(
+          await evaluate(
+            `${row}.contains(document.elementFromPoint(${x}, ${y}))`,
+          ),
+          true,
+          `${name}/${side}: the click must land in the box`,
+        ),
+      );
       await clickAt({ x, y });
       await eventually(async () =>
         assert.equal(

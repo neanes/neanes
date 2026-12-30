@@ -40,11 +40,7 @@
           "
           rich-text-portal
           @update:model-value="onParagraphStyleChanged"
-          @update:open="
-            $event
-              ? beginSelectionGuard(element)
-              : endSelectionGuard(element, { refocus: true })
-          "
+          @update:open="onGuardedOpenChanged"
         />
       </Field>
 
@@ -78,11 +74,7 @@
           :disabled="!isCommandEnabled('fontFamily')"
           rich-text-portal
           @update:model-value="onFontFamilyChanged"
-          @update:open="
-            $event
-              ? beginSelectionGuard(element)
-              : endSelectionGuard(element, { refocus: true })
-          "
+          @update:open="onGuardedOpenChanged"
         />
       </Field>
 
@@ -107,11 +99,7 @@
           :disabled="fontStyleDisabled"
           rich-text-portal
           @update:model-value="onFontStyleChanged"
-          @update:open="
-            $event
-              ? beginSelectionGuard(element)
-              : endSelectionGuard(element, { refocus: true })
-          "
+          @update:open="onGuardedOpenChanged"
         />
       </Field>
 
@@ -154,8 +142,8 @@
             :placeholder="fontSizePlaceholder"
             :default-value="resolvedActiveParagraphStyle.fontSize"
             @update:model-value="onFontSizeChanged"
-            @focus-within="beginSelectionGuard(element)"
-            @blur-within="endSelectionGuard(element, { refocus: false })"
+            @focus-within="beginSelectionGuard()"
+            @blur-within="endSelectionGuard({ refocus: false })"
           />
           <ParagraphStyleClearButton
             :disabled="!isCommandEnabled('fontSize') || fontSizeValue == null"
@@ -175,11 +163,7 @@
             :disabled="!isCommandEnabled('fontColor')"
             rich-text-portal
             @update:model-value="onFontColorChanged"
-            @update:open="
-              $event
-                ? beginSelectionGuard(element)
-                : endSelectionGuard(element, { refocus: true })
-            "
+            @update:open="onGuardedOpenChanged"
           />
           <ParagraphStyleClearButton
             :disabled="
@@ -271,11 +255,7 @@
           :model-value="languageSelectValue"
           :disabled="!isCommandEnabled('textPartLanguage')"
           @update:model-value="onLanguageChanged"
-          @update:open="
-            $event
-              ? beginSelectionGuard(element)
-              : endSelectionGuard(element, { refocus: true })
-          "
+          @update:open="onGuardedOpenChanged"
         >
           <SelectTrigger :id="`${idPrefix}-language`" class="w-full">
             <SelectValue
@@ -383,9 +363,9 @@
       :initial-martyria-styles="initialMartyriaStyles"
       :default-initial-martyria-style-id="defaultInitialMartyriaStyleId"
       @update="updateModeKeyAttributes"
-      @update:style-selector-open="onNeumeControlOpenChanged"
-      @update:color-picker-open="onNeumeControlOpenChanged"
-      @update:tempo-selector-open="onNeumeControlOpenChanged"
+      @update:style-selector-open="onGuardedOpenChanged"
+      @update:color-picker-open="onGuardedOpenChanged"
+      @update:tempo-selector-open="onGuardedOpenChanged"
       @open-selector="openModeKeySelector"
       @open-style-dialog="emit('open-initial-martyria-style-dialog')"
     />
@@ -639,7 +619,7 @@
           history-key="richTextNeumeColorPicker_presetColors"
           rich-text-portal
           @update:model-value="updateNeumeAttributes({ color: $event })"
-          @update:open="onNeumeControlOpenChanged"
+          @update:open="onGuardedOpenChanged"
         />
       </Field>
     </PaneSection>
@@ -694,8 +674,7 @@ import {
 } from '@/composables/useRichTextEditorRegistry';
 import {
   attachFocusZone,
-  beginSelectionGuard,
-  endSelectionGuard,
+  useSelectionGuard,
 } from '@/composables/useRichTextSelectionGuard';
 import {
   PARAGRAPH_STYLE_MIXED_VALUE,
@@ -823,19 +802,13 @@ function openModeKeySelector() {
   }
 }
 
-function onNeumeControlOpenChanged(isOpen: boolean) {
-  if (isOpen) {
-    beginSelectionGuard(props.element);
-  } else {
-    endSelectionGuard(props.element, { refocus: true });
-  }
-}
-
 // Keep the editor logically focused while focus is in this panel or the shared
 // dropdown portal, and show the selection marker while a styling control is
 // engaged. Apart from the color picker, neume-attribute controls rely on the
 // focus zone alone (no marker).
 const panelRoot = ref<HTMLElement | null>(null);
+const { beginSelectionGuard, endSelectionGuard, onGuardedOpenChanged } =
+  useSelectionGuard(() => props.element);
 attachFocusZone(() => props.element, panelRoot);
 
 const richTextLanguageFallbackNames: Record<string, string> = {

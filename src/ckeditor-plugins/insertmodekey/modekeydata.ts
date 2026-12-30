@@ -1,6 +1,7 @@
 import type { ModelElement } from 'ckeditor5';
 
 import { ModeKeyElement, TextBoxAlignment } from '@/models/Element';
+import { normalizeModeKeyContent } from '@/models/ModeKeyContent';
 import {
   locateWidgetsInHtml,
   replaceWidgetsInHtml,
@@ -42,6 +43,8 @@ export const MODE_KEY_MODEL_ATTRIBUTES = [
   'initialMartyriaStyleId',
   'ignoreAttractions',
   'permanentEnharmonicZo',
+  // ModeKeyElement.content, the line with the text added to it.
+  'modeKeyContent',
 ] as const;
 
 // Null clears an attribute, so the font's own line height needs a value.
@@ -90,6 +93,7 @@ export function getModeKeyModelAttributes(
     initialMartyriaStyleId: element.initialMartyriaStyleId,
     ignoreAttractions: element.ignoreAttractions,
     permanentEnharmonicZo: element.permanentEnharmonicZo,
+    modeKeyContent: element.content,
   });
 }
 
@@ -101,11 +105,12 @@ function getLineHeightAttribute(lineHeight: ModeKeyElement['lineHeight']) {
 export function getModeKeyAttributeChanges(
   values: Partial<ModeKeyElement>,
 ): ModeKeyModelAttributes {
-  const { color, lineHeight, ...attributes } = values;
+  const { color, content, lineHeight, ...attributes } = values;
 
   return {
     ...attributes,
     ...('color' in values && { fontColor: color }),
+    ...('content' in values && { modeKeyContent: content }),
     ...('lineHeight' in values && {
       lineHeight: getLineHeightAttribute(lineHeight),
     }),
@@ -196,6 +201,8 @@ export function createModeKeyElementFromAttributes(
       }
     } else if (key === 'fontColor') {
       element.color = typeof value === 'string' ? value : null;
+    } else if (key === 'modeKeyContent') {
+      element.content = normalizeModeKeyContent(value);
     } else {
       Object.assign(element, { [key]: value });
     }
@@ -343,7 +350,12 @@ function sanitizeAttributes(
   for (const key of MODE_KEY_MODEL_ATTRIBUTES) {
     const value = attributes[key];
 
-    if (
+    if (key === 'modeKeyContent') {
+      const content = normalizeModeKeyContent(value);
+      if (content !== null) {
+        sanitized[key] = content;
+      }
+    } else if (
       value == null ||
       typeof value === 'string' ||
       typeof value === 'number' ||

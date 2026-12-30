@@ -121,7 +121,13 @@
         </div>
         <p v-if="isTooWide" role="status" class="text-destructive">
           {{
-            $t(($) => $.dialog.initialMartyriaText.tooWide, { ns: 'dialog' })
+            textBoxWidth == null
+              ? $t(($) => $.dialog.initialMartyriaText.tooWide, {
+                  ns: 'dialog',
+                })
+              : $t(($) => $.dialog.initialMartyriaText.tooWideInTextBox, {
+                  ns: 'dialog',
+                })
           }}
         </p>
       </div>
@@ -264,8 +270,8 @@ import { getTextShapingCss } from '@/utils/initialMartyriaTextCss';
 import { preventRepeatedEscape } from '@/utils/preventRepeatedEscape';
 
 /**
- * Edits the line of a standalone mode key, where text can be added around its
- * generated parts. Nothing reaches the score before Update.
+ * Edits the line of a mode key, where text can be added around its generated
+ * parts. Nothing reaches the score before Update.
  */
 const props = defineProps<{
   element: ModeKeyElement;
@@ -274,6 +280,8 @@ const props = defineProps<{
   paragraphStyles: ParagraphStyle[];
   initialMartyriaStyles: InitialMartyriaStyle[];
   defaultInitialMartyriaStyleId: string;
+  /** The width of the text box a mode key is embedded in. */
+  textBoxWidth?: number;
 }>();
 
 const emit = defineEmits<{
@@ -483,7 +491,7 @@ function onContentChanged() {
   isTooWide.value = isModeKeyTooWide(
     LayoutService.layoutModeKey(copy, props.pageSetup, resolvedStyle.value),
     copy.alignment,
-    props.pageSetup.innerPageWidth,
+    props.textBoxWidth ?? props.pageSetup.innerPageWidth,
   );
 }
 

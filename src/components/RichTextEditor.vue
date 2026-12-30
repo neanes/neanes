@@ -23,13 +23,10 @@ import InsertModeKeyEditing, {
 } from '@/ckeditor-plugins/insertmodekey/insertmodekeyediting';
 import {
   createModeKeyElementFromModel,
-  extractModeKeyElementsFromHtml,
-  getModeKeyModelAttributes,
   MODE_KEY_CLASS,
 } from '@/ckeditor-plugins/insertmodekey/modekeydata';
 import { NEUME_ELEMENT } from '@/ckeditor-plugins/insertneume/insertneumeediting';
 import { MusicSign } from '@/ckeditor-plugins/musicsign/musicsign';
-import { extractMusicSignsFromHtml } from '@/ckeditor-plugins/musicsign/musicsigndata';
 import {
   registerEditor,
   unregisterEditor,
@@ -47,6 +44,7 @@ import {
   richTextFootnoteIds,
 } from '@/services/RichTextFootnotes';
 import { inferRichTextEditorDirection } from '@/utils/richTextLanguage';
+import { getMusicSignature } from '@/utils/richTextMusicSigns';
 
 defineOptions({
   inheritAttrs: false,
@@ -200,9 +198,9 @@ function onReady(editor: InlineEditor) {
   }
   if (footnotes !== null && editor.plugins.has(InsertModeKeyEditing)) {
     editor.plugins.get(InsertModeKeyEditing).clipboard = {
-      copy: (styleId) => footnotes.copyInitialMartyriaStyle(styleId),
-      paste: (styleId, payload) =>
-        footnotes.pasteInitialMartyriaStyle(props.owner, styleId, payload),
+      copy: (modeKey) => footnotes.copyModeKeyStyles(modeKey),
+      paste: (modeKey, payload) =>
+        footnotes.pasteModeKeyStyles(props.owner, modeKey, payload),
     };
   }
   if (props.footnotesEditable && footnotes?.supports(props.owner)) {
@@ -246,7 +244,7 @@ function onReady(editor: InlineEditor) {
   editorIsFocused = editor.ui.focusTracker.isFocused;
 
   refreshBaseDirection(editor);
-  let musicSignature = getMusicSignature(editor);
+  let musicSignature = getMusicSignature(editor.getData());
   editor.model.document.on('change:data', () => {
     refreshBaseDirection(editor);
 
@@ -254,7 +252,7 @@ function onReady(editor: InlineEditor) {
     // testing found no typing-performance issue. Do not replace this with
     // differ-only detection without a measured regression; comparing the full
     // signature reliably persists every change to a key or music sign.
-    const nextMusicSignature = getMusicSignature(editor);
+    const nextMusicSignature = getMusicSignature(editor.getData());
 
     if (nextMusicSignature !== musicSignature) {
       musicSignature = nextMusicSignature;
@@ -339,16 +337,6 @@ function onReady(editor: InlineEditor) {
   };
 
   emit('ready', editor);
-}
-
-function getMusicSignature(editor: InlineEditor) {
-  const html = editor.getData();
-  return JSON.stringify([
-    extractModeKeyElementsFromHtml(html).map((element) =>
-      getModeKeyModelAttributes(element),
-    ),
-    extractMusicSignsFromHtml(html),
-  ]);
 }
 
 function onDestroy(editor: InlineEditor) {

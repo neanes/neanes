@@ -644,7 +644,6 @@ export class ByzHtmlExporter {
 
       .${this.config.classModeKey} {
         position: relative;
-        font-size: var(--byz-neume-font-size);
         color: ${modeKeyStyle.color};
         -webkit-text-stroke-width: ${Unit.toPt(modeKeyStyle.strokeWidth)}pt;
       }
@@ -656,7 +655,7 @@ export class ByzHtmlExporter {
 
       .${this.config.classModeKeyAmbitus} {
         position: relative;
-        top: -4px;
+        top: -0.15em;
       }
 
       .${this.config.classModeKeyAmbitusText} {
@@ -666,19 +665,19 @@ export class ByzHtmlExporter {
       .${this.config.classModeKeyAmbitusLow} {
         margin-right: 10px;
         position: relative;
-        top: -12px;
+        top: -0.45em;
       }
 
       .${this.config.classModeKeyAmbitusHigh} {
         margin-left: 2px;
         margin-right: 4px;
         position: relative;
-        top: -12px;
+        top: -0.45em;
       }
 
       .${this.config.classModeKey} .${this.config.classTempo} {
         position: relative;
-        top: -9pt;
+        top: -0.45em;
         margin-left: 8px;
       }
 
@@ -687,7 +686,7 @@ export class ByzHtmlExporter {
         right: 0;
       }
 
-      ${this.getMusicSignCss(pageSetup)}
+      ${this.getMusicSignCss()}
 
       .${this.config.classNeumeParagraph} {
         display: flex;
@@ -759,6 +758,7 @@ export class ByzHtmlExporter {
     martyriaStyles: InitialMartyriaStyles,
     startInsidePage: boolean = false,
   ) {
+    const textStyles = { pageSetup, paragraphStyles, martyriaStyles };
     let result = '';
 
     let insidePage = startInsidePage;
@@ -874,6 +874,7 @@ export class ByzHtmlExporter {
             richTextBox,
             pageSetup,
             insidePage ? indentation + 2 : indentation,
+            textStyles,
           );
 
           if (
@@ -893,7 +894,7 @@ export class ByzHtmlExporter {
           }
 
           result += this.exportModeKey(element as ModeKeyElement, indentation, {
-            textStyles: { pageSetup, paragraphStyles, martyriaStyles },
+            textStyles,
           });
           break;
         case ElementType.ImageBox:
@@ -1445,13 +1446,17 @@ export class ByzHtmlExporter {
     element: RichTextBoxElement,
     pageSetup: PageSetup,
     indentation: number,
+    textStyles?: ModeKeyTextStyles,
   ) {
     let className = this.config.classRichTextBox;
     let style = '';
     const exportContent = (contentKey: RichTextBoxContentKey) =>
       replaceMusicSignsInHtml(
         replaceModeKeysInHtml(element[contentKey], ({ element: modeKey }) =>
-          this.exportModeKey(modeKey, indentation, { embedded: true }),
+          this.exportModeKey(modeKey, indentation, {
+            embedded: true,
+            textStyles,
+          }),
         ),
         (sign, index) =>
           this.exportMusicSign(
@@ -1553,70 +1558,55 @@ export class ByzHtmlExporter {
     }
 
     const { size } = sign;
-    let styleAttribute = '';
-    if (size !== undefined) {
-      const { capitalHeight } = fontService.getMetrics(fontFamily);
-      const css =
-        size === 'text'
+    const { capitalHeight } = fontService.getMetrics(fontFamily);
+    const fontSize =
+      size === undefined
+        ? 'var(--byz-neume-font-size)'
+        : size === 'text'
           ? // The size whose capitals are as tall as those of the text around it.
             `${roundEm(1 / capitalHeight)}cap`
           : `${Unit.toPt(size)}pt`;
-      styleAttribute = ` style="--byz-music-sign-size: ${css};"`;
-    }
-
-    return `<span class="${this.config.classMusicSign}" dir="ltr"${styleAttribute}><span class="${this.config.classMusicSignGlyphs}">${inner}</span></span${lineBreak}>`;
-  }
-
-  private getMusicSignCss(pageSetup: PageSetup) {
-    // byzhtml draws the legacy neume fonts.
-    const fontFamily = getLegacyNeumeFontFamily(
-      pageSetup.neumeDefaultFontFamily,
-    );
     // The same for every sign, whatever is attached to it, as in the app.
     const { above, below } = getMusicSignRoom(fontFamily, null);
+    // getMusicSignCss can take away the room below.
+    const roomBelow = `var(--byz-music-sign-below, ${roundEm(below)}em)`;
 
-    // byzhtml sets the neume size on each glyph and again inside it, so a size
-    // relative to the text would apply twice. The registered property turns it
-    // into an absolute length first.
-    return `@property --byz-music-sign-size {
-        syntax: '<length>';
-        inherits: true;
-        initial-value: 0px;
-      }
+    // The styles are inline because Copy as HTML leaves out the style sheet.
+    const signStyle = [
+      'display: inline-block;',
+      `font-size: ${fontSize};`,
+      'line-height: 0;',
+      `color: ${pageSetup.neumeDefaultColor};`,
+      'font-style: normal;',
+      'font-weight: normal;',
+      'letter-spacing: normal;',
+      'text-indent: 0;',
+      'white-space: nowrap;',
+      '-webkit-text-stroke-width: 0;',
+    ].join(' ');
+    const roomStyle = [
+      'display: inline-block;',
+      `height: calc(${roundEm(above)}em + ${roomBelow});`,
+      `vertical-align: calc(-1 * ${roomBelow});`,
+    ].join(' ');
+    // byzhtml sets the neume size on each glyph and again inside it. At 1em
+    // both keep the size of the sign.
+    const glyphsStyle = [
+      '--byz-neume-font-size: 1em;',
+      'display: inline-block;',
+      `margin-inline: ${roundEm(LayoutService.getMusicSignMargin(pageSetup))}em;`,
+      'position: relative;',
+      `top: ${roundEm(getMusicSignBaselineOffset(fontFamily))}em;`,
+    ].join(' ');
 
-      .${this.config.classMusicSign} {
-        --byz-music-sign-size: ${Unit.toPt(pageSetup.neumeDefaultFontSize)}pt;
-        --byz-neume-font-size: var(--byz-music-sign-size);
-        display: inline-block;
-        line-height: 0;
-        color: ${pageSetup.neumeDefaultColor};
-        font-style: normal;
-        font-weight: normal;
-        letter-spacing: normal;
-        text-indent: 0;
-        white-space: nowrap;
-        -webkit-text-stroke-width: 0;
-      }
+    return `<span class="${this.config.classMusicSign}" dir="ltr" style="${signStyle}"><span style="${roomStyle}"></span><span class="${this.config.classMusicSignGlyphs}" style="${glyphsStyle}">${inner}</span></span${lineBreak}>`;
+  }
 
-      .${this.config.classMusicSign}::before {
-        content: '';
-        display: inline-block;
-        height: calc(${roundEm(above + below)} * var(--byz-neume-font-size));
-        vertical-align: calc(${roundEm(-below)} * var(--byz-neume-font-size));
-      }
-
-      /* An inline box is placed by its bottom edge, so the room below a sign must
-         not push the text up. */
-      .${this.config.classTextBoxInline} > * > :last-child .${this.config.classMusicSign}::before {
-        height: calc(${roundEm(above)} * var(--byz-neume-font-size));
-        vertical-align: baseline;
-      }
-
-      .${this.config.classMusicSignGlyphs} {
-        display: inline-block;
-        margin-inline: calc(${roundEm(LayoutService.getMusicSignMargin(pageSetup))} * var(--byz-neume-font-size));
-        position: relative;
-        top: calc(${roundEm(getMusicSignBaselineOffset(fontFamily))} * var(--byz-neume-font-size));
+  private getMusicSignCss() {
+    // An inline box is placed by its bottom edge, so the room below a sign must
+    // not push the text up. exportMusicSign has the rest of the styles.
+    return `.${this.config.classTextBoxInline} > * > :last-child .${this.config.classMusicSign} {
+        --byz-music-sign-below: 0em;
       }`;
   }
 
@@ -1627,22 +1617,16 @@ export class ByzHtmlExporter {
   private exportModeKeyLine(
     element: ModeKeyElement,
     content: readonly ModeKeyContentItem[],
-    { pageSetup, paragraphStyles, martyriaStyles }: ModeKeyTextStyles,
+    resolvedStyle: ResolvedInitialMartyriaStyle,
+    pageSetup: PageSetup,
     indentation: number,
   ) {
-    const resolvedStyle = resolveModeKeyInitialMartyriaStyle({
-      element,
-      paragraphStyles,
-      initialMartyriaStyles: martyriaStyles.initialMartyriaStyles,
-      defaultInitialMartyriaStyleId:
-        martyriaStyles.defaultInitialMartyriaStyleId,
-    });
     // The glyphs of the music font sit above the baseline of the text.
     const raise = getInitialMartyriaNeumeBaselineCorrection({
       initialMartyriaBaseline: fontService.getMetrics(
         getLegacyNeumeFontFamily(pageSetup.neumeDefaultFontFamily),
       ).initialMartyriaBaseline,
-      glyphFontSize: pageSetup.neumeDefaultFontSize,
+      glyphFontSize: 1,
     });
     const line = getPrintedModeKeyContent(
       orderModeKeyContent(
@@ -1683,7 +1667,8 @@ export class ByzHtmlExporter {
 
   /**
    * Neighboring texts of a mode key. Texts of one direction share an element,
-   * so that a change of formatting within a phrase does not reorder it.
+   * so that a change of formatting within a phrase does not reorder it. They
+   * are raised by `raise`, in ems of the glyphs.
    */
   private exportAddedText(
     items: readonly ModeKeyTextItem[],
@@ -1700,7 +1685,7 @@ export class ByzHtmlExporter {
           result += `</span${lineBreak}>`;
         }
         // The language of the text is not known, and it need not be Greek.
-        result += `<span lang="" dir="${direction}">`;
+        result += `<span lang="" dir="${direction}" style="position: relative; top: ${roundEm(-raise)}em;">`;
         currentDirection = direction;
       }
       const { appearance, underline } = resolveAddedTextAppearance(
@@ -1708,8 +1693,6 @@ export class ByzHtmlExporter {
         resolvedStyle,
       );
       const css = [
-        'position: relative;',
-        `top: ${-Unit.toPt(raise)}pt;`,
         'white-space: pre;',
         ...getInlineTextCss({
           ...appearance,
@@ -1773,14 +1756,24 @@ export class ByzHtmlExporter {
       textStyles,
     }: { embedded?: boolean; textStyles?: ModeKeyTextStyles } = {},
   ) {
+    const resolvedStyle =
+      textStyles &&
+      resolveModeKeyInitialMartyriaStyle({
+        element,
+        paragraphStyles: textStyles.paragraphStyles,
+        initialMartyriaStyles: textStyles.martyriaStyles.initialMartyriaStyles,
+        defaultInitialMartyriaStyleId:
+          textStyles.martyriaStyles.defaultInitialMartyriaStyleId,
+      });
     let inner =
-      element.content == null || textStyles == null
+      element.content == null || resolvedStyle == null
         ? this.exportModeKeyName(element, indentation + 2) +
           this.exportModeKeyNotes(element, indentation + 2)
         : this.exportModeKeyLine(
             element,
             element.content,
-            textStyles,
+            resolvedStyle,
+            textStyles!.pageSetup,
             indentation + 2,
           );
 
@@ -1847,6 +1840,22 @@ export class ByzHtmlExporter {
 
     if (element.strokeWidth != null) {
       style += `-webkit-text-stroke-width: ${Unit.toPt(element.strokeWidth)}pt;`;
+    }
+
+    if (resolvedStyle != null) {
+      // As in the app, the capitals of the glyphs are as tall as those of the
+      // text. The styles are inline because Copy as HTML leaves out the style
+      // sheet. byzhtml sets the neume size on each glyph and again inside it,
+      // and at 1em both keep the size.
+      const { fontFamily, fontStyle, fontSize } =
+        resolvedStyle.primaryAppearance;
+      const { cssFontFamily } = resolveFontStyle(fontFamily, fontStyle);
+      const { capitalHeight } = fontService.getMetrics(
+        getLegacyNeumeFontFamily(textStyles!.pageSetup.neumeDefaultFontFamily),
+      );
+      style += `font-family: ${getFontFamilyWithFallback(cssFontFamily).replaceAll('"', "'")};`;
+      style += `font-size: ${Unit.toPt(fontSize)}pt;`;
+      inner = `<span style="font-size: ${roundEm(1 / capitalHeight)}cap; --byz-neume-font-size: 1em;">${inner}</span>`;
     }
 
     const className = this.config.classModeKey;

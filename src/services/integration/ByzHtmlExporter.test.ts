@@ -394,11 +394,17 @@ describe('ByzHtmlExporter', () => {
       { kind: 'martyria', auto: true, size: 'text' },
     ]);
 
-    expect(html.match(/class="byz--music-sign"[^>]*/gu)).toEqual([
-      'class="byz--music-sign" dir="ltr"',
-      'class="byz--music-sign" dir="ltr" style="--byz-music-sign-size: 24pt;"',
-      'class="byz--music-sign" dir="ltr" style="--byz-music-sign-size: 2cap;"',
-    ]);
+    // Copy as HTML has no style sheet, so the size has to be inline.
+    expect(
+      [
+        ...html.matchAll(/class="byz--music-sign"[^>]* font-size: ([^;]+);/gu),
+      ].map(([, size]) => size),
+    ).toEqual(['var(--byz-neume-font-size)', '24pt', '2cap']);
+    expect(
+      html.match(
+        /class="byz--music-sign-glyphs" style="--byz-neume-font-size: 1em;[^"]* margin-inline: [\d.]+em;[^"]* top: -?[\d.]+em;"/gu,
+      ),
+    ).toHaveLength(3);
   });
 
   it('exports the martyrias and tempos in rich text with the BYZHTML tags', () => {
@@ -552,13 +558,78 @@ describe('ByzHtmlExporter', () => {
       '> end</span',
     ]);
     const styles = [
-      ...html.matchAll(/<span lang="" dir="ltr"><span style="([^"]*)"/g),
+      ...html.matchAll(/<span lang="" dir="ltr"[^>]*><span style="([^"]*)"/g),
     ];
     expect(styles[0][1]).toContain('font-weight: 700;');
     expect(styles[1][1]).toContain('font-size: 12pt; ');
     expect(styles[1][1]).toContain('color: #123456;');
     expect(styles[2][1]).toContain('font-size: 28pt; ');
   });
+
+  it('exports the text added to an embedded mode key around its Greek signature', () => {
+    const score = new Score();
+    const modeKey = ModeKeyElement.createFromTemplate(modeKeyTemplates[0]);
+    modeKey.content = [
+      { kind: 'modeName' },
+      { kind: 'text', text: ' (A & B) ', color: '#123456' },
+      { kind: 'modeSign' },
+      { kind: 'startingNote' },
+      { kind: 'text', text: ' end' },
+    ];
+    const box = new RichTextBoxElement();
+    box.content = `<p>Before ${embeddedModeKeyHtml(modeKey)} after</p>`;
+
+    const html = new ByzHtmlExporter().exportElements(
+      [box],
+      score.pageSetup,
+      score.paragraphStyles,
+      0,
+      score,
+    );
+
+    expect(html.match(/<x-[a-z-]+|>[^<>]*[a-zA-Z)][^<>]*<\/span/gu)).toEqual([
+      '<x-mode-word-echos',
+      '<x-mode-first',
+      '> (A &amp; B) </span',
+      '<x-mode-pa',
+      '> end</span',
+    ]);
+    expect(html).toContain('color: #123456');
+  });
+
+  it.each(['standalone', 'embedded'])(
+    'sizes the signature of a mode key with its text: %s',
+    (kind) => {
+      const score = new Score();
+      const modeKey = ModeKeyElement.createFromTemplate(modeKeyTemplates[0]);
+      modeKey.fontSize = Unit.fromPt(45);
+      modeKey.content = [
+        { kind: 'modeName' },
+        { kind: 'modeSign' },
+        { kind: 'startingNote' },
+        { kind: 'text', text: ' end' },
+      ];
+      const box = new RichTextBoxElement();
+      box.content = `<p>${embeddedModeKeyHtml(modeKey)}</p>`;
+
+      const html = new ByzHtmlExporter().exportElements(
+        [kind === 'embedded' ? box : modeKey],
+        score.pageSetup,
+        score.paragraphStyles,
+        0,
+        score,
+      );
+
+      // The glyphs take their size from the capitals of the 45pt text around
+      // them, and the text is raised in ems of the glyphs.
+      expect(html).toMatch(
+        /class="byz--mode-key"[^>]* style="[^"]*font-size: 45pt;"\s*><span style="font-size: 2cap; --byz-neume-font-size: 1em;"><x-/,
+      );
+      expect(html).toMatch(
+        /<span lang="" dir="ltr" style="position: relative; top: -[\d.]+em;"><span style="[^"]*font-size: 45pt;[^"]*"> end</,
+      );
+    },
+  );
 
   it('keeps the spaces and the direction of text across its formatting', () => {
     const psalm = '\u0627\u0644\u0645\u0632\u0645\u0648\u0631';

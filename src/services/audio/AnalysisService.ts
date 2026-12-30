@@ -31,7 +31,7 @@ import {
   ScaleNote,
 } from '@/models/Scales';
 import { getLastEmbeddedModeKey } from '@/utils/richTextModeKeys';
-import { getMusicSigns } from '@/utils/richTextMusicSigns';
+import { splitMusicSignsAtModeKey } from '@/utils/richTextMusicSigns';
 
 import { LayoutService } from '../LayoutService';
 
@@ -104,7 +104,8 @@ export class FthoraNode implements PitchNode {
   public physicalNote: ScaleNote = ScaleNote.Pa;
   public virtualNote: ScaleNote = ScaleNote.Pa;
   public scale: Scale = Scale.Diatonic;
-  public fthora: Fthora = Fthora.DiatonicPa_Top;
+  /** Null for the scale of a martyria with a chosen note. */
+  public fthora: Fthora | null = Fthora.DiatonicPa_Top;
   public chromaticFthoraNote: ScaleNote | null = null;
 }
 
@@ -1016,9 +1017,23 @@ export class AnalysisService {
     workspace: AnalysisWorkspace,
   ) {
     if (!martyriaElement.auto) {
+      const isChanged =
+        workspace.currentScale !== martyriaElement.scale ||
+        workspace.currentShift !== 0;
       workspace.currentNote = getNoteValue(martyriaElement.note);
       workspace.currentScale = martyriaElement.scale;
       workspace.currentShift = 0;
+
+      // Playback and MusicXML take a new scale from a node, not from the notes.
+      if (isChanged) {
+        const fthoraNode = new FthoraNode();
+        fthoraNode.elementIndex = martyriaElement.index;
+        fthoraNode.physicalNote = getScaleNoteFromValue(workspace.currentNote);
+        fthoraNode.virtualNote = fthoraNode.physicalNote;
+        fthoraNode.scale = workspace.currentScale;
+        fthoraNode.fthora = null;
+        workspace.nodes.push(fthoraNode);
+      }
     }
 
     if (martyriaElement.fthora) {
@@ -1060,11 +1075,13 @@ export class AnalysisService {
     }
   }
 
+  /** A mode key sets everything afresh, so the signs before it do nothing. */
   private static handleMusicSigns(
     richTextBox: Readonly<RichTextBoxElement>,
     workspace: AnalysisWorkspace,
   ) {
-    for (const { sign, resolved } of getMusicSigns(richTextBox)) {
+    for (const { sign, resolved } of splitMusicSignsAtModeKey(richTextBox)
+      .after) {
       if (sign.kind === 'tempo') {
         const tempo = createTempoElementFromSign(sign);
         tempo.index = richTextBox.index;

@@ -72,6 +72,7 @@
     "title": "Edit Teks Martyria Awal",
     "description": "Ketik sebelum, di antara, atau sesudah bagian yang diarsir. Bagian itu berasal dari modus dan tidak dapat diubah di sini.",
     "tooWide": "Teks ini tidak muat dalam satu baris dan akan terpotong.",
+    "tooWideInTextBox": "Teks ini lebih lebar daripada kotak teks dan akan melewati tepinya.",
     "clearAllText": "Hapus semua teks"
   },
   "initialMartyriaStyles": {

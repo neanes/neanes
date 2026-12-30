@@ -1,3 +1,7 @@
+import {
+  type ModeKeyModelAttributes,
+  rewriteModeKeyAttributesInHtml,
+} from '@/ckeditor-plugins/insertmodekey/modekeydata';
 import type {
   AlternateLineElement,
   AnnotationElement,
@@ -9,7 +13,10 @@ import type {
   TextBoxElement,
 } from '@/models/Element';
 import { ElementType, RICH_TEXT_BOX_CONTENT_KEYS } from '@/models/Element';
-import type { ModeKeyTextItem } from '@/models/ModeKeyContent';
+import type {
+  ModeKeyContentItem,
+  ModeKeyTextItem,
+} from '@/models/ModeKeyContent';
 import {
   BUILT_IN_PARAGRAPH_STYLE_IDS,
   getTextBoxParagraphStyleFallbackId,
@@ -62,6 +69,48 @@ export function planParagraphStyleReferenceRemap(
   return remaps;
 }
 
+/** The same array when no style changes. */
+function remapModeKeyContent(
+  content: ModeKeyContentItem[] | null,
+  resolvers: ParagraphStyleReferenceResolvers,
+) {
+  let isChanged = false;
+  const remapped = content?.map((item) => {
+    if (item.kind !== 'text' || item.paragraphStyleId == null) {
+      return item;
+    }
+    const styleId = resolvers.resolveStyleId(
+      item.paragraphStyleId,
+      NO_STYLE_ID,
+    );
+    if (styleId == null) {
+      return item;
+    }
+    isChanged = true;
+    const next: ModeKeyTextItem = { ...item, paragraphStyleId: styleId };
+    if (styleId === NO_STYLE_ID) {
+      delete next.paragraphStyleId;
+    }
+    return next;
+  });
+
+  return isChanged ? remapped! : content;
+}
+
+function remapEmbeddedModeKey(
+  attributes: ModeKeyModelAttributes,
+  resolvers: ParagraphStyleReferenceResolvers,
+) {
+  // Reading the attributes has already dropped content that is not valid.
+  const content = (attributes.modeKeyContent ?? null) as
+    ModeKeyContentItem[] | null;
+  const modeKeyContent = remapModeKeyContent(content, resolvers);
+
+  return modeKeyContent === content
+    ? attributes
+    : { ...attributes, modeKeyContent };
+}
+
 function collectRemaps(
   element: ScoreElement,
   resolvers: ParagraphStyleReferenceResolvers,
@@ -112,10 +161,13 @@ function collectRemaps(
       const newValues: Partial<RichTextBoxElement> = {};
 
       for (const contentKey of RICH_TEXT_BOX_CONTENT_KEYS) {
-        const html = rewriteRichTextParagraphStyleClasses(
-          richTextBox[contentKey],
-          (styleId) =>
-            resolvers.resolveRichTextStyleId(styleId, fallbackStyleId),
+        const html = rewriteModeKeyAttributesInHtml(
+          rewriteRichTextParagraphStyleClasses(
+            richTextBox[contentKey],
+            (styleId) =>
+              resolvers.resolveRichTextStyleId(styleId, fallbackStyleId),
+          ),
+          (attributes) => remapEmbeddedModeKey(attributes, resolvers),
         );
 
         if (html !== richTextBox[contentKey]) {
@@ -154,27 +206,9 @@ function collectRemaps(
     }
     case ElementType.ModeKey: {
       const modeKey = element as ModeKeyElement;
-      let isChanged = false;
-      const content = modeKey.content?.map((item) => {
-        if (item.kind !== 'text' || item.paragraphStyleId == null) {
-          return item;
-        }
-        const styleId = resolvers.resolveStyleId(
-          item.paragraphStyleId,
-          NO_STYLE_ID,
-        );
-        if (styleId == null) {
-          return item;
-        }
-        isChanged = true;
-        const next: ModeKeyTextItem = { ...item, paragraphStyleId: styleId };
-        if (styleId === NO_STYLE_ID) {
-          delete next.paragraphStyleId;
-        }
-        return next;
-      });
+      const content = remapModeKeyContent(modeKey.content, resolvers);
 
-      if (isChanged) {
+      if (content !== modeKey.content) {
         remaps.push({ target: modeKey, newValues: { content } });
       }
       break;

@@ -63,7 +63,8 @@ Fixtures:
 - `layout/fixtures/verify-layout.byzx`: drop caps, lyric paragraph-style and
   local overrides, Greek hyphen and underscore melismas across an explicit line
   break, and martyriae whose bars transfer at automatic breaks. The script also
-  runs an Arabic-lyrics variant with `melkiteRtl` enabled.
+  runs an Arabic-lyrics variant with `melkiteRtl` enabled, and a variant with
+  rich text headings that have a martyria on each side of an initial martyria.
 - Test files from `TestFileGenerator` (Gorgon, FthoraTop, FthoraBottom,
   Accidentals, Measures, Ison, Random, DropCaps), created through the
   Generate Test File menu channel.

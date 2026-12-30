@@ -65,6 +65,7 @@ export function readElementProperty(
             lineHeight: modeKey.lineHeight,
             color: modeKey.color,
             strokeWidth: modeKey.strokeWidth,
+            modeKeyLine: modeKey.content ?? undefined,
           }),
         ),
       );

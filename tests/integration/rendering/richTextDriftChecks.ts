@@ -56,6 +56,19 @@ const modeKeyHtml = (attributes: object = {}) =>
     }),
   )}"></span>`;
 
+// A key with text added before, between and after its parts.
+const addedTextModeKeyHtml = modeKeyHtml({
+  modeKeyContent: [
+    { kind: 'text', text: 'Grave ', fontStyle: 'Bold' },
+    { kind: 'modeName' },
+    { kind: 'text', text: ' (soft). ', color: '#0000ff', fontSize: 20 },
+    { kind: 'modeSign' },
+    { kind: 'text', text: ' ' },
+    { kind: 'startingNote' },
+    { kind: 'text', text: ' \u062d\u062c\u0627\u0632' },
+  ],
+});
+
 // The saved form of a martyria or tempo (see serializeMusicSign).
 const musicSign = (sign: Record<string, unknown>) =>
   `<span class="neanes-ck-music-sign" data-neanes-music-sign="${encodeURIComponent(
@@ -105,6 +118,7 @@ function driftScore(source: ScoreRenderSnapshot) {
         '<hr>' +
         `<p>Neumes inline: ${neumes.single} single, ${neumes.ison} ison, ${neumes.plagal} plagal, and a martyria at the end${neumes.martyria}</p>` +
         `<p>An embedded mode key: ${modeKeyHtml()}</p>` +
+        `<p>With added text: ${addedTextModeKeyHtml} after it</p>` +
         `<p>Tight, blank and tall ones: ${modeKeyHtml({ lineHeight: 1 })} ${modeKeyHtml({ lineHeight: 'normal' })}<br>${modeKeyHtml({ lineHeight: 3 })}</p>`,
     ),
     rich(
@@ -141,6 +155,16 @@ function driftScore(source: ScoreRenderSnapshot) {
       contentRight:
         '<p style="text-align:right;">Right panel</p><p style="text-align:right;">Two</p><p style="text-align:right;">Three</p>',
     }),
+    rich('', {
+      multipanel: true,
+      contentLeft: '<p>Added text</p>',
+      contentCenter: '<p></p>',
+      contentRight: `<p style="text-align:right;">${addedTextModeKeyHtml}</p>`,
+    }),
+    rich(
+      `<p dir="rtl">\u0627\u0644\u0645\u0632\u0645\u0648\u0631 ${addedTextModeKeyHtml}</p>`,
+      { languageCode: 'ar', textDirection: 'rtl' },
+    ),
     // Side panels on top of a center that wraps, and beside an empty one.
     rich('', {
       multipanel: true,

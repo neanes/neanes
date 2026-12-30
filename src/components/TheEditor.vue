@@ -178,6 +178,7 @@ import type {
   ElementOverlayDiagnostics,
 } from '@/models/LayoutDiagnostics';
 import type { MeasureDisplay } from '@/models/MeasureDisplay';
+import type { ModeKeyContentItem } from '@/models/ModeKeyContent';
 import { modeKeyTemplateFields, modeKeyTemplates } from '@/models/ModeKeys';
 import type { NeumeCombination } from '@/models/NeumeCommonCombinations';
 import { getNeumeCombinationEdgeBars } from '@/models/NeumeCommonCombinations';
@@ -661,7 +662,11 @@ const modeKeyDialogElement = computed(
 );
 const modeKeyTextDialogIsOpen = ref(false);
 // The key the dialog was opened for, whatever is selected later.
-const modeKeyTextDialogElement = shallowRef<ModeKeyElement | null>(null);
+const modeKeyTextDialogTarget = shallowRef<{
+  element: ModeKeyElement;
+  /** Set for a key embedded in rich text. */
+  richText?: { editor: Editor; textBoxWidth: number };
+} | null>(null);
 const modeKeyTextDialogHistory = shallowRef<HistoryState>({
   canUndo: false,
   canRedo: false,
@@ -3389,9 +3394,45 @@ function openModeKeyDialog() {
 }
 
 function openModeKeyTextDialog() {
-  modeKeyTextDialogElement.value = selectedElement.value as ModeKeyElement;
+  modeKeyTextDialogTarget.value = {
+    element: selectedElement.value as ModeKeyElement,
+  };
   modeKeyTextDialogIsOpen.value = true;
 }
+
+function openRichTextModeKeyTextDialog(
+  editor: Editor,
+  element: ModeKeyElement,
+) {
+  modeKeyTextDialogTarget.value = {
+    element,
+    // Every panel can be as wide as the box.
+    richText: { editor, textBoxWidth: selectedRichTextBoxElement.value!.width },
+  };
+  modeKeyTextDialogIsOpen.value = true;
+}
+
+function applyModeKeyText(content: ModeKeyContentItem[] | null) {
+  const { element, richText } = modeKeyTextDialogTarget.value!;
+  if (richText === undefined) {
+    updateModeKey(element, { content });
+  } else {
+    richText.editor.execute(UPDATE_MODE_KEY_ATTRIBUTES_COMMAND, { content });
+  }
+}
+
+watch(modeKeyTextDialogIsOpen, (isOpen) => {
+  if (isOpen) {
+    return;
+  }
+
+  const editor = modeKeyTextDialogTarget.value?.richText?.editor;
+  modeKeyTextDialogTarget.value = null;
+
+  if (editor !== undefined) {
+    nextTick(() => editor.editing.view.focus());
+  }
+});
 
 function openRichTextModeKeyInsertDialog(editor: Editor, fontSize: number) {
   const element = createDefaultModeKey(score.value.pageSetup);
@@ -10817,7 +10858,7 @@ function undoOrRedo(action: 'undo' | 'redo') {
   // The native menu stays available while a dialog is open, and then acts on
   // what is typed in the dialog.
   const editor = modeKeyTextDialogIsOpen.value
-    ? resolveActiveOrLastEditorForOwner(modeKeyTextDialogElement.value)
+    ? resolveActiveOrLastEditorForOwner(modeKeyTextDialogTarget.value?.element)
     : null;
   if (editor == null || document.activeElement instanceof HTMLInputElement) {
     document.execCommand(action);
@@ -12031,6 +12072,7 @@ function renderTabLabel(tab: Tab) {
             @update:tempo="updateTempo"
             @open-initial-martyria-style-dialog="openInitialMartyriaStyleDialog"
             @open-rich-text-mode-key-dialog="openRichTextModeKeyEditDialog"
+            @open-rich-text-mode-key-text-dialog="openRichTextModeKeyTextDialog"
             @open-paragraph-styles-dialog="openParagraphStylesDialog"
           />
         </template>
@@ -12565,16 +12607,17 @@ function renderTabLabel(tab: Tab) {
       "
     />
     <ModeKeyTextDialog
-      v-if="modeKeyTextDialogIsOpen && modeKeyTextDialogElement != null"
+      v-if="modeKeyTextDialogIsOpen && modeKeyTextDialogTarget != null"
       v-model:open="modeKeyTextDialogIsOpen"
-      :element="modeKeyTextDialogElement"
+      :element="modeKeyTextDialogTarget.element"
+      :text-box-width="modeKeyTextDialogTarget.richText?.textBoxWidth"
       :fonts="fonts"
       :page-setup="score.pageSetup"
       :paragraph-styles="score.paragraphStyles"
       :initial-martyria-styles="score.initialMartyriaStyles"
       :default-initial-martyria-style-id="score.defaultInitialMartyriaStyleId"
       @update:history="modeKeyTextDialogHistory = $event"
-      @update="updateModeKey(modeKeyTextDialogElement, { content: $event })"
+      @update="applyModeKeyText"
     />
     <SyllablePositioningDialog
       v-if="syllablePositioningDialogIsOpen"

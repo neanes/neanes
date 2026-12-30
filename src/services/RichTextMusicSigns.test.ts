@@ -24,6 +24,7 @@ import {
 import { PageSetup } from '@/models/PageSetup';
 import { Scale, ScaleNote } from '@/models/Scales';
 import { Score } from '@/models/Score';
+import { getMusicSignature } from '@/utils/richTextMusicSigns';
 
 import {
   AnalysisService,
@@ -206,6 +207,19 @@ describe('music signs in rich text', () => {
     expect(pitches(box(sign))).not.toEqual(plain);
     expect(pitches(box(sign))).toEqual(
       pitches(createMartyriaElementFromSign(sign)),
+    );
+  });
+
+  it('has another signature once a sign moves across a mode key', () => {
+    const sign = musicSignHtml(auto);
+    const key = modeKeyHtml(new ModeKeyElement());
+    const signature = getMusicSignature(`<p>One ${sign} two ${key}</p>`);
+    expect(getMusicSignature(`<p>One ${key} two ${sign}</p>`)).not.toBe(
+      signature,
+    );
+    // Editing only the text around them changes nothing.
+    expect(getMusicSignature(`<p>${sign} three</p><p>${key}</p>`)).toBe(
+      signature,
     );
   });
 

@@ -1,4 +1,7 @@
-import { locateModeKeysInHtml } from '@/ckeditor-plugins/insertmodekey/modekeydata';
+import {
+  getModeKeyModelAttributes,
+  locateModeKeysInHtml,
+} from '@/ckeditor-plugins/insertmodekey/modekeydata';
 import {
   locateMusicSignsInHtml,
   type MusicSignData,
@@ -23,28 +26,51 @@ export interface BoxMusicSign {
 /** What sets the music in a box: a sign, or an embedded mode key. */
 export type BoxMusicItem = BoxMusicSign | { modeKey: ModeKeyElement };
 
+/** The mode keys, martyrias and tempos of one panel, in text order. */
+function getHtmlMusic(
+  html: string,
+): ({ sign: MusicSignData } | { modeKey: ModeKeyElement })[] {
+  const signs = locateMusicSignsInHtml(html).map(({ data: sign, start }) => ({
+    start,
+    item: { sign },
+  }));
+  const modeKeys = locateModeKeysInHtml(html).map(({ element, start }) => ({
+    start,
+    item: { modeKey: element },
+  }));
+  return [...signs, ...modeKeys]
+    .sort((a, b) => a.start - b.start)
+    .map(({ item }) => item);
+}
+
+/**
+ * Changes whenever the music that the text sets does, which includes moving a
+ * sign to the other side of a mode key.
+ */
+export function getMusicSignature(html: string) {
+  return JSON.stringify(
+    getHtmlMusic(html).map((item) =>
+      'sign' in item ? item : getModeKeyModelAttributes(item.modeKey),
+    ),
+  );
+}
+
 /** The mode keys, martyrias and tempos of a box, in text order. */
 export function getBoxMusic(box: Readonly<RichTextBoxElement>): BoxMusicItem[] {
   return activeRichTextContentKeys(box).flatMap((contentKey) => {
-    const html = box[contentKey];
-    const signs = locateMusicSignsInHtml(html).map(
-      ({ data: sign, start }, index) => ({
-        start,
-        item: {
-          contentKey,
-          index,
-          sign,
-          resolved: box.resolvedMusicSigns[contentKey]?.[index] ?? null,
-        },
-      }),
-    );
-    const modeKeys = locateModeKeysInHtml(html).map(({ element, start }) => ({
-      start,
-      item: { modeKey: element },
-    }));
-    return [...signs, ...modeKeys]
-      .sort((a, b) => a.start - b.start)
-      .map(({ item }) => item);
+    let signCount = 0;
+    return getHtmlMusic(box[contentKey]).map((item) => {
+      if ('modeKey' in item) {
+        return item;
+      }
+      const index = signCount++;
+      return {
+        contentKey,
+        index,
+        sign: item.sign,
+        resolved: box.resolvedMusicSigns[contentKey]?.[index] ?? null,
+      };
+    });
   });
 }
 

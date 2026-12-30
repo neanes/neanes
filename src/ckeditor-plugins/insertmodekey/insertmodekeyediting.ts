@@ -3,6 +3,7 @@ import { ClipboardPipeline, Plugin, toWidget } from 'ckeditor5';
 import { h } from 'vue';
 
 import ModeKey from '@/components/ModeKey.vue';
+import type { ModeKeyElement } from '@/models/Element';
 import { resolveModeKeyInitialMartyriaStyle } from '@/models/InitialMartyriaResolver';
 import type { InitialMartyriaStyle } from '@/models/InitialMartyriaStyle';
 import { getModeKeyInkOverflow } from '@/models/ModeKeyLineBox';
@@ -12,8 +13,10 @@ import { LayoutService } from '@/services/LayoutService';
 
 import { MountedVueWidgets } from '../MountedVueWidgets';
 import {
+  createModeKeyElementFromAttributes,
   createModeKeyElementFromModel,
   deserializeModeKeyAttributes,
+  getModeKeyModelAttributes,
   MODE_KEY_CLASS,
   MODE_KEY_DATA_ATTRIBUTE,
   MODE_KEY_MODEL_ATTRIBUTES,
@@ -39,13 +42,13 @@ export type InsertModeKeyConfig = {
 
 export default class InsertModeKeyEditing extends Plugin {
   /**
-   * Resolves the initial martyria style a key names across scores: `copy`
-   * returns the payload for a custom style, `paste` the style the pasted key
-   * names in this score.
+   * Carries the styles a key names across scores: `copy` returns the payload
+   * for the custom ones, and `paste` makes the pasted key name the styles of
+   * this score.
    */
   public clipboard?: {
-    copy(styleId: string): string | null;
-    paste(styleId: string, payload: string | undefined): string | null;
+    copy(modeKey: ModeKeyElement): string | null;
+    paste(modeKey: ModeKeyElement, payload: string | undefined): void;
   };
   private readonly mountedModeKeys = new MountedVueWidgets((element) =>
     this.drawModeKey(element),
@@ -124,13 +127,15 @@ export default class InsertModeKeyEditing extends Plugin {
           if (!isModeKeyView(item)) {
             continue;
           }
-          const styleId = deserializeModeKeyAttributes(
+          const attributes = deserializeModeKeyAttributes(
             item.getAttribute(MODE_KEY_DATA_ATTRIBUTE),
-          )?.initialMartyriaStyleId;
+          );
           const payload =
-            typeof styleId === 'string'
-              ? this.clipboard?.copy(styleId)
-              : undefined;
+            attributes === null
+              ? undefined
+              : this.clipboard?.copy(
+                  createModeKeyElementFromAttributes(attributes),
+                );
           if (payload != null) {
             writer.setAttribute(
               MODE_KEY_STYLE_CLIPBOARD_ATTRIBUTE,
@@ -161,21 +166,16 @@ export default class InsertModeKeyEditing extends Plugin {
             const attributes = deserializeModeKeyAttributes(
               modeKey.getAttribute(MODE_KEY_DATA_ATTRIBUTE),
             );
-            const styleId = attributes?.initialMartyriaStyleId;
-            if (typeof styleId !== 'string') {
+            if (attributes === null) {
               continue;
             }
-            const pastedStyleId = clipboard.paste(styleId, payload);
-            if (pastedStyleId !== styleId) {
-              writer.setAttribute(
-                MODE_KEY_DATA_ATTRIBUTE,
-                serializeModeKeyAttributes({
-                  ...attributes,
-                  initialMartyriaStyleId: pastedStyleId,
-                }),
-                modeKey,
-              );
-            }
+            const element = createModeKeyElementFromAttributes(attributes);
+            clipboard.paste(element, payload);
+            writer.setAttribute(
+              MODE_KEY_DATA_ATTRIBUTE,
+              serializeModeKeyAttributes(getModeKeyModelAttributes(element)),
+              modeKey,
+            );
           }
         });
       });

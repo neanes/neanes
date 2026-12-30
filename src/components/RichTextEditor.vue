@@ -200,9 +200,9 @@ function onReady(editor: InlineEditor) {
   }
   if (footnotes !== null && editor.plugins.has(InsertModeKeyEditing)) {
     editor.plugins.get(InsertModeKeyEditing).clipboard = {
-      copy: (styleId) => footnotes.copyInitialMartyriaStyle(styleId),
-      paste: (styleId, payload) =>
-        footnotes.pasteInitialMartyriaStyle(props.owner, styleId, payload),
+      copy: (modeKey) => footnotes.copyModeKeyStyles(modeKey),
+      paste: (modeKey, payload) =>
+        footnotes.pasteModeKeyStyles(props.owner, modeKey, payload),
     };
   }
   if (props.footnotesEditable && footnotes?.supports(props.owner)) {

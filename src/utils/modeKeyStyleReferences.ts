@@ -29,6 +29,20 @@ export function getScoreModeKeyHosts(
   ];
 }
 
+/** The mode keys of an element: itself, or the ones in any of its panels. */
+export function getModeKeys(element: ScoreElement): ModeKeyElement[] {
+  if (element.elementType === ElementType.ModeKey) {
+    return [element as ModeKeyElement];
+  }
+  if (element.elementType === ElementType.RichTextBox) {
+    const richTextBox = element as RichTextBoxElement;
+    return RICH_TEXT_BOX_CONTENT_KEYS.flatMap((key) =>
+      extractModeKeyElementsFromHtml(richTextBox[key]),
+    );
+  }
+  return [];
+}
+
 /**
  * The style each mode key of an element names, or null for a key that
  * follows the score's default style.
@@ -36,18 +50,7 @@ export function getScoreModeKeyHosts(
 export function getModeKeyStyleReferences(
   element: ScoreElement,
 ): (string | null)[] {
-  if (element.elementType === ElementType.ModeKey) {
-    return [(element as ModeKeyElement).initialMartyriaStyleId];
-  }
-  if (element.elementType === ElementType.RichTextBox) {
-    const richTextBox = element as RichTextBoxElement;
-    return RICH_TEXT_BOX_CONTENT_KEYS.flatMap((key) =>
-      extractModeKeyElementsFromHtml(richTextBox[key]).map(
-        (modeKey) => modeKey.initialMartyriaStyleId,
-      ),
-    );
-  }
-  return [];
+  return getModeKeys(element).map((modeKey) => modeKey.initialMartyriaStyleId);
 }
 
 /**

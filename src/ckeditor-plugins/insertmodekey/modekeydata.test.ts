@@ -63,6 +63,51 @@ describe('embedded mode key data', () => {
     }
   });
 
+  it('keeps the text added to a key, and leaves it out when there is none', () => {
+    const element = new ModeKeyElement();
+    expect(getModeKeyModelAttributes(element)).not.toHaveProperty(
+      'modeKeyContent',
+    );
+
+    element.content = [
+      { kind: 'modeName' },
+      { kind: 'text', text: ' (Enharmonic). ', fontStyle: 'Italic' },
+      { kind: 'modeSign' },
+      { kind: 'startingNote' },
+    ];
+    const [loaded] = extractModeKeyElementsFromHtml(modeKeyHtml(element));
+    expect(loaded.content).toEqual(element.content);
+    // Changing the initial martyria replaces every attribute.
+    expect(getModeKeyReplacementAttributes(loaded).modeKeyContent).toEqual(
+      element.content,
+    );
+    expect(getModeKeyAttributeChanges({ content: null })).toEqual({
+      modeKeyContent: null,
+    });
+  });
+
+  it('drops added text that does not hold every part once', () => {
+    for (const modeKeyContent of [
+      'text',
+      [{ kind: 'modeName' }],
+      [{ kind: 'modeName' }, { kind: 'modeName' }, { kind: 'startingNote' }],
+    ]) {
+      const serialized = serializeModeKeyAttributes({
+        templateId: 7,
+        modeKeyContent,
+      });
+      expect(deserializeModeKeyAttributes(serialized)).toEqual({
+        templateId: 7,
+      });
+      const [loaded] = extractModeKeyElementsFromHtml(
+        `<span class="neanes-ck-mode-key" data-neanes-mode-key="${encodeURIComponent(
+          JSON.stringify({ version: 1, attributes: { modeKeyContent } }),
+        )}"></span>`,
+      );
+      expect(loaded.content).toBeNull();
+    }
+  });
+
   it('changes only the given properties', () => {
     expect(getModeKeyAttributeChanges({ color: '#123456', bpm: 90 })).toEqual({
       fontColor: '#123456',

@@ -302,8 +302,11 @@ const elementDefinitionSchema = z
     validateProperties(element.elementType, element.properties, ctx, true),
   );
 const embeddedModeKeyFields = new Set<string>([
-  ...MODE_KEY_MODEL_ATTRIBUTES.filter((key) => key !== 'fontColor'),
+  ...MODE_KEY_MODEL_ATTRIBUTES.filter(
+    (key) => key !== 'fontColor' && key !== 'modeKeyContent',
+  ),
   'color',
+  'modeKeyLine',
   'useOptionalDiatonicFthoras',
 ]);
 const embeddedModeKeyChange = z

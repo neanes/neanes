@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  extractModeKeyElementsFromHtml,
+  modeKeyHtml,
+} from '@/ckeditor-plugins/insertmodekey/modekeydata';
+import {
   DropCapElement,
   ModeKeyElement,
   NoteElement,
+  RICH_TEXT_BOX_CONTENT_KEYS,
+  RichTextBoxElement,
   TextBoxElement,
 } from '@/models/Element';
 import { styleFromWording } from '@/models/InitialMartyriaStyle.testHelpers';
@@ -221,6 +227,39 @@ describe('paragraph style update commands', () => {
     ]);
     history.undo();
     expect(modeKey.content).toEqual(before);
+  });
+
+  it('repairs the styles of text added to mode keys in every rich text panel', () => {
+    const score = new Score();
+    const child = custom('child', ids.Title);
+    score.paragraphStyles.push(child);
+    const modeKey = new ModeKeyElement();
+    modeKey.content = [
+      { kind: 'modeName' },
+      { kind: 'text', text: 'a', paragraphStyleId: child.id },
+      { kind: 'modeSign' },
+      { kind: 'startingNote' },
+    ];
+    const box = new RichTextBoxElement();
+    for (const key of RICH_TEXT_BOX_CONTENT_KEYS) {
+      box[key] = `<p>x${modeKeyHtml(modeKey)}</p>`;
+    }
+    const before = box.contentRight;
+    score.staff.elements = [box];
+    const history = replace(
+      score,
+      score.paragraphStyles.filter((x) => x.id !== child.id),
+    );
+    for (const key of RICH_TEXT_BOX_CONTENT_KEYS) {
+      const [loaded] = extractModeKeyElementsFromHtml(box[key]);
+      expect(loaded.content![1]).toEqual({
+        kind: 'text',
+        text: 'a',
+        paragraphStyleId: ids.Title,
+      });
+    }
+    history.undo();
+    expect(box.contentRight).toBe(before);
   });
 
   it('preserves references to surviving styles and repairs unknown scalar references', () => {

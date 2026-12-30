@@ -571,6 +571,62 @@ describe('validated element transactions', () => {
     expect(lineHeight()).toBeUndefined();
   });
 
+  it('edits the text added to an embedded mode key', () => {
+    const { workspace, discovery, edit } = document();
+    const box = new RichTextBoxElement();
+    box.content = '<p>Heading</p>';
+    workspace.score.staff.elements.unshift(box);
+    const change = (change: object) =>
+      edit([
+        {
+          action: 'edit_rich_text_mode_key',
+          elementRef: discovery.reference(box),
+          contentKey: 'content',
+          change,
+        },
+      ]);
+    const update = (properties: object, reset: string[] = []) =>
+      change({ kind: 'update', index: 0, properties, reset });
+    const line = () => {
+      const [key] = readElementProperty(box, 'embeddedModeKeys') as {
+        modeKeyLine?: object[];
+      }[];
+      return key.modeKeyLine;
+    };
+    const modeKeyLine = [
+      { kind: 'modeName' },
+      { kind: 'text', text: ' (Enharmonic). ', paragraphStyleId: 'title' },
+      { kind: 'modeSign' },
+      { kind: 'startingNote' },
+    ];
+
+    change({
+      kind: 'insert',
+      htmlOffset: 3,
+      properties: { templateId: 100, useOptionalDiatonicFthoras: false },
+    });
+    expect(line()).toBeUndefined();
+    update({ modeKeyLine });
+    expect(line()).toEqual(modeKeyLine);
+    update({ templateId: 101, useOptionalDiatonicFthoras: false });
+    expect(line()).toEqual(modeKeyLine);
+    expect(() => update({ modeKeyLine: modeKeyLine.slice(1) })).toThrow();
+    expect(() =>
+      update({
+        modeKeyLine: [
+          ...modeKeyLine,
+          { kind: 'text', text: 'a', paragraphStyleId: 'none' },
+        ],
+      }),
+    ).toThrow();
+    // The name the attribute is saved under is not part of the API.
+    expect(() => update({ modeKeyContent: modeKeyLine })).toThrow();
+    update({}, ['modeKeyLine']);
+    expect(line()).toBeUndefined();
+    workspace.commandService.undo();
+    expect(line()).toEqual(modeKeyLine);
+  });
+
   describe('martyriae and tempos in rich text', () => {
     function verse() {
       const { workspace, discovery, edit } = document();

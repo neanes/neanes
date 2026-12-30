@@ -62,8 +62,8 @@ default. Rich text mode keys are edited inside the owning box with
 `edit_rich_text_mode_key` and projected as `embeddedModeKeys`. Martyriae and
 tempos in rich text are edited with `edit_rich_text_music_sign` and projected as
 `embeddedMusicSigns` (`documents/musicSignEdits.ts`). Text added to a
-standalone mode key (`ModeKeyElement.content`) is read and edited as the
-`modeKeyLine` property. Range copy
+mode key (`ModeKeyElement.content`) is read and edited as the `modeKeyLine`
+property, which embedded keys have too. Range copy
 carries named initial martyria styles and their paragraph styles across scores.
 
 Music-font lettering is available for supported Greek sign wordings. Style

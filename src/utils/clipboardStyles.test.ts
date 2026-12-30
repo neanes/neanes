@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { ModeKeyElement } from '@/models/Element';
+import {
+  extractModeKeyElementsFromHtml,
+  modeKeyHtml,
+} from '@/ckeditor-plugins/insertmodekey/modekeydata';
+import { ModeKeyElement, RichTextBoxElement } from '@/models/Element';
 import {
   createDefaultInitialMartyriaTypography,
   getCommonInitialMartyriaWording,
@@ -12,6 +16,7 @@ import {
   ParagraphStyle,
 } from '@/models/ParagraphStyle';
 
+import { collectClipboardParagraphStylesFromElements } from './clipboardParagraphStyles';
 import {
   getScoreStyleAdditions,
   importClipboardStyles,
@@ -110,6 +115,27 @@ describe('clipboardStyles', () => {
     expect(modeKey.initialMartyriaStyleId).toBe(
       importedInitialMartyriaStyle.id,
     );
+
+    // A key embedded in a stored panel follows them too.
+    const embedded = createModeKey(null);
+    embedded.content = [
+      { kind: 'modeName' },
+      { kind: 'text', text: 'a', paragraphStyleId: paragraphStyle.id },
+      { kind: 'modeSign' },
+      { kind: 'startingNote' },
+    ];
+    const box = new RichTextBoxElement();
+    box.contentLeft = `<p>${modeKeyHtml(embedded)}</p>`;
+    expect(
+      collectClipboardParagraphStylesFromElements([box], [], [paragraphStyle]),
+    ).toEqual([paragraphStyle]);
+    rewriteClipboardElementStyleReferences(box, result);
+    const [pasted] = extractModeKeyElementsFromHtml(box.contentLeft);
+    expect(pasted.content![1]).toEqual({
+      kind: 'text',
+      text: 'a',
+      paragraphStyleId: importedParagraphStyle.id,
+    });
   });
 
   it('reuses destination styles and imports nothing for them', () => {

@@ -15,6 +15,14 @@
         })
       }}
     </Button>
+    <Button
+      type="button"
+      class="w-full"
+      variant="outline"
+      @click="emit('open-text-dialog')"
+    >
+      {{ $t(($) => $.toolbar.initialMartyria.editText, { ns: 'toolbar' }) }}
+    </Button>
 
     <InitialMartyriaStyleFields
       :element="element"
@@ -124,6 +132,7 @@ defineProps({
 const emit = defineEmits<{
   update: [values: Partial<ModeKeyElement>];
   'open-selector': [];
+  'open-text-dialog': [];
   'open-style-dialog': [];
   'update:style-selector-open': [value: boolean];
   'update:color-picker-open': [value: boolean];

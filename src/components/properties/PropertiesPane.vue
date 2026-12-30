@@ -72,6 +72,7 @@
         emit('open-paragraph-styles-dialog', $event)
       "
       @open-mode-key-dialog="onOpenRichTextModeKeyDialog"
+      @open-mode-key-text-dialog="onOpenRichTextModeKeyTextDialog"
       @open-initial-martyria-style-dialog="
         emit('open-initial-martyria-style-dialog', null)
       "
@@ -227,6 +228,7 @@ const props = defineProps({
 const emit = defineEmits([
   'open-initial-martyria-style-dialog',
   'open-rich-text-mode-key-dialog',
+  'open-rich-text-mode-key-text-dialog',
   'open-paragraph-styles-dialog',
   'update:open-sections',
   'update:annotation',
@@ -243,6 +245,14 @@ const emit = defineEmits([
 
 function onOpenRichTextModeKeyDialog(editor: Editor, element: ModeKeyElement) {
   emit('open-rich-text-mode-key-dialog', editor, element);
+}
+
+function onOpenRichTextModeKeyTextDialog(
+  editor: Editor,
+  element: ModeKeyElement,
+  textBoxWidth: number,
+) {
+  emit('open-rich-text-mode-key-text-dialog', editor, element, textBoxWidth);
 }
 
 const textBoxElement = computed(() =>

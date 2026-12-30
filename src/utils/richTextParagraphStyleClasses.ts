@@ -14,7 +14,7 @@ export function rewriteRichTextParagraphStyleClasses(
   html: string,
   resolveFallbackStyleId: (styleId: string) => string | null,
 ) {
-  if (html === '') {
+  if (!html.includes(RICH_TEXT_PARAGRAPH_STYLE_CLASS_PREFIX)) {
     return html;
   }
 

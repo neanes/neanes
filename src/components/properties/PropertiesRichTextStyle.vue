@@ -387,6 +387,7 @@
       @update:color-picker-open="onNeumeControlOpenChanged"
       @update:tempo-selector-open="onNeumeControlOpenChanged"
       @open-selector="openModeKeySelector"
+      @open-text-dialog="openModeKeyTextDialog"
       @open-style-dialog="emit('open-initial-martyria-style-dialog')"
     />
 
@@ -758,6 +759,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   'open-paragraph-styles-dialog': [styleId: string];
   'open-mode-key-dialog': [editor: Editor, element: ModeKeyElement];
+  'open-mode-key-text-dialog': [editor: Editor, element: ModeKeyElement];
   'open-initial-martyria-style-dialog': [];
 }>();
 
@@ -828,13 +830,17 @@ function updateModeKeyAttributes(values: Partial<ModeKeyElement>) {
   execForOwner(props.element, UPDATE_MODE_KEY_ATTRIBUTES_COMMAND, values);
 }
 
+// The embedded mode key section shows only while a key is selected.
 function openModeKeySelector() {
-  const editor = scopedEditor.value;
-  const element = selectedModeKey.value;
+  emit('open-mode-key-dialog', scopedEditor.value!, selectedModeKey.value!);
+}
 
-  if (editor != null && element != null) {
-    emit('open-mode-key-dialog', editor, element);
-  }
+function openModeKeyTextDialog() {
+  emit(
+    'open-mode-key-text-dialog',
+    scopedEditor.value!,
+    selectedModeKey.value!,
+  );
 }
 
 function onNeumeControlOpenChanged(isOpen: boolean) {

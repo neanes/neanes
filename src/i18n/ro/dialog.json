@@ -72,6 +72,7 @@
     "title": "Editează textul mărturiei inițiale",
     "description": "Scrieți înaintea, între sau după părțile umbrite. Acestea provin din glas și nu pot fi modificate aici.",
     "tooWide": "Textul nu încape pe rând și va fi tăiat.",
+    "tooWideInTextBox": "Textul este mai lat decât caseta de text și va ieși din ea.",
     "clearAllText": "Șterge tot textul"
   },
   "initialMartyriaStyles": {

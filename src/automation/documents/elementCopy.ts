@@ -1,10 +1,6 @@
 import { toRaw } from 'vue';
 
-import {
-  ElementType,
-  ModeKeyElement,
-  type ScoreElement,
-} from '@/models/Element';
+import { ElementType, type ScoreElement } from '@/models/Element';
 import type { Footnote } from '@/models/Footnote';
 import type { Score } from '@/models/Score';
 import type { Workspace } from '@/models/Workspace';
@@ -33,6 +29,7 @@ import {
   importClipboardStyles,
   rewriteClipboardElementStyleReferences,
 } from '@/utils/clipboardStyles';
+import { getModeKeys } from '@/utils/modeKeyStyleReferences';
 
 import { elementPropertySchemas } from '../contracts/elementPropertySchemas';
 import { childCollections } from './elementDiscovery';
@@ -182,8 +179,8 @@ export function planElementCopy(
         }
       }
     }
-    if (element instanceof ModeKeyElement) {
-      for (const item of element.content ?? []) {
+    for (const modeKey of getModeKeys(element)) {
+      for (const item of modeKey.content ?? []) {
         if (item.kind === 'text' && item.fontFamily !== undefined) {
           fonts.add(item.fontFamily);
         }

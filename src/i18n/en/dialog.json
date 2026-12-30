@@ -72,6 +72,7 @@
     "title": "Edit Initial Martyria Text",
     "description": "Type before, between or after the shaded parts. Those come from the mode and cannot be edited here.",
     "tooWide": "This text does not fit on the line and will be cut off.",
+    "tooWideInTextBox": "This text is wider than the text box and will stick out of it.",
     "clearAllText": "Clear all text"
   },
   "initialMartyriaStyles": {

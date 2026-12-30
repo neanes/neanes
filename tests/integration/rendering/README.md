@@ -33,7 +33,7 @@ A drift check prints a five-page fixture twice: once from the captured
 renderings, and once from editors (`printRichTextFromEditors`). The fixture covers
 paragraph styles, inline styles, fonts and sizes, colors, alignment, indents,
 lists, a table, a rule, sized, unsized, block and resized images, inline neumes
-and a martyria, an embedded mode key, martyrias and tempos that set the music, footnotes, Arabic RTL text, a narrow box,
+and a martyria, embedded mode keys with and without added text, martyrias and tempos that set the music, footnotes, Arabic RTL text, a narrow box,
 a multipanel box, a scrollable box, and tokenized rich headers and footers. Every
 box must match the editor rendering in geometry, in the position of each element
 and text line, and in its images. An automatic martyria must print the note the

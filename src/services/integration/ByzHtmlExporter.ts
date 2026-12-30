@@ -874,6 +874,7 @@ export class ByzHtmlExporter {
             richTextBox,
             pageSetup,
             insidePage ? indentation + 2 : indentation,
+            { pageSetup, paragraphStyles, martyriaStyles },
           );
 
           if (
@@ -1445,13 +1446,17 @@ export class ByzHtmlExporter {
     element: RichTextBoxElement,
     pageSetup: PageSetup,
     indentation: number,
+    textStyles?: ModeKeyTextStyles,
   ) {
     let className = this.config.classRichTextBox;
     let style = '';
     const exportContent = (contentKey: RichTextBoxContentKey) =>
       replaceMusicSignsInHtml(
         replaceModeKeysInHtml(element[contentKey], ({ element: modeKey }) =>
-          this.exportModeKey(modeKey, indentation, { embedded: true }),
+          this.exportModeKey(modeKey, indentation, {
+            embedded: true,
+            textStyles,
+          }),
         ),
         (sign, index) =>
           this.exportMusicSign(

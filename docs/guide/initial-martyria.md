@@ -16,11 +16,11 @@ Select a standalone initial martyria and enable **Show Ambitus** in Properties o
 
 ## Add text to an initial martyria
 
-You can add your own text before, between, or after the parts of a standalone initial martyria, for example `Of the Forerunner. Fourth Mode. Δι` or `Second Mode. When he took thee. Πα`.
+You can add your own text before, between, or after the parts of an initial martyria, for example `Of the Forerunner. Fourth Mode. Δι` or `Second Mode. When he took thee. Πα`.
 
 ![Four italic initial martyriæ with added text: a name in quotation marks, a word in upright parentheses, the title of a model melody, and a black rubric before the red mode name](./images/guide-initial-martyria-added-text.png)
 
-1. Right-click the initial martyria and choose **Edit Text…**, or select it and use the **Edit Text** button in the bottom toolbar.
+1. Right-click the initial martyria and choose **Edit Text…**, or select it and use the **Edit Text** button in the bottom toolbar. For an initial martyria inside a rich text box, select it and choose **Edit Text** in Properties.
 2. Click where the text should go and type. The shaded parts are the mode name, the mode sign if the wording shows one separately, and the starting note. They come from the mode and the style, so you cannot edit, move, or delete them here. The spaces and punctuation between them are ordinary text that you can change.
 3. To format some of the text, select it and use the controls above the line to set its paragraph style, font, style, size, or color. Text that you do not format looks like the mode name.
 4. Press **Update**.
@@ -29,7 +29,7 @@ You can add your own text before, between, or after the parts of a standalone in
 
 The text stays when you choose a different initial martyria. To remove it, choose **Clear all text** in the same dialog and press **Update**. This also restores the original punctuation.
 
-The text stays on one line, and Neanes warns you when it does not fit, counting the ambitus and tempo on the same line. Use a [rich text box](#insert-an-initial-martyria-in-rich-text) instead for a longer rubric that needs several lines, for text that contains neumes, or to reword the mode name itself.
+The text stays on one line, and Neanes warns you when it does not fit, counting the ambitus and tempo on the same line. Inside a rich text box, the warning appears when the text is wider than the box. Use a [rich text box](#insert-an-initial-martyria-in-rich-text) instead for a longer rubric that needs several lines, for text that contains neumes, or to reword the mode name itself.
 
 ## Initial Martyria Styles
 
@@ -89,7 +89,7 @@ Use this workflow to place a styled initial martyria beside text such as a hymn 
 1. Choose `Insert > Rich Text Box` and place the cursor where the initial martyria should appear.
 2. In the rich-text toolbar, choose **Insert initial martyria** (Ηχ).
 3. Choose a mode and an initial martyria, then press **Update**.
-4. To customize it, select the inserted initial martyria while editing the box. In Properties, use **Style** to choose a document style, or **Change Initial Martyria** to choose a different starting pitch or set of signs.
+4. To customize it, select the inserted initial martyria while editing the box. In Properties, use **Style** to choose a document style, or **Change Initial Martyria** to choose a different starting pitch or set of signs. Type in the box to put text before or after it, and use **Edit Text** to [add text between its parts](#add-text-to-an-initial-martyria).
 
 The inserted initial martyria sets the starting pitch and scale for the music after the box. If the box contains several, the last one sets the mode for the music that follows. Leave **Mode Change Override** off to use the inserted initial martyria's settings. You can also [add a martyria or tempo sign](/guide/text-and-images.html#add-a-martyria-or-tempo-sign-to-a-heading) to the same box.
 

@@ -431,6 +431,7 @@ export const elementPropertySchemas = {
           lineHeight: lineHeightSchema,
           color: z.string().nullable(),
           strokeWidth: z.number().nullable(),
+          modeKeyLine: modeKeyLineSchema.optional(),
         }),
       )
       .optional()

@@ -1232,7 +1232,7 @@ line height times its font size, and `lineHeight: null` uses the font's own line
 height. Signs can extend beyond that height. Mode keys inside rich text have no
 `lineHeight` of their own.
 
-`modeKeyLine` adds formatted text to a standalone mode key before, between, and
+`modeKeyLine` adds formatted text to a mode key before, between, and
 after its generated parts: `modeName`, `modeSign`, and `startingNote`. It is
 omitted on read when nothing is added. To set it, send the whole line, with each
 part exactly once, even one the wording does not print. Everything between the
@@ -1260,8 +1260,10 @@ Text takes an optional `paragraphStyleId`, `fontFamily`, `fontStyle`, `fontSize`
 name. The parts always print in the order of the wording, and line breaks become
 spaces. Applying another template keeps the text. Set the line to `null`, or
 reset it, to remove all added text. Predicates support `isNull` and `isNotNull`
-for this property. `find_text` does not search the added text, and mode keys
-inside rich text do not support it, since text can be typed around them.
+for this property on standalone mode keys. `find_text` does not search the added
+text. A mode key inside rich text takes the same property through
+`edit_rich_text_mode_key` and shows it in `embeddedModeKeys`; use it for text
+between the parts, and ordinary rich text for the text around the key.
 
 For a mode key inside a rich text box, request `embeddedModeKeys` on
 the box to get its panel and zero-based index. Use

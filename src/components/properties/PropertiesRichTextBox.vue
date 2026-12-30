@@ -32,6 +32,7 @@
         emit('open-paragraph-styles-dialog', $event)
       "
       @open-mode-key-dialog="onOpenModeKeyDialog"
+      @open-mode-key-text-dialog="onOpenModeKeyTextDialog"
       @open-initial-martyria-style-dialog="
         emit('open-initial-martyria-style-dialog')
       "
@@ -522,6 +523,11 @@ const props = defineProps({
 const emit = defineEmits<{
   'open-paragraph-styles-dialog': [styleId: string];
   'open-mode-key-dialog': [editor: Editor, element: ModeKeyElement];
+  'open-mode-key-text-dialog': [
+    editor: Editor,
+    element: ModeKeyElement,
+    textBoxWidth: number,
+  ];
   'open-initial-martyria-style-dialog': [];
   'update:open-sections': [value: string[]];
   update: [value: Partial<RichTextBoxElement>];
@@ -556,6 +562,11 @@ const modeChangeInUse = props.element.modeChange;
 
 function onOpenModeKeyDialog(editor: Editor, element: ModeKeyElement) {
   emit('open-mode-key-dialog', editor, element);
+}
+
+function onOpenModeKeyTextDialog(editor: Editor, element: ModeKeyElement) {
+  // Every panel can be as wide as the box.
+  emit('open-mode-key-text-dialog', editor, element, props.element.width);
 }
 
 const maxWidth = computed(() => Unit.toPt(props.pageSetup.innerPageWidth));

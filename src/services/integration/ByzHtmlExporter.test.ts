@@ -560,6 +560,37 @@ describe('ByzHtmlExporter', () => {
     expect(styles[2][1]).toContain('font-size: 28pt; ');
   });
 
+  it('exports the text added to an embedded mode key around its Greek signature', () => {
+    const score = new Score();
+    const modeKey = ModeKeyElement.createFromTemplate(modeKeyTemplates[0]);
+    modeKey.content = [
+      { kind: 'modeName' },
+      { kind: 'text', text: ' (A & B) ', color: '#123456' },
+      { kind: 'modeSign' },
+      { kind: 'startingNote' },
+      { kind: 'text', text: ' end' },
+    ];
+    const box = new RichTextBoxElement();
+    box.content = `<p>Before ${embeddedModeKeyHtml(modeKey)} after</p>`;
+
+    const html = new ByzHtmlExporter().exportElements(
+      [box],
+      score.pageSetup,
+      score.paragraphStyles,
+      0,
+      score,
+    );
+
+    expect(html.match(/<x-[a-z-]+|>[^<>]*[a-zA-Z)][^<>]*<\/span/gu)).toEqual([
+      '<x-mode-word-echos',
+      '<x-mode-first',
+      '> (A &amp; B) </span',
+      '<x-mode-pa',
+      '> end</span',
+    ]);
+    expect(html).toContain('color: #123456');
+  });
+
   it('keeps the spaces and the direction of text across its formatting', () => {
     const psalm = '\u0627\u0644\u0645\u0632\u0645\u0648\u0631';
     const hijaz = '\u062d\u062c\u0627\u0632';

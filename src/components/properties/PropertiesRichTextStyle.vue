@@ -1,7 +1,7 @@
 <template>
   <div ref="panelRoot" class="contents">
     <PaneSection
-      v-if="selectedModeKey == null"
+      v-if="selectedModeKey == null && selectedMusicSign === null"
       value="style"
       :title="$t(($) => $.dialog.pageSetup.style, { ns: 'dialog' })"
     >
@@ -370,6 +370,14 @@
       @open-style-dialog="emit('open-initial-martyria-style-dialog')"
     />
 
+    <PropertiesEmbeddedMusicSign
+      v-if="selectedMusicSign !== null"
+      :key="selectedMusicSign.path"
+      :element="element as RichTextBoxElement"
+      :page-setup="pageSetup"
+      @update:select-open="onGuardedOpenChanged"
+    />
+
     <PaneSection
       v-if="isNeumeSelected"
       value="neume-attributes"
@@ -655,6 +663,7 @@ import ParagraphStyleSelect from '@/components/ParagraphStyleSelect.vue';
 import FontVariantFields from '@/components/properties/FontVariantFields.vue';
 import ParagraphStyleClearButton from '@/components/properties/ParagraphStyleClearButton.vue';
 import PropertiesEmbeddedModeKey from '@/components/properties/PropertiesEmbeddedModeKey.vue';
+import PropertiesEmbeddedMusicSign from '@/components/properties/PropertiesEmbeddedMusicSign.vue';
 import RichTextSelectContent from '@/components/RichTextSelectContent.vue';
 import { Button } from '@/components/ui/button';
 import { Field, FieldLabel } from '@/components/ui/field';
@@ -681,6 +690,7 @@ import {
   PARAGRAPH_STYLE_NONE_VALUE,
   useRichTextStyleCommands,
 } from '@/composables/useRichTextStyleCommands';
+import { useSelectedMusicSign } from '@/composables/useSelectedMusicSign';
 import { supportedLocales } from '@/i18n';
 import type {
   AnnotationElement,
@@ -788,6 +798,10 @@ const selectedModeKey = computed(() => {
     ? (element as ModeKeyElement)
     : null;
 });
+
+const { selected: selectedMusicSign } = useSelectedMusicSign(
+  () => props.element,
+);
 
 function updateModeKeyAttributes(values: Partial<ModeKeyElement>) {
   execForOwner(props.element, UPDATE_MODE_KEY_ATTRIBUTES_COMMAND, values);

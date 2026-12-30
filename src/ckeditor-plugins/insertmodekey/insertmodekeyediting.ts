@@ -1,6 +1,6 @@
 import type { ModelElement, ViewElement, ViewItem } from 'ckeditor5';
 import { ClipboardPipeline, Plugin, toWidget } from 'ckeditor5';
-import { h, render as renderVue } from 'vue';
+import { h } from 'vue';
 
 import ModeKey from '@/components/ModeKey.vue';
 import { resolveModeKeyInitialMartyriaStyle } from '@/models/InitialMartyriaResolver';
@@ -10,6 +10,7 @@ import type { PageSetup } from '@/models/PageSetup';
 import type { ParagraphStyle } from '@/models/ParagraphStyle';
 import { LayoutService } from '@/services/LayoutService';
 
+import { MountedVueWidgets } from '../MountedVueWidgets';
 import {
   createModeKeyElementFromModel,
   deserializeModeKeyAttributes,
@@ -36,11 +37,6 @@ export type InsertModeKeyConfig = {
   getDefaultInitialMartyriaStyleId?: () => string;
 };
 
-type MountedModeKey = {
-  host: HTMLElement;
-  modelElement: ModelElement;
-};
-
 export default class InsertModeKeyEditing extends Plugin {
   /**
    * Resolves the initial martyria style a key names across scores: `copy`
@@ -51,8 +47,9 @@ export default class InsertModeKeyEditing extends Plugin {
     copy(styleId: string): string | null;
     paste(styleId: string, payload: string | undefined): string | null;
   };
-  private readonly mountedModeKeys = new Set<MountedModeKey>();
-  private pruneTimer: number | null = null;
+  private readonly mountedModeKeys = new MountedVueWidgets((element) =>
+    this.drawModeKey(element),
+  );
 
   static get pluginName() {
     return 'InsertModeKeyEditing';
@@ -88,7 +85,7 @@ export default class InsertModeKeyEditing extends Plugin {
         const mount = writer.createRawElement(
           'span',
           { class: MODE_KEY_MOUNT_CLASS },
-          (host) => this.mountModeKey(host, modelElement),
+          (host) => this.mountedModeKeys.mount(host, modelElement),
         );
         const widget = writer.createContainerElement(
           'span',
@@ -189,39 +186,21 @@ export default class InsertModeKeyEditing extends Plugin {
       // this with differ-based filtering without a measured regression; the
       // full refresh is the reliable correctness path for indirect changes.
       this.refreshMountedModeKeys();
-      this.schedulePrune();
+      this.mountedModeKeys.schedulePrune();
     });
   }
 
   refreshMountedModeKeys() {
-    for (const mounted of this.mountedModeKeys) {
-      if (mounted.host.isConnected) {
-        this.renderModeKey(mounted);
-      }
-    }
+    this.mountedModeKeys.refresh();
   }
 
   override destroy() {
-    if (this.pruneTimer != null) {
-      window.clearTimeout(this.pruneTimer);
-      this.pruneTimer = null;
-    }
-
-    for (const mounted of this.mountedModeKeys) {
-      renderVue(null, mounted.host);
-    }
-    this.mountedModeKeys.clear();
+    this.mountedModeKeys.destroy();
 
     return super.destroy();
   }
 
-  private mountModeKey(host: HTMLElement, modelElement: ModelElement) {
-    const mounted = { host, modelElement };
-    this.mountedModeKeys.add(mounted);
-    this.renderModeKey(mounted);
-  }
-
-  private renderModeKey({ host, modelElement }: MountedModeKey) {
+  private drawModeKey(modelElement: ModelElement) {
     const config = this.editor.config.get(
       'insertModeKey',
     ) as InsertModeKeyConfig;
@@ -235,8 +214,7 @@ export default class InsertModeKeyEditing extends Plugin {
       initialMartyriaStyles == null ||
       defaultInitialMartyriaStyleId == null
     ) {
-      renderVue(null, host);
-      return;
+      return null;
     }
 
     const element = createModeKeyElementFromModel(modelElement);
@@ -253,32 +231,12 @@ export default class InsertModeKeyEditing extends Plugin {
     );
     element.width = geometry.width;
 
-    renderVue(
-      h(ModeKey, {
-        element,
-        pageSetup,
-        embedded: true,
-        halfLeading: geometry.halfLeading,
-        inkOverflow: getModeKeyInkOverflow(geometry),
-      }),
-      host,
-    );
-  }
-
-  private schedulePrune() {
-    if (this.pruneTimer != null) {
-      window.clearTimeout(this.pruneTimer);
-    }
-
-    this.pruneTimer = window.setTimeout(() => {
-      this.pruneTimer = null;
-
-      for (const mounted of this.mountedModeKeys) {
-        if (!mounted.host.isConnected) {
-          renderVue(null, mounted.host);
-          this.mountedModeKeys.delete(mounted);
-        }
-      }
+    return h(ModeKey, {
+      element,
+      pageSetup,
+      embedded: true,
+      halfLeading: geometry.halfLeading,
+      inkOverflow: getModeKeyInkOverflow(geometry),
     });
   }
 }

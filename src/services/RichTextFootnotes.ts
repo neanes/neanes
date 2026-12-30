@@ -1,6 +1,7 @@
 import { Parser } from 'htmlparser2';
 
 import { MODE_KEY_DATA_ATTRIBUTE } from '@/ckeditor-plugins/insertmodekey/modekeydata';
+import { MUSIC_SIGN_DATA_ATTRIBUTE } from '@/ckeditor-plugins/musicsign/musicsigndata';
 import {
   RICH_TEXT_BOX_CONTENT_KEYS,
   type RichTextBoxContentKey,
@@ -52,6 +53,7 @@ function isRichTextObject(attributes: Record<string, string>) {
   return (
     attributes.contenteditable === 'false' ||
     Object.hasOwn(attributes, MODE_KEY_DATA_ATTRIBUTE) ||
+    Object.hasOwn(attributes, MUSIC_SIGN_DATA_ATTRIBUTE) ||
     attributes.class
       ?.split(/\s+/)
       .some(

@@ -194,21 +194,23 @@
       :tooltip="$t(($) => $.toolbar.martyria.tempoRight, { ns: 'toolbar' })"
       @select="$emit('update:tempoRight', $event)"
     />
-    <ToolbarSeparator />
-    <AppTooltip :tooltip="alignRightTooltip">
-      <ToolbarButton
-        variant="secondary"
-        class="chrome-button"
-        :class="{ selected: element.alignRight }"
-        @click="
-          $emit('update', {
-            alignRight: !element.alignRight,
-          } as Partial<MartyriaElement>)
-        "
-      >
-        <PhAlignRight class="size-4" weight="duotone" />
-      </ToolbarButton>
-    </AppTooltip>
+    <template v-if="!embedded">
+      <ToolbarSeparator />
+      <AppTooltip :tooltip="alignRightTooltip">
+        <ToolbarButton
+          variant="secondary"
+          class="chrome-button"
+          :class="{ selected: element.alignRight }"
+          @click="
+            $emit('update', {
+              alignRight: !element.alignRight,
+            } as Partial<MartyriaElement>)
+          "
+        >
+          <PhAlignRight class="size-4" weight="duotone" />
+        </ToolbarButton>
+      </AppTooltip>
+    </template>
     <template v-if="element.alignRight">
       <ToolbarSeparator />
       <ButtonWithMenu
@@ -270,12 +272,12 @@ import {
 } from '@/components/ui/toolbar';
 import type { MartyriaElement } from '@/models/Element';
 import { getFthoraLabelSelector } from '@/models/NeumeI18nMappings';
+import type { TempoSign } from '@/models/Neumes';
 import {
   Fthora,
   NeumeSelection,
   Note,
   QuantitativeNeume,
-  TempoSign,
 } from '@/models/Neumes';
 import { getNeumeValue } from '@/models/NeumeValues';
 import type { PageSetup } from '@/models/PageSetup';
@@ -288,6 +290,7 @@ import type { ButtonWithMenuOption } from './ButtonWithMenu.types';
 import ButtonWithMenu from './ButtonWithMenu.vue';
 import Neume from './NeumeGlyph.vue';
 import NeumeIcon from './NeumeIcon.vue';
+import { tempoMenuOptions } from './tempoMenuOptions';
 
 const quantitativeNeumeOptionsList = [
   QuantitativeNeume.Hamili,
@@ -308,75 +311,9 @@ const quantitativeNeumeOptions: ButtonWithMenuOption[] =
     return { neume: x, text: NeumeMappingService.getMapping(x).text };
   });
 
-const tempoMenuOptions: ButtonWithMenuOption[] = [
-  {
-    neume: TempoSign.VeryQuick,
-    icon: 'agogi-poli-gorgi',
-  },
-  {
-    neume: TempoSign.Quicker,
-    icon: 'agogi-gorgoteri',
-  },
-  {
-    neume: TempoSign.Quick,
-    icon: 'agogi-gorgi',
-  },
-  {
-    neume: TempoSign.Medium,
-    icon: 'agogi-mesi',
-  },
-  {
-    neume: TempoSign.Moderate,
-    icon: 'agogi-metria',
-  },
-  {
-    neume: TempoSign.Slow,
-    icon: 'agogi-argi',
-  },
-  {
-    neume: TempoSign.Slower,
-    icon: 'agogi-argoteri',
-  },
-  {
-    neume: TempoSign.VerySlow,
-    icon: 'agogi-poli-argi',
-  },
-];
-
-const tempoMenuOptionsAbove: ButtonWithMenuOption[] = [
-  {
-    neume: TempoSign.VeryQuickAbove,
-    icon: 'agogi-poli-gorgi',
-  },
-  {
-    neume: TempoSign.QuickerAbove,
-    icon: 'agogi-gorgoteri',
-  },
-  {
-    neume: TempoSign.QuickAbove,
-    icon: 'agogi-gorgi',
-  },
-  {
-    neume: TempoSign.MediumAbove,
-    icon: 'agogi-mesi',
-  },
-  {
-    neume: TempoSign.ModerateAbove,
-    icon: 'agogi-metria',
-  },
-  {
-    neume: TempoSign.SlowAbove,
-    icon: 'agogi-argi',
-  },
-  {
-    neume: TempoSign.SlowerAbove,
-    icon: 'agogi-argoteri',
-  },
-  {
-    neume: TempoSign.VerySlowAbove,
-    icon: 'agogi-poli-argi',
-  },
-];
+const tempoMenuOptionsAbove: ButtonWithMenuOption[] = tempoMenuOptions.map(
+  ({ neume, icon }) => ({ neume: `${neume}Above` as TempoSign, icon }),
+);
 
 const props = defineProps({
   element: {
@@ -399,6 +336,8 @@ const props = defineProps({
     type: Object as PropType<NeumeKeyboard>,
     required: true,
   },
+  /** In rich text, where a martyria has no alignment of its own. */
+  embedded: Boolean,
 });
 
 const emit = defineEmits([

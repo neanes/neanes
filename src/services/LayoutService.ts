@@ -14,6 +14,10 @@ import {
   PARAGRAPH_START,
 } from 'tex-linebreak';
 
+import {
+  createMartyriaElementFromSign,
+  type MartyriaSignData,
+} from '@/ckeditor-plugins/musicsign/musicsigndata';
 import type {
   DropCapElement,
   ImageBoxElement,
@@ -23,6 +27,10 @@ import type {
   RichTextFootnoteMarker,
   TempoElement,
   TextBoxElement,
+} from '@/models/Element';
+import type {
+  ResolvedMartyriaSign,
+  ResolvedMusicSigns,
 } from '@/models/Element';
 import {
   ElementType,
@@ -163,6 +171,7 @@ import { lowRootSignMap } from '@/utils/NeumeUtils';
 import type { ResolvedPageMargins } from '@/utils/PageMargins';
 import { resolvePageMargins } from '@/utils/PageMargins';
 import { getLastEmbeddedModeKey } from '@/utils/richTextModeKeys';
+import { getMusicSigns } from '@/utils/richTextMusicSigns';
 import { getFirstRunningMarker } from '@/utils/runningMarkers';
 import { Unit } from '@/utils/Unit';
 
@@ -4174,7 +4183,8 @@ export class LayoutService {
     return pageSetup.neumeDefaultFontCss;
   }
 
-  private static getInlineSpacing(pageSetup: PageSetup) {
+  /** The usual space between neighboring signs in the score. */
+  public static getInlineSpacing(pageSetup: PageSetup) {
     return (
       pageSetup.neumeDefaultFontSize *
         fontService.getStandardGlue(pageSetup.neumeDefaultFontFamily).width +
@@ -8897,12 +8907,34 @@ export class LayoutService {
     note.computedMeasureNumberRise = rise;
   }
 
-  public static getMartyriaWidth(
+  /** The martyria to draw for a sign in rich text, with its spacing. */
+  public static createDrawnMusicSignMartyria(
+    sign: MartyriaSignData,
+    resolved: ResolvedMartyriaSign | null,
+    pageSetup: PageSetup,
+  ) {
+    const element = createMartyriaElementFromSign(sign, resolved);
+    // Outside the music, such as in a header, there is no note to show.
+    element.error ||= resolved === null;
+    this.setMartyriaSpacing(element, pageSetup);
+    return element;
+  }
+
+  /**
+   * The space on each side of a sign in rich text, in em of the sign. Two signs
+   * side by side are as far apart as a martyria and its own tempo.
+   */
+  public static getMusicSignMargin(pageSetup: PageSetup) {
+    return (
+      this.getInlineSpacing(pageSetup) / pageSetup.neumeDefaultFontSize / 2
+    );
+  }
+
+  /** The space between a martyria and the tempos and neume beside it. */
+  private static setMartyriaSpacing(
     martyriaElement: MartyriaElement,
     pageSetup: PageSetup,
   ) {
-    martyriaElement.computedMeasureBarLeftAtLineStart = false;
-    martyriaElement.computedMeasureBarLeftAtLineEnd = false;
     // Match the visual spacing that the same martyria and quantitative neume
     // would receive as adjacent score elements.
     martyriaElement.quantitativeNeumeSpacing =
@@ -8920,6 +8952,15 @@ export class LayoutService {
     martyriaElement.computedTempoLeftOffsetX = martyriaElement.tempoLeft
       ? -this.getMartyriaTempoLeftSpacingDeficit(martyriaElement, pageSetup)
       : 0;
+  }
+
+  public static getMartyriaWidth(
+    martyriaElement: MartyriaElement,
+    pageSetup: PageSetup,
+  ) {
+    martyriaElement.computedMeasureBarLeftAtLineStart = false;
+    martyriaElement.computedMeasureBarLeftAtLineEnd = false;
+    this.setMartyriaSpacing(martyriaElement, pageSetup);
 
     martyriaElement.neumeWidth = this.getNeumeWidthFromCache(
       !martyriaElement.error ? martyriaElement.note : Note.Pa,
@@ -10761,7 +10802,6 @@ export class LayoutService {
   ) {
     let currentNote = initialContext?.note ?? 0;
     let currentShift = initialContext?.shift ?? 0;
-    let currentNoteVirtual = currentNote + currentShift;
     let currentScale = initialContext?.scale ?? Scale.Diatonic;
     const contexts = new Map<ScoreElement, MusicalContext>();
 
@@ -10832,7 +10872,7 @@ export class LayoutService {
         recordFootnoteContext(note);
 
         currentNote += getNeumeValue(note.quantitativeNeume)!;
-        currentNoteVirtual = currentNote + currentShift;
+        const currentNoteVirtual = currentNote + currentShift;
 
         note.noteIndicatorNeume = noteIndicatorMap.get(
           ((currentNote % 7) + 7) % 7,
@@ -10943,103 +10983,15 @@ export class LayoutService {
           shift: currentShift,
         } = this.getModeKeyStartContext(modeKey));
       } else if (element.elementType === ElementType.Martyria) {
-        const martyria = element as MartyriaElement;
-
-        if (!martyria.auto) {
-          currentNote = getNoteValue(martyria.note);
-
-          currentScale = martyria.scale;
-
-          currentShift = 0;
-        }
-
-        if (currentNote < -9 || currentNote > 11) {
-          martyria.error = true;
-        } else {
-          martyria.error = false;
-
-          martyria.note = getNoteFromValue(currentNote);
-          martyria.scale = currentScale;
-
-          const currentScaleNote = currentNote + currentShift;
-
-          martyria.rootSign = this.getRootSign(
-            currentScale,
-            currentScaleNote,
-            currentNote,
-            martyria.rootSignOverride,
-          );
-
-          // Handle fthora carry
-          if (
-            martyria.fthoraCarry &&
-            this.fthoraIsValid(martyria.fthoraCarry, [currentNote], pageSetup)
-          ) {
-            martyria.fthora = martyria.fthoraCarry;
-            martyria.fthoraCarry = null;
-          }
-
-          if (martyria.fthora) {
-            if (this.fthoraIsValid(martyria.fthora, [currentNote], pageSetup)) {
-              currentScale =
-                this.getScaleFromFthora(martyria.fthora, currentNote) ||
-                currentScale;
-
-              currentShift = this.getShift(
-                currentNote,
-                currentScaleNote,
-                currentScale,
-                martyria.fthora,
-                martyria.chromaticFthoraNote,
-              );
-
-              martyria.fthoraCarry = null;
-            } else {
-              martyria.fthoraCarry = martyria.fthora;
-              martyria.fthora = null;
-            }
-          }
-
-          if (martyria.alignRight && martyria.quantitativeNeume) {
-            currentNote += getNeumeValue(martyria.quantitativeNeume)!;
-            currentNoteVirtual = currentNote + currentShift;
-
-            if (
-              martyria.quantitativeNeumeFthoraCarry &&
-              this.fthoraIsValid(
-                martyria.quantitativeNeumeFthoraCarry,
-                [currentNote],
-                pageSetup,
-              )
-            ) {
-              martyria.quantitativeNeumeFthora =
-                martyria.quantitativeNeumeFthoraCarry;
-              martyria.quantitativeNeumeFthoraCarry = null;
-            }
-
-            if (martyria.quantitativeNeumeFthora) {
-              const fthora = martyria.quantitativeNeumeFthora;
-
-              if (this.fthoraIsValid(fthora, [currentNote], pageSetup)) {
-                currentScale =
-                  this.getScaleFromFthora(fthora, currentNote) || currentScale;
-
-                currentShift = this.getShift(
-                  currentNote,
-                  currentNoteVirtual,
-                  currentScale,
-                  fthora,
-                  martyria.quantitativeNeumeChromaticFthoraNote,
-                );
-
-                martyria.quantitativeNeumeFthoraCarry = null;
-              } else {
-                martyria.quantitativeNeumeFthoraCarry = fthora;
-                martyria.quantitativeNeumeFthora = null;
-              }
-            }
-          }
-        }
+        ({
+          note: currentNote,
+          scale: currentScale,
+          shift: currentShift,
+        } = this.applyMartyria(
+          element as MartyriaElement,
+          currentContext(),
+          pageSetup,
+        ));
       } else if (element.elementType === ElementType.RichTextBox) {
         const richTextBox = element as RichTextBoxElement;
         const embeddedModeKey = richTextBox.modeChange
@@ -11067,7 +11019,7 @@ export class LayoutService {
             currentShift = 0;
 
             if (richTextBox.modeChangeVirtualNote) {
-              currentNoteVirtual = getScaleNoteValue(
+              const currentNoteVirtual = getScaleNoteValue(
                 richTextBox.modeChangeVirtualNote,
               );
 
@@ -11079,6 +11031,12 @@ export class LayoutService {
             }
           }
         }
+
+        ({
+          note: currentNote,
+          scale: currentScale,
+          shift: currentShift,
+        } = this.applyMusicSigns(richTextBox, currentContext(), pageSetup));
       }
       if (element.elementType !== ElementType.Note) {
         recordFootnoteContext(element);
@@ -11092,6 +11050,148 @@ export class LayoutService {
       finishAmbitus(currentModeKey);
     }
     return contexts;
+  }
+
+  /**
+   * Works out what a martyria shows where the music has reached `context`, and
+   * returns where the music goes on from. A fthora that is not valid on its
+   * note is set aside until it is.
+   */
+  private static applyMartyria(
+    martyria: MartyriaElement,
+    context: MusicalContext,
+    pageSetup: PageSetup,
+  ): MusicalContext {
+    let { note, scale, shift } = martyria.auto
+      ? context
+      : { note: getNoteValue(martyria.note), scale: martyria.scale, shift: 0 };
+
+    martyria.error = note < -9 || note > 11;
+    if (martyria.error) {
+      return { note, scale, shift };
+    }
+
+    martyria.note = getNoteFromValue(note);
+    martyria.scale = scale;
+
+    const scaleNote = note + shift;
+
+    martyria.rootSign = this.getRootSign(
+      scale,
+      scaleNote,
+      note,
+      martyria.rootSignOverride,
+    );
+
+    // Handle fthora carry
+    if (
+      martyria.fthoraCarry &&
+      this.fthoraIsValid(martyria.fthoraCarry, [note], pageSetup)
+    ) {
+      martyria.fthora = martyria.fthoraCarry;
+      martyria.fthoraCarry = null;
+    }
+
+    if (martyria.fthora) {
+      if (this.fthoraIsValid(martyria.fthora, [note], pageSetup)) {
+        scale = this.getScaleFromFthora(martyria.fthora, note) || scale;
+
+        shift = this.getShift(
+          note,
+          scaleNote,
+          scale,
+          martyria.fthora,
+          martyria.chromaticFthoraNote,
+        );
+
+        martyria.fthoraCarry = null;
+      } else {
+        martyria.fthoraCarry = martyria.fthora;
+        martyria.fthora = null;
+      }
+    }
+
+    if (martyria.alignRight && martyria.quantitativeNeume) {
+      note += getNeumeValue(martyria.quantitativeNeume)!;
+      const noteVirtual = note + shift;
+
+      if (
+        martyria.quantitativeNeumeFthoraCarry &&
+        this.fthoraIsValid(
+          martyria.quantitativeNeumeFthoraCarry,
+          [note],
+          pageSetup,
+        )
+      ) {
+        martyria.quantitativeNeumeFthora =
+          martyria.quantitativeNeumeFthoraCarry;
+        martyria.quantitativeNeumeFthoraCarry = null;
+      }
+
+      if (martyria.quantitativeNeumeFthora) {
+        const fthora = martyria.quantitativeNeumeFthora;
+
+        if (this.fthoraIsValid(fthora, [note], pageSetup)) {
+          scale = this.getScaleFromFthora(fthora, note) || scale;
+
+          shift = this.getShift(
+            note,
+            noteVirtual,
+            scale,
+            fthora,
+            martyria.quantitativeNeumeChromaticFthoraNote,
+          );
+
+          martyria.quantitativeNeumeFthoraCarry = null;
+        } else {
+          martyria.quantitativeNeumeFthoraCarry = fthora;
+          martyria.quantitativeNeumeFthora = null;
+        }
+      }
+    }
+
+    return { note, scale, shift };
+  }
+
+  /**
+   * Works out what the martyrias in a text box show, and returns where the
+   * music goes on from. The results go on the box, never into its text. A mode
+   * change override wins over the signs, which then only show their notes.
+   */
+  private static applyMusicSigns(
+    box: RichTextBoxElement,
+    context: MusicalContext,
+    pageSetup: PageSetup,
+  ): MusicalContext {
+    const resolvedSigns: ResolvedMusicSigns = {};
+    let next = context;
+
+    for (const { contentKey, sign } of getMusicSigns(box)) {
+      let resolved: ResolvedMartyriaSign | null = null;
+      if (sign.kind === 'martyria') {
+        const martyria = createMartyriaElementFromSign(sign);
+        next = this.applyMartyria(
+          martyria,
+          box.modeChange ? context : next,
+          pageSetup,
+        );
+        resolved = {
+          error: martyria.error,
+          note: martyria.note,
+          scale: martyria.scale,
+          rootSign: martyria.rootSign,
+          fthora: martyria.fthora,
+          quantitativeNeumeFthora: martyria.quantitativeNeumeFthora,
+        };
+      }
+      (resolvedSigns[contentKey] ??= []).push(resolved);
+    }
+
+    // Editors draw their signs again when this object changes.
+    if (!deepEquals(resolvedSigns, box.resolvedMusicSigns)) {
+      box.resolvedMusicSigns = resolvedSigns;
+    }
+    return box.modeChange ? context : next;
   }
 
   // Mode keys and mode changes reset note, scale and shift from their own

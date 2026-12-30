@@ -69,6 +69,7 @@ import PlaybackSettingsDialog from '@/components/PlaybackSettingsDialog.vue';
 import type { InspectorContext } from '@/components/properties/InspectorContext';
 import PropertiesPane from '@/components/properties/PropertiesPane.vue';
 import RecoveryDialog from '@/components/RecoveryDialog.vue';
+import RichTextBoxToolbar from '@/components/RichTextBoxToolbar.vue';
 import RichTextToolbar from '@/components/RichTextToolbar.vue';
 import type {
   InsertionCaret,
@@ -8596,10 +8597,7 @@ function updateModeKey(
 }
 
 function getDefaultBpm(tempo: TempoSign) {
-  return (
-    editorPreferences.value.getDefaultTempo(tempo) ??
-    TempoElement.getDefaultBpm(tempo)
-  );
+  return editorPreferences.value.getDefaultTempo(tempo);
 }
 
 function updateModeKeyTempo(element: ModeKeyElement, tempo: TempoSign | null) {
@@ -12408,7 +12406,7 @@ function renderTabLabel(tab: Tab) {
         />
       </template>
       <template v-else-if="inspectorContext.kind === 'rich-text-box'">
-        <RichTextToolbar
+        <RichTextBoxToolbar
           :element="inspectorContext.element"
           :page-setup="score.pageSetup"
           :fonts="fonts"
@@ -12417,6 +12415,11 @@ function renderTabLabel(tab: Tab) {
             inspectorContext.element.inline
               ? resolvedDefaultLyricsStyle
               : resolvedDefaultParagraphStyle
+          "
+          :neume-keyboard="neumeKeyboard"
+          :music-signs="
+            inspectorContext.source === 'score' &&
+            !inspectorContext.footnoteBody
           "
           @open-mode-key-dialog="openRichTextModeKeyInsertDialog"
         />

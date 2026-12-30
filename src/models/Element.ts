@@ -1442,6 +1442,22 @@ export interface RichTextFootnoteMarker {
   width: number;
 }
 
+/** The parts of a martyria that depend on the music before it. */
+export type ResolvedMartyriaSign = Pick<
+  MartyriaElement,
+  | 'error'
+  | 'note'
+  | 'scale'
+  | 'rootSign'
+  // Null when the chosen fthora is not valid on the note reached.
+  | 'fthora'
+  | 'quantitativeNeumeFthora'
+>;
+
+export type ResolvedMusicSigns = Partial<
+  Record<RichTextBoxContentKey, (ResolvedMartyriaSign | null)[]>
+>;
+
 export class RichTextBoxElement extends ScoreElement {
   public readonly elementType: ElementType = ElementType.RichTextBox;
   public content: string = '';
@@ -1474,6 +1490,9 @@ export class RichTextBoxElement extends ScoreElement {
 
   // Values computed by the layout service
   public footnoteMarkers: Record<string, RichTextFootnoteMarker> = {};
+  // For each panel with martyrias or tempos in its text, one entry per sign:
+  // what a martyria shows, or null for a tempo. Replaced, never changed.
+  public resolvedMusicSigns: ResolvedMusicSigns = {};
   public defaultLyricsFontHeight: number = 0;
   public defaultNeumeFontAscent: number = 0;
   public oligonMidpoint: number = 0;

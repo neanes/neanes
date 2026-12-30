@@ -1,10 +1,17 @@
 import { replaceModeKeysInHtml } from '@/ckeditor-plugins/insertmodekey/modekeydata';
+import {
+  createTempoElementFromSign,
+  type MusicSignData,
+  replaceMusicSignsInHtml,
+} from '@/ckeditor-plugins/musicsign/musicsigndata';
 import type {
   DropCapElement,
   ImageBoxElement,
   MartyriaElement,
   ModeKeyElement,
   NoteElement,
+  ResolvedMartyriaSign,
+  RichTextBoxContentKey,
   RichTextBoxElement,
   ScoreElement,
   TempoElement,
@@ -88,7 +95,12 @@ import {
 } from '@/utils/richTextParagraphStyleCss';
 import { Unit } from '@/utils/Unit';
 
+import { LayoutService } from '../LayoutService';
 import { MelismaHelperGreek } from '../MelismaHelperGreek';
+import {
+  getMusicSignBaselineOffset,
+  getMusicSignRoom,
+} from '../MusicSignMetrics';
 import type { SbmuflGlyphName } from '../NeumeMappingService';
 import { NeumeMappingService } from '../NeumeMappingService';
 import { TextMeasurementService } from '../TextMeasurementService';
@@ -123,6 +135,11 @@ function getInlineTextCss(
     `-webkit-text-stroke-color: ${style.strokeColor};`,
     `text-decoration: ${style.textDecoration ?? 'none'};`,
   ];
+}
+
+/** A length for the page, or null for none. */
+function toPtLength(length: number) {
+  return length === 0 ? null : `${Unit.toPt(length)}pt`;
 }
 
 interface NeumeOffset {
@@ -167,6 +184,8 @@ interface ByzHtmlExporterConfig {
   classModeKeyAmbitusText: string;
   classModeKeyAmbitusHigh: string;
   classModeKeyAmbitusLow: string;
+  classMusicSign: string;
+  classMusicSignGlyphs: string;
   classLineBreak: string;
 
   tagLyric: string;
@@ -270,6 +289,8 @@ export class ByzHtmlExporter {
     classModeKeyAmbitusText: 'byz--mode-key-ambitus-text',
     classModeKeyAmbitusLow: 'byz--mode-key-ambitus-low',
     classModeKeyAmbitusHigh: 'byz--mode-key-ambitus-high',
+    classMusicSign: 'byz--music-sign',
+    classMusicSignGlyphs: 'byz--music-sign-glyphs',
     classLineBreak: 'byz--line-break',
 
     tagLyric: 'x-ly',
@@ -665,6 +686,8 @@ export class ByzHtmlExporter {
         position: absolute;
         right: 0;
       }
+
+      ${this.getMusicSignCss(pageSetup)}
 
       .${this.config.classNeumeParagraph} {
         display: flex;
@@ -1176,80 +1199,7 @@ export class ByzHtmlExporter {
     pageSetup: PageSetup,
     indentation: number,
   ) {
-    let inner = '';
-
-    // The martyria's own bars. A bar that layout draws at the line end for the
-    // next line belongs to the note there, which exports it.
-    const measureBarAbove = isMeasureBarAboveVariant(element.measureBarLeft)
-      ? element.measureBarLeft
-      : null;
-    const measureBarBefore =
-      measureBarAbove == null ? element.measureBarLeft : null;
-    const measureBarBeforeSpacing =
-      measureBarBefore != null
-        ? element.computedMeasureBarLeftLeadingSpacing
-        : undefined;
-
-    inner += this.exportNeume(measureBarBefore, indentation + 2);
-    inner += this.exportNeume(
-      element.tempoLeft,
-      indentation + 2,
-      NoOffset,
-      this.config.classTempo,
-      measureBarBeforeSpacing,
-    );
-    inner += this.exportNeume(
-      element.note,
-      indentation + 2,
-      undefined,
-      undefined,
-      element.tempoLeft == null ? measureBarBeforeSpacing : undefined,
-    );
-    inner += this.exportNeume(element.rootSign, indentation + 2);
-    inner += this.exportNeume(
-      element.fthora,
-      indentation + 2,
-      NoOffset,
-      this.config.classFthora,
-    );
-    inner += this.exportNeume(
-      element.tempo,
-      indentation + 2,
-      NoOffset,
-      this.config.classTempoAbove,
-    );
-    inner += this.exportNeume(measureBarAbove, indentation + 2);
-
-    if (element.alignRight) {
-      inner += this.exportNeume(
-        element.quantitativeNeume,
-        indentation + 2,
-        undefined,
-        undefined,
-        element.quantitativeNeumeSpacing,
-      );
-      inner += this.exportNeume(
-        element.quantitativeNeumeFthora,
-        indentation + 2,
-        NoOffset,
-        this.config.classFthora,
-      );
-    }
-
-    inner += this.exportNeume(
-      element.tempoRight,
-      indentation + 2,
-      NoOffset,
-      this.config.classTempo,
-      element.tempoRightSpacing,
-    );
-    inner += this.exportNeume(
-      element.measureBarRight,
-      indentation + 2,
-      undefined,
-      undefined,
-      element.computedMeasureBarRightTrailingSpacing,
-    );
+    const inner = this.exportMartyriaGlyphs(element, indentation);
 
     let classAttribute = '';
 
@@ -1276,6 +1226,91 @@ export class ByzHtmlExporter {
     )}>${inner}</${this.config.tagMartyria}\n${this.getIndentationString(
       indentation,
     )}>`;
+  }
+
+  private exportMartyriaGlyphs(
+    element: MartyriaElement,
+    indentation: number,
+    toLength = toPtLength,
+    noteSpacing?: string,
+  ) {
+    let inner = '';
+
+    // The martyria's own bars. A bar that layout draws at the line end for the
+    // next line belongs to the note there, which exports it.
+    const measureBarAbove = isMeasureBarAboveVariant(element.measureBarLeft)
+      ? element.measureBarLeft
+      : null;
+    const measureBarBefore =
+      measureBarAbove == null ? element.measureBarLeft : null;
+    const measureBarBeforeSpacing =
+      measureBarBefore != null
+        ? toLength(element.computedMeasureBarLeftLeadingSpacing)
+        : undefined;
+
+    inner += this.exportNeume(measureBarBefore, indentation + 2);
+    inner += this.exportNeume(
+      element.tempoLeft,
+      indentation + 2,
+      NoOffset,
+      this.config.classTempo,
+      measureBarBeforeSpacing,
+    );
+    inner += this.exportNeume(
+      element.note,
+      indentation + 2,
+      undefined,
+      undefined,
+      noteSpacing ??
+        (element.tempoLeft == null ? measureBarBeforeSpacing : undefined),
+    );
+    inner += this.exportNeume(element.rootSign, indentation + 2);
+    inner += this.exportNeume(
+      element.fthora,
+      indentation + 2,
+      NoOffset,
+      this.config.classFthora,
+    );
+    inner += this.exportNeume(
+      element.tempo,
+      indentation + 2,
+      NoOffset,
+      this.config.classTempoAbove,
+    );
+    inner += this.exportNeume(measureBarAbove, indentation + 2);
+
+    if (element.alignRight) {
+      inner += this.exportNeume(
+        element.quantitativeNeume,
+        indentation + 2,
+        undefined,
+        undefined,
+        toLength(element.quantitativeNeumeSpacing),
+      );
+      inner += this.exportNeume(
+        element.quantitativeNeumeFthora,
+        indentation + 2,
+        NoOffset,
+        this.config.classFthora,
+      );
+    }
+
+    inner += this.exportNeume(
+      element.tempoRight,
+      indentation + 2,
+      NoOffset,
+      this.config.classTempo,
+      toLength(element.tempoRightSpacing),
+    );
+    inner += this.exportNeume(
+      element.measureBarRight,
+      indentation + 2,
+      undefined,
+      undefined,
+      toLength(element.computedMeasureBarRightTrailingSpacing),
+    );
+
+    return inner;
   }
 
   exportDropCap(
@@ -1413,9 +1448,18 @@ export class ByzHtmlExporter {
   ) {
     let className = this.config.classRichTextBox;
     let style = '';
-    const exportContent = (content: string) =>
-      replaceModeKeysInHtml(content, ({ element: modeKey }) =>
-        this.exportModeKey(modeKey, indentation, { embedded: true }),
+    const exportContent = (contentKey: RichTextBoxContentKey) =>
+      replaceMusicSignsInHtml(
+        replaceModeKeysInHtml(element[contentKey], ({ element: modeKey }) =>
+          this.exportModeKey(modeKey, indentation, { embedded: true }),
+        ),
+        (sign, index) =>
+          this.exportMusicSign(
+            sign,
+            element.resolvedMusicSigns[contentKey]?.[index] ?? null,
+            pageSetup,
+            indentation,
+          ),
       );
     let content: string;
     const languageAttributes = getRichTextLanguageAttributes(
@@ -1425,21 +1469,15 @@ export class ByzHtmlExporter {
     if (element.multipanel) {
       className += ` ${this.config.classTextBoxMultipanel}`;
       style += `width: ${Unit.toPt(element.width)}pt;`;
-      const exportPanel = (panelClass: string, html: string) =>
-        `<div class="${panelClass}"${languageAttributes}>${exportContent(html)}</div>`;
+      const exportPanel = (
+        panelClass: string,
+        contentKey: RichTextBoxContentKey,
+      ) =>
+        `<div class="${panelClass}"${languageAttributes}>${exportContent(contentKey)}</div>`;
       content = [
-        exportPanel(
-          this.config.classTextBoxMultipanelLeft,
-          element.contentLeft,
-        ),
-        exportPanel(
-          this.config.classTextBoxMultipanelCenter,
-          element.contentCenter,
-        ),
-        exportPanel(
-          this.config.classTextBoxMultipanelRight,
-          element.contentRight,
-        ),
+        exportPanel(this.config.classTextBoxMultipanelLeft, 'contentLeft'),
+        exportPanel(this.config.classTextBoxMultipanelCenter, 'contentCenter'),
+        exportPanel(this.config.classTextBoxMultipanelRight, 'contentRight'),
       ].join('');
     } else if (element.inline) {
       className += ` ${this.config.classTextBoxInline}`;
@@ -1457,9 +1495,9 @@ export class ByzHtmlExporter {
         element.defaultLyricsFontHeight +
         element.offsetYBottom;
 
-      content = `<div class="${this.config.classTextBoxInlineTop}" style="top: ${Unit.toPt(topAnchor)}pt;">${exportContent(element.content)}</div><div class="${this.config.classTextBoxInlineBottom}" style="top: ${Unit.toPt(bottomAnchor)}pt;">${exportContent(element.contentBottom)}</div>`;
+      content = `<div class="${this.config.classTextBoxInlineTop}" style="top: ${Unit.toPt(topAnchor)}pt;">${exportContent('content')}</div><div class="${this.config.classTextBoxInlineBottom}" style="top: ${Unit.toPt(bottomAnchor)}pt;">${exportContent('contentBottom')}</div>`;
     } else {
-      content = exportContent(element.content);
+      content = exportContent('content');
     }
 
     const styleAttribute = style === '' ? '' : ` style="${style}"`;
@@ -1468,6 +1506,118 @@ export class ByzHtmlExporter {
     const boxLanguageAttributes = element.multipanel ? '' : languageAttributes;
 
     return `<div class="${className}"${boxLanguageAttributes}${styleAttribute}>${content}</div\n${this.getIndentationString(indentation)}>`;
+  }
+
+  /**
+   * A martyria or tempo in rich text, drawn as RichTextMusicSign does. Lengths
+   * are in em of the glyphs.
+   */
+  private exportMusicSign(
+    sign: MusicSignData,
+    resolved: ResolvedMartyriaSign | null,
+    pageSetup: PageSetup,
+    indentation: number,
+  ) {
+    const lineBreak = `\n${this.getIndentationString(indentation)}`;
+    // byzhtml draws the legacy neume fonts.
+    const fontFamily = getLegacyNeumeFontFamily(
+      pageSetup.neumeDefaultFontFamily,
+    );
+    const toEm = (length: number) => length / pageSetup.neumeDefaultFontSize;
+    let inner: string;
+
+    if (sign.kind === 'tempo') {
+      inner = this.exportTempo(createTempoElementFromSign(sign), indentation);
+    } else {
+      const martyria = LayoutService.createDrawnMusicSignMartyria(
+        sign,
+        resolved,
+        pageSetup,
+      );
+      // The legacy fonts have a wide space before a note. The app's do not.
+      const noteSpacing =
+        toEm(martyria.tempoLeftSpacing - martyria.computedTempoLeftOffsetX) -
+        fontService.getGlyphBBox(
+          fontFamily,
+          NeumeMappingService.getMapping(martyria.note).glyphName,
+        ).bBoxSW[0];
+      const glyphs = martyria.error
+        ? '?'
+        : this.exportMartyriaGlyphs(
+            martyria,
+            indentation,
+            (length) => (length === 0 ? null : `${roundEm(toEm(length))}em`),
+            `${roundEm(noteSpacing)}em`,
+          );
+      inner = `<${this.config.tagMartyria}>${glyphs}</${this.config.tagMartyria}${lineBreak}>`;
+    }
+
+    const { size } = sign;
+    let styleAttribute = '';
+    if (size !== undefined) {
+      const { capitalHeight } = fontService.getMetrics(fontFamily);
+      const css =
+        size === 'text'
+          ? // The size whose capitals are as tall as those of the text around it.
+            `${roundEm(1 / capitalHeight)}cap`
+          : `${Unit.toPt(size)}pt`;
+      styleAttribute = ` style="--byz-music-sign-size: ${css};"`;
+    }
+
+    return `<span class="${this.config.classMusicSign}" dir="ltr"${styleAttribute}><span class="${this.config.classMusicSignGlyphs}">${inner}</span></span${lineBreak}>`;
+  }
+
+  private getMusicSignCss(pageSetup: PageSetup) {
+    // byzhtml draws the legacy neume fonts.
+    const fontFamily = getLegacyNeumeFontFamily(
+      pageSetup.neumeDefaultFontFamily,
+    );
+    // The same for every sign, whatever is attached to it, as in the app.
+    const { above, below } = getMusicSignRoom(fontFamily, null);
+
+    // byzhtml sets the neume size on each glyph and again inside it, so a size
+    // relative to the text would apply twice. The registered property turns it
+    // into an absolute length first.
+    return `@property --byz-music-sign-size {
+        syntax: '<length>';
+        inherits: true;
+        initial-value: 0px;
+      }
+
+      .${this.config.classMusicSign} {
+        --byz-music-sign-size: ${Unit.toPt(pageSetup.neumeDefaultFontSize)}pt;
+        --byz-neume-font-size: var(--byz-music-sign-size);
+        display: inline-block;
+        line-height: 0;
+        color: ${pageSetup.neumeDefaultColor};
+        font-style: normal;
+        font-weight: normal;
+        letter-spacing: normal;
+        text-indent: 0;
+        white-space: nowrap;
+        -webkit-text-stroke-width: 0;
+      }
+
+      .${this.config.classMusicSign}::before {
+        content: '';
+        display: inline-block;
+        height: calc(${roundEm(above + below)} * var(--byz-neume-font-size));
+        vertical-align: calc(${roundEm(-below)} * var(--byz-neume-font-size));
+      }
+
+      /* An inline box is placed by its bottom edge, so the room below a sign must
+         not push the text up. */
+      .${this.config.classTextBoxInline} > * > :last-child .${this.config.classMusicSign}::before {
+        height: calc(${roundEm(above)} * var(--byz-neume-font-size));
+        vertical-align: baseline;
+      }
+
+      .${this.config.classMusicSignGlyphs} {
+        display: inline-block;
+        margin-inline: calc(${roundEm(LayoutService.getMusicSignMargin(pageSetup))} * var(--byz-neume-font-size));
+        position: relative;
+        top: calc(${roundEm(getMusicSignBaselineOffset(fontFamily))} * var(--byz-neume-font-size));
+      }`;
   }
 
   /**
@@ -1795,7 +1945,7 @@ export class ByzHtmlExporter {
     indentation: number,
     offset?: NeumeOffset,
     classname?: string,
-    marginLeft?: number,
+    marginLeft?: string | null,
   ) {
     if (neume == null) {
       return '';
@@ -1816,8 +1966,8 @@ export class ByzHtmlExporter {
       styleAttribute += ` top="${offset.y}em"`;
     }
 
-    if (marginLeft != null && marginLeft !== 0) {
-      styleAttribute += ` style="margin-left: ${Unit.toPt(marginLeft)}pt;"`;
+    if (marginLeft != null) {
+      styleAttribute += ` style="margin-left: ${marginLeft};"`;
     }
 
     if (tagInfo.salt != null) {

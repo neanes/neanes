@@ -96,6 +96,9 @@ export class TextBoxMeasurementCache {
     const richTextStyle = JSON.stringify([
       editor,
       pageSetup.neumeDefaultFontFamily,
+      // The default size of music signs, and the space around them.
+      pageSetup.neumeDefaultFontSize,
+      pageSetup.neumeDefaultSpacing,
       pageSetup.melkiteRtl,
       pageSetup.numerals,
       score.paragraphStyles,
@@ -134,6 +137,7 @@ export class TextBoxMeasurementCache {
               Object.keys(box.footnoteMarkers)
                 .sort()
                 .map((id) => [id, box.footnoteMarkers[id].width]),
+              box.resolvedMusicSigns,
             ]
           : null,
       ]);

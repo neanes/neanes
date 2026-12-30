@@ -11,6 +11,7 @@ import { AcceptsLyricsOption, ElementType } from '@/models/Element';
 import { QuantitativeNeume, runningElaphronNeumes } from '@/models/Neumes';
 import { TATWEEL } from '@/utils/constants';
 import { getLastEmbeddedModeKey } from '@/utils/richTextModeKeys';
+import { getMusicSigns } from '@/utils/richTextMusicSigns';
 
 import type { MelismaSyllables } from './MelismaHelperGreek';
 import { MelismaHelperGreek } from './MelismaHelperGreek';
@@ -219,10 +220,14 @@ export class LyricService {
         }
       } else if (filteredElements[i].elementType === ElementType.RichTextBox) {
         const textBox = filteredElements[i] as RichTextBoxElement;
-        // Start a new paragraph when a mode-changing text box is encountered since this
-        // typically separates a hymn.
+        // Start a new paragraph when a text box changes the mode or holds a
+        // martyria, since this typically separates a hymn or verse.
         if (
-          (textBox.modeChange || getLastEmbeddedModeKey(textBox) != null) &&
+          (textBox.modeChange ||
+            getLastEmbeddedModeKey(textBox) != null ||
+            getMusicSigns(textBox).some(
+              ({ sign }) => sign.kind === 'martyria',
+            )) &&
           lyrics.trim() !== ''
         ) {
           lyrics += '\n\n';

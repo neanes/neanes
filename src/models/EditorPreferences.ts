@@ -80,8 +80,9 @@ export class EditorPreferences implements IEditorPreferences {
   }
 
   getDefaultTempo(tempo: TempoSign) {
-    tempo = tempo.replace('Above', '') as TempoSign;
-
-    return this.tempoDefaults[tempo];
+    return (
+      this.tempoDefaults[tempo.replace('Above', '') as TempoSign] ??
+      TempoElement.getDefaultBpm(tempo)
+    );
   }
 }

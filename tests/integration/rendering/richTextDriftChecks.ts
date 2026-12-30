@@ -56,6 +56,17 @@ const modeKeyHtml = (attributes: object = {}) =>
     }),
   )}"></span>`;
 
+// The saved form of a martyria or tempo (see serializeMusicSign).
+const musicSign = (sign: Record<string, unknown>) =>
+  `<span class="neanes-ck-music-sign" data-neanes-music-sign="${encodeURIComponent(
+    JSON.stringify({ version: 1, sign }),
+  )}"></span>`;
+const tempo = musicSign({ kind: 'tempo', neume: 'Quick' });
+const martyria = (fields: Record<string, unknown> = {}) =>
+  musicSign({ kind: 'martyria', auto: true, ...fields });
+const VERSE_HEADING = 'Verse #2';
+const KE_GLYPH = '\ue13d';
+
 function rich(content: string, options: Partial<RichTextBoxElement> = {}) {
   const box = new RichTextBoxElement();
   box.content = content;
@@ -96,6 +107,18 @@ function driftScore(source: ScoreRenderSnapshot) {
         `<p>An embedded mode key: ${modeKeyHtml()}</p>` +
         `<p>Tight, blank and tall ones: ${modeKeyHtml({ lineHeight: 1 })} ${modeKeyHtml({ lineHeight: 'normal' })}<br>${modeKeyHtml({ lineHeight: 3 })}</p>`,
     ),
+    rich(
+      `<p>Signs: ${martyria({ tempoLeft: 'Quick' })} left, ${martyria({ tempo: 'QuickAbove' })} above, ${martyria({ tempoRight: 'Quick' })} right, ${martyria({ fthora: 'SoftChromaticPa_Top' })} fthora, ${martyria({ quantitativeNeume: 'Oligon', quantitativeNeumeFthora: 'DiatonicKe_Top' })} neume.</p>` +
+        `<p>Chosen: <span style="font-size:28px;">${martyria({ auto: false, note: 'Ke', scale: 'Diatonic' })} at 28px</span></p>` +
+        `<p>Sizes: ${martyria({ size: 40 })} <span style="font-size:28px;">${martyria({ size: 'text' })} ${musicSign({ kind: 'tempo', neume: 'Quick', size: 'text' })}</span></p>`,
+    ),
+    // Its automatic martyria shows the note chosen in the box before it.
+    rich('', {
+      multipanel: true,
+      contentLeft: '<p></p>',
+      contentCenter: `<p style="text-align:center;"><strong>${VERSE_HEADING}</strong></p>`,
+      contentRight: `<p style="text-align:right;"><span style="font-family:'GFS Didot';">Κύριε ἐκέκραξα</span> ${martyria()} ${tempo}</p>`,
+    }),
     rich(
       `<p>Inline sized image <img src="${smallPng}" width="40" height="20"> and unsized image <img src="${tallPng}"> in a line.</p>` +
         `<figure class="image"><img src="${smallPng}" width="160" height="80"><figcaption>A block image with a caption</figcaption></figure>` +
@@ -146,6 +169,9 @@ function driftScore(source: ScoreRenderSnapshot) {
         scrollable: true,
       },
     ),
+    rich(`<p>Scrollable: ${martyria({ tempo: 'QuickAbove' })}</p>`, {
+      scrollable: true,
+    }),
     ...Array.from({ length: 3 }, (_, i) =>
       rich(
         Array.from(
@@ -383,6 +409,14 @@ export async function checkRichTextDrift(options: {
     ),
     'The unsized image must lay out at its loaded height.',
   );
+
+  for (const { boxes } of [captured, editors]) {
+    const heading = boxes.find(({ text }) => text.includes(VERSE_HEADING));
+    assert(
+      heading?.text.includes(KE_GLYPH),
+      'An automatic martyria must print the note the music has reached.',
+    );
+  }
 
   assert.equal(captured.boxes.length, editors.boxes.length);
   for (const [index, box] of captured.boxes.entries()) {

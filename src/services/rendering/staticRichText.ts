@@ -30,6 +30,7 @@ function renderingSignature(box: RichTextBoxElement) {
     box.multipanel,
     box.scrollable,
     box.footnoteMarkers,
+    box.resolvedMusicSigns,
   ]);
 }
 

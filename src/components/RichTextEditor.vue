@@ -28,6 +28,8 @@ import {
   MODE_KEY_CLASS,
 } from '@/ckeditor-plugins/insertmodekey/modekeydata';
 import { NEUME_ELEMENT } from '@/ckeditor-plugins/insertneume/insertneumeediting';
+import { MusicSign } from '@/ckeditor-plugins/musicsign/musicsign';
+import { extractMusicSignsFromHtml } from '@/ckeditor-plugins/musicsign/musicsigndata';
 import {
   registerEditor,
   unregisterEditor,
@@ -36,6 +38,7 @@ import { richTextFootnoteControllerKey } from '@/composables/useRichTextFootnote
 import InlineEditor from '@/customEditor';
 import type { ModeKeyElement } from '@/models/Element';
 import type {
+  ResolvedMusicSigns,
   RichTextBoxContentKey,
   RichTextFootnoteMarker,
 } from '@/models/Element';
@@ -57,6 +60,7 @@ const props = defineProps<{
   contentKey?: RichTextBoxContentKey;
   footnotesEditable?: boolean;
   footnoteMarkers?: Readonly<Record<string, RichTextFootnoteMarker>>;
+  resolvedMusicSigns?: Readonly<ResolvedMusicSigns>;
 }>();
 
 const emit = defineEmits<{
@@ -64,7 +68,7 @@ const emit = defineEmits<{
   ready: [editor: InlineEditor];
   'select-neume': [];
   'edit-mode-key': [editor: InlineEditor, element: ModeKeyElement];
-  'mode-key-change': [editor: InlineEditor];
+  'music-change': [editor: InlineEditor];
 }>();
 
 const editorRef =
@@ -88,6 +92,24 @@ watch(
     }
   },
 );
+
+watch(
+  () => props.resolvedMusicSigns,
+  () => {
+    const editor = instance.value;
+    if (editor !== undefined && !props.measurementOnly) {
+      showResolvedMusicSigns(editor);
+    }
+  },
+);
+
+function showResolvedMusicSigns(editor: InlineEditor) {
+  if (props.contentKey !== undefined) {
+    editor.plugins
+      .get(MusicSign)
+      .setResolved(props.resolvedMusicSigns?.[props.contentKey] ?? []);
+  }
+}
 
 // Read the owner's current field, not this component's possibly stale prop:
 // a keyed remount can unmount us before Vue delivers the new modelValue.
@@ -159,6 +181,7 @@ function onReady(editor: InlineEditor) {
 
   const plugin = editor.plugins.get(Footnotes);
   plugin.setMarkers(props.footnoteMarkers ?? {});
+  showResolvedMusicSigns(editor);
   if (footnotes !== null) {
     plugin.clipboard = {
       copy: (id) => footnotes.copy(id),
@@ -223,19 +246,19 @@ function onReady(editor: InlineEditor) {
   editorIsFocused = editor.ui.focusTracker.isFocused;
 
   refreshBaseDirection(editor);
-  let modeKeySignature = getModeKeySignature(editor);
+  let musicSignature = getMusicSignature(editor);
   editor.model.document.on('change:data', () => {
     refreshBaseDirection(editor);
 
     // This deliberately serializes the editor data after every change. Manual
     // testing found no typing-performance issue. Do not replace this with
     // differ-only detection without a measured regression; comparing the full
-    // signature reliably persists every embedded-key mutation.
-    const nextModeKeySignature = getModeKeySignature(editor);
+    // signature reliably persists every change to a key or music sign.
+    const nextMusicSignature = getMusicSignature(editor);
 
-    if (nextModeKeySignature !== modeKeySignature) {
-      modeKeySignature = nextModeKeySignature;
-      emit('mode-key-change', editor);
+    if (nextMusicSignature !== musicSignature) {
+      musicSignature = nextMusicSignature;
+      emit('music-change', editor);
     }
   });
 
@@ -318,12 +341,14 @@ function onReady(editor: InlineEditor) {
   emit('ready', editor);
 }
 
-function getModeKeySignature(editor: InlineEditor) {
-  return JSON.stringify(
-    extractModeKeyElementsFromHtml(editor.getData()).map((element) =>
+function getMusicSignature(editor: InlineEditor) {
+  const html = editor.getData();
+  return JSON.stringify([
+    extractModeKeyElementsFromHtml(html).map((element) =>
       getModeKeyModelAttributes(element),
     ),
-  );
+    extractMusicSignsFromHtml(html),
+  ]);
 }
 
 function onDestroy(editor: InlineEditor) {

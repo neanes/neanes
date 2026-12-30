@@ -551,46 +551,13 @@ import type { PlaybackOptions } from '@/services/audio/PlaybackService';
 import type { NeumeKeyboard } from '@/services/NeumeKeyboard';
 import { fraction0FormatOptions } from '@/utils/numberFormatOptions';
 
-import type { ButtonWithMenuOption } from './ButtonWithMenu.types';
 import ButtonWithMenu from './ButtonWithMenu.vue';
 import NeumeIcon from './NeumeIcon.vue';
+import { tempoMenuOptions } from './tempoMenuOptions';
 import ToolbarBarButtons from './ToolbarBarButtons.vue';
 import ToolbarBarTypes from './ToolbarBarTypes.vue';
 
-const tempoOptions: ButtonWithMenuOption[] = [
-  {
-    neume: TempoSign.VerySlow,
-    icon: 'agogi-poli-argi',
-  },
-  {
-    neume: TempoSign.Slower,
-    icon: 'agogi-argoteri',
-  },
-  {
-    neume: TempoSign.Slow,
-    icon: 'agogi-argi',
-  },
-  {
-    neume: TempoSign.Moderate,
-    icon: 'agogi-metria',
-  },
-  {
-    neume: TempoSign.Medium,
-    icon: 'agogi-mesi',
-  },
-  {
-    neume: TempoSign.Quick,
-    icon: 'agogi-gorgi',
-  },
-  {
-    neume: TempoSign.Quicker,
-    icon: 'agogi-gorgoteri',
-  },
-  {
-    neume: TempoSign.VeryQuick,
-    icon: 'agogi-poli-gorgi',
-  },
-];
+const tempoOptions = [...tempoMenuOptions].reverse();
 
 const props = defineProps({
   canInsertPageBreak: {

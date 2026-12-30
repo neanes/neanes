@@ -1,7 +1,12 @@
 import type { ModelElement } from 'ckeditor5';
-import { Parser } from 'htmlparser2';
 
 import { ModeKeyElement, TextBoxAlignment } from '@/models/Element';
+import {
+  locateWidgetsInHtml,
+  replaceWidgetsInHtml,
+  serializeWidgetPayload,
+  widgetHtml,
+} from '@/utils/richTextWidgets';
 import { Unit } from '@/utils/Unit';
 
 const MODE_KEY_DATA_VERSION = 1;
@@ -218,7 +223,7 @@ export function serializeModeKeyAttributes(
     attributes: sanitized,
   };
 
-  return encodeURIComponent(JSON.stringify(payload)).replaceAll("'", '%27');
+  return serializeWidgetPayload(payload);
 }
 
 export function getModeKeyFontSizeInPixels(value: unknown): number | null {
@@ -281,8 +286,11 @@ export function modeKeyHtml(element: ModeKeyElement) {
 }
 
 function modeKeyAttributesHtml(attributes: ModeKeyModelAttributes) {
-  const data = serializeModeKeyAttributes(attributes);
-  return `<span class="${MODE_KEY_CLASS}" ${MODE_KEY_DATA_ATTRIBUTE}="${data}"></span>`;
+  return widgetHtml(
+    MODE_KEY_CLASS,
+    MODE_KEY_DATA_ATTRIBUTE,
+    serializeModeKeyAttributes(attributes),
+  );
 }
 
 interface LocatedModeKey {
@@ -292,56 +300,18 @@ interface LocatedModeKey {
   end: number;
 }
 
-/**
- * The embedded mode keys of rich text HTML, with the source range of each
- * widget span. Matches the editor upcast, which keeps only classed widget
- * spans with a readable payload.
- */
+/** The embedded mode keys of rich text HTML, with each one's source range. */
 export function locateModeKeysInHtml(html: string): LocatedModeKey[] {
-  const widgets: LocatedModeKey[] = [];
-  if (!html.includes(MODE_KEY_DATA_ATTRIBUTE)) {
-    return widgets;
-  }
-
-  let depth = 0;
-  let open: (Omit<LocatedModeKey, 'end'> & { depth: number }) | undefined;
-  const parser = new Parser({
-    onopentag(name, attributes) {
-      depth++;
-      if (
-        name !== 'span' ||
-        open !== undefined ||
-        !attributes.class?.split(/\s+/).includes(MODE_KEY_CLASS)
-      ) {
-        return;
-      }
-      const data = deserializeModeKeyAttributes(
-        attributes[MODE_KEY_DATA_ATTRIBUTE],
-      );
-      if (data !== null) {
-        open = {
-          attributes: data,
-          element: createModeKeyElementFromAttributes(data),
-          start: parser.startIndex,
-          depth,
-        };
-      }
-    },
-    onclosetag(_name, implied) {
-      if (open?.depth === depth) {
-        widgets.push({
-          attributes: open.attributes,
-          element: open.element,
-          start: open.start,
-          end: implied ? parser.startIndex : parser.endIndex + 1,
-        });
-        open = undefined;
-      }
-      depth--;
-    },
-  });
-  parser.end(html);
-  return widgets;
+  return locateWidgetsInHtml(html, {
+    className: MODE_KEY_CLASS,
+    dataAttribute: MODE_KEY_DATA_ATTRIBUTE,
+    deserialize: deserializeModeKeyAttributes,
+  }).map(({ data, start, end }) => ({
+    attributes: data,
+    element: createModeKeyElementFromAttributes(data),
+    start,
+    end,
+  }));
 }
 
 /**
@@ -352,15 +322,7 @@ export function replaceModeKeysInHtml(
   html: string,
   replace: (widget: LocatedModeKey) => string | null,
 ) {
-  let result = html;
-  for (const widget of locateModeKeysInHtml(html).reverse()) {
-    const replacement = replace(widget);
-    if (replacement !== null) {
-      result =
-        result.slice(0, widget.start) + replacement + result.slice(widget.end);
-    }
-  }
-  return result;
+  return replaceWidgetsInHtml(html, locateModeKeysInHtml(html), replace);
 }
 
 export function rewriteModeKeyAttributesInHtml(

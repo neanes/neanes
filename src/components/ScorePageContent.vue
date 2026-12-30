@@ -578,6 +578,9 @@
           :layout-geometry="richTextGeometry(element as RichTextBoxElement)"
           :layout-y="element.y"
           :footnote-markers="(element as RichTextBoxElement).footnoteMarkers"
+          :resolved-music-signs="
+            (element as RichTextBoxElement).resolvedMusicSigns
+          "
           :inline-page-center-offset="inlinePageCenter - element.x"
           :page-setup="score.pageSetup"
           :fonts="fonts"

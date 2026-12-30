@@ -5,6 +5,10 @@ import {
   modeKeyHtml,
 } from '@/ckeditor-plugins/insertmodekey/modekeydata';
 import {
+  locateMusicSignsInHtml,
+  musicSignHtml,
+} from '@/ckeditor-plugins/musicsign/musicsigndata';
+import {
   AcceptsLyricsOption,
   AlternateLineElement,
   AnnotationElement,
@@ -33,7 +37,7 @@ import {
   getTertiaryNeume,
   isMeasureBarAbove,
 } from '@/models/NeumeReplacements';
-import type { Fthora, QuantitativeNeume } from '@/models/Neumes';
+import type { QuantitativeNeume } from '@/models/Neumes';
 import { Staff } from '@/models/Staff';
 import type { Workspace } from '@/models/Workspace';
 import type { BarList } from '@/services/BarEditing';
@@ -48,11 +52,7 @@ import {
   createMartyriaUpdateCommand,
   createNoteUpdateCommand,
 } from '@/services/elementEditing';
-import {
-  fthoraInterpretationKeys,
-  getFthoraChange,
-  getMartyriaAlignmentChange,
-} from '@/services/elementEditing';
+import { getMartyriaAlignmentChange } from '@/services/elementEditing';
 import { getInsertionChanges } from '@/services/elementInsertion';
 import {
   createFootnote,
@@ -101,6 +101,11 @@ import {
   reachableElements,
 } from './elementDiscovery';
 import { richFootnoteReferences } from './elementProperties';
+import {
+  addDefaultFthoraInterpretations,
+  assertSingleMartyriaTempo,
+} from './martyriaEditRules';
+import { editMusicSign } from './musicSignEdits';
 
 const constructors = {
   [ElementType.Note]: NoteElement,
@@ -407,25 +412,14 @@ export function planElementEdits(
     }
     // This construction option is not a live or saved element property.
     delete update.useOptionalDiatonicFthoras;
-    // UI selection always chooses a default. A partial API update preserves
-    // custom interpretations when the fthora is unchanged, and explicit nulls.
-    for (const fthoraKey of Object.keys(
-      fthoraInterpretationKeys,
-    ) as (keyof typeof fthoraInterpretationKeys)[]) {
-      const noteKey = fthoraInterpretationKeys[fthoraKey];
-      if (
-        (element.elementType === ElementType.Note ||
-          element.elementType === ElementType.Martyria) &&
-        Object.hasOwn(update, fthoraKey) &&
-        !Object.hasOwn(update, noteKey) &&
-        (options.creating ||
-          update[fthoraKey] !== Reflect.get(element, fthoraKey))
-      ) {
-        Object.assign(
-          update,
-          getFthoraChange(fthoraKey, update[fthoraKey] as Fthora | null),
-        );
-      }
+    if (
+      element.elementType === ElementType.Note ||
+      element.elementType === ElementType.Martyria
+    ) {
+      addDefaultFthoraInterpretations(
+        update,
+        options.creating ? null : element,
+      );
     }
     // Unlike UI alignment actions, API patches may explicitly supply a neume.
     if (
@@ -577,18 +571,25 @@ export function planElementEdits(
       );
     }
   };
+  const resolveRichTextPanel = (
+    elementRef: string,
+    contentKey: RichTextBoxContentKey,
+  ) => {
+    const box = resolve(elementRef);
+    if (
+      !(box instanceof RichTextBoxElement) ||
+      !activeRichTextContentKeys(box).includes(contentKey)
+    ) {
+      throw new Error(
+        'INVALID_ELEMENT_EDIT: Select a rich text box and an active content panel.',
+      );
+    }
+    return box;
+  };
   for (const action of actions) {
     if (action.action === 'edit_rich_text_mode_key') {
-      const box = resolve(action.elementRef);
       const { change, contentKey } = action;
-      if (
-        !(box instanceof RichTextBoxElement) ||
-        !activeRichTextContentKeys(box).includes(contentKey)
-      ) {
-        throw new Error(
-          'INVALID_ELEMENT_EDIT: Select a rich text box and an active content panel.',
-        );
-      }
+      const box = resolveRichTextPanel(action.elementRef, contentKey);
       const html = box[contentKey];
       if (change.kind === 'insert') {
         const element = new ModeKeyElement();
@@ -622,6 +623,50 @@ export function planElementEdits(
         }
         const replacement =
           change.kind === 'update' ? modeKeyHtml(widget.element) : '';
+        box[contentKey] =
+          html.slice(0, widget.start) + replacement + html.slice(widget.end);
+      }
+    } else if (action.action === 'edit_rich_text_music_sign') {
+      const { change, contentKey } = action;
+      const box = resolveRichTextPanel(action.elementRef, contentKey);
+      const html = box[contentKey];
+      if (change.kind === 'insert') {
+        if (!staff.includes(box)) {
+          throw new Error(
+            'INVALID_ELEMENT_EDIT: Martyriae and tempos belong in main-score rich text boxes.',
+          );
+        }
+        box[contentKey] = insertRichTextInlineObject(
+          html,
+          change.htmlOffset,
+          musicSignHtml(
+            editMusicSign({ kind: change.signType }, change.properties),
+          ),
+        );
+      } else {
+        const widget = locateMusicSignsInHtml(html)[change.index];
+        if (widget === undefined) {
+          throw new Error(
+            'INVALID_ELEMENT_EDIT: Embedded music sign index does not exist.',
+          );
+        }
+        let replacement = '';
+        if (change.kind === 'update') {
+          if (widget.data.kind !== change.signType) {
+            throw new Error(
+              `INVALID_ELEMENT_EDIT: The sign at this index is a ${widget.data.kind}.`,
+            );
+          }
+          if (
+            Object.keys(change.properties).length === 0 &&
+            change.reset.length === 0
+          ) {
+            throw new Error('INVALID_ELEMENT_EDIT');
+          }
+          replacement = musicSignHtml(
+            editMusicSign(widget.data, change.properties, change.reset),
+          );
+        }
         box[contentKey] =
           html.slice(0, widget.start) + replacement + html.slice(widget.end);
       }
@@ -901,16 +946,7 @@ export function planElementEdits(
         validate(note.annotations, [ElementType.Annotation], depth + 1);
         validate(note.alternateLines, [ElementType.AlternateLine], depth + 1);
       } else if (element.elementType === ElementType.Martyria) {
-        const martyria = element as MartyriaElement;
-        if (
-          [martyria.tempo, martyria.tempoLeft, martyria.tempoRight].filter(
-            (value) => value != null,
-          ).length > 1
-        ) {
-          throw new Error(
-            'INVALID_NEUME_COMBINATION: Martyria tempo, tempoLeft, and tempoRight are mutually exclusive. Explicitly clear the other fields with null or reset.',
-          );
-        }
+        assertSingleMartyriaTempo(element as MartyriaElement);
       } else if (element.elementType === ElementType.AlternateLine) {
         validate(
           (element as AlternateLineElement).elements,

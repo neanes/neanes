@@ -1,5 +1,6 @@
 <template>
-  <div
+  <component
+    :is="embedded ? 'span' : 'div'"
     class="neume"
     :style="style"
     @mousedown.left.exact="$emit('select-single')"
@@ -57,7 +58,7 @@
         "
       />
     </template>
-  </div>
+  </component>
 </template>
 
 <script setup lang="ts">
@@ -82,6 +83,11 @@ const props = defineProps({
   selectedBar: {
     type: Object as PropType<Bar | null>,
     default: null,
+  },
+  /** Drawn in rich text, which sets the size, color and position itself. */
+  embedded: {
+    type: Boolean,
+    default: false,
   },
 });
 
@@ -125,7 +131,19 @@ const isMeasureBarAbove = computed(() =>
   props.neume.drawnMeasureBarLeft?.endsWith('Above'),
 );
 
+// Lengths follow the document zoom in the score, and the size of the sign in
+// rich text, which zooms its text as a whole.
+function scaled(x: number) {
+  return props.embedded
+    ? `${x / props.pageSetup.neumeDefaultFontSize}em`
+    : withZoom(x);
+}
+
 const style = computed(() => {
+  if (props.embedded) {
+    return undefined;
+  }
+
   const verticalOffset =
     props.pageSetup.martyriaVerticalOffset + props.neume.verticalOffset;
 
@@ -142,46 +160,44 @@ const style = computed(() => {
 const fthoraStyle = computed(() => {
   return {
     color: props.pageSetup.fthoraDefaultColor,
-    webkitTextStrokeWidth: withZoom(props.pageSetup.fthoraDefaultStrokeWidth),
+    webkitTextStrokeWidth: scaled(props.pageSetup.fthoraDefaultStrokeWidth),
   } as StyleValue;
 });
 
 const quantitativeNeumeStyle = computed(() => {
   return {
-    marginLeft: withZoom(props.neume.quantitativeNeumeSpacing),
+    marginLeft: scaled(props.neume.quantitativeNeumeSpacing),
     color: props.pageSetup.neumeDefaultColor,
-    webkitTextStrokeWidth: withZoom(props.pageSetup.neumeDefaultStrokeWidth),
+    webkitTextStrokeWidth: scaled(props.pageSetup.neumeDefaultStrokeWidth),
   } as StyleValue;
 });
 
 const tempoStyle = computed(() => {
   return {
     color: props.pageSetup.tempoDefaultColor,
-    webkitTextStrokeWidth: withZoom(props.pageSetup.tempoDefaultStrokeWidth),
+    webkitTextStrokeWidth: scaled(props.pageSetup.tempoDefaultStrokeWidth),
   } as CSSProperties;
 });
 
 const tempoLeftStyle = computed(() => {
   return {
     ...tempoStyle.value,
-    left: withZoom(props.neume.computedTempoLeftOffsetX),
-    marginInlineEnd: withZoom(props.neume.tempoLeftSpacing),
+    left: scaled(props.neume.computedTempoLeftOffsetX),
+    marginInlineEnd: scaled(props.neume.tempoLeftSpacing),
   } as StyleValue;
 });
 
 const tempoRightStyle = computed(() => {
   return {
     ...tempoStyle.value,
-    marginInlineStart: withZoom(props.neume.tempoRightSpacing),
+    marginInlineStart: scaled(props.neume.tempoRightSpacing),
   } as StyleValue;
 });
 
 const getMeasureBarStyle = () => {
   return {
     color: props.pageSetup.measureBarDefaultColor,
-    webkitTextStrokeWidth: withZoom(
-      props.pageSetup.measureBarDefaultStrokeWidth,
-    ),
+    webkitTextStrokeWidth: scaled(props.pageSetup.measureBarDefaultStrokeWidth),
   };
 };
 
@@ -190,10 +206,10 @@ const measureBarStyle = computed(() => getMeasureBarStyle() as StyleValue);
 const measureBarLeftStyle = computed(() => {
   return {
     ...getMeasureBarStyle(),
-    transform: `translateX(${withZoom(
+    transform: `translateX(${scaled(
       props.neume.computedMeasureBarLeftOffsetX,
     )})`,
-    marginInlineEnd: withZoom(props.neume.computedMeasureBarLeftLeadingSpacing),
+    marginInlineEnd: scaled(props.neume.computedMeasureBarLeftLeadingSpacing),
   } as StyleValue;
 });
 
@@ -204,10 +220,10 @@ const measureBarRightStyle = computed(() => {
     return {
       ...getMeasureBarStyle(),
       position: 'absolute',
-      insetInlineStart: `calc(100% + ${withZoom(
+      insetInlineStart: `calc(100% + ${scaled(
         props.neume.computedMeasureBarRightTrailingSpacing,
       )})`,
-      transform: `translateX(${withZoom(
+      transform: `translateX(${scaled(
         props.neume.computedMeasureBarRightOffsetX,
       )})`,
     } as StyleValue;
@@ -215,10 +231,10 @@ const measureBarRightStyle = computed(() => {
 
   return {
     ...getMeasureBarStyle(),
-    transform: `translateX(${withZoom(
+    transform: `translateX(${scaled(
       props.neume.computedMeasureBarRightOffsetX,
     )})`,
-    marginInlineStart: withZoom(
+    marginInlineStart: scaled(
       props.neume.computedMeasureBarRightTrailingSpacing,
     ),
   } as StyleValue;

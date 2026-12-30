@@ -271,6 +271,18 @@ class FontService {
     return this.getMetadata(fontFamily).glyphsWithAnchors[glyph]?.[anchor];
   }
 
+  /** Whether the font places this mark on this base. */
+  attachesMark(
+    fontFamily: string,
+    base: SbmuflGlyphName,
+    mark: SbmuflGlyphName,
+  ) {
+    const { glyphsWithAnchors } = this.getMetadata(fontFamily);
+    return Object.keys(glyphsWithAnchors[mark] ?? {}).some(
+      (anchor) => glyphsWithAnchors[base]?.[anchor] != null,
+    );
+  }
+
   getMarkOffset(
     fontFamily: string,
     base: SbmuflGlyphName,

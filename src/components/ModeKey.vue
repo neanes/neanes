@@ -358,8 +358,8 @@ onMounted(() => {
 const embeddedMargins = computed(() => {
   const { top, bottom } = props.inkOverflow;
   return {
-    marginTop: `calc(${withZoom(flowOffset.value)} + var(--mode-key-ink-above, 0) * ${withZoom(top)})`,
-    marginBottom: `calc(${withZoom(-flowOffset.value)} + var(--mode-key-ink-below, 0) * ${withZoom(bottom)} - var(--mode-key-trim-below, 0) * ${withZoom(props.halfLeading)})`,
+    marginTop: `calc(${withZoom(flowOffset.value)} + var(--sign-ink-above, 0) * ${withZoom(top)})`,
+    marginBottom: `calc(${withZoom(-flowOffset.value)} + var(--sign-ink-below, 0) * ${withZoom(bottom)} - var(--sign-trim-below, 0) * ${withZoom(props.halfLeading)})`,
   };
 });
 

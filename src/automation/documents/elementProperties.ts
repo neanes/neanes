@@ -14,6 +14,9 @@ import {
   richTextFootnoteIds,
 } from '@/services/RichTextFootnotes';
 import { getLastEmbeddedModeKey } from '@/utils/richTextModeKeys';
+import { getMusicSigns } from '@/utils/richTextMusicSigns';
+
+import { projectMusicSign } from './musicSignEdits';
 
 export function richFootnoteReferences(element: RichTextBoxElement) {
   return activeRichTextContentKeys(element).flatMap((contentKey) =>
@@ -66,6 +69,10 @@ export function readElementProperty(
         ),
       );
       return keys.length === 0 ? undefined : keys;
+    }
+    if (key === 'embeddedMusicSigns') {
+      const signs = getMusicSigns(element).map(projectMusicSign);
+      return signs.length === 0 ? undefined : signs;
     }
   }
   if (key === 'modeKeyLine' && element instanceof ModeKeyElement) {

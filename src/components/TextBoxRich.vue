@@ -41,6 +41,7 @@
           class="rich-text-editor multipanel left"
           :owner="element"
           :footnote-markers="footnoteMarkers"
+          :resolved-music-signs="resolvedMusicSigns"
           :footnotes-editable="editMode && !recalc"
           :model-value="measurementEditors ? '' : contentLeft"
           :measurement-only="measurementEditors !== undefined"
@@ -50,7 +51,7 @@
           @ready="onEditorReadyMultipanelSide"
           @select-neume="emit('select-neume')"
           @edit-mode-key="onEditModeKey"
-          @mode-key-change="update"
+          @music-change="update"
         />
         <RichTextEditor
           :key="`center-${editorLanguage}-${configuredContentLanguage}-${paragraphStyleDefinitionKey}`"
@@ -58,6 +59,7 @@
           class="rich-text-editor multipanel center"
           :owner="element"
           :footnote-markers="footnoteMarkers"
+          :resolved-music-signs="resolvedMusicSigns"
           :footnotes-editable="editMode && !recalc"
           :model-value="measurementEditors ? '' : contentCenter"
           :measurement-only="measurementEditors !== undefined"
@@ -67,7 +69,7 @@
           @ready="onEditorReady"
           @select-neume="emit('select-neume')"
           @edit-mode-key="onEditModeKey"
-          @mode-key-change="update"
+          @music-change="update"
         />
         <RichTextEditor
           v-if="element.multipanel || measurementEditors?.multipanel"
@@ -76,6 +78,7 @@
           class="rich-text-editor multipanel right"
           :owner="element"
           :footnote-markers="footnoteMarkers"
+          :resolved-music-signs="resolvedMusicSigns"
           :footnotes-editable="editMode && !recalc"
           :model-value="measurementEditors ? '' : contentRight"
           :measurement-only="measurementEditors !== undefined"
@@ -85,7 +88,7 @@
           @ready="onEditorReadyMultipanelSide"
           @select-neume="emit('select-neume')"
           @edit-mode-key="onEditModeKey"
-          @mode-key-change="update"
+          @music-change="update"
         />
       </template>
     </div>
@@ -103,6 +106,7 @@
             :class="{ 'center-outside-box': inlineCenterOutsideBox }"
             :owner="element"
             :footnote-markers="footnoteMarkers"
+            :resolved-music-signs="resolvedMusicSigns"
             :footnotes-editable="editMode && !recalc"
             :model-value="content"
             content-key="content"
@@ -111,7 +115,7 @@
             @ready="onEditorReadyInline"
             @select-neume="emit('select-neume')"
             @edit-mode-key="onEditModeKey"
-            @mode-key-change="update"
+            @music-change="update"
           />
         </div>
       </div>
@@ -124,6 +128,7 @@
           :class="{ 'center-outside-box': inlineCenterOutsideBox }"
           :owner="element"
           :footnote-markers="footnoteMarkers"
+          :resolved-music-signs="resolvedMusicSigns"
           :footnotes-editable="editMode && !recalc"
           :model-value="contentBottom"
           content-key="contentBottom"
@@ -132,7 +137,7 @@
           @ready="onEditorReadyInlineBottom"
           @select-neume="emit('select-neume')"
           @edit-mode-key="onEditModeKey"
-          @mode-key-change="update"
+          @music-change="update"
         />
       </div>
     </div>
@@ -153,6 +158,7 @@
       class="rich-text-editor single scrollable"
       :owner="element"
       :footnote-markers="footnoteMarkers"
+      :resolved-music-signs="resolvedMusicSigns"
       :footnotes-editable="editMode && !recalc"
       :model-value="content"
       content-key="content"
@@ -162,7 +168,7 @@
       @ready="onEditorReady"
       @select-neume="emit('select-neume')"
       @edit-mode-key="onEditModeKey"
-      @mode-key-change="update"
+      @music-change="update"
     />
     <RichTextEditor
       v-else
@@ -171,6 +177,7 @@
       class="rich-text-editor single"
       :owner="element"
       :footnote-markers="footnoteMarkers"
+      :resolved-music-signs="resolvedMusicSigns"
       :footnotes-editable="editMode && !recalc"
       :model-value="content"
       content-key="content"
@@ -180,7 +187,7 @@
       @ready="onEditorReady"
       @select-neume="emit('select-neume')"
       @edit-mode-key="onEditModeKey"
-      @mode-key-change="update"
+      @music-change="update"
     />
   </div>
 </template>
@@ -209,12 +216,15 @@ import type { ComponentExposed } from 'vue-component-type-helpers';
 import { Footnotes } from '@/ckeditor-plugins/footnotes/footnotes';
 import InsertModeKey from '@/ckeditor-plugins/insertmodekey/insertmodekey';
 import InsertModeKeyEditing from '@/ckeditor-plugins/insertmodekey/insertmodekeyediting';
+import { MusicSign } from '@/ckeditor-plugins/musicsign/musicsign';
 import RichTextEditor from '@/components/RichTextEditor.vue';
 import { useResizeObserver } from '@/composables/useResizeObserver';
 import { useRichTextParagraphStyleDefinitions } from '@/composables/useRichTextParagraphStyleDefinitions';
 import type InlineEditor from '@/customEditor';
 import type {
   ModeKeyElement,
+  ResolvedMusicSigns,
+  RichTextBoxContentKey,
   RichTextBoxElement,
   RichTextFootnoteMarker,
 } from '@/models/Element';
@@ -282,6 +292,10 @@ const props = defineProps({
   footnoteBody: {
     type: Boolean,
     default: false,
+  },
+  resolvedMusicSigns: {
+    type: Object as PropType<Readonly<ResolvedMusicSigns>>,
+    default: () => ({}),
   },
   footnoteMarkers: {
     type: Object as PropType<Readonly<Record<string, RichTextFootnoteMarker>>>,
@@ -445,7 +459,14 @@ const editorConfig = computed((): EditorConfig => {
       defaultFontSize: resolvedParagraphStyle.value.fontSize,
       defaultFontFamily: resolvedParagraphStyle.value.fontFamily,
     },
-    extraPlugins: [InsertModeKey],
+    extraPlugins: [InsertModeKey, MusicSign],
+    musicSign: {
+      labels: {
+        martyria: t(($) => $.toolbar.main.martyria, { ns: 'toolbar' }),
+        tempo: t(($) => $.toolbar.common.tempoSign, { ns: 'toolbar' }),
+      },
+      getPageSetup: () => props.pageSetup,
+    },
     insertModeKey: {
       label: t(($) => $.menu.insert.initialMartyria, { ns: 'menu' }),
       getPageSetup: () => props.pageSetup,
@@ -467,6 +488,7 @@ watch(
   () => {
     for (const editor of getActiveEditorInstances()) {
       editor?.plugins.get(InsertModeKeyEditing).refreshMountedModeKeys();
+      editor?.plugins.get(MusicSign).refresh();
     }
   },
   { deep: true },
@@ -771,11 +793,27 @@ async function measureTextBox() {
   await whenReady();
   if (props.measurementEditors) {
     if (props.element.multipanel) {
-      loadMeasurementContent(getEditorInstanceLeft()!, contentLeft.value);
-      loadMeasurementContent(getEditorInstanceCenter()!, contentCenter.value);
-      loadMeasurementContent(getEditorInstanceRight()!, contentRight.value);
+      loadMeasurementContent(
+        getEditorInstanceLeft()!,
+        'contentLeft',
+        contentLeft.value,
+      );
+      loadMeasurementContent(
+        getEditorInstanceCenter()!,
+        'contentCenter',
+        contentCenter.value,
+      );
+      loadMeasurementContent(
+        getEditorInstanceRight()!,
+        'contentRight',
+        contentRight.value,
+      );
     } else {
-      loadMeasurementContent(getEditorInstanceCenter()!, content.value);
+      loadMeasurementContent(
+        getEditorInstanceCenter()!,
+        'content',
+        content.value,
+      );
     }
   }
   await document.fonts.ready;
@@ -789,7 +827,14 @@ async function measureTextBox() {
   return { element: props.element, width: props.element.width, height };
 }
 
-function loadMeasurementContent(editor: InlineEditor, html: string) {
+function loadMeasurementContent(
+  editor: InlineEditor,
+  contentKey: RichTextBoxContentKey,
+  html: string,
+) {
+  editor.plugins
+    .get(MusicSign)
+    .setResolved(props.resolvedMusicSigns[contentKey] ?? []);
   const language = contentLanguage.value;
   editor.plugins.get(Footnotes).setMarkers(props.footnoteMarkers);
   editor.config.set('insertNeume', editorConfig.value.insertNeume);
@@ -1378,11 +1423,11 @@ defineExpose({
 }
 
 /* A scrollable box cuts off what is above its first line, and scrolls to what is
-   below its last. Make room there for the signs of an initial martyria. The
-   element CKEditor adds while a widget is selected is not a line. */
+   below its last. Make room there for the signs of an initial martyria, a
+   martyria or a tempo. The element CKEditor adds while a widget is selected is not a line. */
 .rich-text-editor.scrollable > :deep(:first-child),
 .rich-text-measurement-scrollable > .center > :deep(:first-child) {
-  --mode-key-ink-above: 1;
+  --sign-ink-above: 1;
 }
 
 .rich-text-editor.scrollable
@@ -1390,14 +1435,14 @@ defineExpose({
 .rich-text-measurement-scrollable
   > .center
   > :deep(:nth-last-child(1 of :not(.ck-fake-selection-container))) {
-  --mode-key-ink-below: 1;
+  --sign-ink-below: 1;
 }
 
-/* An inline box is placed by its bottom edge, so the line height of an initial
-   martyria must not push the last baseline up from the lyrics or the neumes. */
+/* An inline box is placed by its bottom edge, so the room below a sign must not
+   push the last baseline up from the lyrics or the neumes. */
 .rich-text-editor:is(.inline-top, .inline-bottom)
   > :deep(:nth-last-child(1 of :not(.ck-fake-selection-container))) {
-  --mode-key-trim-below: 1;
+  --sign-trim-below: 1;
 }
 
 .rich-text-editor.inline-top {

@@ -229,6 +229,61 @@
         </ToolbarButton>
       </AppTooltip>
       <ToolbarSeparator />
+      <template v-if="musicSigns">
+        <AppTooltip
+          :tooltip="
+            $t(($) => $.toolbar.richTextBox.insertMartyria, { ns: 'toolbar' })
+          "
+        >
+          <ToolbarButton
+            variant="secondary"
+            class="chrome-button"
+            data-testid="insert-rich-text-martyria"
+            :disabled="!isCommandEnabled(INSERT_MUSIC_SIGN_COMMAND)"
+            @mousedown.prevent
+            @click="insertMusicSign({ kind: 'martyria', auto: true })"
+          >
+            <span
+              class="martyria-toolbar-glyph text-destructive"
+              :style="neumeGlyphStyle"
+              >&#xe139;&#xe152;</span
+            >
+          </ToolbarButton>
+        </AppTooltip>
+        <!-- Keeps the focus in the text while the menu is open. -->
+        <div data-testid="insert-rich-text-tempo" @mousedown.prevent>
+          <ButtonWithMenu
+            img-size="28px"
+            :disabled="!isCommandEnabled(INSERT_MUSIC_SIGN_COMMAND)"
+            :options="tempoMenuOptions"
+            :tooltip="
+              $t(($) => $.toolbar.richTextBox.insertTempo, { ns: 'toolbar' })
+            "
+            @select="insertTempo"
+          />
+        </div>
+      </template>
+      <AppTooltip
+        v-if="element.elementType === ElementType.RichTextBox"
+        :tooltip="
+          $t(($) => $.toolbar.main.insertInitialMartyria, { ns: 'toolbar' })
+        "
+      >
+        <ToolbarButton
+          variant="secondary"
+          class="chrome-button"
+          :disabled="!isCommandEnabled(INSERT_MODE_KEY_COMMAND)"
+          @mousedown.prevent
+          @click="openModeKeyDialog"
+        >
+          <span
+            class="inline-grid size-4 place-items-center font-['Source_Serif'] text-sm leading-none text-destructive"
+            aria-hidden="true"
+          >
+            Ηχ
+          </span>
+        </ToolbarButton>
+      </AppTooltip>
       <Popover
         :open="neumePopoverOpen"
         @update:open="neumePopoverOpen = $event"
@@ -239,7 +294,10 @@
             class="chrome-button"
             :disabled="!isCommandEnabled(INSERT_NEUME_COMMAND)"
             :aria-label="
-              $t(($) => $.toolbar.richTextBox.insertNeume, { ns: 'toolbar' })
+              $t(($) => $.toolbar.richTextBox.insertSymbol, { ns: 'toolbar' })
+            "
+            :title="
+              $t(($) => $.toolbar.richTextBox.insertSymbol, { ns: 'toolbar' })
             "
             @mousedown.prevent
           >
@@ -254,6 +312,37 @@
           @close-auto-focus.prevent
         >
           <div class="grid gap-2">
+            <p class="text-xs text-muted-foreground">
+              {{
+                $t(($) => $.toolbar.richTextBox.symbolsDescription, {
+                  ns: 'toolbar',
+                })
+              }}
+            </p>
+            <div class="grid grid-cols-2 gap-1">
+              <Button
+                type="button"
+                variant="outline"
+                class="h-10"
+                @mousedown.prevent
+                @click="insertMartyria"
+              >
+                <span class="martyria-toolbar-glyph" :style="neumeGlyphStyle"
+                  >&#xe139;&#xe152;</span
+                >
+                {{ $t(($) => $.toolbar.main.martyria, { ns: 'toolbar' }) }}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                class="h-10"
+                @mousedown.prevent
+                @click="insertPlagal"
+              >
+                <span class="plagal-toolbar-glyph">&pi;&lambda;</span>
+                {{ $t(($) => $.toolbar.richTextBox.plagal, { ns: 'toolbar' }) }}
+              </Button>
+            </div>
             <Select
               v-if="characterBlockOptions.length > 1"
               :model-value="selectedCharacterBlockName"
@@ -299,59 +388,6 @@
           </div>
         </RichTextPopoverContent>
       </Popover>
-      <AppTooltip
-        :tooltip="
-          $t(($) => $.toolbar.richTextBox.insertMartyria, { ns: 'toolbar' })
-        "
-      >
-        <ToolbarButton
-          variant="secondary"
-          class="chrome-button"
-          :disabled="!isCommandEnabled(INSERT_NEUME_COMMAND)"
-          @mousedown.prevent
-          @click="insertMartyria"
-        >
-          <span class="martyria-toolbar-glyph" :style="neumeGlyphStyle"
-            >&#xe139;&#xe152;</span
-          >
-        </ToolbarButton>
-      </AppTooltip>
-      <AppTooltip
-        :tooltip="
-          $t(($) => $.toolbar.richTextBox.insertPlagal, { ns: 'toolbar' })
-        "
-      >
-        <ToolbarButton
-          variant="secondary"
-          class="chrome-button"
-          :disabled="!isCommandEnabled(INSERT_NEUME_COMMAND)"
-          @mousedown.prevent
-          @click="insertPlagal"
-        >
-          <span class="plagal-toolbar-glyph">&pi;&lambda;</span>
-        </ToolbarButton>
-      </AppTooltip>
-      <AppTooltip
-        v-if="element.elementType === ElementType.RichTextBox"
-        :tooltip="
-          $t(($) => $.toolbar.main.insertInitialMartyria, { ns: 'toolbar' })
-        "
-      >
-        <ToolbarButton
-          variant="secondary"
-          class="chrome-button"
-          :disabled="!isCommandEnabled(INSERT_MODE_KEY_COMMAND)"
-          @mousedown.prevent
-          @click="openModeKeyDialog"
-        >
-          <span
-            class="inline-grid size-4 place-items-center font-['Source_Serif'] text-sm leading-none text-destructive"
-            aria-hidden="true"
-          >
-            Ηχ
-          </span>
-        </ToolbarButton>
-      </AppTooltip>
       <ToolbarSeparator />
       <RichTextToolbarItem name="bulletedList" :owner="element" />
       <RichTextToolbarItem name="numberedList" :owner="element" />
@@ -423,7 +459,10 @@ import {
   type InsertNeumeAttributes,
   type InsertNeumeAttributeSet,
 } from '@/ckeditor-plugins/insertneume/insertneumeutil';
+import { INSERT_MUSIC_SIGN_COMMAND } from '@/ckeditor-plugins/musicsign/insertmusicsigncommand';
+import type { MusicSignData } from '@/ckeditor-plugins/musicsign/musicsigndata';
 import AppTooltip from '@/components/AppTooltip.vue';
+import ButtonWithMenu from '@/components/ButtonWithMenu.vue';
 import FontCombobox from '@/components/FontCombobox.vue';
 import FontStyleSelect from '@/components/FontStyleSelect.vue';
 import InputFontSize from '@/components/InputFontSize.vue';
@@ -431,6 +470,7 @@ import ParagraphStyleSelect from '@/components/ParagraphStyleSelect.vue';
 import RichTextPopoverContent from '@/components/RichTextPopoverContent.vue';
 import RichTextSelectContent from '@/components/RichTextSelectContent.vue';
 import RichTextToolbarItem from '@/components/RichTextToolbarItem.vue';
+import { tempoMenuOptions } from '@/components/tempoMenuOptions';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverTrigger } from '@/components/ui/popover';
 import {
@@ -447,6 +487,7 @@ import {
   ToolbarToggleGroup,
   ToolbarToggleItem,
 } from '@/components/ui/toolbar';
+import { useDefaultBpm } from '@/composables/useDefaultBpm';
 import { useActiveEditorForOwner } from '@/composables/useRichTextEditorRegistry';
 import {
   attachFocusZone,
@@ -461,7 +502,7 @@ import {
   ElementType,
   type RichTextBoxElement,
 } from '@/models/Element';
-import type { Neume } from '@/models/Neumes';
+import type { Neume, TempoSign } from '@/models/Neumes';
 import { Note, RootSign } from '@/models/Neumes';
 import type { PageSetup } from '@/models/PageSetup';
 import type {
@@ -480,6 +521,7 @@ const EXTRA_COMMAND_NAMES = [
   'removeFormat',
   INSERT_MODE_KEY_COMMAND,
   INSERT_NEUME_COMMAND,
+  INSERT_MUSIC_SIGN_COMMAND,
   'insertFootnote',
 ];
 
@@ -504,6 +546,8 @@ const props = defineProps({
     type: Object as PropType<ResolvedParagraphStyle>,
     required: true,
   },
+  /** Offers martyrias and tempos, for text that has a place in the music. */
+  musicSigns: Boolean,
 });
 
 const emit = defineEmits<{
@@ -538,6 +582,7 @@ const {
   onClearFormatting,
 } = useRichTextStyleCommands(props, EXTRA_COMMAND_NAMES);
 
+const getDefaultBpm = useDefaultBpm();
 const scopedEditor = useActiveEditorForOwner(() => props.element);
 
 function openModeKeyDialog() {
@@ -594,6 +639,14 @@ function onCharacterBlockChanged(value: unknown) {
   }
 }
 
+function insertMusicSign(sign: MusicSignData) {
+  runCommand(INSERT_MUSIC_SIGN_COMMAND, sign);
+}
+
+function insertTempo(neume: TempoSign) {
+  insertMusicSign({ kind: 'tempo', neume, bpm: getDefaultBpm(neume) });
+}
+
 function insertSingleNeume(neume: Neume) {
   const defaultAttributes = getDefaultAttributesForNeume(neume);
   const args: InsertNeumeCommandParams = {
@@ -615,6 +668,7 @@ function insertMartyria() {
     martyriaRootSign: RootSign.Alpha,
     ...defaultAttributes,
   } as InsertNeumeCommandParams);
+  neumePopoverOpen.value = false;
 }
 
 function insertPlagal() {
@@ -639,6 +693,7 @@ function insertPlagal() {
     neumeFontSize: 1,
     neumeLineHeight,
   } as InsertNeumeCommandParams);
+  neumePopoverOpen.value = false;
 }
 
 function getDefaultAttributesForNeume(neume: Neume) {

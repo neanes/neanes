@@ -8,6 +8,7 @@ import {
   applyElementEdits,
   planElementEdits,
 } from '@/automation/documents/elementEdits';
+import { readElementProperty } from '@/automation/documents/elementProperties';
 import { ElementType } from '@/models/Element';
 import { BUILT_IN_PARAGRAPH_STYLE_IDS } from '@/models/ParagraphStyle';
 import { Workspace } from '@/models/Workspace';
@@ -221,6 +222,7 @@ describe('rich-text authoring discovery', () => {
       ['opentype'],
       ['footnotes'],
       ['initial_martyria'],
+      ['music_signs'],
       ['basics', 'inline', 'opentype'],
       ['basics', 'inline', 'opentype', 'footnotes'],
     ]) {
@@ -229,7 +231,7 @@ describe('rich-text authoring discovery', () => {
         parseAutomationRequest({ tool: tool.name, arguments: { topics } }),
       ).not.toThrow();
     }
-    for (const topics of [[], ['unknown'], Array(6).fill('basics')]) {
+    for (const topics of [[], ['unknown'], Array(7).fill('basics')]) {
       expect(validate({ topics })).toMatchObject({ valid: false });
       expect(() =>
         parseAutomationRequest({ tool: tool.name, arguments: { topics } }),
@@ -240,6 +242,32 @@ describe('rich-text authoring discovery', () => {
     expect(getRichTextFormat({ topics: ['inline', 'inline'] })).toEqual(
       getRichTextFormat({ topics: ['inline'] }),
     );
+  });
+
+  it('provides an opt-in workflow for martyriae and tempos in text', () => {
+    const { guide } = getRichTextFormat({ topics: ['music_signs'] });
+    expect(guide.length).toBeLessThan(5500);
+    const example = guide.split('\n').find((line) => line.startsWith('{'))!;
+    const request = parseAutomationRequest(JSON.parse(example));
+    if (request.tool !== 'edit_elements') {
+      throw new Error('Expected edit');
+    }
+    const workspace = new Workspace();
+    applyElementEdits(
+      workspace,
+      planElementEdits(
+        workspace,
+        new ElementDiscovery(),
+        request.arguments.actions,
+        [],
+      ),
+    );
+    const box = workspace.score.staff.elements.find(
+      (element) => element.elementType === ElementType.RichTextBox,
+    )!;
+    expect(readElementProperty(box, 'embeddedMusicSigns')).toMatchObject([
+      { signType: 'martyria', auto: true, tempoRight: 'Quick' },
+    ]);
   });
 
   it('provides an opt-in footnote workflow that creates a discoverable rich body', () => {

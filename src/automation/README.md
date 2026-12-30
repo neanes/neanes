@@ -59,7 +59,9 @@ definitions. `edit_initial_martyria_styles` manages those
 definitions and the score default. It shares the editor's undoable style and
 reference updates. ModeKey edits use score-owned IDs or null to inherit the
 default. Rich text mode keys are edited inside the owning box with
-`edit_rich_text_mode_key` and projected as `embeddedModeKeys`. Text added to a
+`edit_rich_text_mode_key` and projected as `embeddedModeKeys`. Martyriae and
+tempos in rich text are edited with `edit_rich_text_music_sign` and projected as
+`embeddedMusicSigns` (`documents/musicSignEdits.ts`). Text added to a
 standalone mode key (`ModeKeyElement.content`) is read and edited as the
 `modeKeyLine` property. Range copy
 carries named initial martyria styles and their paragraph styles across scores.

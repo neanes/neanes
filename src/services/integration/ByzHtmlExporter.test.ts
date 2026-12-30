@@ -394,11 +394,17 @@ describe('ByzHtmlExporter', () => {
       { kind: 'martyria', auto: true, size: 'text' },
     ]);
 
-    expect(html.match(/class="byz--music-sign"[^>]*/gu)).toEqual([
-      'class="byz--music-sign" dir="ltr"',
-      'class="byz--music-sign" dir="ltr" style="--byz-music-sign-size: 24pt;"',
-      'class="byz--music-sign" dir="ltr" style="--byz-music-sign-size: 2cap;"',
-    ]);
+    // Copy as HTML has no style sheet, so the size has to be inline.
+    expect(
+      [
+        ...html.matchAll(/class="byz--music-sign"[^>]* font-size: ([^;]+);/gu),
+      ].map(([, size]) => size),
+    ).toEqual(['var(--byz-neume-font-size)', '24pt', '2cap']);
+    expect(
+      html.match(
+        /class="byz--music-sign-glyphs" style="--byz-neume-font-size: 1em;[^"]* margin-inline: [\d.]+em;[^"]* top: -?[\d.]+em;"/gu,
+      ),
+    ).toHaveLength(3);
   });
 
   it('exports the martyrias and tempos in rich text with the BYZHTML tags', () => {

@@ -171,7 +171,10 @@ import { lowRootSignMap } from '@/utils/NeumeUtils';
 import type { ResolvedPageMargins } from '@/utils/PageMargins';
 import { resolvePageMargins } from '@/utils/PageMargins';
 import { getLastEmbeddedModeKey } from '@/utils/richTextModeKeys';
-import { getMusicSigns } from '@/utils/richTextMusicSigns';
+import {
+  getBoxMusic,
+  splitMusicSignsAtModeKey,
+} from '@/utils/richTextMusicSigns';
 import { getFirstRunningMarker } from '@/utils/runningMarkers';
 import { Unit } from '@/utils/Unit';
 
@@ -10994,11 +10997,11 @@ export class LayoutService {
         ));
       } else if (element.elementType === ElementType.RichTextBox) {
         const richTextBox = element as RichTextBoxElement;
-        const embeddedModeKey = richTextBox.modeChange
-          ? null
-          : getLastEmbeddedModeKey(richTextBox);
 
-        if (richTextBox.modeChange || embeddedModeKey != null) {
+        if (
+          richTextBox.modeChange ||
+          getLastEmbeddedModeKey(richTextBox) != null
+        ) {
           if (currentModeKey) {
             finishAmbitus(currentModeKey);
           }
@@ -11007,13 +11010,7 @@ export class LayoutService {
           ambitusHigh = Number.MIN_SAFE_INTEGER;
 
           currentModeKey = null;
-          if (embeddedModeKey != null) {
-            ({
-              note: currentNote,
-              scale: currentScale,
-              shift: currentShift,
-            } = this.getModeKeyStartContext(embeddedModeKey));
-          } else {
+          if (richTextBox.modeChange) {
             currentNote = getScaleNoteValue(richTextBox.modeChangePhysicalNote);
             currentScale = richTextBox.modeChangeScale;
             currentShift = 0;
@@ -11036,7 +11033,7 @@ export class LayoutService {
           note: currentNote,
           scale: currentScale,
           shift: currentShift,
-        } = this.applyMusicSigns(richTextBox, currentContext(), pageSetup));
+        } = this.applyBoxMusic(richTextBox, currentContext(), pageSetup));
       }
       if (element.elementType !== ElementType.Note) {
         recordFootnoteContext(element);
@@ -11155,10 +11152,11 @@ export class LayoutService {
 
   /**
    * Works out what the martyrias in a text box show, and returns where the
-   * music goes on from. The results go on the box, never into its text. A mode
-   * change override wins over the signs, which then only show their notes.
+   * music goes on from. Its mode keys and signs act in text order. The results
+   * go on the box, never into its text. A mode change override wins over them
+   * all, and the signs then only show their notes.
    */
-  private static applyMusicSigns(
+  private static applyBoxMusic(
     box: RichTextBoxElement,
     context: MusicalContext,
     pageSetup: PageSetup,
@@ -11166,7 +11164,12 @@ export class LayoutService {
     const resolvedSigns: ResolvedMusicSigns = {};
     let next = context;
 
-    for (const { contentKey, sign } of getMusicSigns(box)) {
+    for (const item of getBoxMusic(box)) {
+      if ('modeKey' in item) {
+        next = this.getModeKeyStartContext(item.modeKey);
+        continue;
+      }
+      const { contentKey, sign } = item;
       let resolved: ResolvedMartyriaSign | null = null;
       if (sign.kind === 'martyria') {
         const martyria = createMartyriaElementFromSign(sign);
@@ -11195,13 +11198,21 @@ export class LayoutService {
   }
 
   // Mode keys and mode changes reset note, scale and shift from their own
-  // fields and start a new ambitus, so no musical state crosses them.
+  // fields and start a new ambitus, so no musical state crosses them. A box
+  // with a sign before its mode key does not count: the sign shows the music
+  // before the box.
   private static resetsMusicalState(element: ScoreElement) {
+    if (element.elementType === ElementType.ModeKey) {
+      return true;
+    }
+    if (element.elementType !== ElementType.RichTextBox) {
+      return false;
+    }
+    const box = element as RichTextBoxElement;
     return (
-      element.elementType === ElementType.ModeKey ||
-      (element.elementType === ElementType.RichTextBox &&
-        ((element as RichTextBoxElement).modeChange ||
-          getLastEmbeddedModeKey(element as RichTextBoxElement) != null))
+      box.modeChange ||
+      (getLastEmbeddedModeKey(box) != null &&
+        splitMusicSignsAtModeKey(box).before.length === 0)
     );
   }
 

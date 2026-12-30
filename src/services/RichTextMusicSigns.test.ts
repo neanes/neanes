@@ -154,13 +154,59 @@ describe('music signs in rich text', () => {
     });
   });
 
-  it('starts from an initial martyria in the same box', () => {
+  it('acts in text order with the initial martyrias in the same box', () => {
     const key = new ModeKeyElement();
     key.scaleNote = ScaleNote.Ga;
-    const element = box(auto);
-    element.content += modeKeyHtml(key);
-    layOut(oligon(), element);
-    expect(shown(element)).toEqual([Note.Ga]);
+    key.bpm = 90;
+    const quick: MusicSignData = { kind: 'tempo', neume: TempoSign.Quick };
+    const before = box(auto, { ...chosen(Note.Ke), tempo: TempoSign.Slow });
+    before.content += modeKeyHtml(key);
+    const after = new RichTextBoxElement();
+    after.content = modeKeyHtml(key) + musicSignHtml(auto);
+    after.content += musicSignHtml(quick);
+
+    const elements = layOut(oligon(), before, ison(), oligon(), after, ison());
+    expect(shown(before)).toEqual([Note.Vou, Note.Ke]);
+    expect(shown(after)).toEqual([Note.Ga, null]);
+
+    const nodes = AnalysisService.analyze(elements, false);
+    expect(
+      nodes.flatMap((node) =>
+        node.nodeType === NodeType.TempoNode ? [(node as TempoNode).bpm] : [],
+      ),
+    ).toEqual([90, 90, 168]);
+    expect(
+      nodes.flatMap((node) =>
+        node.nodeType === NodeType.NoteAtomNode
+          ? [(node as NoteAtomNode).physicalNote]
+          : [],
+      ),
+    ).toEqual([ScaleNote.Vou, ScaleNote.Ga, ScaleNote.Thi, ScaleNote.Ga]);
+  });
+
+  it('writes the chosen scale of a martyria to MusicXML', () => {
+    const pitches = (...between: ScoreElement[]) => {
+      const score = new Score();
+      score.staff.elements = layOut(
+        neume(QuantitativeNeume.OligonPlusHypsiliRight),
+        ...between,
+        ison(),
+        neume(QuantitativeNeume.Apostrophos),
+        neume(QuantitativeNeume.Apostrophos),
+        neume(QuantitativeNeume.Apostrophos),
+      );
+      const xml = new MusicXmlExporter().export(
+        score,
+        new MusicXmlExporterOptions(),
+      );
+      return xml.match(/<pitch>[\s\S]*?<\/pitch>/g);
+    };
+    const sign = chosen(Note.Ke, Scale.HardChromatic);
+    const plain = pitches();
+    expect(pitches(box(sign))).not.toEqual(plain);
+    expect(pitches(box(sign))).toEqual(
+      pitches(createMartyriaElementFromSign(sign)),
+    );
   });
 
   it('gives way to a mode change override', () => {
@@ -209,10 +255,10 @@ describe('music signs in rich text', () => {
   });
 
   it('writes one tempo per sign after a mode key in the same box', () => {
-    const element = box({ kind: 'tempo', neume: TempoSign.Quick });
     const key = new ModeKeyElement();
     key.bpm = 90;
-    element.content += modeKeyHtml(key);
+    const element = box({ kind: 'tempo', neume: TempoSign.Quick });
+    element.content = modeKeyHtml(key) + element.content;
     const score = new Score();
     score.staff.elements = layOut(element, ison());
     const xml = new MusicXmlExporter().export(

@@ -992,6 +992,42 @@ describe('PlaybackService', () => {
 
 const defaultFrequencyDi = 196;
 
+describe('a martyria with a chosen scale', () => {
+  // Pa up to Ke, then Ke down to Di.
+  const lastStep = (scale: Scale | null) => {
+    const note = (neume: QuantitativeNeume) => {
+      const element = new NoteElement();
+      element.quantitativeNeume = neume;
+      return element;
+    };
+    const elements: ScoreElement[] = [
+      note(QuantitativeNeume.OligonPlusHypsiliRight),
+      note(QuantitativeNeume.Ison),
+      note(QuantitativeNeume.Apostrophos),
+    ];
+    if (scale != null) {
+      const martyria = new MartyriaElement();
+      martyria.auto = false;
+      martyria.note = Note.Ke;
+      martyria.scale = scale;
+      elements.splice(1, 0, martyria);
+    }
+    elements.forEach((element, index) => (element.index = index));
+    const frequencies = new PlaybackService()
+      .computePlaybackSequence(elements, getDefaultWorkspaceOptions(), false)
+      .map((event) => event.frequency!);
+    return Math.round(
+      72 * Math.log2(frequencies.at(-2)! / frequencies.at(-1)!),
+    );
+  };
+
+  it('plays the intervals of that scale', () => {
+    expect(lastStep(null)).toBe(12);
+    expect(lastStep(Scale.Diatonic)).toBe(12);
+    expect(lastStep(Scale.SoftChromatic)).toBe(8);
+  });
+});
+
 function getDefaultWorkspaceOptions() {
   return {
     useLegetos: false,

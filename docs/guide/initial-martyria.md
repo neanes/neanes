@@ -91,7 +91,7 @@ Use this workflow to place a styled initial martyria beside text such as a hymn 
 3. Choose a mode and an initial martyria, then press **Update**.
 4. To customize it, select the inserted initial martyria while editing the box. In Properties, use **Style** to choose a document style, or **Change Initial Martyria** to choose a different starting pitch or set of signs. Type in the box to put text before or after it, and use **Edit Text** to [add text between its parts](#add-text-to-an-initial-martyria).
 
-The inserted initial martyria sets the starting pitch and scale for the music after the box. If the box contains several, the last one sets the mode for the music that follows. Leave **Mode Change Override** off to use the inserted initial martyria's settings. You can also [add a martyria or tempo sign](/guide/text-and-images.html#add-a-martyria-or-tempo-sign-to-a-heading) to the same box.
+The inserted initial martyria sets the starting pitch and scale for the music after the box. If the box contains several, the last one sets the mode for the music that follows. A martyria or tempo sign placed before it in the text does not change that music. Leave **Mode Change Override** off to use the inserted initial martyria's settings. You can also [add a martyria or tempo sign](/guide/text-and-images.html#add-a-martyria-or-tempo-sign-to-a-heading) to the same box.
 
 ### Place it in the line of music
 

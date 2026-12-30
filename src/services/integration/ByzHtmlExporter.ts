@@ -687,7 +687,7 @@ export class ByzHtmlExporter {
         right: 0;
       }
 
-      ${this.getMusicSignCss(pageSetup)}
+      ${this.getMusicSignCss()}
 
       .${this.config.classNeumeParagraph} {
         display: flex;
@@ -1559,70 +1559,55 @@ export class ByzHtmlExporter {
     }
 
     const { size } = sign;
-    let styleAttribute = '';
-    if (size !== undefined) {
-      const { capitalHeight } = fontService.getMetrics(fontFamily);
-      const css =
-        size === 'text'
+    const { capitalHeight } = fontService.getMetrics(fontFamily);
+    const fontSize =
+      size === undefined
+        ? 'var(--byz-neume-font-size)'
+        : size === 'text'
           ? // The size whose capitals are as tall as those of the text around it.
             `${roundEm(1 / capitalHeight)}cap`
           : `${Unit.toPt(size)}pt`;
-      styleAttribute = ` style="--byz-music-sign-size: ${css};"`;
-    }
-
-    return `<span class="${this.config.classMusicSign}" dir="ltr"${styleAttribute}><span class="${this.config.classMusicSignGlyphs}">${inner}</span></span${lineBreak}>`;
-  }
-
-  private getMusicSignCss(pageSetup: PageSetup) {
-    // byzhtml draws the legacy neume fonts.
-    const fontFamily = getLegacyNeumeFontFamily(
-      pageSetup.neumeDefaultFontFamily,
-    );
     // The same for every sign, whatever is attached to it, as in the app.
     const { above, below } = getMusicSignRoom(fontFamily, null);
+    // getMusicSignCss can take away the room below.
+    const roomBelow = `var(--byz-music-sign-below, ${roundEm(below)}em)`;
 
-    // byzhtml sets the neume size on each glyph and again inside it, so a size
-    // relative to the text would apply twice. The registered property turns it
-    // into an absolute length first.
-    return `@property --byz-music-sign-size {
-        syntax: '<length>';
-        inherits: true;
-        initial-value: 0px;
-      }
+    // The styles are inline because Copy as HTML leaves out the style sheet.
+    const signStyle = [
+      'display: inline-block;',
+      `font-size: ${fontSize};`,
+      'line-height: 0;',
+      `color: ${pageSetup.neumeDefaultColor};`,
+      'font-style: normal;',
+      'font-weight: normal;',
+      'letter-spacing: normal;',
+      'text-indent: 0;',
+      'white-space: nowrap;',
+      '-webkit-text-stroke-width: 0;',
+    ].join(' ');
+    const roomStyle = [
+      'display: inline-block;',
+      `height: calc(${roundEm(above)}em + ${roomBelow});`,
+      `vertical-align: calc(-1 * ${roomBelow});`,
+    ].join(' ');
+    // byzhtml sets the neume size on each glyph and again inside it. At 1em
+    // both keep the size of the sign.
+    const glyphsStyle = [
+      '--byz-neume-font-size: 1em;',
+      'display: inline-block;',
+      `margin-inline: ${roundEm(LayoutService.getMusicSignMargin(pageSetup))}em;`,
+      'position: relative;',
+      `top: ${roundEm(getMusicSignBaselineOffset(fontFamily))}em;`,
+    ].join(' ');
 
-      .${this.config.classMusicSign} {
-        --byz-music-sign-size: ${Unit.toPt(pageSetup.neumeDefaultFontSize)}pt;
-        --byz-neume-font-size: var(--byz-music-sign-size);
-        display: inline-block;
-        line-height: 0;
-        color: ${pageSetup.neumeDefaultColor};
-        font-style: normal;
-        font-weight: normal;
-        letter-spacing: normal;
-        text-indent: 0;
-        white-space: nowrap;
-        -webkit-text-stroke-width: 0;
-      }
+    return `<span class="${this.config.classMusicSign}" dir="ltr" style="${signStyle}"><span style="${roomStyle}"></span><span class="${this.config.classMusicSignGlyphs}" style="${glyphsStyle}">${inner}</span></span${lineBreak}>`;
+  }
 
-      .${this.config.classMusicSign}::before {
-        content: '';
-        display: inline-block;
-        height: calc(${roundEm(above + below)} * var(--byz-neume-font-size));
-        vertical-align: calc(${roundEm(-below)} * var(--byz-neume-font-size));
-      }
-
-      /* An inline box is placed by its bottom edge, so the room below a sign must
-         not push the text up. */
-      .${this.config.classTextBoxInline} > * > :last-child .${this.config.classMusicSign}::before {
-        height: calc(${roundEm(above)} * var(--byz-neume-font-size));
-        vertical-align: baseline;
-      }
-
-      .${this.config.classMusicSignGlyphs} {
-        display: inline-block;
-        margin-inline: calc(${roundEm(LayoutService.getMusicSignMargin(pageSetup))} * var(--byz-neume-font-size));
-        position: relative;
-        top: calc(${roundEm(getMusicSignBaselineOffset(fontFamily))} * var(--byz-neume-font-size));
+  private getMusicSignCss() {
+    // An inline box is placed by its bottom edge, so the room below a sign must
+    // not push the text up. exportMusicSign has the rest of the styles.
+    return `.${this.config.classTextBoxInline} > * > :last-child .${this.config.classMusicSign} {
+        --byz-music-sign-below: 0em;
       }`;
   }
 

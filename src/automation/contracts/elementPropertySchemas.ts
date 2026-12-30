@@ -460,12 +460,11 @@ export const elementPropertySchemas = {
           tempoRight: z.string().optional(),
           bpm: z.number().optional(),
           size: z.union([z.number(), z.literal('text')]).optional(),
-          lineHeight: z.number().nullable().optional(),
         }),
       )
       .optional()
       .describe(
-        'Embedded martyriae and tempos in active panel order, with the values of Martyria and Tempo elements. They affect the music like score elements. The zero-based index is within contentKey and is used by edit_rich_text_music_sign. note, scale and rootSign are what the martyria shows, derived from preceding music when auto:true and omitted when no note fits it. Omitted size is the page setup neume size; "text" matches the surrounding text. Omitted lineHeight is 2; null is normal.',
+        'Embedded martyriae and tempos in active panel order, with the values of Martyria and Tempo elements. They affect the music like score elements. The zero-based index is within contentKey and is used by edit_rich_text_music_sign. note, scale and rootSign are what the martyria shows, derived from preceding music when auto:true and omitted when no note fits it. Omitted size is the page setup neume size; "text" matches the surrounding text.',
       ),
     footnoteReferences: z
       .array(

@@ -26,15 +26,7 @@ export const MUSIC_SIGN_DATA_ATTRIBUTE = 'data-neanes-music-sign';
 export const MUSIC_SIGN_ELEMENT = 'musicSign';
 export const MUSIC_SIGN_ATTRIBUTE = 'musicSignData';
 
-/** The line height of a sign without one of its own. */
-export const DEFAULT_MUSIC_SIGN_LINE_HEIGHT = 2;
-
 interface SignStyleData {
-  /**
-   * A multiple of the size of the text around the sign, or the line height of
-   * that text's font.
-   */
-  lineHeight?: number | 'normal';
   /**
    * The size of its neumes, or `text` to match the text around it. Without one,
    * it is the neume size of the score.
@@ -84,7 +76,6 @@ const isPositive = (value: unknown) =>
   typeof value === 'number' && Number.isFinite(value) && value > 0;
 
 const STYLE_FIELDS = {
-  lineHeight: (value: unknown) => value === 'normal' || isPositive(value),
   size: (value: unknown) => value === 'text' || isPositive(value),
 } satisfies Record<keyof SignStyleData, unknown>;
 

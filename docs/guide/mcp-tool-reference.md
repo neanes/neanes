@@ -85,7 +85,7 @@ For direct tool calls, request the `initial_martyria` topic from
 initial martyriæ.
 
 The agent can also place a martyria or tempo inside a rich text box, such as a
-verse heading, and set its fthora, tempo, size, and line height. These affect
+verse heading, and set its fthora, tempo, and size. These affect
 the music that follows, like those in the score. For direct tool calls, request
 the `music_signs` topic.
 

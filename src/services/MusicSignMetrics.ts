@@ -72,8 +72,8 @@ export function getMusicSignBaselineOffset(fontFamily: string) {
 }
 
 /**
- * The room a sign needs where nothing may stick out of its line. `martyria` is
- * null for a tempo.
+ * How far a sign with everything attached to it can reach from the baseline of
+ * the text. `martyria` is null for a tempo, or for any plain sign.
  */
 export function getMusicSignRoom(
   fontFamily: string,

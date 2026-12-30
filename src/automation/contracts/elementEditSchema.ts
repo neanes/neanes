@@ -352,7 +352,6 @@ const musicSignStyleShape = {
     .union([z.number().positive(), z.literal('text')])
     .nullable()
     .optional(),
-  lineHeight: z.number().positive().nullable().optional(),
 };
 const musicSignSchemas = {
   martyria: elementEditPropertySchemas[ElementType.Martyria]

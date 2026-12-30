@@ -387,21 +387,17 @@ describe('ByzHtmlExporter', () => {
   }
   const getTags = (html: string) => html.match(/<x-[a-z0-9-]+/gu);
 
-  it('exports the line height and size of a sign that has its own', () => {
+  it('exports the size of a sign that has its own', () => {
     const html = exportSigns([
       { kind: 'tempo', neume: TempoSign.Quick },
-      { kind: 'tempo', neume: TempoSign.Quick, lineHeight: 2.6 },
-      { kind: 'martyria', auto: true, lineHeight: 'normal' },
       { kind: 'martyria', auto: true, size: Unit.fromPt(24) },
-      { kind: 'martyria', auto: true, size: 'text', lineHeight: 3 },
+      { kind: 'martyria', auto: true, size: 'text' },
     ]);
 
     expect(html.match(/class="byz--music-sign"[^>]*/gu)).toEqual([
       'class="byz--music-sign" dir="ltr"',
-      'class="byz--music-sign" dir="ltr" style="--byz-music-sign-line-height: 2.6;"',
-      'class="byz--music-sign" dir="ltr" style="--byz-music-sign-line-height: normal;"',
       'class="byz--music-sign" dir="ltr" style="--byz-music-sign-size: 24pt;"',
-      'class="byz--music-sign" dir="ltr" style="--byz-music-sign-line-height: 3;--byz-music-sign-size: 2cap;"',
+      'class="byz--music-sign" dir="ltr" style="--byz-music-sign-size: 2cap;"',
     ]);
   });
 

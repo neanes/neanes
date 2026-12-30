@@ -28,10 +28,6 @@ export function editMusicSign(
     ...Object.fromEntries(reset.map((key) => [key, null])),
     ...properties,
   };
-  // The API writes a normal line height as null, as for other text.
-  if (properties.lineHeight === null) {
-    change.lineHeight = 'normal';
-  }
   addDefaultFthoraInterpretations(change, current);
 
   const next: Record<string, unknown> = { ...current, ...change };
@@ -72,7 +68,7 @@ export function editMusicSign(
 export function projectMusicSign({
   contentKey,
   index,
-  sign: { kind, lineHeight, ...fields },
+  sign: { kind, ...fields },
   resolved,
 }: BoxMusicSign) {
   return {
@@ -80,9 +76,6 @@ export function projectMusicSign({
     index,
     signType: kind,
     ...fields,
-    ...(lineHeight !== undefined && {
-      lineHeight: lineHeight === 'normal' ? null : lineHeight,
-    }),
     ...(resolved !== null &&
       !resolved.error && {
         note: resolved.note,

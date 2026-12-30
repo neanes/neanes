@@ -605,15 +605,14 @@ describe('validated element transactions', () => {
       expect(signs()).toEqual([tempo]);
       expect(box.content).toMatch(/^<p><span .*><\/span>Verse<\/p>$/);
 
-      update('tempo', { neume: 'Slow', size: 'text', lineHeight: null });
+      update('tempo', { neume: 'Slow', size: 'text' });
       const changed = {
         ...tempo,
         neume: 'Slow',
         size: 'text',
-        lineHeight: null,
       };
       expect(signs()).toEqual([changed]);
-      update('tempo', { size: 24 }, ['lineHeight', 'bpm']);
+      update('tempo', { size: 24 }, ['bpm']);
       expect(signs()).toEqual([
         {
           ...tempo,

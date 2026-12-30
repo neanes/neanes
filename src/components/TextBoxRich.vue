@@ -1438,8 +1438,8 @@ defineExpose({
   --sign-ink-below: 1;
 }
 
-/* An inline box is placed by its bottom edge, so the line height of a sign
-   must not push the last baseline up from the lyrics or the neumes. */
+/* An inline box is placed by its bottom edge, so the room below a sign must not
+   push the last baseline up from the lyrics or the neumes. */
 .rich-text-editor:is(.inline-top, .inline-bottom)
   > :deep(:nth-last-child(1 of :not(.ck-fake-selection-container))) {
   --sign-trim-below: 1;

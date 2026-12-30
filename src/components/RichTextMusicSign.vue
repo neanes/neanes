@@ -1,8 +1,7 @@
 <template>
-  <span class="rich-text-music-sign" dir="ltr" :style="lineStyle">
-    <span class="line" aria-hidden="true" />
+  <span class="rich-text-music-sign" dir="ltr">
     <span class="glyphs" :style="glyphStyle">
-      <span class="ink-room" :style="inkRoomStyle" aria-hidden="true" />
+      <span class="room" :style="roomStyle" aria-hidden="true" />
       <NeumeGlyph v-if="sign.kind === 'tempo'" :neume="sign.neume" />
       <NeumeBoxMartyria v-else embedded :neume="martyria!" :page-setup />
     </span>
@@ -13,10 +12,7 @@
 import type { CSSProperties } from 'vue';
 import { computed } from 'vue';
 
-import {
-  DEFAULT_MUSIC_SIGN_LINE_HEIGHT,
-  type MusicSignData,
-} from '@/ckeditor-plugins/musicsign/musicsigndata';
+import type { MusicSignData } from '@/ckeditor-plugins/musicsign/musicsigndata';
 import NeumeBoxMartyria from '@/components/NeumeBoxMartyria.vue';
 import NeumeGlyph from '@/components/NeumeGlyph.vue';
 import type { ResolvedMartyriaSign } from '@/models/Element';
@@ -44,17 +40,6 @@ const martyria = computed(() =>
       ),
 );
 
-const lineStyle = computed(() => {
-  const { lineHeight = DEFAULT_MUSIC_SIGN_LINE_HEIGHT } = props.sign;
-  return {
-    '--line-height': lineHeight,
-    // The part of the line height below the font's descent, where 1lh is the
-    // font's own line height.
-    '--half-leading':
-      lineHeight === 'normal' ? '0px' : `max(0px, (${lineHeight}em - 1lh) / 2)`,
-  };
-});
-
 const glyphStyle = computed((): CSSProperties => {
   const { pageSetup } = props;
   const fontFamily = pageSetup.neumeDefaultFontFamily;
@@ -81,46 +66,41 @@ const glyphStyle = computed((): CSSProperties => {
   };
 });
 
-// The variables are 0 or 1, and TextBoxRich sets them.
-const inkRoomStyle = computed((): CSSProperties => {
-  const { above, below } = getMusicSignRoom(
-    props.pageSetup.neumeDefaultFontFamily,
-    martyria.value,
-  );
+// A sign takes the room that any plain one needs, so that signs of one size are
+// equally tall. What is attached to it can reach further. The variables are 0
+// or 1, and TextBoxRich sets them.
+const roomStyle = computed((): CSSProperties => {
+  const fontFamily = props.pageSetup.neumeDefaultFontFamily;
+  const plain = getMusicSignRoom(fontFamily, null);
+  const full = getMusicSignRoom(fontFamily, martyria.value);
+  const above = `${plain.above}em + var(--sign-ink-above, 0) * ${full.above - plain.above}em`;
+  const below = `(1 - var(--sign-trim-below, 0)) * ${plain.below}em + var(--sign-ink-below, 0) * ${full.below - plain.below}em`;
   return {
-    height: `calc(var(--sign-ink-above, 0) * ${above}em + var(--sign-ink-below, 0) * ${below}em)`,
-    verticalAlign: `calc(var(--sign-ink-below, 0) * ${-below}em)`,
+    height: `calc(${above} + ${below})`,
+    verticalAlign: `calc(-1 * (${below}))`,
   };
 });
 </script>
 
 <style scoped>
-/* In the font of the text around it, so that the line height is centered on that
-   text. */
+/* Only .room gives a sign its height. The line height of the neume font is far
+   taller than its glyphs. */
 .rich-text-music-sign {
   display: inline-block;
-  line-height: normal;
-  margin-bottom: calc(var(--sign-trim-below, 0) * -1 * var(--half-leading));
+  line-height: 0;
   text-indent: 0;
   white-space: nowrap;
 }
 
-.line {
-  line-height: var(--line-height);
-}
-
-/* The glyphs take no height themselves. The line height of their font is far
-   taller than they are. */
 .glyphs {
   display: inline-block;
   position: relative;
   font-style: normal;
   font-weight: normal;
   letter-spacing: normal;
-  line-height: 0;
 }
 
-.ink-room {
+.room {
   display: inline-block;
   width: 0;
 }

@@ -2,6 +2,7 @@
   <Dialog v-model:open="open">
     <DialogContent
       class="h-[42rem] max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden sm:max-w-3xl"
+      @escape-key-down="preventRepeatedEscape"
     >
       <DialogHeader>
         <DialogTitle>
@@ -616,6 +617,7 @@ import {
 import { fontCatalog } from '@/services/FontCatalog';
 import { SaveService } from '@/services/SaveService';
 import { fraction2FormatOptions } from '@/utils/numberFormatOptions';
+import { preventRepeatedEscape } from '@/utils/preventRepeatedEscape';
 import {
   areStyleDisplayNamesValid,
   getNextAvailableStyleName,

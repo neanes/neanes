@@ -2,6 +2,7 @@
   <Dialog v-model:open="open">
     <DialogContent
       class="max-h-[calc(100dvh-2rem)] grid-rows-[auto_auto_minmax(0,1fr)_auto] sm:max-w-4xl"
+      @escape-key-down="preventRepeatedEscape"
       @open-auto-focus.prevent
     >
       <DialogHeader>
@@ -26,7 +27,7 @@
               value: $event === PARAGRAPH_STYLE_NONE_VALUE ? undefined : $event,
             })
           "
-          @update:open="onPopupToggled"
+          @update:open="onGuardedOpenChanged"
         />
         <FontCombobox
           class="w-48"
@@ -40,7 +41,7 @@
           :disabled="!isCommandEnabled('fontFamily')"
           rich-text-portal
           @update:model-value="onFontFamilyChanged"
-          @update:open="onPopupToggled"
+          @update:open="onGuardedOpenChanged"
         />
         <FontStyleSelect
           class="w-32"
@@ -50,7 +51,7 @@
           :disabled="fontStyleDisabled"
           rich-text-portal
           @update:model-value="onFontStyleChanged"
-          @update:open="onPopupToggled"
+          @update:open="onGuardedOpenChanged"
         />
         <InputFontSize
           id="mode-key-text-dialog-font-size"
@@ -64,8 +65,8 @@
           :placeholder="fontSizePlaceholder"
           :default-value="resolvedActiveParagraphStyle.fontSize"
           @update:model-value="onFontSizeChanged"
-          @focus-within="beginSelectionGuard(element)"
-          @blur-within="endSelectionGuard(element, { refocus: false })"
+          @focus-within="beginSelectionGuard()"
+          @blur-within="endSelectionGuard({ refocus: false })"
         />
         <ToggleGroup
           type="multiple"
@@ -101,7 +102,7 @@
           :disabled="!isCommandEnabled('fontColor')"
           rich-text-portal
           @update:model-value="onFontColorChanged"
-          @update:open="onPopupToggled"
+          @update:open="onGuardedOpenChanged"
         />
         <ParagraphStyleClearButton
           :disabled="!hasParagraphStyleOverrides"
@@ -226,8 +227,7 @@ import {
 import { provideRichTextPortalRoot } from '@/composables/useRichTextPortalRoot';
 import {
   attachFocusZone,
-  beginSelectionGuard,
-  endSelectionGuard,
+  useSelectionGuard,
 } from '@/composables/useRichTextSelectionGuard';
 import {
   PARAGRAPH_STYLE_NONE_VALUE,
@@ -267,6 +267,7 @@ import { toCssText } from '@/utils/cssText';
 import { deepEquals } from '@/utils/deepEquals';
 import { RICH_TEXT_DEFAULT_FONT_FAMILY } from '@/utils/fontConstants';
 import { getTextShapingCss } from '@/utils/initialMartyriaTextCss';
+import { preventRepeatedEscape } from '@/utils/preventRepeatedEscape';
 
 /**
  * Edits the line of a mode key, where text can be added around its generated
@@ -389,16 +390,10 @@ const {
 );
 
 provideRichTextPortalRoot(popups);
+const { beginSelectionGuard, endSelectionGuard, onGuardedOpenChanged } =
+  useSelectionGuard(() => props.element);
 attachFocusZone(() => props.element, controls);
 attachFocusZone(() => props.element, popups);
-
-function onPopupToggled(isOpen: boolean) {
-  if (isOpen) {
-    beginSelectionGuard(props.element);
-  } else {
-    endSelectionGuard(props.element, { refocus: true });
-  }
-}
 
 function getAppearanceCss(appearance: InitialMartyriaAppearance) {
   return {

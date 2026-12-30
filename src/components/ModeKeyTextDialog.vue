@@ -2,6 +2,7 @@
   <Dialog v-model:open="open">
     <DialogContent
       class="max-h-[calc(100dvh-2rem)] grid-rows-[auto_auto_minmax(0,1fr)_auto] sm:max-w-4xl"
+      @escape-key-down="preventRepeatedEscape"
       @open-auto-focus.prevent
     >
       <DialogHeader>
@@ -261,6 +262,7 @@ import { toCssText } from '@/utils/cssText';
 import { deepEquals } from '@/utils/deepEquals';
 import { RICH_TEXT_DEFAULT_FONT_FAMILY } from '@/utils/fontConstants';
 import { getTextShapingCss } from '@/utils/initialMartyriaTextCss';
+import { preventRepeatedEscape } from '@/utils/preventRepeatedEscape';
 
 /**
  * Edits the line of a standalone mode key, where text can be added around its

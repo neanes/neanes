@@ -2,6 +2,7 @@
   <Dialog :open="open" @update:open="onOpenChange">
     <DialogContent
       class="grid h-[46rem] max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden sm:max-w-[68rem]"
+      @escape-key-down="preventRepeatedEscape"
     >
       <DialogHeader>
         <DialogTitle>
@@ -197,7 +198,7 @@
   />
 
   <AlertDialog v-model:open="discardConfirmOpen">
-    <AlertDialogContent>
+    <AlertDialogContent @escape-key-down="preventRepeatedEscape">
       <AlertDialogHeader>
         <AlertDialogTitle>
           {{
@@ -354,6 +355,7 @@ import {
   getInitialMartyriaLanguageParagraphStyleName,
   getNewInitialMartyriaStyleName,
 } from '@/utils/initialMartyriaLabels';
+import { preventRepeatedEscape } from '@/utils/preventRepeatedEscape';
 import { getNextAvailableStyleName } from '@/utils/styleNames';
 
 import {

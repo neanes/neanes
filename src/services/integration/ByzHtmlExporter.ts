@@ -1553,7 +1553,7 @@ export class ByzHtmlExporter {
     }
 
     const { size } = sign;
-    let style = '';
+    let styleAttribute = '';
     if (size !== undefined) {
       const { capitalHeight } = fontService.getMetrics(fontFamily);
       const css =
@@ -1561,9 +1561,8 @@ export class ByzHtmlExporter {
           ? // The size whose capitals are as tall as those of the text around it.
             `${roundEm(1 / capitalHeight)}cap`
           : `${Unit.toPt(size)}pt`;
-      style += `--byz-music-sign-size: ${css};`;
+      styleAttribute = ` style="--byz-music-sign-size: ${css};"`;
     }
-    const styleAttribute = style === '' ? '' : ` style="${style}"`;
 
     return `<span class="${this.config.classMusicSign}" dir="ltr"${styleAttribute}><span class="${this.config.classMusicSignGlyphs}">${inner}</span></span${lineBreak}>`;
   }

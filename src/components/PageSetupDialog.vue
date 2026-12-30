@@ -2,6 +2,7 @@
   <Dialog v-model:open="open">
     <DialogContent
       class="h-[42rem] max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto_auto] overflow-hidden sm:max-w-3xl"
+      @escape-key-down="preventRepeatedEscape"
     >
       <DialogHeader>
         <DialogTitle>
@@ -2128,6 +2129,7 @@ import {
   fraction2FormatOptions,
   fraction3FormatOptions,
 } from '@/utils/numberFormatOptions';
+import { preventRepeatedEscape } from '@/utils/preventRepeatedEscape';
 import { Unit } from '@/utils/Unit';
 import { withZoom } from '@/utils/withZoom';
 

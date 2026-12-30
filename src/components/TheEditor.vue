@@ -4569,7 +4569,11 @@ function isEditorShortcutIgnored(event: KeyboardEvent) {
     (event.target.closest('[data-editor-shortcuts="ignore"]') != null ||
       (toolbarInteractionKeyCodes.has(event.code) &&
         event.target.closest('[role="toolbar"], [data-slot="toolbar"]') !=
-          null))
+          null) ||
+      // An open list, menu, or popover closes itself on Escape, after this
+      // listener has run. Reka UI marks their content this way.
+      (event.code === 'Escape' &&
+        event.target.closest('[data-dismissable-layer]') != null))
   );
 }
 
@@ -4803,8 +4807,9 @@ function onKeydown(event: KeyboardEvent) {
   }
 
   // Docked panes ignore editor shortcuts, so Escape there leaves the score
-  // selection alone.
-  if (event.code === 'Escape' && onEscape()) {
+  // selection alone. Each press steps out one level, so holding it does not
+  // repeat.
+  if (event.code === 'Escape' && !event.repeat && onEscape()) {
     event.preventDefault();
     return;
   }

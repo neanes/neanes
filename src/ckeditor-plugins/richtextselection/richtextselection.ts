@@ -13,8 +13,8 @@ const NEANES_RICH_TEXT_SELECTION_MARKER = 'neanesRichTextSelection';
  *
  * The marker is added with `usingOperation: false, affectsData: false`, so it
  * never touches saved data or the undo stack and never moves the model
- * selection. Show/hide is driven externally by `beginSelectionGuard` /
- * `endSelectionGuard` in `useRichTextSelectionGuard`.
+ * selection. Show/hide is driven externally by `useSelectionGuard` in
+ * `useRichTextSelectionGuard`.
  */
 export default class NeanesFakeSelectionEditing extends Plugin {
   public static get pluginName() {

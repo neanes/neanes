@@ -68,19 +68,22 @@ async function checkPanelPlacement(args, elementRef) {
         name,
       ),
     );
-    const { box, panels } = await evaluate(`(async () => {
+    // A small window cannot show both edges of the box, so scroll to one.
+    const measure = (inline) =>
+      evaluate(`(async () => {
       const row = ${row};
-      row.scrollIntoView({ block: 'center' });
+      row.scrollIntoView({ block: 'center', inline: '${inline}' });
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       const rect = node => {
-        const { left, right } = node.getBoundingClientRect();
-        return { left, right };
+        const { left, right, top, height } = node.getBoundingClientRect();
+        return { left, right, y: top + height / 2 };
       };
       return {
         box: rect(row),
         panels: Object.fromEntries(['left', 'center', 'right'].map(side => [side, rect(row.querySelector(':scope > .' + side))])),
       };
     })()`);
+    const { box, panels } = await measure('start');
     const near = (actual, expected, message) =>
       assert.ok(Math.abs(actual - expected) < 1, `${name}: ${message}`);
     near(panels.left.left, box.left, 'the left panel starts at the edge');
@@ -89,26 +92,20 @@ async function checkPanelPlacement(args, elementRef) {
     near(panels.right.right, box.right, 'the right panel ends at the edge');
     await send('Page.bringToFront');
     for (const side of ['left', 'right']) {
-      // The box can be wider than the visible part of the page. The margin keeps
-      // its edge out from under the scrollbar.
-      const point = await evaluate(`(async () => {
-        const row = ${row};
-        const panel = row.querySelector(':scope > .${side}');
-        panel.style.scrollMargin = '40px';
-        panel.scrollIntoView({
-          block: 'center',
-          inline: '${side === 'left' ? 'start' : 'end'}',
-          behavior: 'instant',
-        });
-        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-        const box = row.getBoundingClientRect();
-        const { top, height } = panel.getBoundingClientRect();
-        return {
-          x: ${side === 'left' ? 'box.left + 5' : 'box.right - 5'},
-          y: top + height / 2,
-        };
-      })()`);
-      await clickAt(point);
+      const { box, panels } = await measure(side === 'left' ? 'start' : 'end');
+      const { y } = panels[side];
+      const x = side === 'left' ? box.left + 5 : box.right - 5;
+      // A macOS overlay scrollbar covers the edge until it fades.
+      await eventually(async () =>
+        assert.equal(
+          await evaluate(
+            `${row}.contains(document.elementFromPoint(${x}, ${y}))`,
+          ),
+          true,
+          `${name}/${side}: the click must land in the box`,
+        ),
+      );
+      await clickAt({ x, y });
       await eventually(async () =>
         assert.equal(
           await evaluate(

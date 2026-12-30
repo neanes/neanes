@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { createSmokeApp } from '../mcp/smokeApp.mjs';
 import { eventually } from '../mcp/smokePolling.mjs';
 import { arabicRtlScore } from './arabicRtl.mjs';
+import { richTextSignsScore } from './richTextSigns.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const committedFixture = path.join(here, 'fixtures', 'verify-layout.byzx');
@@ -59,7 +60,17 @@ const backgroundScript = `(() => {
 const fixtures = [
   { name: 'scroll-test', file: scrollTest, copy: true },
   { name: 'verify-layout', file: committedFixture, copy: true },
-  { name: 'verify-layout-rtl', file: committedFixture, rtl: true },
+  {
+    name: 'verify-layout-rtl',
+    file: committedFixture,
+    change: arabicRtlScore,
+    rtl: true,
+  },
+  {
+    name: 'verify-layout-signs',
+    file: committedFixture,
+    change: richTextSignsScore,
+  },
   ...generatedTypes.map((type) => ({ name: `generated-${type}`, type })),
 ];
 
@@ -91,9 +102,9 @@ async function prepareFile(fixture) {
     work,
     `${fixture.name}${path.extname(fixture.file)}`,
   );
-  if (fixture.rtl) {
+  if (fixture.change) {
     const score = JSON.parse(await readFile(fixture.file, 'utf8'));
-    await writeFile(target, JSON.stringify(arabicRtlScore(score)));
+    await writeFile(target, JSON.stringify(fixture.change(score)));
   } else {
     await copyFile(fixture.file, target);
   }

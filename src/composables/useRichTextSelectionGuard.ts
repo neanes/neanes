@@ -62,7 +62,7 @@ type MarkerSession = {
 };
 
 // Keyed by OWNER, not editor: `engage`/`disengage` are paired by the owner they
-// are handed, so keying the session by owner guarantees a disengage resolves the same session the engage created --
+// are handed, so a disengage always resolves the session its engage created,
 // regardless of which sub-editor happens to be active at each moment. The
 // session remembers which editor the marker is on (`editor` above).
 const markerSessions = new WeakMap<object, MarkerSession>();
@@ -276,7 +276,7 @@ export function useSelectionGuard(
 
   function release() {
     for (; engagedControls > 0; engagedControls--) {
-      disengage(engagedOwner, { refocus: false });
+      disengage(engagedOwner!, { refocus: false });
     }
 
     engagedOwner = null;
@@ -285,22 +285,32 @@ export function useSelectionGuard(
   watch(() => toValue(owner), release);
   onScopeDispose(release);
 
-  return {
-    beginSelectionGuard() {
-      const current = toValue(owner);
+  function beginSelectionGuard() {
+    const current = toValue(owner);
 
-      if (engage(current)) {
-        engagedOwner = current!;
-        engagedControls++;
-      }
-    },
-    endSelectionGuard(options: { refocus?: boolean } = {}) {
-      if (engagedControls > 0) {
-        engagedControls--;
-        disengage(engagedOwner, options);
-      }
-    },
-  };
+    if (current != null && engage(current)) {
+      engagedOwner = current;
+      engagedControls++;
+    }
+  }
+
+  function endSelectionGuard(options: { refocus: boolean }) {
+    if (engagedControls > 0) {
+      engagedControls--;
+      disengage(engagedOwner!, options);
+    }
+  }
+
+  // For controls that open a popup, which takes focus until it closes.
+  function onGuardedOpenChanged(isOpen: boolean) {
+    if (isOpen) {
+      beginSelectionGuard();
+    } else {
+      endSelectionGuard({ refocus: true });
+    }
+  }
+
+  return { beginSelectionGuard, endSelectionGuard, onGuardedOpenChanged };
 }
 
 /**
@@ -308,10 +318,10 @@ export function useSelectionGuard(
  * fake selection marker over the editor's current model selection. Returns
  * false when there is no editor to guard.
  */
-function engage(owner: object | null | undefined) {
+function engage(owner: object) {
   const editor = resolveActiveOrLastEditorForOwner(owner);
 
-  if (owner == null || editor == null || !isUsable(editor)) {
+  if (editor == null || !isUsable(editor)) {
     return false;
   }
 
@@ -342,30 +352,19 @@ function engage(owner: object | null | undefined) {
  * A toolbar control for `owner` has disengaged (closed / lost focus). Hide the
  * marker and, when appropriate, restore focus to the editable.
  *
- * Deferred one frame purely to COALESCE control-to-control handoffs: a
- * `engage` arriving immediately after (the user moving from one control straight
- * to the next) cancels the pending frame, so the marker stays up instead of
- * flickering. The defer is NOT a race against the closing
- * overlay's own focus handling -- focus correctness comes from
+ * Deferred one frame purely to COALESCE control-to-control handoffs: an
+ * `engage` arriving immediately after (the user moving from one control
+ * straight to the next) cancels the pending frame, so the marker stays up
+ * instead of flickering. The defer is NOT a race against the closing overlay's
+ * own focus handling -- focus correctness comes from
  * `tryRefocusEditable` + `isInOwnFocusZone`, which reclaim the editable
  * wherever the overlay parked focus (e.g. Reka returns a combobox's focus to
  * its trigger, which sits inside a tracked zone container).
  */
-function disengage(
-  owner: object | null | undefined,
-  options: { refocus?: boolean } = {},
-) {
-  if (owner == null) {
-    return;
-  }
+function disengage(owner: object, { refocus }: { refocus: boolean }) {
+  const session = markerSessions.get(owner)!;
 
-  const session = markerSessions.get(owner);
-
-  if (session == null) {
-    return;
-  }
-
-  session.engageCount = Math.max(0, session.engageCount - 1);
+  session.engageCount -= 1;
 
   if (session.engageCount > 0) {
     return;
@@ -374,21 +373,8 @@ function disengage(
   // Hide and refocus the editor the marker was actually shown on, captured at
   // engage time -- not whatever is active now, which may have changed.
   const editor = session.editor;
-  const refocus = options.refocus ?? true;
-
-  if (session.pendingFrame != null) {
-    cancelAnimationFrame(session.pendingFrame);
-  }
 
   session.pendingFrame = requestAnimationFrame(() => {
-    session.pendingFrame = null;
-
-    if (session.engageCount > 0) {
-      // Re-engaged before the frame ran (control-to-control handoff); keep the
-      // session and its marker up.
-      return;
-    }
-
     if (isUsable(editor)) {
       if (refocus) {
         tryRefocusEditable(editor);
@@ -420,7 +406,7 @@ function isInOwnFocusZone(editor: Editor, node: Node) {
   // The shared dropdown portal is also part of the zone, but only for the
   // editor that currently owns it. A closing dropdown (Combobox/Select) keeps
   // focus on the selected option -- which lives in the portal -- at the moment
-  // `end({ refocus: true })` runs (engageCount is already 0). Counting the
+  // `disengage` refocuses (engageCount is already 0). Counting the
   // portal here lets `tryRefocusEditable` recognize that focus is parked on
   // our own chrome and pull it back to the editable, instead of mistaking it
   // for a deliberate focus move outside the editor.

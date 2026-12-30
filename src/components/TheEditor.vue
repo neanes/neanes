@@ -4568,15 +4568,11 @@ function isEditorShortcutIgnored(event: KeyboardEvent) {
     (event.target.closest('[data-editor-shortcuts="ignore"]') != null ||
       (toolbarInteractionKeyCodes.has(event.code) &&
         event.target.closest('[role="toolbar"], [data-slot="toolbar"]') !=
-          null))
-  );
-}
-
-function isInsideOpenPopup(target: EventTarget | null) {
-  // Reka UI marks the content of its menus, lists, and popovers this way.
-  return (
-    target instanceof Element &&
-    target.closest('[data-dismissable-layer]') != null
+          null) ||
+      // An open list, menu, or popover closes itself on Escape, after this
+      // listener has run. Reka UI marks their content this way.
+      (event.code === 'Escape' &&
+        event.target.closest('[data-dismissable-layer]') != null))
   );
 }
 
@@ -4810,13 +4806,8 @@ function onKeydown(event: KeyboardEvent) {
   }
 
   // Docked panes ignore editor shortcuts, so Escape there leaves the score
-  // selection alone. An open list or menu is outside its pane in the document
-  // and closes itself on Escape, after this listener has run.
-  if (
-    event.code === 'Escape' &&
-    !isInsideOpenPopup(event.target) &&
-    onEscape()
-  ) {
+  // selection alone.
+  if (event.code === 'Escape' && onEscape()) {
     event.preventDefault();
     return;
   }

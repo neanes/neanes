@@ -36,9 +36,7 @@
         :show-mixed-option="paragraphStyleValue === PARAGRAPH_STYLE_MIXED_VALUE"
         rich-text-portal
         @update:model-value="onParagraphStyleChanged"
-        @update:open="
-          $event ? beginSelectionGuard() : endSelectionGuard({ refocus: true })
-        "
+        @update:open="onGuardedOpenChanged"
       />
       <ToolbarSeparator />
       <FontCombobox
@@ -52,9 +50,7 @@
         :disabled="!isCommandEnabled('fontFamily')"
         rich-text-portal
         @update:model-value="onFontFamilyChanged"
-        @update:open="
-          $event ? beginSelectionGuard() : endSelectionGuard({ refocus: true })
-        "
+        @update:open="onGuardedOpenChanged"
       />
       <FontStyleSelect
         class="w-40"
@@ -64,9 +60,7 @@
         :disabled="fontStyleDisabled"
         rich-text-portal
         @update:model-value="onFontStyleChanged"
-        @update:open="
-          $event ? beginSelectionGuard() : endSelectionGuard({ refocus: true })
-        "
+        @update:open="onGuardedOpenChanged"
       />
       <InputFontSize
         id="toolbar-rich-text-font-size"
@@ -562,9 +556,8 @@ function openModeKeyDialog() {
 // shared dropdown portal, and show the selection marker while a styling control
 // is engaged.
 const toolbarRoot = ref<HTMLElement | null>(null);
-const { beginSelectionGuard, endSelectionGuard } = useSelectionGuard(
-  () => props.element,
-);
+const { beginSelectionGuard, endSelectionGuard, onGuardedOpenChanged } =
+  useSelectionGuard(() => props.element);
 attachFocusZone(() => props.element, toolbarRoot);
 
 const neumePopoverOpen = ref(false);

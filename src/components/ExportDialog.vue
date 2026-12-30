@@ -2,7 +2,7 @@
   <Dialog v-model:open="open">
     <DialogContent
       :show-close-button="!loading"
-      @escape-key-down="(event) => loading && event.preventDefault()"
+      @escape-key-down="onEscapeKeyDown"
     >
       <DialogHeader>
         <DialogTitle>
@@ -367,6 +367,7 @@ import { LatexExporterOptions } from '@/services/integration/LatexExporter';
 import { MusicXmlExporterOptions } from '@/services/integration/MusicXmlExporter';
 import { fraction0FormatOptions } from '@/utils/numberFormatOptions';
 import { normalizePageRanges, parsePageRanges } from '@/utils/pageRanges';
+import { preventRepeatedEscape } from '@/utils/preventRepeatedEscape';
 
 import type {
   ExportAsLatexSettings,
@@ -553,6 +554,14 @@ function doExport() {
     emit('exportAsLatex', {
       options: latexOptions.value,
     });
+  }
+}
+
+function onEscapeKeyDown(event: KeyboardEvent) {
+  if (props.loading) {
+    event.preventDefault();
+  } else {
+    preventRepeatedEscape(event);
   }
 }
 

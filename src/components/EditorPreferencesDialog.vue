@@ -2,6 +2,7 @@
   <Dialog :open="open" @update:open="onOpenChanged">
     <DialogContent
       class="h-[42rem] max-h-[calc(100dvh-2rem)] flex flex-col sm:max-w-3xl"
+      @escape-key-down="preventRepeatedEscape"
     >
       <DialogHeader>
         <DialogTitle>
@@ -373,6 +374,7 @@ import { ButtonMenuMode, EditorPreferences } from '@/models/EditorPreferences';
 import { getTempoSignLabelSelector } from '@/models/NeumeI18nMappings';
 import { TempoSign } from '@/models/Neumes';
 import type { PageSetup } from '@/models/PageSetup';
+import { preventRepeatedEscape } from '@/utils/preventRepeatedEscape';
 
 import InputBpm from './InputBpm.vue';
 

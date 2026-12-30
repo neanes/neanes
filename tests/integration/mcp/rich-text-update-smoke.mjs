@@ -73,8 +73,8 @@ async function checkPanelPlacement(args, elementRef) {
       row.scrollIntoView({ block: 'center' });
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       const rect = node => {
-        const { left, right, top, height } = node.getBoundingClientRect();
-        return { left, right, y: top + height / 2 };
+        const { left, right } = node.getBoundingClientRect();
+        return { left, right };
       };
       return {
         box: rect(row),
@@ -89,9 +89,26 @@ async function checkPanelPlacement(args, elementRef) {
     near(panels.right.right, box.right, 'the right panel ends at the edge');
     await send('Page.bringToFront');
     for (const side of ['left', 'right']) {
-      const { y } = panels[side];
-      const x = side === 'left' ? box.left + 5 : box.right - 5;
-      await clickAt({ x, y });
+      // The box can be wider than the visible part of the page. The margin keeps
+      // its edge out from under the scrollbar.
+      const point = await evaluate(`(async () => {
+        const row = ${row};
+        const panel = row.querySelector(':scope > .${side}');
+        panel.style.scrollMargin = '40px';
+        panel.scrollIntoView({
+          block: 'center',
+          inline: '${side === 'left' ? 'start' : 'end'}',
+          behavior: 'instant',
+        });
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const box = row.getBoundingClientRect();
+        const { top, height } = panel.getBoundingClientRect();
+        return {
+          x: ${side === 'left' ? 'box.left + 5' : 'box.right - 5'},
+          y: top + height / 2,
+        };
+      })()`);
+      await clickAt(point);
       await eventually(async () =>
         assert.equal(
           await evaluate(

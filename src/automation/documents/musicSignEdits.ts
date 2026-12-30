@@ -65,7 +65,10 @@ export function editMusicSign(
   return edited;
 }
 
-/** A sign as the API shows it, with the note layout gave an automatic martyria. */
+/**
+ * A sign as the API shows it, with the note layout gave an automatic martyria.
+ * A martyria in error has no such note: its resolved values are placeholders.
+ */
 export function projectMusicSign({
   contentKey,
   index,
@@ -80,10 +83,11 @@ export function projectMusicSign({
     ...(lineHeight !== undefined && {
       lineHeight: lineHeight === 'normal' ? null : lineHeight,
     }),
-    ...(resolved !== null && {
-      note: resolved.note,
-      scale: resolved.scale,
-      rootSign: resolved.rootSign,
-    }),
+    ...(resolved !== null &&
+      !resolved.error && {
+        note: resolved.note,
+        scale: resolved.scale,
+        rootSign: resolved.rootSign,
+      }),
   };
 }

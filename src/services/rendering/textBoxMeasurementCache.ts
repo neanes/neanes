@@ -96,6 +96,9 @@ export class TextBoxMeasurementCache {
     const richTextStyle = JSON.stringify([
       editor,
       pageSetup.neumeDefaultFontFamily,
+      // The default size of music signs, and the space around them.
+      pageSetup.neumeDefaultFontSize,
+      pageSetup.neumeDefaultSpacing,
       pageSetup.melkiteRtl,
       pageSetup.numerals,
       score.paragraphStyles,

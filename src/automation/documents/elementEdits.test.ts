@@ -691,6 +691,24 @@ describe('validated element transactions', () => {
       ]);
     });
 
+    it('shows no note for an automatic martyria in error', () => {
+      const { box, add, signs } = verse();
+      add('martyria', {});
+      box.resolvedMusicSigns = {
+        content: [
+          {
+            error: true,
+            note: Note.Pa,
+            scale: Scale.Diatonic,
+            rootSign: RootSign.Alpha,
+            fthora: null,
+            quantitativeNeumeFthora: null,
+          },
+        ],
+      };
+      expect(signs()).toEqual([{ ...place, signType: 'martyria', auto: true }]);
+    });
+
     it('rejects incomplete, conflicting and misplaced signs', () => {
       const { workspace, box, change, add, update } = verse();
       add('martyria', { tempoLeft: 'Slow' });

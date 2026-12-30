@@ -4806,8 +4806,9 @@ function onKeydown(event: KeyboardEvent) {
   }
 
   // Docked panes ignore editor shortcuts, so Escape there leaves the score
-  // selection alone.
-  if (event.code === 'Escape' && onEscape()) {
+  // selection alone. Each press steps out one level, so holding it does not
+  // repeat.
+  if (event.code === 'Escape' && !event.repeat && onEscape()) {
     event.preventDefault();
     return;
   }

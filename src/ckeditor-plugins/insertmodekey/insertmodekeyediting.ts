@@ -130,12 +130,12 @@ export default class InsertModeKeyEditing extends Plugin {
           const attributes = deserializeModeKeyAttributes(
             item.getAttribute(MODE_KEY_DATA_ATTRIBUTE),
           );
-          const payload =
-            attributes === null
-              ? undefined
-              : this.clipboard?.copy(
-                  createModeKeyElementFromAttributes(attributes),
-                );
+          if (attributes === null) {
+            continue;
+          }
+          const payload = this.clipboard?.copy(
+            createModeKeyElementFromAttributes(attributes),
+          );
           if (payload != null) {
             writer.setAttribute(
               MODE_KEY_STYLE_CLIPBOARD_ATTRIBUTE,

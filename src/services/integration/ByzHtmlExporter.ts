@@ -759,6 +759,7 @@ export class ByzHtmlExporter {
     martyriaStyles: InitialMartyriaStyles,
     startInsidePage: boolean = false,
   ) {
+    const textStyles = { pageSetup, paragraphStyles, martyriaStyles };
     let result = '';
 
     let insidePage = startInsidePage;
@@ -874,7 +875,7 @@ export class ByzHtmlExporter {
             richTextBox,
             pageSetup,
             insidePage ? indentation + 2 : indentation,
-            { pageSetup, paragraphStyles, martyriaStyles },
+            textStyles,
           );
 
           if (
@@ -894,7 +895,7 @@ export class ByzHtmlExporter {
           }
 
           result += this.exportModeKey(element as ModeKeyElement, indentation, {
-            textStyles: { pageSetup, paragraphStyles, martyriaStyles },
+            textStyles,
           });
           break;
         case ElementType.ImageBox:

@@ -5,7 +5,6 @@ import type { ModeKeyElement, RichTextBoxContentKey } from '@/models/Element';
 import type { ScoreElement } from '@/models/Element';
 import { RichTextBoxElement } from '@/models/Element';
 import type { Footnote } from '@/models/Footnote';
-import { cloneInitialMartyriaStyle } from '@/models/InitialMartyriaStyle';
 import {
   createDefaultParagraphStyles,
   type ParagraphStyle,
@@ -34,12 +33,12 @@ import { collectClipboardInitialMartyriaStylesFromElements } from '@/utils/clipb
 import {
   collectClipboardParagraphStyleIdsFromElements,
   collectClipboardParagraphStylesFromElements,
+  collectClipboardParagraphStylesFromStyleIds,
 } from '@/utils/clipboardParagraphStyles';
 import {
   type ClipboardStyles,
   getScoreStyleAdditions,
   importClipboardStyles,
-  type ImportedClipboardStyles,
   partitionStylesByUse,
   rewriteClipboardElementStyleReferences,
   type ScoreStyles,
@@ -318,12 +317,17 @@ export function useRichTextFootnotes(
     },
     copyModeKeyStyles(modeKey) {
       const score = workspace.value.score;
-      const initialMartyriaStyles = score.initialMartyriaStyles
-        .filter(({ id }) => id === modeKey.initialMartyriaStyleId)
-        .map(cloneInitialMartyriaStyle);
-      const paragraphStyles = collectClipboardParagraphStylesFromElements(
+      const initialMartyriaStyles =
+        collectClipboardInitialMartyriaStylesFromElements(
+          [modeKey],
+          score.initialMartyriaStyles,
+        );
+      const paragraphStyleIds = collectClipboardParagraphStyleIdsFromElements(
         [modeKey],
         initialMartyriaStyles,
+      );
+      const paragraphStyles = collectClipboardParagraphStylesFromStyleIds(
+        paragraphStyleIds,
         score.paragraphStyles,
       );
       if (initialMartyriaStyles.length === 0 && paragraphStyles.length === 0) {
@@ -336,15 +340,19 @@ export function useRichTextFootnotes(
         paragraphStyles: paragraphStyles.map((style) =>
           SaveService.SaveParagraphStyle(style),
         ),
-        paragraphStyleIds: collectClipboardParagraphStyleIdsFromElements(
-          [modeKey],
-          initialMartyriaStyles,
-        ),
+        paragraphStyleIds,
       };
       return JSON.stringify(clipboard);
     },
     pasteModeKeyStyles(owner, modeKey, payload) {
-      let styles: ImportedClipboardStyles | undefined;
+      let styles = importClipboardStyles(
+        {
+          paragraphStyles: [],
+          paragraphStyleIds: [],
+          initialMartyriaStyles: [],
+        },
+        getStylesForBox(owner),
+      );
       if (payload !== undefined && owner instanceof RichTextBoxElement) {
         try {
           const clipboard = JSON.parse(payload) as ModeKeyStyleClipboard;
@@ -365,15 +373,7 @@ export function useRichTextFootnotes(
           // Without a readable payload the key keeps what this score has.
         }
       }
-      rewriteClipboardElementStyleReferences(
-        modeKey,
-        styles ?? {
-          imported: { paragraphStyles: [], initialMartyriaStyles: [] },
-          styles: getStylesForBox(owner),
-          paragraphStyleIdRemap: new Map(),
-          initialMartyriaStyleIdRemap: new Map(),
-        },
-      );
+      rewriteClipboardElementStyleReferences(modeKey, styles);
     },
   };
 

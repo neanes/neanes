@@ -250,9 +250,8 @@ function onOpenRichTextModeKeyDialog(editor: Editor, element: ModeKeyElement) {
 function onOpenRichTextModeKeyTextDialog(
   editor: Editor,
   element: ModeKeyElement,
-  textBoxWidth: number,
 ) {
-  emit('open-rich-text-mode-key-text-dialog', editor, element, textBoxWidth);
+  emit('open-rich-text-mode-key-text-dialog', editor, element);
 }
 
 const textBoxElement = computed(() =>

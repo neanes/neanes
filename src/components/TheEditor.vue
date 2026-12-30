@@ -3403,11 +3403,11 @@ function openModeKeyTextDialog() {
 function openRichTextModeKeyTextDialog(
   editor: Editor,
   element: ModeKeyElement,
-  textBoxWidth: number,
 ) {
   modeKeyTextDialogTarget.value = {
     element,
-    richText: { editor, textBoxWidth },
+    // Every panel can be as wide as the box.
+    richText: { editor, textBoxWidth: selectedRichTextBoxElement.value!.width },
   };
   modeKeyTextDialogIsOpen.value = true;
 }

@@ -26,7 +26,7 @@
               value: $event === PARAGRAPH_STYLE_NONE_VALUE ? undefined : $event,
             })
           "
-          @update:open="onPopupToggled"
+          @update:open="onGuardedOpenChanged"
         />
         <FontCombobox
           class="w-48"
@@ -40,7 +40,7 @@
           :disabled="!isCommandEnabled('fontFamily')"
           rich-text-portal
           @update:model-value="onFontFamilyChanged"
-          @update:open="onPopupToggled"
+          @update:open="onGuardedOpenChanged"
         />
         <FontStyleSelect
           class="w-32"
@@ -50,7 +50,7 @@
           :disabled="fontStyleDisabled"
           rich-text-portal
           @update:model-value="onFontStyleChanged"
-          @update:open="onPopupToggled"
+          @update:open="onGuardedOpenChanged"
         />
         <InputFontSize
           id="mode-key-text-dialog-font-size"
@@ -64,8 +64,8 @@
           :placeholder="fontSizePlaceholder"
           :default-value="resolvedActiveParagraphStyle.fontSize"
           @update:model-value="onFontSizeChanged"
-          @focus-within="beginSelectionGuard(element)"
-          @blur-within="endSelectionGuard(element, { refocus: false })"
+          @focus-within="beginSelectionGuard()"
+          @blur-within="endSelectionGuard({ refocus: false })"
         />
         <ToggleGroup
           type="multiple"
@@ -101,7 +101,7 @@
           :disabled="!isCommandEnabled('fontColor')"
           rich-text-portal
           @update:model-value="onFontColorChanged"
-          @update:open="onPopupToggled"
+          @update:open="onGuardedOpenChanged"
         />
         <ParagraphStyleClearButton
           :disabled="!hasParagraphStyleOverrides"
@@ -220,8 +220,7 @@ import {
 import { provideRichTextPortalRoot } from '@/composables/useRichTextPortalRoot';
 import {
   attachFocusZone,
-  beginSelectionGuard,
-  endSelectionGuard,
+  useSelectionGuard,
 } from '@/composables/useRichTextSelectionGuard';
 import {
   PARAGRAPH_STYLE_NONE_VALUE,
@@ -381,16 +380,10 @@ const {
 );
 
 provideRichTextPortalRoot(popups);
+const { beginSelectionGuard, endSelectionGuard, onGuardedOpenChanged } =
+  useSelectionGuard(() => props.element);
 attachFocusZone(() => props.element, controls);
 attachFocusZone(() => props.element, popups);
-
-function onPopupToggled(isOpen: boolean) {
-  if (isOpen) {
-    beginSelectionGuard(props.element);
-  } else {
-    endSelectionGuard(props.element, { refocus: true });
-  }
-}
 
 function getAppearanceCss(appearance: InitialMartyriaAppearance) {
   return {

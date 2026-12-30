@@ -64,8 +64,8 @@
           :placeholder="fontSizePlaceholder"
           :default-value="resolvedActiveParagraphStyle.fontSize"
           @update:model-value="onFontSizeChanged"
-          @focus-within="beginSelectionGuard(element)"
-          @blur-within="endSelectionGuard(element, { refocus: false })"
+          @focus-within="beginSelectionGuard()"
+          @blur-within="endSelectionGuard({ refocus: false })"
         />
         <ToggleGroup
           type="multiple"
@@ -220,8 +220,7 @@ import {
 import { provideRichTextPortalRoot } from '@/composables/useRichTextPortalRoot';
 import {
   attachFocusZone,
-  beginSelectionGuard,
-  endSelectionGuard,
+  useSelectionGuard,
 } from '@/composables/useRichTextSelectionGuard';
 import {
   PARAGRAPH_STYLE_NONE_VALUE,
@@ -381,14 +380,17 @@ const {
 );
 
 provideRichTextPortalRoot(popups);
+const { beginSelectionGuard, endSelectionGuard } = useSelectionGuard(
+  () => props.element,
+);
 attachFocusZone(() => props.element, controls);
 attachFocusZone(() => props.element, popups);
 
 function onPopupToggled(isOpen: boolean) {
   if (isOpen) {
-    beginSelectionGuard(props.element);
+    beginSelectionGuard();
   } else {
-    endSelectionGuard(props.element, { refocus: true });
+    endSelectionGuard({ refocus: true });
   }
 }
 

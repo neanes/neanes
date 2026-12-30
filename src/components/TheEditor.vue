@@ -4572,6 +4572,14 @@ function isEditorShortcutIgnored(event: KeyboardEvent) {
   );
 }
 
+function isInsideOpenPopup(target: EventTarget | null) {
+  // Reka UI marks the content of its menus, lists, and popovers this way.
+  return (
+    target instanceof Element &&
+    target.closest('[data-dismissable-layer]') != null
+  );
+}
+
 function onEditorViewportResize() {
   if (zoomFitMode.value != null) {
     performZoomToFit();
@@ -4802,8 +4810,13 @@ function onKeydown(event: KeyboardEvent) {
   }
 
   // Docked panes ignore editor shortcuts, so Escape there leaves the score
-  // selection alone.
-  if (event.code === 'Escape' && onEscape()) {
+  // selection alone. An open list or menu is outside its pane in the document
+  // and closes itself on Escape, after this listener has run.
+  if (
+    event.code === 'Escape' &&
+    !isInsideOpenPopup(event.target) &&
+    onEscape()
+  ) {
     event.preventDefault();
     return;
   }

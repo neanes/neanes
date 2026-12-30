@@ -42,8 +42,8 @@
           @update:model-value="onParagraphStyleChanged"
           @update:open="
             $event
-              ? beginSelectionGuard(element)
-              : endSelectionGuard(element, { refocus: true })
+              ? beginSelectionGuard()
+              : endSelectionGuard({ refocus: true })
           "
         />
       </Field>
@@ -80,8 +80,8 @@
           @update:model-value="onFontFamilyChanged"
           @update:open="
             $event
-              ? beginSelectionGuard(element)
-              : endSelectionGuard(element, { refocus: true })
+              ? beginSelectionGuard()
+              : endSelectionGuard({ refocus: true })
           "
         />
       </Field>
@@ -109,8 +109,8 @@
           @update:model-value="onFontStyleChanged"
           @update:open="
             $event
-              ? beginSelectionGuard(element)
-              : endSelectionGuard(element, { refocus: true })
+              ? beginSelectionGuard()
+              : endSelectionGuard({ refocus: true })
           "
         />
       </Field>
@@ -154,8 +154,8 @@
             :placeholder="fontSizePlaceholder"
             :default-value="resolvedActiveParagraphStyle.fontSize"
             @update:model-value="onFontSizeChanged"
-            @focus-within="beginSelectionGuard(element)"
-            @blur-within="endSelectionGuard(element, { refocus: false })"
+            @focus-within="beginSelectionGuard()"
+            @blur-within="endSelectionGuard({ refocus: false })"
           />
           <ParagraphStyleClearButton
             :disabled="!isCommandEnabled('fontSize') || fontSizeValue == null"
@@ -177,8 +177,8 @@
             @update:model-value="onFontColorChanged"
             @update:open="
               $event
-                ? beginSelectionGuard(element)
-                : endSelectionGuard(element, { refocus: true })
+                ? beginSelectionGuard()
+                : endSelectionGuard({ refocus: true })
             "
           />
           <ParagraphStyleClearButton
@@ -273,8 +273,8 @@
           @update:model-value="onLanguageChanged"
           @update:open="
             $event
-              ? beginSelectionGuard(element)
-              : endSelectionGuard(element, { refocus: true })
+              ? beginSelectionGuard()
+              : endSelectionGuard({ refocus: true })
           "
         >
           <SelectTrigger :id="`${idPrefix}-language`" class="w-full">
@@ -694,8 +694,7 @@ import {
 } from '@/composables/useRichTextEditorRegistry';
 import {
   attachFocusZone,
-  beginSelectionGuard,
-  endSelectionGuard,
+  useSelectionGuard,
 } from '@/composables/useRichTextSelectionGuard';
 import {
   PARAGRAPH_STYLE_MIXED_VALUE,
@@ -825,9 +824,9 @@ function openModeKeySelector() {
 
 function onNeumeControlOpenChanged(isOpen: boolean) {
   if (isOpen) {
-    beginSelectionGuard(props.element);
+    beginSelectionGuard();
   } else {
-    endSelectionGuard(props.element, { refocus: true });
+    endSelectionGuard({ refocus: true });
   }
 }
 
@@ -836,6 +835,9 @@ function onNeumeControlOpenChanged(isOpen: boolean) {
 // engaged. Apart from the color picker, neume-attribute controls rely on the
 // focus zone alone (no marker).
 const panelRoot = ref<HTMLElement | null>(null);
+const { beginSelectionGuard, endSelectionGuard } = useSelectionGuard(
+  () => props.element,
+);
 attachFocusZone(() => props.element, panelRoot);
 
 const richTextLanguageFallbackNames: Record<string, string> = {

@@ -37,9 +37,7 @@
         rich-text-portal
         @update:model-value="onParagraphStyleChanged"
         @update:open="
-          $event
-            ? beginSelectionGuard(element)
-            : endSelectionGuard(element, { refocus: true })
+          $event ? beginSelectionGuard() : endSelectionGuard({ refocus: true })
         "
       />
       <ToolbarSeparator />
@@ -55,9 +53,7 @@
         rich-text-portal
         @update:model-value="onFontFamilyChanged"
         @update:open="
-          $event
-            ? beginSelectionGuard(element)
-            : endSelectionGuard(element, { refocus: true })
+          $event ? beginSelectionGuard() : endSelectionGuard({ refocus: true })
         "
       />
       <FontStyleSelect
@@ -69,9 +65,7 @@
         rich-text-portal
         @update:model-value="onFontStyleChanged"
         @update:open="
-          $event
-            ? beginSelectionGuard(element)
-            : endSelectionGuard(element, { refocus: true })
+          $event ? beginSelectionGuard() : endSelectionGuard({ refocus: true })
         "
       />
       <InputFontSize
@@ -83,8 +77,8 @@
         :placeholder="fontSizePlaceholder"
         :default-value="resolvedActiveParagraphStyle.fontSize"
         @update:model-value="onFontSizeChanged"
-        @focus-within="beginSelectionGuard(element)"
-        @blur-within="endSelectionGuard(element, { refocus: false })"
+        @focus-within="beginSelectionGuard()"
+        @blur-within="endSelectionGuard({ refocus: false })"
       />
       <ToolbarSeparator />
       <ToolbarToggleGroup
@@ -462,8 +456,7 @@ import {
 import { useActiveEditorForOwner } from '@/composables/useRichTextEditorRegistry';
 import {
   attachFocusZone,
-  beginSelectionGuard,
-  endSelectionGuard,
+  useSelectionGuard,
 } from '@/composables/useRichTextSelectionGuard';
 import {
   PARAGRAPH_STYLE_MIXED_VALUE,
@@ -569,6 +562,9 @@ function openModeKeyDialog() {
 // shared dropdown portal, and show the selection marker while a styling control
 // is engaged.
 const toolbarRoot = ref<HTMLElement | null>(null);
+const { beginSelectionGuard, endSelectionGuard } = useSelectionGuard(
+  () => props.element,
+);
 attachFocusZone(() => props.element, toolbarRoot);
 
 const neumePopoverOpen = ref(false);

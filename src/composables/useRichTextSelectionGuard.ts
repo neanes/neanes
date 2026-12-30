@@ -23,10 +23,10 @@ import { useRichTextPortalRoot } from '@/composables/useRichTextPortalRoot';
  *   `editor.ui.focusTracker` so focus moving into the toolbar/portal does not
  *   read as an editor blur. Sticky and scoped to one editor at a time; mirrors
  *   how CKEditor itself registers its own balloons/dialogs.
- * - **Selection marker** (`beginSelectionGuard`/`endSelectionGuard`): shows a
- *   fake visual-selection marker over the model selection while a control is
- *   engaged (the real highlight is gone once the editable loses DOM focus),
- *   and restores editable focus when the control closes.
+ * - **Selection marker** (`useSelectionGuard`): shows a fake
+ *   visual-selection marker over the model selection while a control is engaged
+ *   (the real highlight is gone once the editable loses DOM focus), and restores
+ *   editable focus when the control closes.
  */
 
 // Maps an editor to the distinct consumer containers (toolbar / panel roots)
@@ -61,9 +61,8 @@ type MarkerSession = {
   pendingFrame: number | null;
 };
 
-// Keyed by OWNER, not editor: `beginSelectionGuard`/`endSelectionGuard` are
-// paired by the owner they are handed, so keying the session by owner
-// guarantees a disengage resolves the same session the engage created --
+// Keyed by OWNER, not editor: `engage`/`disengage` are paired by the owner they
+// are handed, so keying the session by owner guarantees a disengage resolves the same session the engage created --
 // regardless of which sub-editor happens to be active at each moment. The
 // session remembers which editor the marker is on (`editor` above).
 const markerSessions = new WeakMap<object, MarkerSession>();
@@ -263,14 +262,57 @@ export function attachFocusZone(
 }
 
 /**
- * A toolbar control for `owner` has engaged (opened / received focus). Show the
- * fake selection marker over the editor's current model selection.
+ * Guard the owner's selection while this component's controls are engaged.
+ *
+ * A control that is removed while engaged never reports that it closed, so
+ * whatever this component still holds is released when it unmounts or moves to
+ * another owner. Must be called from a component setup scope.
  */
-export function beginSelectionGuard(owner: object | null | undefined) {
+export function useSelectionGuard(
+  owner: MaybeRefOrGetter<object | null | undefined>,
+) {
+  let engagedOwner: object | null = null;
+  let engagedControls = 0;
+
+  function release() {
+    for (; engagedControls > 0; engagedControls--) {
+      disengage(engagedOwner, { refocus: false });
+    }
+
+    engagedOwner = null;
+  }
+
+  watch(() => toValue(owner), release);
+  onScopeDispose(release);
+
+  return {
+    beginSelectionGuard() {
+      const current = toValue(owner);
+
+      if (engage(current)) {
+        engagedOwner = current!;
+        engagedControls++;
+      }
+    },
+    endSelectionGuard(options: { refocus?: boolean } = {}) {
+      if (engagedControls > 0) {
+        engagedControls--;
+        disengage(engagedOwner, options);
+      }
+    },
+  };
+}
+
+/**
+ * A toolbar control for `owner` has engaged (opened / received focus). Show the
+ * fake selection marker over the editor's current model selection. Returns
+ * false when there is no editor to guard.
+ */
+function engage(owner: object | null | undefined) {
   const editor = resolveActiveOrLastEditorForOwner(owner);
 
   if (owner == null || editor == null || !isUsable(editor)) {
-    return;
+    return false;
   }
 
   let session = markerSessions.get(owner);
@@ -293,6 +335,7 @@ export function beginSelectionGuard(owner: object | null | undefined) {
   }
 
   showRichTextSelection(editor);
+  return true;
 }
 
 /**
@@ -300,15 +343,15 @@ export function beginSelectionGuard(owner: object | null | undefined) {
  * marker and, when appropriate, restore focus to the editable.
  *
  * Deferred one frame purely to COALESCE control-to-control handoffs: a
- * `beginSelectionGuard` arriving immediately after (the user moving from one
- * control straight to the next) cancels the pending frame, so the marker stays
- * up instead of flickering. The defer is NOT a race against the closing
+ * `engage` arriving immediately after (the user moving from one control straight
+ * to the next) cancels the pending frame, so the marker stays up instead of
+ * flickering. The defer is NOT a race against the closing
  * overlay's own focus handling -- focus correctness comes from
  * `tryRefocusEditable` + `isInOwnFocusZone`, which reclaim the editable
  * wherever the overlay parked focus (e.g. Reka returns a combobox's focus to
  * its trigger, which sits inside a tracked zone container).
  */
-export function endSelectionGuard(
+function disengage(
   owner: object | null | undefined,
   options: { refocus?: boolean } = {},
 ) {

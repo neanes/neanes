@@ -2,6 +2,7 @@
   <Dialog v-model:open="open">
     <DialogContent
       class="grid h-[48rem] max-h-[calc(100dvh-4rem)] grid-rows-[auto_auto_minmax(min-content,1fr)_auto] overflow-y-auto sm:max-w-[60rem]"
+      @escape-key-down="preventRepeatedEscape"
       @open-auto-focus="revealSelectedWording"
       @close-auto-focus="emit('close-auto-focus', $event)"
     >
@@ -387,6 +388,7 @@ import type { PageSetup } from '@/models/PageSetup';
 import type { ParagraphStyle } from '@/models/ParagraphStyle';
 import { getInitialMartyriaLanguageName } from '@/utils/initialMartyriaLabels';
 import { isOneOf } from '@/utils/isOneOf';
+import { preventRepeatedEscape } from '@/utils/preventRepeatedEscape';
 
 import { getSample } from './InitialMartyriaStylesDialog.shared';
 import {

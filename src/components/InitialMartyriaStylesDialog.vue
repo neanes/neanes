@@ -230,6 +230,7 @@
   <AlertDialog v-model:open="deleteConfirmOpen">
     <AlertDialogContent
       v-if="pendingDeletion != null"
+      @escape-key-down="preventRepeatedEscape"
       @close-auto-focus="onNestedDialogCloseAutoFocus"
     >
       <AlertDialogHeader>

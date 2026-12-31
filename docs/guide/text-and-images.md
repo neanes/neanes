@@ -53,10 +53,7 @@ While a martyria is selected, the bottom toolbar shows the martyria controls. Us
 
 ### Adjust the size
 
-Select a martyria or tempo sign and use **Style** in Properties:
-
-- **Size** starts at the neume size from `File > Page Setup`, so the sign looks as it does in the score.
-- **Match Text Size** makes the sign follow the size of the text around it.
+A martyria or tempo sign uses the neume size from `File > Page Setup`, so it looks as it does in the score. To change it, select the sign and set **Size** under **Style** in Properties.
 
 A sign makes its line tall enough for any plain martyria or tempo sign of its size, so lines keep their height when an automatic martyria changes. A fthora, or a tempo sign above the martyria, can extend beyond that height. If it comes too close to the music above the box, increase **Gap Above** for the text box in Properties. If it touches a line of text in the same box, increase the **Line Height** of the text's [paragraph style](/guide/text-and-styles.html), or add an empty line between them.
 

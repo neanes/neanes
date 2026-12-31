@@ -27,11 +27,8 @@ export const MUSIC_SIGN_ELEMENT = 'musicSign';
 export const MUSIC_SIGN_ATTRIBUTE = 'musicSignData';
 
 interface SignStyleData {
-  /**
-   * The size of its neumes, or `text` to match the text around it. Without one,
-   * it is the neume size of the score.
-   */
-  size?: number | 'text';
+  /** The size of its neumes. Without one, it is the neume size of the score. */
+  size?: number;
 }
 
 /** A tempo sign in rich text, as saved. */
@@ -76,7 +73,7 @@ const isPositive = (value: unknown) =>
   typeof value === 'number' && Number.isFinite(value) && value > 0;
 
 const STYLE_FIELDS = {
-  size: (value: unknown) => value === 'text' || isPositive(value),
+  size: isPositive,
 } satisfies Record<keyof SignStyleData, unknown>;
 
 const TEMPO_FIELDS = {

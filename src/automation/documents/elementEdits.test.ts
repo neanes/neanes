@@ -661,11 +661,11 @@ describe('validated element transactions', () => {
       expect(signs()).toEqual([tempo]);
       expect(box.content).toMatch(/^<p><span .*><\/span>Verse<\/p>$/);
 
-      update('tempo', { neume: 'Slow', size: 'text' });
+      update('tempo', { neume: 'Slow', size: 30 });
       const changed = {
         ...tempo,
         neume: 'Slow',
-        size: 'text',
+        size: 30,
       };
       expect(signs()).toEqual([changed]);
       update('tempo', { size: 24 }, ['bpm']);

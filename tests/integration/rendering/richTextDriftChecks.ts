@@ -124,7 +124,7 @@ function driftScore(source: ScoreRenderSnapshot) {
     rich(
       `<p>Signs: ${martyria({ tempoLeft: 'Quick' })} left, ${martyria({ tempo: 'QuickAbove' })} above, ${martyria({ tempoRight: 'Quick' })} right, ${martyria({ fthora: 'SoftChromaticPa_Top' })} fthora, ${martyria({ quantitativeNeume: 'Oligon', quantitativeNeumeFthora: 'DiatonicKe_Top' })} neume.</p>` +
         `<p>Chosen: <span style="font-size:28px;">${martyria({ auto: false, note: 'Ke', scale: 'Diatonic' })} at 28px</span></p>` +
-        `<p>Sizes: ${martyria({ size: 40 })} <span style="font-size:28px;">${martyria({ size: 'text' })} ${musicSign({ kind: 'tempo', neume: 'Quick', size: 'text' })}</span></p>`,
+        `<p>Sizes: ${martyria({ size: 40 })} <span style="font-size:28px;">${martyria({ size: 28 })} ${musicSign({ kind: 'tempo', neume: 'Quick', size: 28 })}</span></p>`,
     ),
     // Its automatic martyria shows the note chosen in the box before it.
     rich('', {

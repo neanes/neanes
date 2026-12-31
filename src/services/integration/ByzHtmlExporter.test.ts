@@ -412,7 +412,6 @@ describe('ByzHtmlExporter', () => {
     const html = exportSigns([
       { kind: 'tempo', neume: TempoSign.Quick },
       { kind: 'martyria', auto: true, size: Unit.fromPt(24) },
-      { kind: 'martyria', auto: true, size: 'text' },
     ]);
 
     // Copy as HTML has no style sheet, so the size has to be inline.
@@ -420,12 +419,12 @@ describe('ByzHtmlExporter', () => {
       [
         ...html.matchAll(/class="byz--music-sign"[^>]* font-size: ([^;]+);/gu),
       ].map(([, size]) => size),
-    ).toEqual(['var(--byz-neume-font-size)', '24pt', '2cap']);
+    ).toEqual(['var(--byz-neume-font-size)', '24pt']);
     expect(
       html.match(
         /class="byz--music-sign-glyphs" style="--byz-neume-font-size: 1em;[^"]* margin-inline: [\d.]+em;[^"]* top: -?[\d.]+em;"/gu,
       ),
-    ).toHaveLength(3);
+    ).toHaveLength(2);
   });
 
   it('exports the martyrias and tempos in rich text with the BYZHTML tags', () => {

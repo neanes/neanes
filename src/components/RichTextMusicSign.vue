@@ -17,7 +17,6 @@ import NeumeBoxMartyria from '@/components/NeumeBoxMartyria.vue';
 import NeumeGlyph from '@/components/NeumeGlyph.vue';
 import type { ResolvedMartyriaSign } from '@/models/Element';
 import type { PageSetup } from '@/models/PageSetup';
-import { fontService } from '@/services/FontService';
 import { LayoutService } from '@/services/LayoutService';
 import {
   getMusicSignBaselineOffset,
@@ -44,18 +43,13 @@ const glyphStyle = computed((): CSSProperties => {
   const { pageSetup } = props;
   const fontFamily = pageSetup.neumeDefaultFontFamily;
   const { size = pageSetup.neumeDefaultFontSize } = props.sign;
-  const { capitalHeight } = fontService.getMetrics(fontFamily);
   return {
     color:
       props.sign.kind === 'tempo'
         ? pageSetup.tempoDefaultColor
         : pageSetup.martyriaDefaultColor,
     fontFamily,
-    fontSize:
-      size === 'text'
-        ? // The size whose capitals are as tall as those of the text around it.
-          `${1 / capitalHeight}cap`
-        : `${size}px`,
+    fontSize: `${size}px`,
     marginInline: `${LayoutService.getMusicSignMargin(pageSetup)}em`,
     top: `${getMusicSignBaselineOffset(fontFamily)}em`,
     WebkitTextStrokeWidth: `${

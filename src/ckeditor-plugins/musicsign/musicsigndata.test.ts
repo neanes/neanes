@@ -28,7 +28,7 @@ describe('music sign data', () => {
   it.each<MusicSignData>([
     { kind: 'tempo', neume: TempoSign.Quick },
     { kind: 'tempo', neume: TempoSign.Slow, bpm: 72 },
-    { kind: 'tempo', neume: TempoSign.Slow, size: 'text' },
+    { kind: 'tempo', neume: TempoSign.Slow, size: 24 },
     { kind: 'martyria', auto: true },
     { kind: 'martyria', auto: true, size: 24 },
     {

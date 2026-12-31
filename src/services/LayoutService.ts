@@ -3485,13 +3485,31 @@ export class LayoutService {
               elementWidthPx,
               tempoElement,
               layoutWorkspace,
+              inlineSpacing -
+                this.getLyricTuckBefore(
+                  previousElement,
+                  tempoElement,
+                  pageSetup,
+                ),
+              undefined,
+              inlineSpacing,
             );
           }
           this.addBox(elementWidthPx, tempoElement, layoutWorkspace);
+          // The next note's left projection may tuck under the gorgons as far
+          // as the chi. This glue vanishes at a break, so the projection keeps
+          // its full width at the start of a line.
           this.addGlueAfterElement(
             element,
             nextElement,
-            standardGlue,
+            this.offsetGlueWidth(
+              standardGlue,
+              this.getLyricTuckAfterTempo(
+                tempoElement,
+                this.getNoteIfPresentAt(elements, i + 1),
+                pageSetup,
+              ),
+            ),
             layoutWorkspace,
           );
 
@@ -4344,6 +4362,65 @@ export class LayoutService {
 
     workspace.lyricsEndPx =
       workspace.neumesEndPx + elementWidthPx + lyricEndGlueWidth;
+  }
+
+  // How far the lyrics before and after a standalone tempo may extend under it.
+  // Only the chi reaches down to the lyrics. The gorgons are well above them.
+  private static getTempoLyricTucks(
+    tempoElement: TempoElement,
+    pageSetup: PageSetup,
+  ) {
+    const fontFamily = pageSetup.neumeDefaultFontFamily;
+    const { glyphName } = NeumeMappingService.getMapping(tempoElement.neume);
+    const chi = fontService.getTempoChiBounds(fontFamily, glyphName);
+
+    if (chi == null) {
+      return { before: 0, after: 0 };
+    }
+
+    const fontSize = pageSetup.neumeDefaultFontSize;
+    const left = Math.max(0, chi.left * fontSize);
+    const right = Math.max(
+      0,
+      (fontService.getAdvanceWidth(fontFamily, glyphName) - chi.right) *
+        fontSize,
+    );
+
+    // Glyphs are not mirrored in RTL, where the previous lyric is on the right.
+    return pageSetup.melkiteRtl
+      ? { before: right, after: left }
+      : { before: left, after: right };
+  }
+
+  // How far a note's lyric may extend under the element after it. The note's
+  // glue and the element's lyric reservation must agree on this, or the
+  // reservation adds the tucked width back as a spacer.
+  private static getLyricTuckBefore(
+    previousElement: ScoreElement | null,
+    element: ScoreElement | null,
+    pageSetup: PageSetup,
+  ) {
+    return previousElement?.elementType === ElementType.Note &&
+      element?.elementType === ElementType.Tempo
+      ? this.getTempoLyricTucks(element as TempoElement, pageSetup).before
+      : 0;
+  }
+
+  // The part of the next note's left projection that goes under the tempo.
+  private static getLyricTuckAfterTempo(
+    tempoElement: TempoElement,
+    nextNoteElement: NoteElement | null,
+    pageSetup: PageSetup,
+  ) {
+    if (nextNoteElement == null) {
+      return 0;
+    }
+
+    return Math.min(
+      this.getLyricProjections(nextNoteElement, nextNoteElement.alignLeft)
+        .leftProjection,
+      this.getTempoLyricTucks(tempoElement, pageSetup).after,
+    );
   }
 
   /**
@@ -5980,8 +6057,14 @@ export class LayoutService {
     // glue absorbs much of L_{i+1}. The library supports negative
     // glue widths.
     if (nextNoteElement == null) {
+      const lyricTuck = this.getLyricTuckBefore(
+        noteElement,
+        nextElement,
+        workspace.pageSetup,
+      );
       const baseWidth =
-        this.getInlineSpacing(workspace.pageSetup) + rightProjection;
+        this.getInlineSpacing(workspace.pageSetup) +
+        Math.max(0, rightProjection - lyricTuck);
 
       if (nextElement == null) {
         const terminalMeasureBarMinimum =

@@ -28,6 +28,7 @@ import {
   Note,
   QuantitativeNeume,
   restNeumes,
+  TempoSign,
   TimeNeume,
 } from '../models/Neumes';
 import { Line, Page } from '../models/Page';
@@ -3155,5 +3156,119 @@ describe('beat number layout', () => {
       -note.computedMeasureNumberBox!.left,
     );
     expect(numbered.before).toBeCloseTo(plain.before);
+  });
+});
+
+describe('Lyrics beside a standalone tempo', () => {
+  const setup = new PageSetup();
+  const inlineSpacing = LayoutService.getInlineSpacing(setup);
+  const neumeWidth = 40;
+
+  const createTempo = (neume: TempoSign) => {
+    const tempo = new TempoElement();
+    tempo.neume = neume;
+    return tempo;
+  };
+
+  // A centered lyric that projects this far on each side of its neume.
+  const createNote = (projection: number) => {
+    const note = new NoteElement();
+    note.neumeWidth = neumeWidth;
+    note.lyricsWidth = neumeWidth + 2 * projection;
+    return note;
+  };
+
+  const chiEdges = (tempo: TempoElement) => {
+    const { glyphName } = NeumeMappingService.getMapping(tempo.neume);
+    const chi = fontService.getTempoChiBounds('Neanes', glyphName)!;
+    const size = setup.neumeDefaultFontSize;
+    const width = fontService.getAdvanceWidth('Neanes', glyphName) * size;
+    return { left: chi.left * size, afterRight: width - chi.right * size };
+  };
+
+  const getSpacingBefore = (tempo: TempoElement, projection: number) =>
+    LayoutService['calculateInterNoteSpacing'](
+      createNote(projection),
+      projection,
+      tempo,
+      null,
+      false,
+      false,
+      createLayoutWorkspace(setup),
+      setup.lyricsMinimumSpacing,
+      new Map(),
+      () => [],
+    );
+
+  it('keeps the previous lyric clear of the chi only', () => {
+    const tempo = createTempo(TempoSign.VerySlow);
+    const { left } = chiEdges(tempo);
+    expect(left).toBeGreaterThan(10);
+
+    // The lyric fits under the gorgons, so the usual gap is enough.
+    expect(getSpacingBefore(tempo, 0)).toBeCloseTo(inlineSpacing);
+    expect(getSpacingBefore(tempo, left)).toBeCloseTo(inlineSpacing);
+    // Past that, the usual gap is between the lyric and the chi.
+    expect(getSpacingBefore(tempo, left + 5)).toBeCloseTo(inlineSpacing + 5);
+  });
+
+  it('clears the whole sign when it starts with the chi', () => {
+    const tempo = createTempo(TempoSign.VeryQuick);
+    expect(getSpacingBefore(tempo, 12)).toBeCloseTo(inlineSpacing + 12);
+  });
+
+  it('lets the next lyric go under the gorgons as far as the chi', () => {
+    const tempo = createTempo(TempoSign.VeryQuick);
+    const { afterRight } = chiEdges(tempo);
+    expect(afterRight).toBeGreaterThan(5);
+    const tuck = (projection: number) =>
+      LayoutService['getLyricTuckAfterTempo'](
+        tempo,
+        createNote(projection),
+        setup,
+      );
+
+    // No more than the lyric projects, so the neume never moves closer.
+    expect(tuck(0)).toBe(0);
+    expect(tuck(5)).toBe(5);
+    expect(tuck(afterRight + 20)).toBeCloseTo(afterRight);
+    expect(LayoutService['getLyricTuckAfterTempo'](tempo, null, setup)).toBe(0);
+  });
+
+  it('moves the tempo only as far as a long melisma lyric reaches the chi', () => {
+    const tempo = createTempo(TempoSign.VerySlow);
+    const { left } = chiEdges(tempo);
+    const getSpacer = (overhang: number) => {
+      const workspace = createLayoutWorkspace(setup);
+      // No spacer is added at the start of a paragraph.
+      workspace.pendingParagraph.push({ type: 'box', width: 0 });
+      workspace.neumesEndPx = inlineSpacing;
+      workspace.melismaLyricsEndPx = overhang;
+      LayoutService['addLyricReservation'](
+        20,
+        tempo,
+        workspace,
+        inlineSpacing -
+          LayoutService['getLyricTuckBefore'](createNote(0), tempo, setup),
+        undefined,
+        inlineSpacing,
+      );
+      return workspace.neumesEndPx - inlineSpacing;
+    };
+
+    expect(getSpacer(left - 1)).toBe(0);
+    expect(getSpacer(left + 30)).toBeCloseTo(30);
+  });
+
+  it('swaps the sides in RTL, where the glyphs are not mirrored', () => {
+    const rtl = new PageSetup();
+    rtl.melkiteRtl = true;
+    rtl.neumeDefaultFontFamily = 'NeanesRTL';
+    const tempo = createTempo(TempoSign.VerySlow);
+    const ltrTucks = LayoutService['getTempoLyricTucks'](tempo, setup);
+    const rtlTucks = LayoutService['getTempoLyricTucks'](tempo, rtl);
+
+    expect(rtlTucks.before).toBeCloseTo(ltrTucks.after);
+    expect(rtlTucks.after).toBeCloseTo(ltrTucks.before);
   });
 });

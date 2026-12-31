@@ -38,7 +38,7 @@ Odd and even layouts follow the displayed page number, not the page's position i
 Use **Spacing** to correct a problem that occurs repeatedly. For one isolated collision or gap, use the selected element's Properties or positioning controls instead.
 
 - **Neume Spacing** changes the preferred horizontal space between neumes.
-- **Martyria: Vertical Offset** moves all martyriæ vertically in relation to the neumes.
+- **Martyria: Vertical Offset** moves all martyriæ and tempo signs vertically in relation to the neumes.
 - **Lyrics: Distance Below Neumes** changes the vertical separation between neumes and lyrics.
 - **Lyrics: Minimum Distance Between Adjacent Lyrics** keeps neighboring syllables apart.
 - **Lyrics: Hyphen Spacing** changes how closely automatic melisma hyphens are placed.

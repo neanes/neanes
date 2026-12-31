@@ -261,7 +261,7 @@
     "lyricsH": "Versuri: distanța minimă între versuri adiacente",
     "lyricsHDescription": "Distanța minimă între versuri adiacente. Măriți acest număr dacă versurile sunt prea apropiate.",
     "martyriaVerticalOffset": "Mărturia: offset vertical",
-    "martyriaVerticalOffsetDescription": "Poziția verticală a mărturiilor în raport cu restul neumelor. Măriți acest număr pentru a coborî mărturiile.",
+    "martyriaVerticalOffsetDescription": "Poziția verticală a mărturiilor și a semnelor de tempo în raport cu restul neumelor. Măriți acest număr pentru a le coborî.",
     "line": "Spațiere linii",
     "lineSpacingDescription": "Spațiul minim între fiecare linie. Spațiul real între linii poate fi mai mare pentru a evita suprapunerea între neume și versuri pe linii adiacente.",
     "hyphens": "Versuri: Spațiere cratime",

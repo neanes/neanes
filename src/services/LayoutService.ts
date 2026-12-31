@@ -3785,7 +3785,7 @@ export class LayoutService {
         advanceBox: {
           height: neumeFontHeight,
           left: 0,
-          top: 0,
+          top: pageSetup.tempoVerticalOffset,
           width: tempoElement.neumeWidth,
         },
         collisionBoxes: [],
@@ -3930,7 +3930,7 @@ export class LayoutService {
         NeumeMappingService.getMapping((element as TempoElement).neume)
           .glyphName,
         0,
-        0,
+        pageSetup.tempoVerticalOffset,
         size,
       );
     } else {

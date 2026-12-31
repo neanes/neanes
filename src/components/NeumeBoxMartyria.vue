@@ -152,8 +152,12 @@ const style = computed(() => {
     fontFamily: props.pageSetup.neumeDefaultFontFamily,
     fontSize: withZoom(props.pageSetup.neumeDefaultFontSize),
     webkitTextStrokeWidth: withZoom(props.pageSetup.martyriaDefaultStrokeWidth),
-    position: verticalOffset != 0 ? 'relative' : undefined,
-    top: verticalOffset != 0 ? withZoom(verticalOffset) : undefined,
+    // Not position and top, which would override the position that a dialog
+    // gives this element.
+    transform:
+      verticalOffset != 0
+        ? `translateY(${withZoom(verticalOffset)})`
+        : undefined,
   } as StyleValue;
 });
 

@@ -822,7 +822,11 @@ export class ByzHtmlExporter {
             insidePage = true;
           }
 
-          result += this.exportTempo(element as TempoElement, indentation + 2);
+          result += this.exportTempo(
+            element as TempoElement,
+            indentation + 2,
+            pageSetup.tempoVerticalOffset,
+          );
 
           needLineBreak = true;
           break;
@@ -1358,12 +1362,15 @@ export class ByzHtmlExporter {
     }\n${this.getIndentationString(indentation)}>`;
   }
 
-  exportTempo(element: TempoElement, indentation: number) {
+  // A tempo in rich text stays on the baseline of the text, without an offset.
+  exportTempo(element: TempoElement, indentation: number, verticalOffset = 0) {
     return this.exportNeume(
       element.neume,
       indentation,
       NoOffset,
       this.config.classTempo,
+      undefined,
+      toPtLength(verticalOffset),
     );
   }
 
@@ -1955,6 +1962,7 @@ export class ByzHtmlExporter {
     offset?: NeumeOffset,
     classname?: string,
     marginLeft?: string | null,
+    top?: string | null,
   ) {
     if (neume == null) {
       return '';
@@ -1975,8 +1983,18 @@ export class ByzHtmlExporter {
       styleAttribute += ` top="${offset.y}em"`;
     }
 
+    let style = '';
+
     if (marginLeft != null) {
-      styleAttribute += ` style="margin-left: ${marginLeft};"`;
+      style += `margin-left: ${marginLeft};`;
+    }
+
+    if (top != null) {
+      style += `position: relative;top: ${top};`;
+    }
+
+    if (style != '') {
+      styleAttribute += ` style="${style}"`;
     }
 
     if (tagInfo.salt != null) {

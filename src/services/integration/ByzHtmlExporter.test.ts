@@ -14,6 +14,7 @@ import {
   ModeKeyElement,
   NoteElement,
   RichTextBoxElement,
+  TempoElement,
   TextBoxAlignment,
   TextBoxElement,
 } from '@/models/Element';
@@ -248,6 +249,26 @@ describe('ByzHtmlExporter', () => {
       expect(drawn.at(-1)).toBe('x-bar-s-a');
     },
   );
+
+  it('lowers a tempo by the offset of the martyriae', () => {
+    const exportScore = (offset: number) => {
+      const score = new Score();
+      score.pageSetup.martyriaVerticalOffset = offset;
+      score.staff.elements.unshift(new TempoElement());
+      return new ByzHtmlExporter().exportElements(
+        score.staff.elements,
+        score.pageSetup,
+        score.paragraphStyles,
+        0,
+        score,
+      );
+    };
+
+    expect(exportScore(Unit.fromPt(4))).toMatch(
+      /class="byz--t" style="position: relative;top: 4pt;"/,
+    );
+    expect(exportScore(0)).toMatch(/class="byz--t"><\/x-t/);
+  });
 
   it('exports a bar that starts the next line once', () => {
     const martyria = new MartyriaElement();

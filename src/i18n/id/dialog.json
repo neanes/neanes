@@ -261,7 +261,7 @@
     "lyricsH": "Lirik: Jarak Minimum Antara Lirik Berdampingan",
     "lyricsHDescription": "Jarak minimum antara lirik berdampingan. Tingkatkan angka ini jika lirik terlalu rapat.",
     "martyriaVerticalOffset": "Martyria: Offset Vertikal",
-    "martyriaVerticalOffsetDescription": "Posisi vertikal martyria terhadap neuma lainnya. Tingkatkan angka ini untuk menurunkan martyria.",
+    "martyriaVerticalOffsetDescription": "Posisi vertikal martyria dan tanda tempo terhadap neuma lainnya. Tingkatkan angka ini untuk menurunkannya.",
     "line": "Spasi Baris",
     "lineSpacingDescription": "Ruang minimum antar setiap baris. Ruang aktual antar baris mungkin lebih besar untuk menghindari tumpang tindih antara neuma dan lirik pada baris berdampingan.",
     "hyphens": "Lirik: Spasi Tanda Hubung",

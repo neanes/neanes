@@ -359,6 +359,10 @@ Distance Between Baselines = Lyrics Vertical Offset + Neume Descent + Lyrics Asc
           pageSetup.martyriaVerticalOffset != 0
             ? toPt(pageSetup.martyriaVerticalOffset)
             : undefined,
+        tempoVerticalOffset:
+          pageSetup.tempoVerticalOffset != 0
+            ? toPt(pageSetup.tempoVerticalOffset)
+            : undefined,
         fontFamilies: {
           neume: neumeFont.fontFamily,
         },
@@ -897,6 +901,8 @@ interface LatexSection {
 interface LatexPageSetup {
   lineHeight: number;
   martyriaVerticalOffset?: number;
+  // Lowers tempo elements, but not the tempos of a martyria.
+  tempoVerticalOffset?: number;
   fontFamilies: {
     neume: string;
   };

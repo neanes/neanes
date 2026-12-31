@@ -37,10 +37,18 @@ const props = defineProps({
 defineEmits(['select-single', 'select-range']);
 
 const style = computed(() => {
+  const verticalOffset = props.pageSetup.tempoVerticalOffset;
+
   return {
     color: props.pageSetup.tempoDefaultColor,
     fontSize: withZoom(props.pageSetup.neumeDefaultFontSize),
     webkitTextStrokeWidth: withZoom(props.pageSetup.tempoDefaultStrokeWidth),
+    // Not position and top, which would override the position that a dialog
+    // gives this element.
+    transform:
+      verticalOffset != 0
+        ? `translateY(${withZoom(verticalOffset)})`
+        : undefined,
   } as StyleValue;
 });
 </script>

@@ -247,6 +247,15 @@ export class PageSetup {
 
   public useOptionalDiatonicFthoras: boolean = false;
 
+  /**
+   * How far standalone tempo signs are lowered. They follow the martyriae, so
+   * that they line up with the tempo signs beside a martyria. Everything that
+   * places a standalone tempo reads this, not the martyria offset.
+   */
+  public get tempoVerticalOffset() {
+    return this.martyriaVerticalOffset;
+  }
+
   public get innerPageWidth() {
     return this.pageWidth - this.leftMargin - this.rightMargin;
   }

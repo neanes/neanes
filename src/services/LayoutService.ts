@@ -3485,12 +3485,14 @@ export class LayoutService {
               elementWidthPx,
               tempoElement,
               layoutWorkspace,
+              inlineSpacing -
+                this.getLyricTuckBefore(
+                  previousElement,
+                  tempoElement,
+                  pageSetup,
+                ),
               undefined,
-              undefined,
-              undefined,
-              previousElement?.elementType === ElementType.Note
-                ? this.getTempoLyricTucks(tempoElement, pageSetup).before
-                : 0,
+              inlineSpacing,
             );
           }
           this.addBox(elementWidthPx, tempoElement, layoutWorkspace);
@@ -4318,8 +4320,6 @@ export class LayoutService {
     glueWidth?: number,
     isParagraphStartOverride?: boolean,
     lyricEndGlueWidth?: number,
-    // How far the previous lyric may extend under the element.
-    lyricTuck = 0,
   ) {
     glueWidth = glueWidth ?? this.getInlineSpacing(workspace.pageSetup);
     lyricEndGlueWidth = lyricEndGlueWidth ?? glueWidth;
@@ -4333,10 +4333,9 @@ export class LayoutService {
     }
 
     const previousLyricsEndPx =
-      (workspace.melismaLyricsEndPx == null
+      workspace.melismaLyricsEndPx == null
         ? workspace.lyricsEndPx
-        : Math.max(workspace.lyricsEndPx, workspace.melismaLyricsEndPx)) -
-      lyricTuck;
+        : Math.max(workspace.lyricsEndPx, workspace.melismaLyricsEndPx);
 
     // Maintain at least glueWidth between the previous lyric end and the
     // current element.
@@ -4391,6 +4390,20 @@ export class LayoutService {
     return pageSetup.melkiteRtl
       ? { before: right, after: left }
       : { before: left, after: right };
+  }
+
+  // How far a note's lyric may extend under the element after it. The note's
+  // glue and the element's lyric reservation must agree on this, or the
+  // reservation adds the tucked width back as a spacer.
+  private static getLyricTuckBefore(
+    previousElement: ScoreElement | null,
+    element: ScoreElement | null,
+    pageSetup: PageSetup,
+  ) {
+    return previousElement?.elementType === ElementType.Note &&
+      element?.elementType === ElementType.Tempo
+      ? this.getTempoLyricTucks(element as TempoElement, pageSetup).before
+      : 0;
   }
 
   // The part of the next note's left projection that goes under the tempo.
@@ -6044,13 +6057,11 @@ export class LayoutService {
     // glue absorbs much of L_{i+1}. The library supports negative
     // glue widths.
     if (nextNoteElement == null) {
-      const lyricTuck =
-        nextElement?.elementType === ElementType.Tempo
-          ? this.getTempoLyricTucks(
-              nextElement as TempoElement,
-              workspace.pageSetup,
-            ).before
-          : 0;
+      const lyricTuck = this.getLyricTuckBefore(
+        noteElement,
+        nextElement,
+        workspace.pageSetup,
+      );
       const baseWidth =
         this.getInlineSpacing(workspace.pageSetup) +
         Math.max(0, rightProjection - lyricTuck);

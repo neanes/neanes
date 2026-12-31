@@ -3186,18 +3186,6 @@ describe('Lyrics beside a standalone tempo', () => {
     return { left: chi.left * size, afterRight: width - chi.right * size };
   };
 
-  const createWorkspace = () =>
-    ({
-      pageSetup: setup,
-      pendingParagraph: [{ type: 'box', width: 0 }],
-      neumesEndPx: 0,
-      lyricsEndPx: 0,
-      melismaLyricsEndPx: null,
-      diagnostics: null,
-    }) as unknown as Parameters<
-      (typeof LayoutService)['addLyricReservation']
-    >[2];
-
   const getSpacingBefore = (tempo: TempoElement, projection: number) =>
     LayoutService['calculateInterNoteSpacing'](
       createNote(projection),
@@ -3206,7 +3194,7 @@ describe('Lyrics beside a standalone tempo', () => {
       null,
       false,
       false,
-      createWorkspace(),
+      createLayoutWorkspace(setup),
       setup.lyricsMinimumSpacing,
       new Map(),
       () => [],
@@ -3251,17 +3239,19 @@ describe('Lyrics beside a standalone tempo', () => {
     const tempo = createTempo(TempoSign.VerySlow);
     const { left } = chiEdges(tempo);
     const getSpacer = (overhang: number) => {
-      const workspace = createWorkspace();
+      const workspace = createLayoutWorkspace(setup);
+      // No spacer is added at the start of a paragraph.
+      workspace.pendingParagraph.push({ type: 'box', width: 0 });
       workspace.neumesEndPx = inlineSpacing;
       workspace.melismaLyricsEndPx = overhang;
       LayoutService['addLyricReservation'](
         20,
         tempo,
         workspace,
+        inlineSpacing -
+          LayoutService['getLyricTuckBefore'](createNote(0), tempo, setup),
         undefined,
-        undefined,
-        undefined,
-        LayoutService['getTempoLyricTucks'](tempo, setup).before,
+        inlineSpacing,
       );
       return workspace.neumesEndPx - inlineSpacing;
     };

@@ -261,7 +261,7 @@
     "lyricsH": "Lyrics: Minimum Distance Between Adjacent Lyrics",
     "lyricsHDescription": "The minimum distance between adjacent lyrics. Increase this number if the lyrics are too close together.",
     "martyriaVerticalOffset": "Martyria: Vertical Offset",
-    "martyriaVerticalOffsetDescription": "The vertical position of martyriæ in relation to the rest of the neumes. Increase this number to lower the martyriæ.",
+    "martyriaVerticalOffsetDescription": "The vertical position of martyriæ and tempo signs in relation to the rest of the neumes. Increase this number to lower them.",
     "line": "Line Spacing",
     "lineSpacingDescription": "The minimum space between each line. The actual space between lines may be larger than this in order to avoid collisions between neumes and lyrics on adjacent lines.",
     "hyphens": "Lyrics: Hyphen Spacing",

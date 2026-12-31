@@ -2515,7 +2515,7 @@ const previewNeumes = computed(() => {
       rootSign: 'DeltaDotted',
       scale: 'Diatonic',
       fthora: 'HardChromaticPa_Top',
-      verticalOffset: form.value.martyriaVerticalOffset,
+      verticalOffset: 0,
     },
   ] as any;
 });

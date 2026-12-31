@@ -118,6 +118,39 @@ describe('reference marker layout geometry', () => {
     },
   );
 
+  it('lowers a tempo and its obstacle to footnote markers with the martyriae', () => {
+    const setup = new PageSetup();
+    const tempo = new TempoElement();
+    tempo.neumeWidth = 20;
+    const measure = (offset: number) => {
+      setup.martyriaVerticalOffset = offset;
+      const bars = new Map<MeasureBar, number>();
+      return {
+        obstacles: LayoutService['getReferenceMarkerObstacles'](
+          tempo,
+          setup,
+          bars,
+        ),
+        box: LayoutService.getElementOverlayDiagnostics(tempo, null, setup, {
+          measureBarWidthMap: bars,
+          neumeFontAscent: 20,
+          neumeFontHeight: 30,
+        }).advanceBox!,
+      };
+    };
+    const before = measure(0);
+    const after = measure(12);
+
+    expect(after.box).toEqual({ ...before.box, top: before.box.top + 12 });
+    expect(before.obstacles.length).toBeGreaterThan(0);
+    after.obstacles.forEach((box, i) => {
+      expect(box.left).toBe(before.obstacles[i].left);
+      expect(box.right).toBe(before.obstacles[i].right);
+      expect(box.top).toBeCloseTo(before.obstacles[i].top + 12);
+      expect(box.bottom).toBeCloseTo(before.obstacles[i].bottom + 12);
+    });
+  });
+
   it.each([false, true])(
     'includes finished barline positions without adding them to musical collision geometry (RTL=%s)',
     (rtl) => {

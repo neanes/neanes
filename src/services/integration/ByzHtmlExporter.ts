@@ -1370,7 +1370,7 @@ export class ByzHtmlExporter {
       NoOffset,
       this.config.classTempo,
       undefined,
-      verticalOffset != 0 ? toPtLength(verticalOffset) : undefined,
+      toPtLength(verticalOffset),
     );
   }
 

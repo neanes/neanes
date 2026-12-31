@@ -55,26 +55,14 @@
       <div class="flex items-center gap-1">
         <InputFontSize
           id="properties-embedded-music-sign-size"
-          :disabled="matchesText"
-          :nullable="matchesText"
           :model-value="size"
           @update:model-value="update({ size: $event })"
         />
         <ParagraphStyleClearButton
-          :disabled="matchesText || selected.sign.size === undefined"
+          :disabled="selected.sign.size === undefined"
           @clear="update({ size: null })"
         />
       </div>
-    </Field>
-    <Field orientation="horizontal">
-      <Switch
-        id="properties-embedded-music-sign-match-text-size"
-        :model-value="matchesText"
-        @update:model-value="update({ size: $event ? 'text' : null })"
-      />
-      <FieldLabel for="properties-embedded-music-sign-match-text-size">{{
-        $t(($) => $.toolbar.common.matchTextSize, { ns: 'toolbar' })
-      }}</FieldLabel>
     </Field>
   </PaneSection>
 </template>
@@ -90,7 +78,6 @@ import MartyriaFields from '@/components/properties/MartyriaFields.vue';
 import ParagraphStyleClearButton from '@/components/properties/ParagraphStyleClearButton.vue';
 import TempoSignSelect from '@/components/properties/TempoSignSelect.vue';
 import { Field, FieldLabel } from '@/components/ui/field';
-import { Switch } from '@/components/ui/switch';
 import { useDefaultBpm } from '@/composables/useDefaultBpm';
 import { useSelectedMusicSign } from '@/composables/useSelectedMusicSign';
 import type { RichTextBoxElement } from '@/models/Element';
@@ -123,13 +110,9 @@ const bpm = computed(() => {
   return (tempoLeft ?? above ?? tempoRight) === null ? null : bpm;
 });
 
-const matchesText = computed(() => selected.value?.sign.size === 'text');
-// Empty while the text sets it.
-const size = computed(() => {
-  const { size = props.pageSetup.neumeDefaultFontSize } =
-    selected.value?.sign ?? {};
-  return size === 'text' ? null : size;
-});
+const size = computed(
+  () => selected.value?.sign.size ?? props.pageSetup.neumeDefaultFontSize,
+);
 
 function setTempoSign(neume: TempoSign) {
   update({ neume, bpm: getDefaultBpm(neume) });

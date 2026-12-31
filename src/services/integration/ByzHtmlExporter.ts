@@ -1558,14 +1558,10 @@ export class ByzHtmlExporter {
     }
 
     const { size } = sign;
-    const { capitalHeight } = fontService.getMetrics(fontFamily);
     const fontSize =
       size === undefined
         ? 'var(--byz-neume-font-size)'
-        : size === 'text'
-          ? // The size whose capitals are as tall as those of the text around it.
-            `${roundEm(1 / capitalHeight)}cap`
-          : `${Unit.toPt(size)}pt`;
+        : `${Unit.toPt(size)}pt`;
     // The same for every sign, whatever is attached to it, as in the app.
     const { above, below } = getMusicSignRoom(fontFamily, null);
     // getMusicSignCss can take away the room below.

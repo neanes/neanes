@@ -351,10 +351,7 @@ const embeddedModeKeyChange = z
   });
 
 const musicSignStyleShape = {
-  size: z
-    .union([z.number().positive(), z.literal('text')])
-    .nullable()
-    .optional(),
+  size: z.number().positive().nullable().optional(),
 };
 const musicSignSchemas = {
   martyria: elementEditPropertySchemas[ElementType.Martyria]

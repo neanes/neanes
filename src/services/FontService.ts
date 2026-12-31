@@ -95,6 +95,21 @@ class FontService {
     return bounds;
   }
 
+  /**
+   * The edges of the chi in an inline tempo sign, without the gorgons above it.
+   * Null for a glyph without a chi region.
+   */
+  getTempoChiBounds(
+    fontFamily: string,
+    glyph: SbmuflGlyphName,
+  ): HorizontalBounds | null {
+    const chi = this.getGlyphCollisionRegions(fontFamily, glyph).find(
+      (region) => region.name === 'chi',
+    );
+
+    return chi == null ? null : { left: chi.bBoxSW[0], right: chi.bBoxNE[0] };
+  }
+
   getAdvanceWidth(fontFamily: string, glyph: SbmuflGlyphName) {
     return this.getMetadata(fontFamily).glyphAdvanceWidths[glyph];
   }

@@ -16692,6 +16692,209 @@
         ],
         "name": "trigorgonDottedRightSecondary3"
       }
+    ],
+    "agogiPoliArgi": [
+      {
+        "bBoxNE": [
+          0.8868,
+          0.3192
+        ],
+        "bBoxSW": [
+          0.431,
+          -0.3391
+        ],
+        "name": "chi"
+      },
+      {
+        "bBoxNE": [
+          0.8058,
+          0.793
+        ],
+        "bBoxSW": [
+          -0.0007,
+          0.4013
+        ],
+        "name": "gorgon"
+      }
+    ],
+    "agogiArgoteri": [
+      {
+        "bBoxNE": [
+          0.556,
+          0.3192
+        ],
+        "bBoxSW": [
+          0.1002,
+          -0.3391
+        ],
+        "name": "chi"
+      },
+      {
+        "bBoxNE": [
+          0.364,
+          0.7887
+        ],
+        "bBoxSW": [
+          0.0,
+          0.386
+        ],
+        "name": "gorgon"
+      }
+    ],
+    "agogiArgi": [
+      {
+        "bBoxNE": [
+          0.7045,
+          0.3192
+        ],
+        "bBoxSW": [
+          0.2487,
+          -0.3391
+        ],
+        "name": "chi"
+      },
+      {
+        "bBoxNE": [
+          0.5525,
+          0.695
+        ],
+        "bBoxSW": [
+          -0.0012,
+          0.3913
+        ],
+        "name": "gorgon"
+      }
+    ],
+    "agogiMetria": [
+      {
+        "bBoxNE": [
+          0.4992,
+          0.3192
+        ],
+        "bBoxSW": [
+          0.0435,
+          -0.3391
+        ],
+        "name": "chi"
+      },
+      {
+        "bBoxNE": [
+          0.3132,
+          0.622
+        ],
+        "bBoxSW": [
+          -0.0005,
+          0.3973
+        ],
+        "name": "gorgon"
+      }
+    ],
+    "agogiMesi": [
+      {
+        "bBoxNE": [
+          0.6002,
+          0.3192
+        ],
+        "bBoxSW": [
+          0.1445,
+          -0.3391
+        ],
+        "name": "chi"
+      },
+      {
+        "bBoxNE": [
+          0.3122,
+          0.622
+        ],
+        "bBoxSW": [
+          -0.0005,
+          0.3973
+        ],
+        "name": "gorgon1"
+      },
+      {
+        "bBoxNE": [
+          0.6978,
+          0.622
+        ],
+        "bBoxSW": [
+          0.3852,
+          0.3973
+        ],
+        "name": "gorgon2"
+      }
+    ],
+    "agogiGorgi": [
+      {
+        "bBoxNE": [
+          0.4552,
+          0.3192
+        ],
+        "bBoxSW": [
+          -0.0005,
+          -0.3391
+        ],
+        "name": "chi"
+      },
+      {
+        "bBoxNE": [
+          0.4659,
+          0.622
+        ],
+        "bBoxSW": [
+          0.1522,
+          0.3973
+        ],
+        "name": "gorgon"
+      }
+    ],
+    "agogiGorgoteri": [
+      {
+        "bBoxNE": [
+          0.4552,
+          0.3192
+        ],
+        "bBoxSW": [
+          -0.0005,
+          -0.3391
+        ],
+        "name": "chi"
+      },
+      {
+        "bBoxNE": [
+          0.6619,
+          0.695
+        ],
+        "bBoxSW": [
+          0.1092,
+          0.3913
+        ],
+        "name": "gorgon"
+      }
+    ],
+    "agogiPoliGorgi": [
+      {
+        "bBoxNE": [
+          0.4552,
+          0.3192
+        ],
+        "bBoxSW": [
+          -0.0005,
+          -0.3391
+        ],
+        "name": "chi"
+      },
+      {
+        "bBoxNE": [
+          0.8459,
+          0.789
+        ],
+        "bBoxSW": [
+          0.0382,
+          0.3973
+        ],
+        "name": "gorgon"
+      }
     ]
   },
   "ligatures": {

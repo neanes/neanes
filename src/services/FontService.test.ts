@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
+import { TempoSign } from '../models/Neumes';
 import { fontService } from './FontService';
+import { NeumeMappingService } from './NeumeMappingService';
 
 describe('FontService.getLyricsHorizontalOffset', () => {
   it.each([
@@ -70,5 +72,37 @@ describe('FontService.resolveContextualSubstitutions', () => {
         'antikenoma',
       ]),
     ).toEqual(['yporroi', 'apli', 'antikenoma']);
+  });
+});
+
+describe('FontService.getTempoChiBounds', () => {
+  it.each([
+    ['Neanes', 'agogiPoliArgi', 0.431, 0.8868],
+    ['Neanes', 'agogiPoliGorgi', -0.0005, 0.4552],
+    ['NeanesLegacy', 'agogiPoliArgi', 0.2732, 0.729],
+    ['NeanesRTL', 'agogiPoliArgi', 0.431, 0.8868],
+    ['NeanesRTLLegacy', 'agogiPoliArgi', 0.2732, 0.729],
+    ['NeanesStathisSeries', 'agogiPoliArgi', 0.42, 0.674],
+    ['NeanesStathisSeriesLegacy', 'agogiPoliArgi', 0.368, 0.622],
+  ] as const)('returns the chi for %s %s', (font, glyph, left, right) => {
+    expect(fontService.getTempoChiBounds(font, glyph)).toEqual({ left, right });
+  });
+
+  it.each(Object.values(TempoSign).filter((sign) => !sign.endsWith('Above')))(
+    'has a chi in every font for %s',
+    (sign) => {
+      const { glyphName } = NeumeMappingService.getMapping(sign);
+      for (const font of ['Neanes', 'NeanesRTL', 'NeanesStathisSeries']) {
+        for (const family of [font, `${font}Legacy`]) {
+          expect(
+            fontService.getTempoChiBounds(family, glyphName),
+          ).not.toBeNull();
+        }
+      }
+    },
+  );
+
+  it('has no bounds for other glyphs', () => {
+    expect(fontService.getTempoChiBounds('Neanes', 'oligon')).toBeNull();
   });
 });

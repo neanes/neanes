@@ -20,8 +20,8 @@ export class InsertMusicSignCommand extends Command {
   override execute(sign: MusicSignData) {
     const { model, editing } = this.editor;
     model.change((writer) => {
-      // The sign is sized from the text around it, so it takes on the text
-      // attributes at the caret as a typed letter would.
+      // The sign takes on the text attributes at the caret, as a typed letter
+      // would, so that text typed after it keeps them.
       const element = writer.createElement(MUSIC_SIGN_ELEMENT, {
         ...Object.fromEntries(model.document.selection.getAttributes()),
         [MUSIC_SIGN_ATTRIBUTE]: serializeMusicSign(sign),

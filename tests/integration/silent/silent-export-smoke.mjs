@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { access, copyFile, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import {
+  access,
+  copyFile,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,17 +27,44 @@ const broken = path.join(temporary, 'broken.byzx');
 await writeFile(broken, '{ not json');
 const missing = path.join(temporary, 'missing.byzx');
 
+// Loaded before the app, to report anything that becomes visible.
+const observer = path.join(temporary, 'observer.cjs');
+await writeFile(
+  observer,
+  `// Electron's own modules aren't available yet while this file loads.
+setImmediate(() => {
+  const { app } = require('electron');
+  app.on('browser-window-created', (event, window) => {
+    console.log('OBSERVED window created');
+    window.on('show', () => console.log('OBSERVED window shown'));
+    window.webContents.on('did-finish-load', () => {
+      if (window.isVisible()) console.log('OBSERVED window shown');
+      if (app.dock?.isVisible()) console.log('OBSERVED Dock icon');
+    });
+  });
+});
+`,
+);
+
+const windowState = { width: 900, height: 700, x: 10, y: 20, maximized: true };
+
 // Resolves only if the app exits by itself.
 async function run(profile, ...args) {
+  const userData = path.join(temporary, profile);
+  const settings = path.join(userData, 'settings.json');
+  await mkdir(userData);
+  await writeFile(settings, JSON.stringify({ windowState }));
   const child = spawn(
     electron,
-    [
-      root,
-      `--user-data-dir=${path.join(temporary, profile)}`,
-      '--no-update',
-      ...args,
-    ],
-    { stdio: ['ignore', 'pipe', 'pipe'] },
+    [root, `--user-data-dir=${userData}`, '--no-update', ...args],
+    {
+      stdio: ['ignore', 'pipe', 'pipe'],
+      // A --require argument would shift the ones that the app reads.
+      env: {
+        ...process.env,
+        NODE_OPTIONS: `--require ${JSON.stringify(observer)}`,
+      },
+    },
   );
   let output = '';
   child.stdout.on('data', (data) => (output += data));
@@ -45,6 +80,10 @@ async function run(profile, ...args) {
       child.on('close', resolve);
     });
     assert.equal(timedOut, false, `The app did not exit.\n${output}`);
+    assert.match(output, /^OBSERVED window created$/m);
+    assert.doesNotMatch(output, /^OBSERVED (window shown|Dock icon)$/m);
+    const saved = JSON.parse(await readFile(settings, 'utf8'));
+    assert.deepEqual(saved.windowState, windowState);
     return { code, output };
   } finally {
     clearTimeout(timer);

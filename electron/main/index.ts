@@ -174,6 +174,11 @@ function getErrorMessage(error: unknown) {
 }
 const silent = silentPdf || silentLatex || silentHtml;
 
+if (silent && isMac) {
+  // Nobody interacts with a silent export, so keep it out of the Dock.
+  app.dock!.hide();
+}
+
 const disableUpdates = process.argv.includes('--no-update');
 const fakeUpdateMode = process.env.FAKE_UPDATE_AVAILABLE === '1';
 
@@ -492,7 +497,8 @@ async function loadStore() {
 
 async function saveStore() {
   try {
-    if (win != null) {
+    // The hidden window of a silent export says nothing about the user's choice.
+    if (win != null && !silent) {
       if (!win.isMinimized() && !win.isMaximized()) {
         Object.assign(store.windowState, getCurrentPosition());
       }
@@ -2686,7 +2692,8 @@ async function createWindow() {
     show: false,
   });
 
-  if (store.windowState.maximized) {
+  // Maximizing a hidden window also shows it.
+  if (store.windowState.maximized && !silent) {
     win.maximize();
   }
 
